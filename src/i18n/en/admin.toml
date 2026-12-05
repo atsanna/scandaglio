@@ -571,3 +571,16 @@ hint = "Choose the card in the \"Graphics card\" section below (gpu.mode, gpu.de
 mode = "Graphics card for computing semantic vectors: \"auto\" (uses it if present and working, otherwise the processor), \"gpu\" (the one set by device) or \"cpu\". Needs the scandaglio-cuda variant next to the executable (dist.sh builds it if the CUDA Toolkit is installed); without it the processor is always used."
 device = "Card number (0 = the first), as listed on the Configuration page."
 min_free_mb = "Minimum free memory on the card, in MB: below it the processor is used."
+
+# Etichette dei menu a tendina della pagina Configurazione.
+[admin.choice]
+gpu_mode_auto = "automatic: the card if present and working, otherwise the processor"
+gpu_mode_gpu = "graphics card (the one set below)"
+gpu_mode_cpu = "processor only"
+provider_anthropic = "Anthropic (Claude)"
+provider_openai = "OpenAI-compatible (Ollama, llama.cpp, LM Studio, vLLM…)"
+effort_low = "low (fast answers)"
+effort_medium = "medium"
+effort_high = "high"
+effort_xhigh = "very high"
+effort_max = "maximum"

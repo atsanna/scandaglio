@@ -4,6 +4,7 @@
 //! server pubblico solo attraverso i file nella cartella dei dati.
 
 mod boosts;
+mod choices;
 mod cleanup;
 mod configuration;
 mod data;

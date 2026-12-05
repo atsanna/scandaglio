@@ -581,3 +581,16 @@ hint = "Scelta della scheda nella sezione «Scheda grafica» qui sotto (gpu.mode
 mode = "Scheda grafica per calcolare i vettori semantici: \"auto\" (la usa se c'è e funziona, altrimenti il processore), \"gpu\" (quella indicata da device) o \"cpu\". Serve la variante scandaglio-cuda accanto all'eseguibile (dist.sh la compila se è installato il CUDA Toolkit); senza, si usa sempre il processore."
 device = "Numero della scheda (0 = la prima), come la elenca la pagina Configurazione."
 min_free_mb = "Memoria libera minima sulla scheda, in MB: con meno si usa il processore."
+
+# Etichette dei menu a tendina della pagina Configurazione.
+[admin.choice]
+gpu_mode_auto = "automatica: la scheda se c'è e funziona, altrimenti il processore"
+gpu_mode_gpu = "scheda grafica (quella indicata sotto)"
+gpu_mode_cpu = "solo processore"
+provider_anthropic = "Anthropic (Claude)"
+provider_openai = "compatibile OpenAI (Ollama, llama.cpp, LM Studio, vLLM…)"
+effort_low = "bassa (risposte rapide)"
+effort_medium = "media"
+effort_high = "alta"
+effort_xhigh = "molto alta"
+effort_max = "massima"

@@ -571,3 +571,16 @@ hint = "Escolha da placa na seção «Placa gráfica» abaixo (gpu.mode, gpu.dev
 mode = "Placa gráfica para calcular os vetores semânticos: «auto» (usa-a se existir e funcionar; caso contrário, o processador), «gpu» (a indicada em device) ou «cpu». Requer a variante scandaglio-cuda ao lado do executável (o dist.sh a compila se o CUDA Toolkit estiver instalado); sem ela, usa-se sempre o processador."
 device = "Número da placa (0 = a primeira), como listado na página Configuração."
 min_free_mb = "Memória livre mínima na placa, em MB: abaixo disso usa-se o processador."
+
+# Etichette dei menu a tendina della pagina Configurazione.
+[admin.choice]
+gpu_mode_auto = "automática: a placa se existir e funcionar; caso contrário, o processador"
+gpu_mode_gpu = "placa gráfica (a indicada abaixo)"
+gpu_mode_cpu = "só processador"
+provider_anthropic = "Anthropic (Claude)"
+provider_openai = "compatível com OpenAI (Ollama, llama.cpp, LM Studio, vLLM…)"
+effort_low = "baixo (respostas rápidas)"
+effort_medium = "médio"
+effort_high = "alto"
+effort_xhigh = "muito alto"
+effort_max = "máximo"

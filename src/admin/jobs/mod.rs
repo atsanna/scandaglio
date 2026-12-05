@@ -192,11 +192,14 @@ impl Jobs {
         if !crate::config::current().admin.auto_crawl_suggestions {
             return;
         }
-        let waiting = crate::settings::Settings::open_existing(&ctx.data)
-            .ok()
-            .flatten()
-            .and_then(|s| s.approved_urls().ok())
-            .is_some_and(|v| !v.is_empty());
+        // Solo le segnalazioni mai provate: quelle già scartate con un motivo
+        // (noindex, sito che non risponde…) non rilanciano un crawl a ogni avvio.
+        let approved = crate::settings::Settings::open_existing(&ctx.data).ok().flatten().and_then(|s| s.approved_urls().ok()).unwrap_or_default();
+        let conn = super::data::open_ro(&ctx.data.join("crawl.db")).ok().flatten();
+        let waiting = approved.iter().any(|u| match conn.as_ref().and_then(|c| super::data::crawl_state(c, u)) {
+            None => true,
+            Some((status, reason)) => status == crate::store::ST_QUEUED && reason.is_none(),
+        });
         if let Some(pid) = crate::lock::Lock::holder(&ctx.data, crate::lock::WRITER) {
             tracing::info!("segnalazioni approvate in attesa, ma c'è già un lavoro in corso (processo {pid}): le prenderà quello");
             return;

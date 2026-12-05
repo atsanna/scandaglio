@@ -571,3 +571,16 @@ hint = "Kartenauswahl im Abschnitt „Grafikkarte“ unten (gpu.mode, gpu.device
 mode = "Grafikkarte zum Berechnen der semantischen Vektoren: „auto“ (wird genutzt, wenn vorhanden und funktionsfähig, sonst der Prozessor), „gpu“ (die in device angegebene) oder „cpu“. Benötigt die Variante scandaglio-cuda neben der ausführbaren Datei (dist.sh baut sie, wenn das CUDA Toolkit installiert ist); ohne sie wird immer der Prozessor genutzt."
 device = "Nummer der Karte (0 = die erste), wie auf der Seite Konfiguration aufgeführt."
 min_free_mb = "Mindestens freier Speicher auf der Karte, in MB: darunter wird der Prozessor genutzt."
+
+# Etichette dei menu a tendina della pagina Configurazione.
+[admin.choice]
+gpu_mode_auto = "automatisch: die Karte, wenn vorhanden und funktionsfähig, sonst der Prozessor"
+gpu_mode_gpu = "Grafikkarte (die unten angegebene)"
+gpu_mode_cpu = "nur Prozessor"
+provider_anthropic = "Anthropic (Claude)"
+provider_openai = "OpenAI-kompatibel (Ollama, llama.cpp, LM Studio, vLLM…)"
+effort_low = "niedrig (schnelle Antworten)"
+effort_medium = "mittel"
+effort_high = "hoch"
+effort_xhigh = "sehr hoch"
+effort_max = "maximal"

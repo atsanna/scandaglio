@@ -45,6 +45,11 @@ fn help(l: L, section: &str, f: &form::Field) -> String {
 }
 
 fn input(l: L, f: &form::Field) -> String {
+    if f.kind != Kind::Secret {
+        if let Some(c) = super::choices::for_field(l, &f.name) {
+            return super::choices::render(&f.name, &f.value, &c);
+        }
+    }
     let name = esc(&f.name);
     let v = esc(&f.value);
     match f.kind {
@@ -121,7 +126,15 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     shell(&ui, ui.l.t("admin.nav.config"), "/configurazione", &render(&state, ui.l, &p), None)
 }
 
-pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(mut f): Form<HashMap<String, String>>) -> Response {
+pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(pairs): Form<Vec<(String, String)>>) -> Response {
+    // Le scelte multiple arrivano come più campi con lo stesso nome: una riga ciascuna.
+    let mut f: HashMap<String, String> = HashMap::new();
+    for (k, v) in pairs {
+        f.entry(k).and_modify(|e| {
+            e.push('\n');
+            e.push_str(&v);
+        }).or_insert(v);
+    }
     let token = f.remove("t").unwrap_or_default();
     if let Err(r) = check_post(&state, &headers, &token) {
         return r;

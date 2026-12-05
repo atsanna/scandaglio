@@ -1,0 +1,76 @@
+//! Valori ammessi per le opzioni della pagina Configurazione, per mostrarle come
+//! menu a tendina: scelta singola, scelta multipla, o testo libero con suggerimenti.
+
+use super::ui::lang_name;
+use crate::i18n::L;
+use crate::web::esc;
+
+pub enum Choices {
+    /// Un valore fra quelli elencati (valore, etichetta).
+    One(Vec<(String, String)>),
+    /// Più valori fra quelli elencati.
+    Many(Vec<(String, String)>),
+    /// Testo libero, con suggerimenti.
+    Suggest(Vec<String>),
+}
+
+fn opts(l: L, key: &str, values: &[&str]) -> Vec<(String, String)> {
+    values.iter().map(|v| (v.to_string(), l.try_t(&format!("admin.choice.{key}_{v}")).unwrap_or(v).to_string())).collect()
+}
+
+/// I valori ammessi per l'opzione `name` ("sezione.chiave"), se sono noti.
+pub fn for_field(l: L, name: &str) -> Option<Choices> {
+    Some(match name {
+        "gpu.mode" => Choices::One(opts(l, "gpu_mode", &["auto", "gpu", "cpu"])),
+        "gpu.device" => {
+            let gpus = crate::gpu::detect();
+            if gpus.is_empty() {
+                return None;
+            }
+            Choices::One(gpus.iter().map(|g| (g.index.to_string(), format!("{} — {} ({} MB)", g.index, g.name, g.total_mb))).collect())
+        }
+        "ai.provider" => Choices::One(opts(l, "provider", &["anthropic", "openai"])),
+        "ai.effort" => Choices::One(opts(l, "effort", &["low", "medium", "high", "xhigh", "max"])),
+        "ai.model" => Choices::Suggest(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"].map(String::from).to_vec()),
+        "ui.lang" => Choices::One(crate::i18n::available().into_iter().map(|(c, n)| (c.to_string(), format!("{n} ({c})"))).collect()),
+        "crawl.favor_langs" => {
+            let mut v: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();
+            v.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
+            Choices::Many(v)
+        }
+        _ => return None,
+    })
+}
+
+/// Il controllo HTML per l'opzione, col valore attuale selezionato.
+pub fn render(name: &str, value: &str, c: &Choices) -> String {
+    let name = esc(name);
+    match c {
+        Choices::One(list) => {
+            let mut h = format!(r#"<select name="{name}" id="{name}">"#);
+            if !list.iter().any(|(v, _)| v == value) {
+                h.push_str(&format!(r#"<option value="{0}" selected>{0}</option>"#, esc(value)));
+            }
+            for (v, label) in list {
+                h.push_str(&format!(r#"<option value="{}"{}>{}</option>"#, esc(v), if v == value { " selected" } else { "" }, esc(label)));
+            }
+            h + "</select>"
+        }
+        Choices::Many(list) => {
+            let chosen: Vec<&str> = value.lines().map(str::trim).collect();
+            // Il campo nascosto fa arrivare l'opzione anche senza nessuna scelta (lista vuota).
+            let mut h = format!(r#"<input type="hidden" name="{name}" value=""><select name="{name}" id="{name}" multiple size="8">"#);
+            for (v, label) in list {
+                h.push_str(&format!(r#"<option value="{}"{}>{}</option>"#, esc(v), if chosen.contains(&v.as_str()) { " selected" } else { "" }, esc(label)));
+            }
+            h + "</select>"
+        }
+        Choices::Suggest(list) => {
+            let mut h = format!(r#"<input type="text" name="{name}" id="{name}" value="{}" list="{name}-list" spellcheck="false"><datalist id="{name}-list">"#, esc(value));
+            for v in list {
+                h.push_str(&format!(r#"<option value="{}">"#, esc(v)));
+            }
+            h + "</datalist>"
+        }
+    }
+}
