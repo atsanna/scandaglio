@@ -130,7 +130,7 @@ fn render(state: &AdminState) -> String {
                 r#"<section class="card"><h2>Ultima indicizzazione</h2><dl class="kv">
 <dt>Costruito</dt><dd>{}</dd><dt>Durata</dt><dd>{}</dd><dt>Pagine archiviate</dt><dd>{}</dd>
 <dt>Quasi-duplicati scartati</dt><dd>{}</dd><dt>Link per il PageRank</dt><dd>{}</dd><dt>Segmenti</dt><dd>{}</dd>
-<dt>Con data di pubblicazione</dt><dd>{}</dd></dl></section>"#,
+<dt>Con data di pubblicazione</dt><dd>{}</dd><dt>Con vettore semantico</dt><dd>{}</dd></dl></section>"#,
                 fmt_time(build.built_at),
                 format!("{:.1} s", build.seconds).replace('.', ","),
                 fmt_int(build.archived as u64),
@@ -138,6 +138,7 @@ fn render(state: &AdminState) -> String {
                 fmt_int(build.links as u64),
                 e.segments(),
                 fmt_int(s.dated),
+                fmt_int(e.semantic_vectors() as u64),
             ));
             h.push_str(&archive_section(&counts));
             h.push_str(&langs_section(&s.langs, s.docs));

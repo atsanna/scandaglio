@@ -48,7 +48,7 @@ impl Engine {
         // Sitelink: sotto un primo risultato che è la pagina principale di un sito,
         // le altre sue pagine pertinenti (tolte dal resto dell'elenco).
         let mut sitelinks = Vec::new();
-        if page == 1 && !first.is_empty() {
+        if page == 1 && !first.is_empty() && o.vertical == super::Vertical::All {
             let d0 = &docs[&first[0].1];
             let host0 = d0.get_first(self.f.host).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let url0 = d0.get_first(self.f.url).and_then(|v| v.as_str()).unwrap_or("");
@@ -70,7 +70,11 @@ impl Engine {
                 if sitelinks.len() >= 2 { first = keep } else { sitelinks.clear() }
             }
         }
-        if page == 1 && !query_words.is_empty() {
+        if o.vertical == super::Vertical::Images {
+            let all: Vec<&TantivyDocument> = first.iter().map(|(_, a)| &docs[a]).collect();
+            res.images = self.image_hits(query_words, &all);
+        }
+        if page == 1 && !query_words.is_empty() && o.vertical == super::Vertical::All {
             let top: Vec<&TantivyDocument> = first.iter().take(10).map(|(_, a)| &docs[a]).collect();
             res.questions = self.questions(&res.query, &top);
         }
@@ -127,7 +131,7 @@ impl Engine {
         res.facet_sites = top_n(per_host, 8);
 
         // Snippet in evidenza: solo per le domande, dai primi tre risultati.
-        if page == 1 && !query_words.is_empty() && super::featured::is_question(&res.query) {
+        if page == 1 && !query_words.is_empty() && o.vertical == super::Vertical::All && super::featured::is_question(&res.query) {
             let text = |a: &DocAddress, f: Field| docs[a].get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let top: Vec<(String, String, String, String)> = first
                 .iter()
@@ -190,6 +194,9 @@ impl Engine {
                 pagerank: doc.get_first(self.f.pagerank).and_then(|v| v.as_f64()).unwrap_or(0.0),
                 rich: self.rich_of(doc).filter(|r| !r.is_empty()),
                 sitelinks: if res.hits.is_empty() { std::mem::take(&mut sitelinks) } else { vec![] },
+                thumb: if o.vertical == super::Vertical::All { None } else {
+                    self.thumb_path(doc, doc.get_first(self.f.id).and_then(|v| v.as_u64()).unwrap_or(0))
+                },
             });
         }
         Ok(())

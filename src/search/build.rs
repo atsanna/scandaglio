@@ -1,7 +1,7 @@
 //! Costruzione della query tantivy: campi pesati, forme flesse, frasi, filtri.
 
 use super::query::{ParsedQuery, Scope, Word};
-use super::{Engine, SearchOptions};
+use super::{Engine, SearchOptions, Vertical};
 use crate::text::{self, WORDS};
 use std::ops::Bound;
 use tantivy::query::{AllQuery, BooleanQuery, BoostQuery, Occur, PhraseQuery, Query, RangeQuery, TermQuery};
@@ -147,6 +147,21 @@ impl Engine {
         }
         for site in &pq.exclude_sites {
             clauses.push((Occur::MustNot, basic(self.f.host_suffix, site)));
+        }
+        match o.vertical {
+            Vertical::All => {}
+            // Immagini: almeno una parola nel testo alternativo o nella didascalia.
+            Vertical::Images => {
+                let toks: Vec<String> = pq.words().iter().flat_map(|w| self.analyze(WORDS, w)).collect();
+                let alts = toks.iter().map(|t| (Occur::Should, basic(self.f.img_alt, t))).collect();
+                clauses.push((Occur::Must, Box::new(BooleanQuery::new(alts))));
+            }
+            Vertical::News => {
+                let since = chrono::Utc::now().timestamp() - super::NEWS_DAYS * 86_400;
+                let lb = Bound::Included(Term::from_field_i64(self.f.date, since));
+                clauses.push((Occur::Must, Box::new(RangeQuery::new(lb, Bound::Unbounded))));
+            }
+            Vertical::Video => clauses.push((Occur::Must, basic(self.f.kind, "video"))),
         }
         if o.safe {
             let adult = Term::from_field_u64(self.f.adult, 1);

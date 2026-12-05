@@ -34,11 +34,15 @@ impl Engine {
     ) -> Result<(Vec<(f32, DocAddress)>, usize)> {
         let pref = o.pref_lang.as_deref().map(text::lang_code).unwrap_or(0);
         let boosts = Some(self.boosts()).filter(|b| o.use_boosts && !b.is_empty());
+        let news = o.vertical == super::Vertical::News;
+        let now = chrono::Utc::now().timestamp();
         let collector = TopDocs::with_limit(MAX_CANDIDATES).tweak_score(move |seg: &SegmentReader| {
             let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
             let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
             let lang = seg.fast_fields().u64("lang_code").unwrap().first_or_default_col(0);
             let quality = seg.fast_fields().f64("quality").ok().map(|c| c.first_or_default_col(1.0));
+            // Notizie: più è recente, più conta (mezza vita di una settimana).
+            let dates = news.then(|| seg.fast_fields().i64("date").ok().map(|c| c.first_or_default_col(0))).flatten();
             let site_weight = boosts.as_ref().and_then(|b| site_weights(seg, b));
             move |doc: DocId, score: Score| {
                 let p = pr.get_val(doc);
@@ -49,7 +53,11 @@ impl Engine {
                     None => 1.0,
                 };
                 let q = quality.as_ref().map_or(1.0, |c| c.get_val(doc)) as f32;
-                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost * site * q
+                let fresh = dates.as_ref().map_or(1.0, |c| {
+                    let age_days = ((now - c.get_val(doc)).max(0) as f32) / 86_400.0;
+                    1.0 + 3.0 * (-age_days / 7.0).exp()
+                });
+                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost * site * q * fresh
             }
         });
         Ok(searcher.search(query, &(collector, Count))?)
@@ -60,7 +68,7 @@ impl Engine {
         let pq = ParsedQuery::parse(q);
         let searcher = self.reader.searcher();
         let mut res = Results { query: q.to_string(), page: o.page.max(1), per_page: o.per_page, ..Default::default() };
-        if res.page == 1 {
+        if res.page == 1 && o.vertical == super::Vertical::All {
             res.answer = crate::answers::answer(q);
         }
         let Some(mut query) = self.build_query(&pq, o, true) else {
@@ -81,9 +89,21 @@ impl Engine {
         if total < 5 && !o.verbatim && res.answer.is_none() {
             res.suggestion = self.suggest(q, &pq);
         }
+        // Ricerca semantica: riordino per significato; sulle ricerche semplici,
+        // anche pagine affini che non contengono le parole.
+        if o.semantic && !o.verbatim {
+            let plain = pq.is_plain() && o.vertical == super::Vertical::All && o.lang.is_none() && o.since.is_none();
+            let added = self.semantic_rerank(&searcher, q, &mut top, plain, o.safe);
+            res.semantic = self.semantic.is_some();
+            if added > 0 && total == 0 {
+                res.semantic_only = true;
+                res.partial = false;
+            }
+            total += added;
+        }
         let words: Vec<String> = pq.words().iter().map(|w| w.to_lowercase()).collect();
         self.assemble(&searcher, top, total, Some(&*query), &words, o, &mut res)?;
-        if res.page == 1 {
+        if res.page == 1 && o.vertical == super::Vertical::All {
             res.panel = self.panel(q, o.pref_lang.as_deref());
         }
         res.took_ms = start.elapsed().as_secs_f64() * 1000.0;

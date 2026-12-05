@@ -171,6 +171,26 @@ In cima ai risultati, quando serve:
 - **Scheda informativa** a lato: il riassunto della voce di Wikipedia con lo
   stesso titolo della ricerca, se è nell'indice, nella lingua preferita.
 
+**Schede** sotto la casella di ricerca: Tutti, **Immagini** (dal testo
+alternativo e dalle didascalie), **Notizie** (pagine pubblicate negli ultimi 90
+giorni, le più recenti prima) e **Video** (dai dati schema.org). Le immagini
+passano dal nostro server, così chi cerca non viene contattato dai siti
+d'origine; il server scarica solo immagini presenti nell'indice e mai SVG.
+
+**Ricerca semantica.** Con il modello multilingual-e5-small (`scandaglio
+modello`, circa 470 MB, gira in locale) ogni pagina ha un vettore che ne
+rappresenta il significato: i risultati vengono riordinati tenendone conto, e
+quando nessuna pagina contiene le parole cercate compaiono pagine dal
+significato affine. I vettori si calcolano all'indicizzazione e si riusano per
+le pagine non cambiate. Si spegne con `[semantic] enabled = false`.
+
+**Risposta AI** (spenta di default, sezione `[ai]`): un riassunto dei primi
+cinque risultati con le fonti citate, da Claude (API Anthropic, con ripiego
+automatico su un altro modello se Claude rifiuta) o da qualsiasi modello con
+API compatibile OpenAI, anche locale (Ollama, llama.cpp, LM Studio, vLLM). La
+pagina la chiede dopo il caricamento, con un limite di risposte al minuto.
+Accesa, invia la domanda e i testi dei primi risultati al fornitore scelto.
+
 Altre pagine: **Mi sento fortunato** (apre il primo risultato),
 **Ricerca avanzata** (`/avanzata`), **Impostazioni** (`/impostazioni`:
 risultati per pagina, apertura in una nuova scheda, lingua da favorire,

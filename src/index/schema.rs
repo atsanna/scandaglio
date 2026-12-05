@@ -43,6 +43,8 @@ pub(crate) fn schema() -> Schema {
     sb.add_i64_field("fetched", STORED);
     // Dati strutturati (JSON), immagine di anteprima, immagini (JSON) e loro testi.
     sb.add_text_field("rich", STORED);
+    // Tipo di contenuto dai dati strutturati (video, ricetta, evento…), per le schede.
+    sb.add_text_field("kind", STRING);
     // Tipo di file (html, pdf…), sito per adulti secondo la lista SafeSearch (1/0),
     // qualità della pagina (1 normale, meno per pagine scadenti).
     sb.add_text_field("filetype", STRING | STORED);

@@ -147,6 +147,24 @@ footer a{color:var(--muted)}
 .paa summary{padding:6px 0;font-weight:550}
 .paa a{font-size:14px}
 .paa a .host{color:var(--muted)}
+/* schede e immagini */
+.tabs{display:flex;gap:4px;margin:10px 0 0;font-size:14px;flex-wrap:wrap}
+.tabs a,.tabs span{padding:6px 10px 8px;color:var(--muted);border-bottom:3px solid transparent}
+.tabs a:hover{color:var(--ink);text-decoration:none}
+.tabs .on{color:var(--ink);font-weight:650;border-bottom-color:var(--mag)}
+.top .tabs+.tools{margin-top:0}
+.imgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin:6px 0 30px}
+.imgrid .im{display:flex;flex-direction:column;gap:4px;color:var(--ink);font-size:13px;min-width:0}
+.imgrid .im:hover{text-decoration:none}
+.imgrid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--chip)}
+.imgrid .cap{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.imgrid .src{color:var(--muted);font-size:12px}
+.hit .thumb{float:right;width:120px;height:80px;object-fit:cover;border-radius:8px;margin:2px 0 6px 14px;background:var(--chip)}
+.hit{overflow:hidden}
+.aibox{border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:4px 0 26px;background:linear-gradient(var(--sea3),var(--bg))}
+.aibox .ah{margin:0 0 6px;font-size:13px;color:var(--muted)}
+.aibox .ab{font-size:16px;line-height:1.55}
+.aibox .cite{font-size:13px;font-weight:650;margin:0 1px}
 aside .panel{position:sticky;top:16px;margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 aside h2{font-size:16px;margin:0 0 6px}
 aside h3{font-size:14px;color:var(--muted);font-weight:600;margin:14px 0 4px}

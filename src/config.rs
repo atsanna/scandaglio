@@ -14,6 +14,8 @@ pub struct Config {
     pub server: ServerSection,
     pub admin: AdminSection,
     pub refresh: RefreshSection,
+    pub semantic: SemanticSection,
+    pub ai: crate::ai::AiConfig,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -42,6 +44,19 @@ pub struct AdminSection {
     pub addr: String,
     /// Permette un indirizzo non locale (sconsigliato: l'amministrazione non ha password).
     pub allow_remote: bool,
+}
+
+/// Ricerca semantica (serve il modello: scandaglio modello).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct SemanticSection {
+    pub enabled: bool,
+}
+
+impl Default for SemanticSection {
+    fn default() -> Self {
+        SemanticSection { enabled: true }
+    }
 }
 
 /// Aggiornamento e pulizia (scandaglio aggiorna).
@@ -77,7 +92,7 @@ impl Default for AdminSection {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { data: "data".into(), crawl: CrawlSection::default(), server: ServerSection::default(), admin: AdminSection::default(), refresh: RefreshSection::default() }
+        Config { data: "data".into(), crawl: CrawlSection::default(), server: ServerSection::default(), admin: AdminSection::default(), refresh: RefreshSection::default(), semantic: SemanticSection::default(), ai: crate::ai::AiConfig::default() }
     }
 }
 

@@ -2,6 +2,7 @@
 //! viene tracciato da terzi. Le preferenze stanno in un cookie, solo sul browser.
 
 mod advanced;
+mod ai;
 mod api;
 mod cache;
 mod cards;
@@ -15,8 +16,10 @@ mod report;
 mod results;
 mod settings;
 mod state;
+mod thumbs;
 mod tools;
 mod util;
+mod verticals;
 
 pub use state::{spawn_watcher, AppState};
 pub use util::esc;
@@ -29,6 +32,8 @@ use std::sync::Arc;
 
 pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
     spawn_watcher(state.clone());
+    let warm = state.engine();
+    tokio::task::spawn_blocking(move || warm.warm_up());
     let app = Router::new()
         .route("/", get(home::home))
         .route("/search", get(results::search))
@@ -42,6 +47,8 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/api/search", get(api::api))
         .route("/stats", get(info::stats))
         .route("/aiuto", get(info::help))
+        .route("/img", get(thumbs::image))
+        .route("/ai", get(ai::ai_answer))
         .route("/segnala", get(report::report_page).post(report::report_submit))
         .with_state(state);
     let listener = tokio::net::TcpListener::bind(addr).await?;

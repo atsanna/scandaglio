@@ -3,7 +3,7 @@
 //! ricostruito lo riapre, se i pesi dei siti sono cambiati li ricarica.
 
 use crate::index::BUILD_INFO;
-use crate::search::{Boosts, Engine};
+use crate::search::{Boosts, Engine, Semantic};
 use crate::settings::Settings;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
@@ -14,13 +14,21 @@ use tracing::{info, warn};
 pub struct AppState {
     engine: RwLock<Arc<Engine>>,
     pub data: PathBuf,
+    /// Client HTTP per le immagini servite dal nostro server.
+    pub http: reqwest::Client,
+    /// Risposta AI (configurazione, limite al minuto, cache).
+    pub ai: crate::ai::AiConfig,
+    pub ai_state: super::ai::AiState,
+    semantic: bool,
 }
 
 impl AppState {
-    pub fn open(data: &Path) -> Result<Arc<Self>> {
-        let engine = Engine::open(&data.join("index"))?;
+    pub fn open(data: &Path, semantic: bool, ai: crate::ai::AiConfig) -> Result<Arc<Self>> {
+        let mut engine = Engine::open(&data.join("index"))?;
+        engine.set_semantic(semantic.then(|| Semantic::load(data)).flatten());
         engine.set_boosts(Boosts::load(data)?);
-        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf() }))
+        let http = reqwest::Client::builder().user_agent(crate::crawl::USER_AGENT).build()?;
+        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), http, ai, ai_state: Default::default(), semantic }))
     }
 
     /// Il motore in uso adesso.
@@ -61,9 +69,11 @@ pub fn spawn_watcher(state: Arc<AppState>) {
 fn check(state: &AppState, stamp: Option<SystemTime>) -> Result<Option<SystemTime>> {
     let now = build_stamp(&state.data);
     if now.is_some() && now != stamp {
-        let e = Engine::open(&state.data.join("index"))?;
+        let mut e = Engine::open(&state.data.join("index"))?;
+        e.set_semantic(state.semantic.then(|| Semantic::load(&state.data)).flatten());
         e.set_boosts(Boosts::load(&state.data)?);
         info!("indice ricostruito: caricati {} documenti", e.stats().docs);
+        e.warm_up();
         state.replace(e);
         return Ok(now);
     }

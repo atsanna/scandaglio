@@ -29,6 +29,7 @@ impl Engine {
             date: g("date")?,
             published: g("published")?,
             rich: g("rich")?,
+            kind: g("kind")?,
             filetype: g("filetype")?,
             adult: g("adult")?,
             images: g("images")?,
@@ -91,6 +92,6 @@ impl Engine {
         }
         let stats = Stats { docs: searcher.num_docs(), hosts: hosts.len(), langs, vocabulary: vocab.len(), dated };
 
-        Ok(Engine { index, reader, f, stems, vocab, vocab_by_len, vocab_sorted, stats, boosts: Default::default() })
+        Ok(Engine { index, reader, f, stems, vocab, vocab_by_len, vocab_sorted, stats, boosts: Default::default(), semantic: None })
     }
 }

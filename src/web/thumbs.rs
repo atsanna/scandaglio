@@ -1,0 +1,98 @@
+//! Immagini servite dal nostro server, così chi cerca non viene contattato dai
+//! siti d'origine. Si scaricano solo immagini presenti nell'indice (mai un
+//! indirizzo arbitrario), si rifiutano gli SVG (possono contenere script) e se
+//! ne tiene una copia in data/thumbs/.
+
+use super::state::AppState;
+use axum::extract::{Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
+use serde::Deserialize;
+use std::sync::Arc;
+use std::time::Duration;
+
+const MAX_BYTES: usize = 4 * 1024 * 1024;
+
+#[derive(Deserialize)]
+pub(crate) struct ImgParams {
+    d: u64,
+    k: String,
+}
+
+fn valid_key(k: &str) -> bool {
+    k == "og" || k == "v" || (k.len() <= 2 && k.chars().all(|c| c.is_ascii_digit()))
+}
+
+fn image_type(ct: &str) -> Option<&'static str> {
+    let ct = ct.to_ascii_lowercase();
+    ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].into_iter().find(|t| ct.starts_with(t))
+}
+
+fn reply(bytes: Vec<u8>, ct: &str) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, ct.to_string()),
+            (header::CACHE_CONTROL, "public, max-age=604800".into()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
+            (header::CONTENT_SECURITY_POLICY, "default-src 'none'".into()),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+async fn fetch(client: &reqwest::Client, url: &str) -> Option<(Vec<u8>, &'static str)> {
+    let mut resp = client.get(url).timeout(Duration::from_secs(10)).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let ct = image_type(resp.headers().get(header::CONTENT_TYPE)?.to_str().ok()?)?;
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await.ok()? {
+        body.extend_from_slice(&chunk);
+        if body.len() > MAX_BYTES {
+            return None;
+        }
+    }
+    Some((body, ct))
+}
+
+pub(crate) async fn image(State(app): State<Arc<AppState>>, Query(p): Query<ImgParams>) -> Response {
+    if !valid_key(&p.k) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let dir = app.data.join("thumbs");
+    let name = format!("{:016x}", crate::text::fnv64(&format!("{}-{}", p.d, p.k)));
+    let (bin, kind) = (dir.join(format!("{name}.bin")), dir.join(format!("{name}.type")));
+    if let (Ok(bytes), Ok(ct)) = (std::fs::read(&bin), std::fs::read_to_string(&kind)) {
+        return reply(bytes, ct.trim());
+    }
+    let e = app.engine();
+    let k = p.k.clone();
+    let Ok(Some(url)) = tokio::task::spawn_blocking(move || e.image_source(p.d, &k)).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match fetch(&app.http, &url).await {
+        Some((bytes, ct)) => {
+            if std::fs::create_dir_all(&dir).is_ok() {
+                let _ = std::fs::write(&bin, &bytes);
+                let _ = std::fs::write(&kind, ct);
+            }
+            reply(bytes, ct)
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn solo_immagini_sicure() {
+        assert!(valid_key("og") && valid_key("v") && valid_key("3") && !valid_key("../etc") && !valid_key("123"));
+        assert_eq!(image_type("image/jpeg; charset=binary"), Some("image/jpeg"));
+        assert_eq!(image_type("image/svg+xml"), None);
+        assert_eq!(image_type("text/html"), None);
+    }
+}

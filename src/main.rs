@@ -6,6 +6,7 @@
 //!   scandaglio search   cerca dalla riga di comando
 
 mod admin;
+mod ai;
 mod answers;
 mod cleanup;
 mod config;
@@ -14,6 +15,7 @@ mod index;
 mod lists;
 mod parse;
 mod search;
+mod semantic;
 mod settings;
 mod store;
 mod text;
@@ -76,6 +78,8 @@ enum Cmd {
     Init,
     /// Scarica o aggiorna la lista dei siti per adulti usata da SafeSearch (UT1)
     Liste,
+    /// Scarica il modello per la ricerca semantica (multilingual-e5-small, circa 470 MB)
+    Modello,
     /// Costruisce l'indice dall'archivio del crawler
     Index,
     /// Avvia il server di ricerca
@@ -152,11 +156,16 @@ async fn main() -> Result<()> {
             crawl::run(crawl_config(&cfg, data, false)?).await
         }
         Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
+        Cmd::Modello => semantic::download::download(&data).await,
         Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
-        Cmd::Index => tokio::task::spawn_blocking(move || index::build(&data)).await?,
+        Cmd::Index => {
+            let semantic = cfg.semantic.enabled;
+            tokio::task::spawn_blocking(move || index::build(&data, semantic)).await?
+        }
         Cmd::Serve { addr } => {
             let addr = addr.unwrap_or(cfg.server.addr);
-            let state = tokio::task::spawn_blocking(move || web::AppState::open(&data)).await??;
+            let (semantic, ai) = (cfg.semantic.enabled, cfg.ai.clone());
+            let state = tokio::task::spawn_blocking(move || web::AppState::open(&data, semantic, ai)).await??;
             web::serve(state, &addr).await
         }
         Cmd::Admin { addr } => {

@@ -2,7 +2,7 @@
 
 use super::prefs::Prefs;
 use super::util::enc;
-use crate::search::SearchOptions;
+use crate::search::{SearchOptions, Vertical};
 use serde::Deserialize;
 
 /// Parametri della pagina dei risultati.
@@ -18,6 +18,8 @@ pub(crate) struct Params {
     pub(crate) v: Option<String>,
     /// Pagine simili a questo id.
     pub(crate) simili: Option<u64>,
+    /// Scheda: img, news, video (vuoto = tutti).
+    pub(crate) tab: Option<String>,
 }
 
 impl Params {
@@ -45,7 +47,30 @@ impl Params {
         if v {
             s.push_str("&v=1");
         }
+        if let Some(tab) = self.tab() {
+            s.push_str(&format!("&tab={tab}"));
+        }
         s
+    }
+
+    /// La scheda attiva, solo se è una di quelle conosciute.
+    pub(crate) fn tab(&self) -> Option<&str> {
+        self.tab.as_deref().filter(|t| matches!(*t, "img" | "news" | "video"))
+    }
+
+    pub(crate) fn vertical(&self) -> Vertical {
+        match self.tab() {
+            Some("img") => Vertical::Images,
+            Some("news") => Vertical::News,
+            Some("video") => Vertical::Video,
+            _ => Vertical::All,
+        }
+    }
+
+    /// Stessa ricerca e stessi filtri, in un'altra scheda.
+    pub(crate) fn tab_url(&self, tab: Option<&str>) -> String {
+        let base = Params { tab: tab.map(String::from), ..self.clone() };
+        base.url(&self.q(), self.t(), self.lr(), self.verbatim())
     }
     pub(crate) fn same(&self, q: &str) -> String {
         self.url(q, self.t(), self.lr(), self.verbatim())
@@ -71,5 +96,7 @@ pub(crate) fn options(p: &Params, prefs: &Prefs) -> SearchOptions {
         pref_lang: prefs.lang.clone(),
         use_boosts: true,
         safe: prefs.safe,
+        vertical: p.vertical(),
+        semantic: true,
     }
 }

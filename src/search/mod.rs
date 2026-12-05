@@ -7,10 +7,12 @@ mod boosts;
 mod build;
 mod extras;
 mod featured;
+mod images;
 mod open;
 mod panel;
 mod query;
 mod run;
+mod semantic;
 mod sites;
 mod spell;
 mod synonyms;
@@ -18,8 +20,10 @@ mod synonyms;
 pub use boosts::Boosts;
 pub use extras::{Question, Sitelink};
 pub use featured::Featured;
+pub use images::ImageHit;
 pub use panel::Panel;
 pub use query::ParsedQuery;
+pub use semantic::Semantic;
 
 use crate::text::{self, WORDS};
 use serde::Serialize;
@@ -70,11 +74,27 @@ pub struct SearchOptions {
     pub use_boosts: bool,
     /// SafeSearch: esclude i siti per adulti.
     pub safe: bool,
+    /// Scheda: tutti i risultati, immagini, notizie, video.
+    pub vertical: Vertical,
+    /// Ricerca semantica, se il modello è disponibile.
+    pub semantic: bool,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize)]
+pub enum Vertical {
+    #[default]
+    All,
+    Images,
+    News,
+    Video,
+}
+
+/// Le notizie sono le pagine pubblicate in questi ultimi giorni.
+pub const NEWS_DAYS: i64 = 90;
 
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true }
+        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true, vertical: Vertical::All, semantic: true }
     }
 }
 
@@ -98,6 +118,9 @@ pub struct Hit {
     /// Altre pagine dello stesso sito, sotto il primo risultato.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sitelinks: Vec<Sitelink>,
+    /// Miniatura (notizie e video), servita dal nostro server.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumb: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -124,6 +147,12 @@ pub struct Results {
     pub featured: Option<Featured>,
     /// «Le persone hanno chiesto anche».
     pub questions: Vec<Question>,
+    /// Scheda Immagini.
+    pub images: Vec<ImageHit>,
+    /// La ricerca semantica ha contribuito all'ordine.
+    pub semantic: bool,
+    /// Nessuna pagina con le parole: risultati affini per significato.
+    pub semantic_only: bool,
 }
 
 pub struct Cached {
@@ -163,14 +192,11 @@ struct Fields {
     published: Field,
     fetched: Field,
     rich: Field,
+    kind: Field,
     filetype: Field,
     adult: Field,
-    // Campi della scheda Immagini e delle Notizie, usati nella fase 8.
-    #[allow(dead_code)]
     images: Field,
-    #[allow(dead_code)]
     img_alt: Field,
-    #[allow(dead_code)]
     og_image: Field,
 }
 
@@ -186,9 +212,16 @@ pub struct Engine {
     stats: Stats,
     /// Pesi dei siti, sostituibili mentre il server gira.
     boosts: RwLock<Arc<Boosts>>,
+    /// Modello e vettori delle pagine, se disponibili.
+    semantic: Option<Semantic>,
 }
 
 impl Engine {
+    /// Pagine con il vettore semantico (0 se la ricerca semantica è spenta).
+    pub fn semantic_vectors(&self) -> usize {
+        self.semantic.as_ref().map_or(0, |s| s.vectors_len())
+    }
+
     pub fn boosts(&self) -> Arc<Boosts> {
         self.boosts.read().unwrap().clone()
     }

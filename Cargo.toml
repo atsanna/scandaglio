@@ -6,6 +6,9 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.105"
 axum = "0.8.9"
+candle-core = "0.11.1"
+candle-nn = "0.11.1"
+candle-transformers = "0.11.1"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10.4"
 clap = { version = "4.6.10", features = ["derive"] }
@@ -14,7 +17,7 @@ encoding_rs = "0.8.44"
 flate2 = "1.1.11"
 futures = "0.3.34"
 pdf-extract = "0.12.1"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "gzip", "brotli", "deflate", "zstd", "charset", "http2"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "gzip", "brotli", "deflate", "zstd", "charset", "http2", "json"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -23,6 +26,7 @@ strsim = "0.11.1"
 tantivy = "0.27.0"
 tar = "0.4.46"
 texting_robots = "0.2.2"
+tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
 tokio = { version = "1.54.1", features = ["full"] }
 toml = "1.2.3"
 tracing = "0.1.44"

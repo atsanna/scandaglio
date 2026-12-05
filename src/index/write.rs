@@ -29,6 +29,7 @@ struct Fields {
     lang_code: Field,
     fetched: Field,
     rich: Field,
+    kind: Field,
     og_image: Field,
     images: Field,
     img_alt: Field,
@@ -60,6 +61,7 @@ impl Fields {
             lang_code: f("lang_code"),
             fetched: f("fetched"),
             rich: f("rich"),
+            kind: f("kind"),
             og_image: f("og_image"),
             images: f("images"),
             img_alt: f("img_alt"),
@@ -133,6 +135,11 @@ pub(crate) fn write_docs(
         doc.add_u64(f.lang_code, text::lang_code(&d.lang));
         doc.add_i64(f.fetched, d.fetched_at);
         doc.add_text(f.rich, &d.rich);
+        if let Ok(r) = serde_json::from_str::<crate::parse::Rich>(&d.rich) {
+            if let Some(k) = r.kind {
+                doc.add_text(f.kind, k.to_lowercase());
+            }
+        }
         doc.add_text(f.filetype, if d.filetype.is_empty() || d.filetype == "html" { filetype(&d.url) } else { d.filetype.clone() });
         doc.add_u64(f.adult, extras.adult.contains(&d.host) as u64);
         doc.add_f64(f.quality, super::quality::quality(d, extras.links.get(&d.id)));

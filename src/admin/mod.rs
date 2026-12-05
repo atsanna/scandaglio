@@ -13,7 +13,7 @@ mod sites;
 mod suggestions;
 
 use crate::index::BUILD_INFO;
-use crate::search::{Boosts, Engine};
+use crate::search::{Boosts, Engine, Semantic};
 use anyhow::{Context as _, Result};
 use axum::routing::{get, post};
 use axum::Router;
@@ -52,7 +52,9 @@ impl AdminState {
                 return Some(e.clone());
             }
         }
-        let e = Arc::new(Engine::open(&dir).ok()?);
+        let mut engine = Engine::open(&dir).ok()?;
+        engine.set_semantic(Semantic::load(&self.ctx.data));
+        let e = Arc::new(engine);
         e.set_boosts(Boosts::load(&self.ctx.data).unwrap_or_default());
         *slot = Some((stamp, e.clone()));
         Some(e)

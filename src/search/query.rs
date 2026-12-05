@@ -170,6 +170,13 @@ impl ParsedQuery {
         pq
     }
 
+    /// Solo parole, senza operatori, frasi, filtri o esclusioni.
+    pub fn is_plain(&self) -> bool {
+        self.phrases.is_empty() && self.excluded.is_empty() && self.site.is_none() && self.lang.is_none()
+            && self.after.is_none() && self.before.is_none() && self.exclude_sites.is_empty() && self.filetype.is_none()
+            && self.groups.iter().all(|g| g.len() == 1 && g[0].scope == Scope::Any)
+    }
+
     /// Tutte le parole cercate, senza operatori.
     pub fn words(&self) -> Vec<&str> {
         let mut v: Vec<&str> = self.groups.iter().flatten().map(|w| w.text.as_str()).collect();

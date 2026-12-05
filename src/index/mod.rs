@@ -35,7 +35,7 @@ pub struct BuildInfo {
 
 pub const BUILD_INFO: &str = "build.json";
 
-pub fn build(data: &Path) -> Result<()> {
+pub fn build(data: &Path, semantic: bool) -> Result<()> {
     let started = Instant::now();
     let db = data.join("crawl.db");
     anyhow::ensure!(db.exists(), "archivio del crawler non trovato: lancia prima `crawl`");
@@ -77,6 +77,15 @@ pub fn build(data: &Path) -> Result<()> {
         duplicates: dups,
         links: graph.edges.len(),
     };
+    if semantic && crate::semantic::download::is_present(data) {
+        let kept: Vec<(u64, u64, &str, &str)> = docs
+            .iter()
+            .zip(&dup)
+            .filter(|(_, d)| !**d)
+            .map(|(d, _)| (d.id as u64, d.simhash, d.title.as_str(), d.body.as_str()))
+            .collect();
+        crate::semantic::index_vectors(data, &kept)?;
+    }
     std::fs::write(dir_new.join(BUILD_INFO), serde_json::to_string_pretty(&info)?)?;
     swap_in(data)?;
 
