@@ -283,6 +283,10 @@ cfg_not_saved = "Nicht gespeichert: {e}"
 title = "Allgemein"
 when = "beim Neustart der Dienste"
 
+[admin.cfgsec.gpu]
+title = "Grafikkarte"
+when = "ab der nächsten Vektorberechnung"
+
 [admin.cfgsec.crawl]
 title = "Crawler"
 when = "ab dem nächsten Crawl"
@@ -543,3 +547,27 @@ queued_after = "Noch in der Warteschlange, neuer Versuch beim nächsten Crawl: {
 stored = "Gespeichert: nach der nächsten Indexierung im Index."
 unknown = "In einem früheren Crawl ohne gespeicherten Grund verworfen: neuer Versuch beim nächsten Crawl."
 not_seen = "Noch nicht besucht: kommt in den nächsten Crawl, oder innerhalb einer Minute, wenn ein Crawl läuft."
+
+# Riquadro Scheda grafica (pagina Configurazione).
+[admin.gpu]
+title = "Grafikkarte"
+none = "Keine NVIDIA-Karte erkannt (nvidia-smi fehlt oder keine Karten)."
+th_index = "Nr."
+th_name = "Karte"
+th_free = "Freier Speicher"
+th_util = "Auslastung"
+cuda_yes = "CUDA-Variante (scandaglio-cuda) neben der ausführbaren Datei vorhanden."
+cuda_no = "CUDA-Variante (scandaglio-cuda) fehlt: Um die Karte zu nutzen, das CUDA Toolkit installieren, danach baut ./dist.sh sie selbst."
+plan_gpu = "Die semantischen Vektoren werden auf Karte {index} ({name}) berechnet, in Stapeln zu {batch} Seiten."
+plan_cpu = "Die semantischen Vektoren werden auf dem Prozessor berechnet: {why}."
+why_off = "Grafikkarte deaktiviert (gpu.mode = cpu)"
+why_none = "keine Karte erkannt"
+why_no_device = "die in gpu.device angegebene Karte ist nicht vorhanden"
+why_no_cuda = "die CUDA-Variante fehlt"
+why_memory = "freier Speicher der Karte unter gpu.min_free_mb"
+hint = "Kartenauswahl im Abschnitt „Grafikkarte“ unten (gpu.mode, gpu.device). Die Suche bleibt auf dem Prozessor: für eine einzelne Anfrage ist das schon schnell."
+
+[admin.cfg.gpu]
+mode = "Grafikkarte zum Berechnen der semantischen Vektoren: „auto“ (wird genutzt, wenn vorhanden und funktionsfähig, sonst der Prozessor), „gpu“ (die in device angegebene) oder „cpu“. Benötigt die Variante scandaglio-cuda neben der ausführbaren Datei (dist.sh baut sie, wenn das CUDA Toolkit installiert ist); ohne sie wird immer der Prozessor genutzt."
+device = "Nummer der Karte (0 = die erste), wie auf der Seite Konfiguration aufgeführt."
+min_free_mb = "Mindestens freier Speicher auf der Karte, in MB: darunter wird der Prozessor genutzt."

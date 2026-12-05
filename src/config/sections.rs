@@ -128,6 +128,16 @@ pub struct ServerSection {
     pub thumbs_cache_mb: u64,
 }
 
+/// Scheda grafica per i modelli (vettori semantici).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct GpuSection {
+    /// "auto", "gpu" o "cpu".
+    pub mode: String,
+    pub device: u32,
+    pub min_free_mb: u64,
+}
+
 /// Lingua delle interfacce.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -165,6 +175,7 @@ from_template!(
     ImportSection => import,
     ServerSection => server,
     UiSection => ui,
+    GpuSection => gpu,
     AdminSection => admin,
     crate::ai::AiConfig => ai,
 );

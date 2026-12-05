@@ -283,6 +283,10 @@ cfg_not_saved = "Não guardada: {e}"
 title = "Geral"
 when = "ao reiniciar os serviços"
 
+[admin.cfgsec.gpu]
+title = "Placa gráfica"
+when = "a partir do próximo cálculo de vetores"
+
 [admin.cfgsec.crawl]
 title = "Rastreador"
 when = "a partir do próximo rastreamento"
@@ -543,3 +547,27 @@ queued_after = "Ainda na fila, nova tentativa no próximo crawl: {why}"
 stored = "Armazenada: estará no índice após a próxima indexação."
 unknown = "Descartada num crawl anterior sem motivo registrado: nova tentativa no próximo crawl."
 not_seen = "Ainda não visitada: entrará no próximo crawl, ou em um minuto se houver um em andamento."
+
+# Riquadro Scheda grafica (pagina Configurazione).
+[admin.gpu]
+title = "Placa gráfica"
+none = "Nenhuma placa NVIDIA detectada (nvidia-smi não encontrado ou sem placas)."
+th_index = "N.º"
+th_name = "Placa"
+th_free = "Memória livre"
+th_util = "Uso"
+cuda_yes = "Variante com CUDA (scandaglio-cuda) presente ao lado do executável."
+cuda_no = "Variante com CUDA (scandaglio-cuda) ausente: para usar a placa instale o CUDA Toolkit, depois o ./dist.sh a compila sozinho."
+plan_gpu = "Os vetores semânticos são calculados na placa {index} ({name}), em lotes de {batch} páginas."
+plan_cpu = "Os vetores semânticos são calculados no processador: {why}."
+why_off = "placa gráfica desativada (gpu.mode = cpu)"
+why_none = "nenhuma placa detectada"
+why_no_device = "a placa indicada em gpu.device não existe"
+why_no_cuda = "falta a variante com CUDA"
+why_memory = "memória livre da placa abaixo de gpu.min_free_mb"
+hint = "Escolha da placa na seção «Placa gráfica» abaixo (gpu.mode, gpu.device). A pesquisa continua no processador: para uma única consulta já é rápida."
+
+[admin.cfg.gpu]
+mode = "Placa gráfica para calcular os vetores semânticos: «auto» (usa-a se existir e funcionar; caso contrário, o processador), «gpu» (a indicada em device) ou «cpu». Requer a variante scandaglio-cuda ao lado do executável (o dist.sh a compila se o CUDA Toolkit estiver instalado); sem ela, usa-se sempre o processador."
+device = "Número da placa (0 = a primeira), como listado na página Configuração."
+min_free_mb = "Memória livre mínima na placa, em MB: abaixo disso usa-se o processador."

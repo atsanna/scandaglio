@@ -1,0 +1,98 @@
+//! Schede grafiche: riconoscimento (con nvidia-smi, che arriva col driver) e
+//! scelta del dispositivo per i modelli. Il supporto CUDA sta in una variante
+//! a parte dell'eseguibile, `scandaglio-cuda` (feature "cuda"), perché si lega
+//! alle librerie CUDA e non partirebbe dove mancano: `scandaglio` resta solo
+//! CPU e gira ovunque. Se la scheda o la variante mancano si usa il processore.
+
+use serde::Serialize;
+use std::path::PathBuf;
+use std::process::Command;
+
+/// Nome della variante con CUDA, accanto all'eseguibile.
+pub const CUDA_EXE: &str = "scandaglio-cuda";
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Gpu {
+    pub index: u32,
+    pub name: String,
+    pub total_mb: u64,
+    pub free_mb: u64,
+    pub util: u32,
+}
+
+/// Le schede NVIDIA presenti (vuoto se non ce ne sono o manca il driver).
+pub fn detect() -> Vec<Gpu> {
+    let Ok(out) = Command::new("nvidia-smi")
+        .args(["--query-gpu=index,name,memory.total,memory.free,utilization.gpu", "--format=csv,noheader,nounits"])
+        .output()
+    else {
+        return vec![];
+    };
+    if !out.status.success() {
+        return vec![];
+    }
+    String::from_utf8_lossy(&out.stdout).lines().filter_map(parse_line).collect()
+}
+
+fn parse_line(line: &str) -> Option<Gpu> {
+    let f: Vec<&str> = line.split(',').map(str::trim).collect();
+    if f.len() < 5 {
+        return None;
+    }
+    Some(Gpu { index: f[0].parse().ok()?, name: f[1].to_string(), total_mb: f[2].parse().ok()?, free_mb: f[3].parse().ok()?, util: f[4].parse().unwrap_or(0) })
+}
+
+/// La variante CUDA accanto all'eseguibile, se c'è.
+pub fn cuda_exe() -> Option<PathBuf> {
+    let p = crate::config::exe_dir()?.join(CUDA_EXE);
+    p.is_file().then_some(p)
+}
+
+/// Dove gira il calcolo dei vettori, e perché.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Plan {
+    /// Sulla scheda `index`, con lotti di `batch` pagine.
+    Gpu { index: u32, name: String, batch: usize },
+    /// Sul processore; il motivo è una chiave di catalogo (admin.gpu.why_*).
+    Cpu { why: &'static str },
+}
+
+/// Lotto adatto alla memoria libera: circa 25 MB per pagina in un lotto di e5-small a 128 token, con margine.
+fn batch_for(free_mb: u64) -> usize {
+    ((free_mb.saturating_sub(512)) / 25).clamp(8, 256) as usize
+}
+
+/// Decide in base alla configurazione ([gpu]), alle schede e alla variante CUDA.
+pub fn plan(gpus: &[Gpu], cuda_available: bool) -> Plan {
+    let cfg = crate::config::current();
+    let g = &cfg.gpu;
+    match g.mode.as_str() {
+        "cpu" => return Plan::Cpu { why: "why_off" },
+        "auto" | "gpu" => {}
+        _ => return Plan::Cpu { why: "why_off" },
+    }
+    let Some(card) = gpus.iter().find(|c| c.index == g.device).or_else(|| (g.mode == "auto").then(|| gpus.iter().max_by_key(|c| c.free_mb)).flatten()) else {
+        return Plan::Cpu { why: if gpus.is_empty() { "why_none" } else { "why_no_device" } };
+    };
+    if !cuda_available {
+        return Plan::Cpu { why: "why_no_cuda" };
+    }
+    if card.free_mb < g.min_free_mb {
+        return Plan::Cpu { why: "why_memory" };
+    }
+    Plan::Gpu { index: card.index, name: card.name.clone(), batch: batch_for(card.free_mb) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lettura_e_scelta() {
+        let g = parse_line("0, Quadro RTX 3000, 6144, 3897, 6").unwrap();
+        assert_eq!((g.index, g.name.as_str(), g.total_mb, g.free_mb), (0, "Quadro RTX 3000", 6144, 3897));
+        assert_eq!(plan(&[], true), Plan::Cpu { why: "why_none" });
+        assert_eq!(plan(std::slice::from_ref(&g), false), Plan::Cpu { why: "why_no_cuda" });
+        assert!(matches!(plan(&[g], true), Plan::Gpu { index: 0, batch: 135, .. }));
+    }
+}

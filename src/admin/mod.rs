@@ -7,6 +7,7 @@ mod boosts;
 mod cleanup;
 mod configuration;
 mod data;
+mod gpu_card;
 mod format;
 mod jobs;
 mod layout;

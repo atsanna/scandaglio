@@ -72,6 +72,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
 | `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
 | `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
+| `[gpu]` | scheda grafica per i vettori: auto/gpu/cpu, numero della scheda, memoria minima | dal prossimo calcolo dei vettori |
 | `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser | subito |
 | `[admin]` | indirizzo dell'amministrazione | al riavvio |
 
@@ -81,6 +82,16 @@ d'ambiente indicata da `ai.api_key_env`, oppure in un file `.env` accanto a
 `scandaglio.toml` con la riga `ANTHROPIC_API_KEY=…`. Per un modello locale:
 `provider = "openai"`, `base_url = "http://localhost:11434/v1"` (Ollama),
 `model = "…"`, chiave vuota.
+
+**Scheda grafica.** Il calcolo dei vettori semantici può usare una scheda
+NVIDIA (sezione `[gpu]`: `mode` = auto, gpu o cpu; `device` = numero della
+scheda). Il supporto CUDA sta nella variante `scandaglio-cuda`, che `dist.sh`
+compila accanto a `scandaglio` solo se è installato il CUDA Toolkit (`nvcc`),
+perché si lega alle librerie CUDA e non partirebbe dove mancano. La pagina
+Configurazione mostra le schede riconosciute (con `nvidia-smi`), la memoria
+libera, se la variante c'è e dove gireranno i vettori; se scheda, variante o
+memoria mancano si usa il processore, e il lotto si adatta alla memoria libera.
+Installazione del toolkit su Ubuntu: `sudo apt install nvidia-cuda-toolkit`.
 
 **HTTPS.** `server.tls_cert` e `server.tls_key` con i percorsi dei file PEM;
 vuoti, il server parla HTTP (per esempio dietro nginx o Caddy, con

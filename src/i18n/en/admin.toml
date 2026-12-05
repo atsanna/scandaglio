@@ -283,6 +283,10 @@ cfg_not_saved = "Not saved: {e}"
 title = "General"
 when = "when the services restart"
 
+[admin.cfgsec.gpu]
+title = "Graphics card"
+when = "from the next vector computation"
+
 [admin.cfgsec.crawl]
 title = "Crawler"
 when = "from the next crawl"
@@ -543,3 +547,27 @@ queued_after = "Still queued, will be retried in the next crawl: {why}"
 stored = "Stored: it will be in the index after the next indexing."
 unknown = "Discarded in an earlier crawl with no recorded reason: it will be retried in the next crawl."
 not_seen = "Not visited yet: it will be in the next crawl, or within a minute if a crawl is running."
+
+# Riquadro Scheda grafica (pagina Configurazione).
+[admin.gpu]
+title = "Graphics card"
+none = "No NVIDIA card detected (nvidia-smi not found or no cards)."
+th_index = "No."
+th_name = "Card"
+th_free = "Free memory"
+th_util = "Usage"
+cuda_yes = "CUDA variant (scandaglio-cuda) present next to the executable."
+cuda_no = "CUDA variant (scandaglio-cuda) missing: to use the card install the CUDA Toolkit, then ./dist.sh builds it by itself."
+plan_gpu = "Semantic vectors are computed on card {index} ({name}), in batches of {batch} pages."
+plan_cpu = "Semantic vectors are computed on the processor: {why}."
+why_off = "graphics card disabled (gpu.mode = cpu)"
+why_none = "no card detected"
+why_no_device = "the card set in gpu.device is not present"
+why_no_cuda = "the CUDA variant is missing"
+why_memory = "the card's free memory is below gpu.min_free_mb"
+hint = "Choose the card in the \"Graphics card\" section below (gpu.mode, gpu.device). Search stays on the processor: for a single query it is already fast."
+
+[admin.cfg.gpu]
+mode = "Graphics card for computing semantic vectors: \"auto\" (uses it if present and working, otherwise the processor), \"gpu\" (the one set by device) or \"cpu\". Needs the scandaglio-cuda variant next to the executable (dist.sh builds it if the CUDA Toolkit is installed); without it the processor is always used."
+device = "Card number (0 = the first), as listed on the Configuration page."
+min_free_mb = "Minimum free memory on the card, in MB: below it the processor is used."

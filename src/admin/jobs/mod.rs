@@ -129,6 +129,11 @@ impl Jobs {
         // Linux aggiunge " (deleted)" al percorso: si usa quello nuovo allo stesso posto.
         let exe = std::env::current_exe().context("eseguibile non trovato")?;
         let exe = std::path::PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)").to_string());
+        // I vettori sulla scheda grafica girano con la variante CUDA, se c'è e la configurazione lo consente.
+        let exe = match crate::gpu::cuda_exe() {
+            Some(cuda) if label == "vectors" && matches!(crate::gpu::plan(&crate::gpu::detect(), true), crate::gpu::Plan::Gpu { .. }) => cuda,
+            _ => exe,
+        };
         let mut cmd = Command::new(exe);
         if let Some(c) = &ctx.config {
             cmd.arg("--config").arg(c);

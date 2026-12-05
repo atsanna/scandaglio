@@ -19,8 +19,13 @@ pub struct Embedder {
 }
 
 impl Embedder {
-    /// Carica il modello; `max_tokens` taglia i testi lunghi (le pagine bastano all'inizio).
+    /// Carica il modello sul processore; `max_tokens` taglia i testi lunghi.
     pub fn load(data: &Path, max_tokens: usize) -> Result<Self> {
+        Self::load_on(data, max_tokens, None)
+    }
+
+    /// Come `load`, sulla scheda grafica `gpu` se indicata (solo nella variante con CUDA).
+    pub fn load_on(data: &Path, max_tokens: usize, gpu: Option<u32>) -> Result<Self> {
         let dir = model_dir(data);
         let config: Config = serde_json::from_str(&std::fs::read_to_string(dir.join("config.json"))?)?;
         let mut tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| anyhow!("tokenizer: {e}"))?;
@@ -28,7 +33,13 @@ impl Embedder {
             .with_truncation(Some(TruncationParams { max_length: max_tokens, ..Default::default() }))
             .map_err(|e| anyhow!("tokenizer: {e}"))?;
         tokenizer.with_padding(Some(PaddingParams { strategy: PaddingStrategy::BatchLongest, ..Default::default() }));
-        let device = Device::Cpu;
+        let device = match gpu {
+            None => Device::Cpu,
+            #[cfg(feature = "cuda")]
+            Some(i) => Device::new_cuda(i as usize)?,
+            #[cfg(not(feature = "cuda"))]
+            Some(_) => anyhow::bail!("questa versione è compilata senza CUDA"),
+        };
         // SAFETY: il file dei pesi non viene modificato mentre è mappato in memoria.
         let vb = unsafe { VarBuilder::from_mmaped_safetensors(&[dir.join("model.safetensors")], DType::F32, &device)? };
         let model = BertModel::load(vb, &config)?;

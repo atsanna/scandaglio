@@ -283,6 +283,10 @@ cfg_not_saved = "No guardada: {e}"
 title = "General"
 when = "al reiniciar los servicios"
 
+[admin.cfgsec.gpu]
+title = "Tarjeta gráfica"
+when = "desde el próximo cálculo de vectores"
+
 [admin.cfgsec.crawl]
 title = "Rastreador"
 when = "desde el próximo rastreo"
@@ -543,3 +547,27 @@ queued_after = "Todavía en cola, se reintentará en el próximo rastreo: {why}"
 stored = "Guardada: estará en el índice tras la próxima indexación."
 unknown = "Descartada en un rastreo anterior sin motivo registrado: se reintentará en el próximo rastreo."
 not_seen = "Aún no visitada: entrará en el próximo rastreo, o en un minuto si hay uno en curso."
+
+# Riquadro Scheda grafica (pagina Configurazione).
+[admin.gpu]
+title = "Tarjeta gráfica"
+none = "No se detectó ninguna tarjeta NVIDIA (nvidia-smi no encontrado o sin tarjetas)."
+th_index = "N.º"
+th_name = "Tarjeta"
+th_free = "Memoria libre"
+th_util = "Uso"
+cuda_yes = "Variante con CUDA (scandaglio-cuda) presente junto al ejecutable."
+cuda_no = "Variante con CUDA (scandaglio-cuda) ausente: para usar la tarjeta instala el CUDA Toolkit, luego ./dist.sh la compila solo."
+plan_gpu = "Los vectores semánticos se calculan en la tarjeta {index} ({name}), en lotes de {batch} páginas."
+plan_cpu = "Los vectores semánticos se calculan en el procesador: {why}."
+why_off = "tarjeta gráfica desactivada (gpu.mode = cpu)"
+why_none = "ninguna tarjeta detectada"
+why_no_device = "la tarjeta indicada en gpu.device no existe"
+why_no_cuda = "falta la variante con CUDA"
+why_memory = "memoria libre de la tarjeta por debajo de gpu.min_free_mb"
+hint = "Elección de la tarjeta en la sección «Tarjeta gráfica» de abajo (gpu.mode, gpu.device). La búsqueda sigue en el procesador: para una sola consulta ya es rápida."
+
+[admin.cfg.gpu]
+mode = "Tarjeta gráfica para calcular los vectores semánticos: «auto» (la usa si existe y funciona; si no, el procesador), «gpu» (la indicada en device) o «cpu». Necesita la variante scandaglio-cuda junto al ejecutable (dist.sh la compila si está instalado el CUDA Toolkit); sin ella se usa siempre el procesador."
+device = "Número de la tarjeta (0 = la primera), como la lista la página Configuración."
+min_free_mb = "Memoria libre mínima en la tarjeta, en MB: por debajo se usa el procesador."

@@ -8,6 +8,15 @@ cargo build --release
 mkdir -p dist
 cp target/release/scandaglio dist/scandaglio.new
 mv dist/scandaglio.new dist/scandaglio
+# Variante con scheda grafica NVIDIA, solo se c'è il CUDA Toolkit (nvcc).
+if command -v nvcc >/dev/null 2>&1; then
+    echo "CUDA Toolkit trovato: compilo anche scandaglio-cuda"
+    cargo build --release --features cuda --target-dir target/cuda
+    cp target/cuda/release/scandaglio dist/scandaglio-cuda.new
+    mv dist/scandaglio-cuda.new dist/scandaglio-cuda
+else
+    echo "CUDA Toolkit non trovato: solo la versione per processore (vedi README, Scheda grafica)"
+fi
 dist/scandaglio init
 echo
 echo "Pronto. Da dist/:"

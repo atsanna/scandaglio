@@ -283,6 +283,10 @@ cfg_not_saved = "Non enregistrée : {e}"
 title = "Général"
 when = "au redémarrage des services"
 
+[admin.cfgsec.gpu]
+title = "Carte graphique"
+when = "au prochain calcul des vecteurs"
+
 [admin.cfgsec.crawl]
 title = "Crawler"
 when = "dès le prochain crawl"
@@ -543,3 +547,27 @@ queued_after = "Toujours en file d'attente, nouvel essai au prochain crawl : {wh
 stored = "Enregistrée : elle sera dans l'index après la prochaine indexation."
 unknown = "Écartée lors d'un crawl précédent sans motif enregistré : nouvel essai au prochain crawl."
 not_seen = "Pas encore visitée : elle sera dans le prochain crawl, ou d'ici une minute si un crawl est en cours."
+
+# Riquadro Scheda grafica (pagina Configurazione).
+[admin.gpu]
+title = "Carte graphique"
+none = "Aucune carte NVIDIA détectée (nvidia-smi introuvable ou sans carte)."
+th_index = "N°"
+th_name = "Carte"
+th_free = "Mémoire libre"
+th_util = "Utilisation"
+cuda_yes = "Variante CUDA (scandaglio-cuda) présente à côté de l'exécutable."
+cuda_no = "Variante CUDA (scandaglio-cuda) absente : pour utiliser la carte, installez le CUDA Toolkit, puis ./dist.sh la compile tout seul."
+plan_gpu = "Les vecteurs sémantiques sont calculés sur la carte {index} ({name}), par lots de {batch} pages."
+plan_cpu = "Les vecteurs sémantiques sont calculés sur le processeur : {why}."
+why_off = "carte graphique désactivée (gpu.mode = cpu)"
+why_none = "aucune carte détectée"
+why_no_device = "la carte indiquée dans gpu.device n'existe pas"
+why_no_cuda = "la variante CUDA est absente"
+why_memory = "mémoire libre de la carte inférieure à gpu.min_free_mb"
+hint = "Choix de la carte dans la section « Carte graphique » ci-dessous (gpu.mode, gpu.device). La recherche reste sur le processeur : pour une seule requête, c'est déjà rapide."
+
+[admin.cfg.gpu]
+mode = "Carte graphique pour calculer les vecteurs sémantiques : « auto » (utilisée si elle existe et fonctionne, sinon le processeur), « gpu » (celle indiquée par device) ou « cpu ». Nécessite la variante scandaglio-cuda à côté de l'exécutable (dist.sh la compile si le CUDA Toolkit est installé) ; sans elle, le processeur est toujours utilisé."
+device = "Numéro de la carte (0 = la première), comme la liste la page Configuration."
+min_free_mb = "Mémoire libre minimale sur la carte, en Mo : en dessous, le processeur est utilisé."

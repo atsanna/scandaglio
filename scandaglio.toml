@@ -217,6 +217,19 @@ max_lang_share = 0.35
 # Tieni i file WET dopo l'import (circa 60 MB l'uno); false = cancellali.
 keep_files = false
 
+[gpu]
+# Scheda grafica per calcolare i vettori semantici: "auto" (la usa se c'è e
+# funziona, altrimenti il processore), "gpu" (quella indicata da device) o "cpu".
+# Serve la variante scandaglio-cuda accanto all'eseguibile (dist.sh la compila
+# se è installato il CUDA Toolkit); senza, si usa sempre il processore.
+mode = "auto"
+
+# Numero della scheda (0 = la prima), come la elenca la pagina Configurazione.
+device = 0
+
+# Memoria libera minima sulla scheda, in MB: con meno si usa il processore.
+min_free_mb = 1024
+
 [ai]
 # Risposta generata da un'AI in cima ai risultati, dai primi cinque risultati.
 # Spenta di default: quando è accesa, la domanda e i testi dei primi risultati

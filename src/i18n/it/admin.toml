@@ -290,6 +290,10 @@ cfg_not_saved = "Non salvata: {e}"
 title = "Generale"
 when = "al riavvio dei servizi"
 
+[admin.cfgsec.gpu]
+title = "Scheda grafica"
+when = "dal prossimo calcolo dei vettori"
+
 [admin.cfgsec.crawl]
 title = "Crawler"
 when = "dal prossimo crawl"
@@ -553,3 +557,27 @@ queued_after = "Ancora in coda, si riproverà al prossimo crawl: {why}"
 stored = "Archiviata: sarà nell'indice dopo la prossima indicizzazione."
 unknown = "Scartata in un crawl precedente, senza motivo registrato: si riproverà al prossimo crawl."
 not_seen = "Non ancora visitata: entrerà nel prossimo crawl, o entro un minuto se un crawl è in corso."
+
+# Riquadro Scheda grafica (pagina Configurazione).
+[admin.gpu]
+title = "Scheda grafica"
+none = "Nessuna scheda NVIDIA riconosciuta (nvidia-smi non trovato o senza schede)."
+th_index = "N."
+th_name = "Scheda"
+th_free = "Memoria libera"
+th_util = "Uso"
+cuda_yes = "Variante con CUDA (scandaglio-cuda) presente accanto all'eseguibile."
+cuda_no = "Variante con CUDA (scandaglio-cuda) assente: per usare la scheda serve il CUDA Toolkit, poi ./dist.sh la compila da solo."
+plan_gpu = "I vettori semantici si calcolano sulla scheda {index} ({name}), a lotti di {batch} pagine."
+plan_cpu = "I vettori semantici si calcolano sul processore: {why}."
+why_off = "scheda grafica disattivata (gpu.mode = cpu)"
+why_none = "nessuna scheda riconosciuta"
+why_no_device = "la scheda indicata in gpu.device non c'è"
+why_no_cuda = "manca la variante con CUDA"
+why_memory = "memoria libera della scheda sotto gpu.min_free_mb"
+hint = "Scelta della scheda nella sezione «Scheda grafica» qui sotto (gpu.mode, gpu.device). La ricerca resta sul processore: per una sola domanda è già rapido."
+
+[admin.cfg.gpu]
+mode = "Scheda grafica per calcolare i vettori semantici: \"auto\" (la usa se c'è e funziona, altrimenti il processore), \"gpu\" (quella indicata da device) o \"cpu\". Serve la variante scandaglio-cuda accanto all'eseguibile (dist.sh la compila se è installato il CUDA Toolkit); senza, si usa sempre il processore."
+device = "Numero della scheda (0 = la prima), come la elenca la pagina Configurazione."
+min_free_mb = "Memoria libera minima sulla scheda, in MB: con meno si usa il processore."

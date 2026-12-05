@@ -82,9 +82,10 @@ fn render(state: &AdminState, l: L, p: &PageParams) -> String {
         }
     };
     let mut h = format!(
-        r#"<h1>{title}</h1>{}<p class="lead">{}</p><form method="post" class="cfg">{}"#,
+        r#"<h1>{title}</h1>{}<p class="lead">{}</p>{}<form method="post" class="cfg">{}"#,
         flash(l, p.ok.as_deref(), p.err.as_deref()),
         l.f("admin.config.lead", &[("path", &format!("<code>{}</code>", esc(&shown)))]),
+        super::gpu_card::card(l),
         token_field(state)
     );
     for s in &sections {

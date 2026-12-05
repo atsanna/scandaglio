@@ -12,6 +12,7 @@ mod cleanup;
 mod config;
 mod crawl;
 mod i18n;
+mod gpu;
 mod import;
 mod index;
 mod lists;

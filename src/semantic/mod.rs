@@ -104,10 +104,27 @@ pub fn compute(data: &Path) -> Result<usize> {
         vectors::save(data, &out)?;
         return Ok(0);
     }
-    let model = embed::Embedder::load(data, sc.passage_tokens)?;
+    // Scheda grafica se configurata e disponibile (variante CUDA), altrimenti processore.
+    let plan = crate::gpu::plan(&crate::gpu::detect(), cfg!(feature = "cuda"));
+    let (model, batch) = match &plan {
+        crate::gpu::Plan::Gpu { index, name, batch } => match embed::Embedder::load_on(data, sc.passage_tokens, Some(*index)) {
+            Ok(m) => {
+                info!("vettori sulla scheda grafica {index}: {name}, lotti da {batch}");
+                (m, *batch)
+            }
+            Err(e) => {
+                tracing::warn!("scheda grafica non usabile ({e}): uso il processore");
+                (embed::Embedder::load(data, sc.passage_tokens)?, sc.batch.max(1))
+            }
+        },
+        crate::gpu::Plan::Cpu { why } => {
+            info!("vettori sul processore ({why})");
+            (embed::Embedder::load(data, sc.passage_tokens)?, sc.batch.max(1))
+        }
+    };
     let (started, mut saved) = (Instant::now(), Instant::now());
     let mut done = 0usize;
-    for chunk in todo.chunks(sc.batch.max(1)) {
+    for chunk in todo.chunks(batch) {
         let mut ids = Vec::with_capacity(chunk.len());
         let mut texts = Vec::with_capacity(chunk.len());
         for (sh, a) in chunk {
@@ -123,7 +140,7 @@ pub fn compute(data: &Path) -> Result<usize> {
             vectors::save(data, &out)?;
             saved = Instant::now();
         }
-        if done % (sc.batch.max(1) * 50) < chunk.len() || done == todo.len() {
+        if done % (batch * 50) < chunk.len() || done == todo.len() {
             let rate = done as f64 / started.elapsed().as_secs_f64().max(0.1);
             let left = (todo.len() - done) as f64 / rate.max(0.001);
             info!("vettori: {done}/{} ({rate:.0} al secondo, fine fra circa {:.0} minuti)", todo.len(), left / 60.0);
