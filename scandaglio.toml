@@ -56,6 +56,27 @@ favor_langs = []
 #   ]
 suggest = []
 
+[refresh]
+# Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione).
+# Ricontrolla le pagine scaricate da più di questi giorni.
+older_than_days = 7
+
+# Pagine ricontrollate al massimo per ogni aggiornamento.
+max_pages = 2000
+
+# Una pagina che risponde 404 o 410 si toglie subito. Una che non risponde
+# (errore di rete o del server) si toglie dopo questo numero di tentativi
+# falliti, distanziati di almeno failure_spacing_hours ore l'uno dall'altro.
+failures_before_removal = 3
+failure_spacing_hours = 24
+
+# Un sito intero irraggiungibile perde tutte le sue pagine dopo questo numero
+# di tentativi falliti, con la stessa distanza minima.
+site_failures_before_removal = 3
+
+# Feed RSS o Atom letti al massimo per ogni aggiornamento, per le novità.
+max_feeds = 50
+
 [server]
 # Indirizzo e porta del server di ricerca pubblico.
 addr = "127.0.0.1:8077"

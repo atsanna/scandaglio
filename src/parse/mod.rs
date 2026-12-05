@@ -3,6 +3,7 @@
 
 mod dates;
 mod decode;
+pub mod documents;
 mod extract;
 mod media;
 mod rich;
@@ -47,6 +48,8 @@ pub struct Parsed {
     pub refresh: Option<Url>,
     /// Feed RSS o Atom dichiarati.
     pub feeds: Vec<Url>,
+    /// Tipo di documento se non è una pagina web (pdf, docx, odt).
+    pub filetype: Option<String>,
 }
 
 const MAX_LINKS: usize = 1500;
@@ -234,6 +237,7 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
         og_image: media.og_image,
         refresh: media.refresh,
         feeds: media.feeds,
+        filetype: None,
     }
 }
 

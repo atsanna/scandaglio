@@ -22,6 +22,7 @@ pub(crate) struct Doc {
     pub(crate) rich: String,
     pub(crate) images: String,
     pub(crate) og_image: String,
+    pub(crate) filetype: String,
 }
 
 /// Le pagine e, per ogni id dell'archivio, la posizione della pagina in `docs`
@@ -32,7 +33,7 @@ pub(crate) fn load_docs(conn: &Connection) -> Result<(Vec<Doc>, HashMap<i64, usi
     let mut by_final: HashMap<String, usize> = HashMap::new();
     let mut st = conn.prepare(
         "SELECT url_id, final_url, title, description, headings, body, lang, simhash,
-                published, fetched_at, rich, images, og_image
+                published, fetched_at, rich, images, og_image, filetype
          FROM pages ORDER BY url_id",
     )?;
     let mut rows = st.query([])?;
@@ -63,6 +64,7 @@ pub(crate) fn load_docs(conn: &Connection) -> Result<(Vec<Doc>, HashMap<i64, usi
             rich: r.get(10)?,
             images: r.get(11)?,
             og_image: r.get(12)?,
+            filetype: r.get(13)?,
         });
     }
     Ok((docs, id_to_idx))

@@ -187,6 +187,10 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
     let res = match f.kind.as_str() {
         "index" => jobs.spawn(&state.ctx, "indice", &["index".into()], false),
         "liste" => jobs.spawn(&state.ctx, "lista SafeSearch", &["liste".into()], false),
+        "aggiorna" => {
+            let label = if f.then_index.is_some() { "aggiornamento e indice" } else { "aggiornamento" };
+            jobs.spawn(&state.ctx, label, &["aggiorna".into()], f.then_index.is_some())
+        }
         "crawl" => {
             let mut args = vec!["crawl".to_string()];
             if let Some(n) = f.max_pages.as_deref().map(str::trim).filter(|s| !s.is_empty()) {

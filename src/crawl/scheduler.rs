@@ -136,7 +136,7 @@ impl Crawler {
             h.lang_guess = urlnorm::guess_lang(&url).or_else(|| src_lang.filter(|l| !l.is_empty()).map(String::from));
         }
         if enqueue {
-            self.enqueue(Job { id, url, depth }, &host);
+            self.enqueue(Job { id, url, depth, refresh: None }, &host);
         }
         id
     }

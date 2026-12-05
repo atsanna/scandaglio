@@ -3,7 +3,7 @@
 use super::Fetched;
 use crate::parse;
 use anyhow::Result;
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, CONTENT_TYPE, IF_MODIFIED_SINCE};
 use std::time::Duration;
 use texting_robots::Robot;
 use url::Url;
@@ -62,8 +62,17 @@ pub(crate) async fn fetch_robots(client: reqwest::Client, origin: String) -> (Op
     }
 }
 
-pub(crate) async fn fetch_page(client: reqwest::Client, url: Url) -> Result<Fetched, String> {
-    let resp = client.get(url.clone()).send().await.map_err(|e| e.to_string())?;
+/// Documenti (PDF, DOCX, ODT) fino a 10 MB.
+const MAX_DOC: usize = 10 * 1024 * 1024;
+
+/// Scarica e analizza una pagina o un documento. `since`: per un ricontrollo,
+/// chiede al server solo se è cambiata da allora (risposta 304 se no).
+pub(crate) async fn fetch_page(client: reqwest::Client, url: Url, since: Option<i64>) -> Result<Fetched, String> {
+    let mut req = client.get(url.clone());
+    if let Some(t) = since.and_then(|t| chrono::DateTime::from_timestamp(t, 0)) {
+        req = req.header(IF_MODIFIED_SINCE, t.format("%a, %d %b %Y %H:%M:%S GMT").to_string());
+    }
+    let resp = req.send().await.map_err(|e| e.to_string())?;
     let status = resp.status().as_u16();
     let final_url = resp.url().clone();
     let ctype = resp
@@ -72,8 +81,23 @@ pub(crate) async fn fetch_page(client: reqwest::Client, url: Url) -> Result<Fetc
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_ascii_lowercase();
+    if status != 200 {
+        return Ok(Fetched { final_url, status, parsed: None });
+    }
+    let len = resp.content_length().unwrap_or(0) as usize;
+    if let Some(kind) = parse::documents::kind_of(&ctype, &final_url) {
+        if len > MAX_DOC {
+            return Ok(Fetched { final_url, status, parsed: None });
+        }
+        let bytes = read_capped(resp, MAX_DOC).await?;
+        let base = final_url.clone();
+        let parsed = tokio::task::spawn_blocking(move || parse::documents::parse_document(&bytes, kind, &base))
+            .await
+            .map_err(|e| e.to_string())?;
+        return Ok(Fetched { final_url, status, parsed });
+    }
     let is_html = ctype.is_empty() || ctype.contains("text/html") || ctype.contains("xhtml");
-    if status != 200 || !is_html || resp.content_length().unwrap_or(0) as usize > MAX_BODY {
+    if !is_html || len > MAX_BODY {
         return Ok(Fetched { final_url, status, parsed: None });
     }
     let bytes = read_capped(resp, MAX_BODY).await?;

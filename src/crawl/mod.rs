@@ -2,13 +2,16 @@
 //! una pausa fra l'una e l'altra, limite di pagine totale e per sito, quota per
 //! lingua, siti segnalati. Si interrompe con Ctrl-C e riprende dall'archivio.
 
+mod feeds;
 mod fetch;
 mod handle;
 mod host;
 mod registry;
+mod refresh;
 mod run;
 mod scheduler;
 mod setup;
+mod sitemap;
 
 pub use fetch::USER_AGENT;
 pub use run::run;
@@ -40,6 +43,8 @@ pub struct CrawlConfig {
     /// Siti o pagine segnalati: visitati per primi a ogni avvio, oltre il limite
     /// di pagine e fuori dalla quota per lingua; la pagina segnalata è sempre riscaricata.
     pub suggest: Vec<String>,
+    /// Modalità aggiornamento: ricontrolla le pagine vecchie, legge i feed, pulisce.
+    pub refresh: Option<crate::config::RefreshSection>,
 }
 
 /// Sotto questo numero di pagine archiviate la quota per lingua non scatta.
@@ -49,6 +54,8 @@ pub(crate) struct Job {
     pub(crate) id: i64,
     pub(crate) url: Url,
     pub(crate) depth: u32,
+    /// Ricontrollo di una pagina già archiviata: quando era stata scaricata.
+    pub(crate) refresh: Option<i64>,
 }
 
 pub(crate) struct Fetched {
@@ -58,7 +65,7 @@ pub(crate) struct Fetched {
 }
 
 pub(crate) enum Outcome {
-    Robots { host: String, robot: Option<Robot>, reachable: bool },
+    Robots { host: String, robot: Option<Robot>, reachable: bool, sitemap: Vec<Url> },
     Page { host: String, job: Job, result: Result<Fetched, String> },
 }
 

@@ -7,6 +7,7 @@
 
 mod admin;
 mod answers;
+mod cleanup;
 mod config;
 mod crawl;
 mod index;
@@ -69,6 +70,8 @@ enum Cmd {
         #[arg(long)]
         suggest: Vec<String>,
     },
+    /// Ricontrolla le pagine vecchie, legge i feed, toglie le pagine e i siti spariti
+    Aggiorna,
     /// Crea scandaglio.toml e seeds.txt accanto all'eseguibile, se mancano
     Init,
     /// Scarica o aggiorna la lista dei siti per adulti usata da SafeSearch (UT1)
@@ -146,28 +149,9 @@ async fn main() -> Result<()> {
             if let Some(v) = favor_langs { c.favor_langs = v; }
             c.suggest.extend(suggest);
             cfg.validate()?;
-            let c = cfg.crawl;
-            let seeds = std::fs::read_to_string(&c.seeds)
-                .with_context(|| format!("lettura di {}", c.seeds.display()))?
-                .lines()
-                .map(str::trim)
-                .filter(|l| !l.is_empty() && !l.starts_with('#'))
-                .map(String::from)
-                .collect();
-            crawl::run(crawl::CrawlConfig {
-                data,
-                seeds,
-                max_pages: c.max_pages,
-                max_per_host: c.max_per_host,
-                concurrency: c.concurrency,
-                delay: Duration::from_millis(c.delay_ms),
-                max_depth: c.max_depth,
-                max_lang_share: c.max_lang_share,
-                favor_langs: c.favor_langs.iter().map(|l| l.trim().to_lowercase()).filter(|l| !l.is_empty()).collect(),
-                suggest: c.suggest,
-            })
-            .await
+            crawl::run(crawl_config(&cfg, data, false)?).await
         }
+        Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
         Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
         Cmd::Index => tokio::task::spawn_blocking(move || index::build(&data)).await?,
         Cmd::Serve { addr } => {
@@ -177,7 +161,7 @@ async fn main() -> Result<()> {
         }
         Cmd::Admin { addr } => {
             let addr = addr.unwrap_or(cfg.admin.addr.clone());
-            let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone() };
+            let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone(), refresh: cfg.refresh.clone() };
             admin::serve(ctx, &addr, cfg.admin.allow_remote).await
         }
         Cmd::Search { query, page } => {
@@ -213,4 +197,33 @@ fn init() -> Result<()> {
     }
     println!("i dati andranno in: {}", dir.join("data").display());
     Ok(())
+}
+
+/// Opzioni del crawler dalla configurazione; `refresh` per l'aggiornamento.
+fn crawl_config(cfg: &config::Config, data: PathBuf, refresh: bool) -> Result<crawl::CrawlConfig> {
+    let c = &cfg.crawl;
+    let seeds = if refresh {
+        vec![]
+    } else {
+        std::fs::read_to_string(&c.seeds)
+            .with_context(|| format!("lettura di {}", c.seeds.display()))?
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect()
+    };
+    Ok(crawl::CrawlConfig {
+        data,
+        seeds,
+        max_pages: c.max_pages,
+        max_per_host: c.max_per_host,
+        concurrency: c.concurrency,
+        delay: Duration::from_millis(c.delay_ms),
+        max_depth: c.max_depth,
+        max_lang_share: c.max_lang_share,
+        favor_langs: c.favor_langs.iter().map(|l| l.trim().to_lowercase()).filter(|l| !l.is_empty()).collect(),
+        suggest: if refresh { vec![] } else { c.suggest.clone() },
+        refresh: refresh.then(|| cfg.refresh.clone()),
+    })
 }

@@ -18,6 +18,17 @@ cd dist
 eseguibile, configurazione e dati viaggiano insieme. `./dist.sh` si può
 rilanciare dopo ogni modifica al codice: aggiorna solo l'eseguibile.
 
+`./scandaglio aggiorna` ricontrolla le pagine scaricate da più giorni (chiede al
+server solo se sono cambiate), legge i feed RSS e Atom per le novità e fa
+pulizia: una pagina che risponde 404 o 410 esce subito dall'archivio, una che
+non risponde dopo 3 tentativi falliti distanziati di almeno 24 ore, un sito
+intero irraggiungibile dopo 3 tentativi. Le soglie stanno nella sezione
+`[refresh]` della configurazione; l'amministrazione mostra pagine e siti in
+osservazione e le rimozioni, e permette di togliere o tenere a mano.
+
+Oltre alle pagine web il crawler indicizza documenti PDF, Word (DOCX) e
+OpenDocument (ODT), e legge le sitemap dichiarate nel robots.txt di ogni sito.
+
 Il crawl si interrompe con Ctrl-C e riprende da dove era rimasto al lancio
 successivo. Dopo un nuovo `index` va riavviato `serve`.
 
@@ -95,13 +106,14 @@ seeds.txt ─► crawl ─► data/crawl.db ─► index ─► data/index ─�
 
 | Modulo | Compito |
 |---|---|
-| `crawl/` | `run` ciclo principale e ripresa, `scheduler` scelta del prossimo sito (quote per lingua, segnalati), `host` stato dei siti, `fetch` richieste HTTP e robots.txt, `handle` pagine scaricate |
-| `parse/` | estrazione da HTML: `extract` testo senza contorno, `dates` date di pubblicazione, `decode` charset |
+| `crawl/` | `run` ciclo principale, `setup` ripresa e segnalati, `refresh` aggiornamento, `feeds`, `sitemap`, `scheduler` scelta del prossimo sito (quote per lingua, segnalati), `host` stato dei siti, `fetch` richieste HTTP e robots.txt, `handle` pagine scaricate |
+| `parse/` | estrazione: `extract` testo senza contorno, `dates` date, `decode` charset, `rich` schema.org, `media` immagini e feed, `documents` PDF/DOCX/ODT |
 | `index/` | costruzione dell'indice: `docs` pagine, `graph` link e PageRank, `dedup` quasi-duplicati, `write` scrittura, `schema` campi |
 | `search/` | motore: `query` operatori, `build` query tantivy, `run` ricerca, `assemble` pagina dei risultati, `spell` correzioni e completamento, `open` apertura |
 | `web/` | server pubblico: una pagina per file, `style.css` e gli script `.js` inclusi nell'eseguibile |
 | `text/` | tokenizzatore Unicode, stemming in 18 lingue, nomi delle lingue, simhash |
 | `admin/` | servizio di amministrazione: una pagina per file, `admin.css` |
+| `cleanup.rs` | pulizia: pagine sparite, pagine e siti irraggiungibili |
 | `config.rs`, `store.rs`, `settings.rs`, `urlnorm.rs` | configurazione, archivio SQLite del crawler, pesi e segnalazioni, normalizzazione degli URL |
 
 ## Ricerca

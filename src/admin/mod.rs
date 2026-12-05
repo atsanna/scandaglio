@@ -4,6 +4,7 @@
 //! server pubblico solo attraverso i file nella cartella dei dati.
 
 mod boosts;
+mod cleanup;
 mod data;
 mod jobs;
 mod layout;
@@ -27,6 +28,8 @@ pub struct Context {
     pub config: Option<PathBuf>,
     /// Indirizzo del server pubblico, per i link alle pagine.
     pub server_addr: String,
+    /// Soglie della pulizia, per mostrarle e calcolare le scadenze.
+    pub refresh: crate::config::RefreshSection,
 }
 
 pub struct AdminState {
@@ -103,6 +106,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/pesi/elimina", post(boosts::delete))
         .route("/segnalazioni", get(suggestions::page).post(suggestions::add))
         .route("/segnalazioni/stato", post(suggestions::set_status))
+        .route("/pulizia", get(cleanup::page).post(cleanup::act))
         .route("/lavori", get(jobs::page))
         .route("/lavori/avvia", post(jobs::start))
         .route("/lavori/ferma", post(jobs::stop))

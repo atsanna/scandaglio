@@ -21,10 +21,33 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
     let client = build_client()?;
 
     // Segnalazioni approvate dall'amministrazione, oltre a quelle della configurazione.
-    let approved = registry::approved_suggestions(&cfg.data);
+    let approved = if cfg.refresh.is_none() { registry::approved_suggestions(&cfg.data) } else { vec![] };
+    let (stale, feed_urls) = match &cfg.refresh {
+        Some(r) => {
+            let conn = store::open(&db_path)?;
+            (super::refresh::load_stale(&conn, r.older_than_days, r.max_pages)?, super::feeds::load(&conn, r.max_feeds)?)
+        }
+        None => (vec![], vec![]),
+    };
     cfg.suggest.extend(approved.iter().cloned());
     let run_id = registry::start_run(&db_path, stored)?;
     let mut c = setup::prepare(cfg, db, rows, stored, lang_stats);
+    if c.cfg.refresh.is_some() {
+        let n = c.add_refresh_jobs(stale);
+        info!("aggiornamento: {n} pagine da ricontrollare");
+        let feeds = super::feeds::read_all(&client, feed_urls).await;
+        let mut fresh = 0;
+        for (feed, items) in feeds {
+            for u in items {
+                if !c.seen.contains_key(u.as_str()) {
+                    c.add_url(u, 1, true, None);
+                    fresh += 1;
+                }
+            }
+            let _ = c.db.send(DbMsg::FeedChecked { url: feed });
+        }
+        info!("feed: {fresh} pagine nuove trovate");
+    }
 
 
     let (otx, mut orx) = mpsc::unbounded_channel::<Outcome>();
@@ -58,9 +81,17 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                         h.busy = true;
                         inflight += 1;
                         let (client, otx, host) = (client.clone(), otx.clone(), host.clone());
+                        let delay = c.cfg.delay;
                         tokio::spawn(async move {
-                            let (robot, reachable) = fetch_robots(client, origin).await;
-                            let _ = otx.send(Outcome::Robots { host, robot, reachable });
+                            let (robot, reachable) = fetch_robots(client.clone(), origin).await;
+                            // Le sitemap dichiarate: pagine da scoprire senza seguire tutti i link.
+                            let declared = robot.as_ref().map(|r| r.sitemaps.clone()).unwrap_or_default();
+                            let sitemap = if reachable && !declared.is_empty() {
+                                super::sitemap::discover(&client, &declared, &host, delay).await
+                            } else {
+                                vec![]
+                            };
+                            let _ = otx.send(Outcome::Robots { host, robot, reachable, sitemap });
                         });
                     }
                     RobotsState::Ready(robot) => {
@@ -73,7 +104,13 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                                 picked = Some(job);
                                 break;
                             }
-                            let _ = c.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
+                            if job.refresh.is_some() {
+                                // Ricontrollo ora vietato da robots.txt: la pagina esce dall'indice.
+                                c.refetch.remove(&job.id);
+                                let _ = c.db.send(DbMsg::Gone { id: job.id, reason: "vietata da robots.txt".into() });
+                            } else {
+                                let _ = c.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
+                            }
                         }
                         let Some(job) = picked else { continue };
                         h.busy = true;
@@ -87,7 +124,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                         inflight_pages += 1;
                         let (client, otx, host) = (client.clone(), otx.clone(), host.clone());
                         tokio::spawn(async move {
-                            let result = fetch_page(client, job.url.clone()).await;
+                            let result = fetch_page(client, job.url.clone(), job.refresh).await;
                             let _ = otx.send(Outcome::Page { host, job, result });
                         });
                     }

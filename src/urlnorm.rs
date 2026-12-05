@@ -5,11 +5,11 @@ use url::Url;
 
 const SKIP_EXT: &[&str] = &[
     ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico", ".bmp", ".tif", ".tiff", ".avif",
-    ".pdf", ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".bz2", ".xz", ".exe", ".msi", ".dmg",
+    ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".bz2", ".xz", ".exe", ".msi", ".dmg",
     ".iso", ".apk", ".deb", ".rpm", ".mp3", ".mp4", ".m4a", ".avi", ".mov", ".mkv", ".webm",
     ".ogg", ".oga", ".ogv", ".wav", ".flac", ".css", ".js", ".json", ".xml", ".rss", ".atom",
-    ".woff", ".woff2", ".ttf", ".eot", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
-    ".odt", ".ods", ".csv", ".txt", ".epub", ".mobi", ".djvu", ".torrent",
+    ".woff", ".woff2", ".ttf", ".eot", ".doc", ".xls", ".xlsx", ".ppt", ".pptx",
+    ".ods", ".csv", ".txt", ".epub", ".mobi", ".djvu", ".torrent",
 ];
 
 fn is_tracking(k: &str) -> bool {

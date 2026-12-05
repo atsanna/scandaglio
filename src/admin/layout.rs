@@ -8,11 +8,12 @@ use axum::response::{Html, IntoResponse, Response};
 const PUBLIC_CSS: &str = include_str!("../web/style.css");
 const ADMIN_CSS: &str = include_str!("admin.css");
 
-const NAV: [(&str, &str); 5] = [
+const NAV: [(&str, &str); 6] = [
     ("/", "Panoramica"),
     ("/siti", "Siti"),
     ("/pesi", "Pesi dei siti"),
     ("/segnalazioni", "Segnalazioni"),
+    ("/pulizia", "Pulizia"),
     ("/lavori", "Crawl e indice"),
 ];
 

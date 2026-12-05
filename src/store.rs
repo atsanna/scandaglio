@@ -13,6 +13,8 @@ pub const ST_QUEUED: i64 = 0;
 pub const ST_STORED: i64 = 1;
 pub const ST_SKIPPED: i64 = 2;
 pub const ST_DUPLICATE: i64 = 3;
+/// Pagina tolta dalla pulizia (sparita, irraggiungibile, vietata).
+pub const ST_GONE: i64 = 4;
 
 pub struct PageRec {
     pub final_url: String,
@@ -28,6 +30,7 @@ pub struct PageRec {
     pub rich: String,
     pub images: String,
     pub og_image: String,
+    pub filetype: String,
 }
 
 pub enum DbMsg {
@@ -37,6 +40,18 @@ pub enum DbMsg {
     Run { id: i64, pages: i64, errors: i64, ended: bool, status: String },
     /// Feed RSS o Atom trovato in una pagina.
     Feed { url: String, host: String },
+    /// Feed letto durante un aggiornamento.
+    FeedChecked { url: String },
+    /// Ricontrollo: la pagina non è cambiata.
+    Touch { id: i64 },
+    /// Ricontrollo: la pagina non esiste più (o non va più indicizzata).
+    Gone { id: i64, reason: String },
+    /// Ricontrollo fallito: dopo `threshold` fallimenti distanziati di `spacing` secondi la pagina si toglie.
+    PageFail { id: i64, spacing: i64, threshold: i64 },
+    /// Sito irraggiungibile: dopo `threshold` fallimenti distanziati si tolgono tutte le sue pagine.
+    HostFail { host: String, spacing: i64, threshold: i64 },
+    /// Sito di nuovo raggiungibile.
+    HostOk { host: String },
 }
 
 pub fn open(path: &Path) -> Result<Connection> {
@@ -82,12 +97,22 @@ pub fn open(path: &Path) -> Result<Connection> {
         ("rich", "TEXT NOT NULL DEFAULT ''"),
         ("images", "TEXT NOT NULL DEFAULT ''"),
         ("og_image", "TEXT NOT NULL DEFAULT ''"),
+        ("filetype", "TEXT NOT NULL DEFAULT 'html'"),
+        ("fail_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("last_fail", "INTEGER NOT NULL DEFAULT 0"),
     ] {
         let has: bool = c.prepare(&format!("SELECT 1 FROM pragma_table_info('pages') WHERE name = '{col}'"))?.exists([])?;
         if !has {
             c.execute_batch(&format!("ALTER TABLE pages ADD COLUMN {col} {decl};"))?;
         }
     }
+    c.execute_batch(
+        "CREATE TABLE IF NOT EXISTS removed(
+             url TEXT NOT NULL, host TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS host_health(
+             host TEXT PRIMARY KEY, fails INTEGER NOT NULL, first_fail INTEGER NOT NULL,
+             last_fail INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'osservato');",
+    )?;
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS feeds(
              url TEXT PRIMARY KEY, host TEXT NOT NULL, found INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0);",
@@ -162,6 +187,20 @@ fn writer_loop(conn: &mut Connection, rx: Receiver<DbMsg>) -> Result<()> {
 
 fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
     match m {
+        DbMsg::FeedChecked { url } => {
+            tx.prepare_cached("UPDATE feeds SET checked = ?1 WHERE url = ?2")?
+                .execute(params![chrono::Utc::now().timestamp(), url])?;
+        }
+        DbMsg::Touch { id } => {
+            tx.prepare_cached("UPDATE pages SET fetched_at = ?1, fail_count = 0, last_fail = 0 WHERE url_id = ?2")?
+                .execute(params![chrono::Utc::now().timestamp(), id])?;
+        }
+        DbMsg::Gone { id, reason } => crate::cleanup::remove_page(tx, id, &reason)?,
+        DbMsg::PageFail { id, spacing, threshold } => crate::cleanup::page_failed(tx, id, spacing, threshold)?,
+        DbMsg::HostFail { host, spacing, threshold } => crate::cleanup::host_failed(tx, &host, spacing, threshold)?,
+        DbMsg::HostOk { host } => {
+            tx.prepare_cached("DELETE FROM host_health WHERE host = ?1 AND status = 'osservato'")?.execute(params![host])?;
+        }
         DbMsg::Feed { url, host } => {
             tx.prepare_cached("INSERT OR IGNORE INTO feeds(url, host, found) VALUES (?1, ?2, ?3)")?
                 .execute(params![url, host, chrono::Utc::now().timestamp()])?;
@@ -187,8 +226,8 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     .unwrap_or(0);
                 tx.prepare_cached(
                     "INSERT OR REPLACE INTO pages(url_id, final_url, title, description, headings,
-                         body, lang, simhash, http_status, fetched_at, published, rich, images, og_image)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                         body, lang, simhash, http_status, fetched_at, published, rich, images, og_image, filetype)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                 )?
                 .execute(params![
                     id,
@@ -204,7 +243,8 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     p.published.unwrap_or(0),
                     p.rich,
                     p.images,
-                    p.og_image
+                    p.og_image,
+                    p.filetype
                 ])?;
             }
             tx.prepare_cached("DELETE FROM links WHERE src = ?1")?.execute(params![id])?;

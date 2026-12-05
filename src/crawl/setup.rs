@@ -59,7 +59,11 @@ pub(crate) fn prepare(
             c.host_mut(&host).lang_guess = urlnorm::guess_lang(&url);
         }
         if r.status == ST_QUEUED {
-            c.enqueue(Job { id: r.id, url, depth: r.depth }, &host);
+            // In aggiornamento la frontiera resta ferma: solo ricontrolli e feed.
+            if c.cfg.refresh.is_some() {
+                continue;
+            }
+            c.enqueue(Job { id: r.id, url, depth: r.depth, refresh: None }, &host);
         } else {
             c.fetched_final.insert(r.url);
             c.host_mut(&host).taken += 1;
@@ -104,7 +108,7 @@ pub(crate) fn prepare(
                 let h = c.host_mut(&host);
                 // Un posto libero c'è sempre per la pagina segnalata, anche a sito pieno.
                 h.taken = h.taken.min(max_per_host.saturating_sub(1));
-                h.queue.push_front(Job { id, url: u, depth: 0 });
+                h.queue.push_front(Job { id, url: u, depth: 0, refresh: None });
                 c.queued += 1;
                 c.schedule(&host);
             }

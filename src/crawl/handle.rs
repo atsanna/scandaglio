@@ -12,7 +12,7 @@ use tracing::debug;
 impl Crawler {
     pub(crate) fn handle(&mut self, o: Outcome) {
         match o {
-            Outcome::Robots { host, robot, reachable } => {
+            Outcome::Robots { host, robot, reachable, sitemap } => {
                 let min_delay = self.cfg.delay;
                 let mut dropped = 0;
                 {
@@ -32,6 +32,15 @@ impl Crawler {
                     self.queued -= dropped;
                     debug!("host irraggiungibile: {host}");
                 }
+                self.refresh_host(&host, reachable);
+                let found = sitemap.len();
+                let depth = self.cfg.max_depth.min(1);
+                for u in sitemap {
+                    self.add_url(u, depth, true, None);
+                }
+                if found > 0 {
+                    debug!("{host}: {found} pagine dalle sitemap");
+                }
                 self.finish_host(&host);
             }
             Outcome::Page { host, job, result } => {
@@ -42,6 +51,9 @@ impl Crawler {
     }
 
     pub(crate) fn handle_page(&mut self, host: &str, job: Job, result: Result<Fetched, String>) {
+        if job.refresh.is_some() && self.refresh_outcome(&job, &result) {
+            return;
+        }
         let f = match result {
             Ok(f) => f,
             Err(e) => {
@@ -90,7 +102,7 @@ impl Crawler {
 
         let mut links: HashMap<i64, String> = HashMap::new();
         if !p.nofollow {
-            let follow = job.depth < self.cfg.max_depth;
+            let follow = job.depth < self.cfg.max_depth && self.cfg.refresh.is_none();
             for l in p.links {
                 if l.nofollow {
                     continue;
@@ -115,7 +127,9 @@ impl Crawler {
         let indexable = !p.noindex && p.body.chars().count() >= MIN_BODY_CHARS;
         let suggested = self.hosts.get(host).is_some_and(|h| h.suggested);
         let refetch = self.refetch.remove(&job.id);
-        if indexable && (self.stored < self.cfg.max_pages || suggested) {
+        // In aggiornamento le pagine nuove (dai feed) rispettano sempre il limite.
+        let room = self.stored < self.cfg.max_pages || (suggested && self.cfg.refresh.is_none());
+        if indexable && (refetch || room) {
             if !refetch {
                 self.stored += 1;
             }
@@ -136,6 +150,7 @@ impl Crawler {
                 rich: if p.rich.is_empty() { String::new() } else { serde_json::to_string(&p.rich).unwrap_or_default() },
                 images: if p.images.is_empty() { String::new() } else { serde_json::to_string(&p.images).unwrap_or_default() },
                 og_image: p.og_image.as_ref().map(|u| u.to_string()).unwrap_or_default(),
+                filetype: p.filetype.clone().unwrap_or_else(|| "html".into()),
             };
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_STORED, page: Some(rec), links });
         } else {

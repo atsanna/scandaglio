@@ -133,7 +133,7 @@ pub(crate) fn write_docs(
         doc.add_u64(f.lang_code, text::lang_code(&d.lang));
         doc.add_i64(f.fetched, d.fetched_at);
         doc.add_text(f.rich, &d.rich);
-        doc.add_text(f.filetype, filetype(&d.url));
+        doc.add_text(f.filetype, if d.filetype.is_empty() || d.filetype == "html" { filetype(&d.url) } else { d.filetype.clone() });
         doc.add_u64(f.adult, extras.adult.contains(&d.host) as u64);
         doc.add_f64(f.quality, super::quality::quality(d, extras.links.get(&d.id)));
         doc.add_text(f.og_image, &d.og_image);

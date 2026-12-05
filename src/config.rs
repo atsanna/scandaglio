@@ -13,6 +13,7 @@ pub struct Config {
     pub crawl: CrawlSection,
     pub server: ServerSection,
     pub admin: AdminSection,
+    pub refresh: RefreshSection,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -43,6 +44,31 @@ pub struct AdminSection {
     pub allow_remote: bool,
 }
 
+/// Aggiornamento e pulizia (scandaglio aggiorna).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct RefreshSection {
+    pub older_than_days: u64,
+    pub max_pages: usize,
+    pub failures_before_removal: i64,
+    pub failure_spacing_hours: i64,
+    pub site_failures_before_removal: i64,
+    pub max_feeds: usize,
+}
+
+impl Default for RefreshSection {
+    fn default() -> Self {
+        RefreshSection {
+            older_than_days: 7,
+            max_pages: 2000,
+            failures_before_removal: 3,
+            failure_spacing_hours: 24,
+            site_failures_before_removal: 3,
+            max_feeds: 50,
+        }
+    }
+}
+
 impl Default for AdminSection {
     fn default() -> Self {
         AdminSection { addr: "127.0.0.1:8078".into(), allow_remote: false }
@@ -51,7 +77,7 @@ impl Default for AdminSection {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { data: "data".into(), crawl: CrawlSection::default(), server: ServerSection::default(), admin: AdminSection::default() }
+        Config { data: "data".into(), crawl: CrawlSection::default(), server: ServerSection::default(), admin: AdminSection::default(), refresh: RefreshSection::default() }
     }
 }
 
