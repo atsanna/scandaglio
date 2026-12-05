@@ -4,8 +4,12 @@
 mod dates;
 mod decode;
 mod extract;
+mod media;
+mod rich;
 
 pub use decode::decode;
+pub use media::Image;
+pub use rich::Rich;
 
 use crate::text::iso3_to_2;
 use crate::urlnorm;
@@ -33,6 +37,16 @@ pub struct Parsed {
     pub canonical: Option<Url>,
     /// Data di pubblicazione (secondi Unix), se la pagina la dichiara.
     pub published: Option<i64>,
+    /// Dati strutturati schema.org per i risultati arricchiti.
+    pub rich: Rich,
+    /// Immagini con testo alternativo, per la scheda Immagini.
+    pub images: Vec<Image>,
+    /// Immagine di anteprima dichiarata (og:image).
+    pub og_image: Option<Url>,
+    /// Rinvio automatico verso un'altra pagina (meta refresh).
+    pub refresh: Option<Url>,
+    /// Feed RSS o Atom dichiarati.
+    pub feeds: Vec<Url>,
 }
 
 const MAX_LINKS: usize = 1500;
@@ -175,11 +189,11 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
             .select(&SEL_ITEMPROP_DATE)
             .find_map(|e| e.attr("content").or(e.attr("datetime")).and_then(parse_date));
     }
+    let ld_blocks: Vec<String> = doc.select(&SEL_LDJSON).take(8).map(|s| s.text().collect()).collect();
     if published.is_none() || modified.is_none() {
-        for s in doc.select(&SEL_LDJSON).take(5) {
-            let txt: String = s.text().collect();
-            published = published.or_else(|| json_date(&txt, "\"datePublished\""));
-            modified = modified.or_else(|| json_date(&txt, "\"dateModified\""));
+        for s in ld_blocks.iter() {
+            published = published.or_else(|| json_date(s, "\"datePublished\""));
+            modified = modified.or_else(|| json_date(s, "\"dateModified\""));
         }
     }
     if published.is_none() {
@@ -203,7 +217,24 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
             .unwrap_or_default(),
     };
 
-    Parsed { title, description, headings, body, lang, links, noindex, nofollow, canonical, published }
+    let media = media::extract(&doc, &base);
+    Parsed {
+        title,
+        description,
+        headings,
+        body,
+        lang,
+        links,
+        noindex,
+        nofollow,
+        canonical,
+        published,
+        rich: rich::extract(&ld_blocks),
+        images: media.images,
+        og_image: media.og_image,
+        refresh: media.refresh,
+        feeds: media.feeds,
+    }
 }
 
 #[cfg(test)]

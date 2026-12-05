@@ -1,0 +1,136 @@
+//! Immagini, immagine di anteprima, rinvio automatico e feed di una pagina.
+
+use crate::urlnorm;
+use scraper::{Html, Selector};
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
+use url::Url;
+
+/// Immagini tenute per pagina, le più descritte.
+const MAX_IMAGES: usize = 8;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Image {
+    pub url: String,
+    /// Testo alternativo o didascalia.
+    pub alt: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+}
+
+pub struct Media {
+    pub images: Vec<Image>,
+    pub og_image: Option<Url>,
+    pub refresh: Option<Url>,
+    pub feeds: Vec<Url>,
+}
+
+static SEL_IMG: LazyLock<Selector> = LazyLock::new(|| Selector::parse("img[src], img[data-src]").unwrap());
+static SEL_FIG: LazyLock<Selector> = LazyLock::new(|| Selector::parse("figure").unwrap());
+static SEL_CAP: LazyLock<Selector> = LazyLock::new(|| Selector::parse("figcaption").unwrap());
+static SEL_META: LazyLock<Selector> = LazyLock::new(|| Selector::parse("meta").unwrap());
+static SEL_ALT: LazyLock<Selector> = LazyLock::new(|| Selector::parse("link[rel~=alternate][href]").unwrap());
+
+/// Indirizzo assoluto di un'immagine, senza le icone e i pixel di tracciamento.
+fn image_url(base: &Url, src: &str) -> Option<Url> {
+    let src = src.trim();
+    if src.starts_with("data:") || src.is_empty() {
+        return None;
+    }
+    let u = base.join(src).ok()?;
+    let path = u.path().to_ascii_lowercase();
+    let image_ext = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"].iter().any(|e| path.ends_with(e));
+    let noise = ["sprite", "icon", "logo", "pixel", "spacer", "blank", "tracking"].iter().any(|w| path.contains(w));
+    (matches!(u.scheme(), "http" | "https") && image_ext && !noise).then_some(u)
+}
+
+fn dim(v: Option<&str>) -> Option<u32> {
+    v.and_then(|s| s.trim().trim_end_matches("px").parse().ok())
+}
+
+/// "0; url=https://…" → l'indirizzo.
+fn refresh_target(base: &Url, content: &str) -> Option<Url> {
+    let lower = content.to_ascii_lowercase();
+    let i = lower.find("url=")?;
+    let target = content[i + 4..].trim().trim_matches(['\'', '"']);
+    urlnorm::normalize(base, target)
+}
+
+pub fn extract(doc: &Html, base: &Url) -> Media {
+    let mut images: Vec<Image> = Vec::new();
+    let mut captions: Vec<(String, String)> = Vec::new();
+    for fig in doc.select(&SEL_FIG) {
+        let cap = fig.select(&SEL_CAP).next().map(|c| super::extract::collapse(&c.text().collect::<String>()));
+        if let (Some(cap), Some(img)) = (cap, fig.select(&SEL_IMG).next()) {
+            if let Some(src) = img.attr("src").or(img.attr("data-src")) {
+                captions.push((src.to_string(), cap));
+            }
+        }
+    }
+    for img in doc.select(&SEL_IMG) {
+        let Some(src) = img.attr("src").or(img.attr("data-src")) else { continue };
+        let (w, h) = (dim(img.attr("width")), dim(img.attr("height")));
+        if w.is_some_and(|w| w < 120) || h.is_some_and(|h| h < 90) {
+            continue;
+        }
+        let alt = captions
+            .iter()
+            .find(|(s, _)| s == src)
+            .map(|(_, c)| c.clone())
+            .or_else(|| img.attr("alt").map(super::extract::collapse))
+            .unwrap_or_default();
+        if alt.chars().count() < 4 {
+            continue;
+        }
+        let Some(u) = image_url(base, src) else { continue };
+        if images.iter().any(|i| i.url == u.as_str()) {
+            continue;
+        }
+        images.push(Image { url: u.into(), alt: alt.chars().take(200).collect(), width: w, height: h });
+        if images.len() >= MAX_IMAGES {
+            break;
+        }
+    }
+    let (mut og_image, mut refresh) = (None, None);
+    for m in doc.select(&SEL_META) {
+        let prop = m.attr("property").or(m.attr("name")).unwrap_or("").to_ascii_lowercase();
+        let content = m.attr("content").unwrap_or("");
+        if og_image.is_none() && (prop == "og:image" || prop == "twitter:image") {
+            og_image = base.join(content.trim()).ok().filter(|u| matches!(u.scheme(), "http" | "https"));
+        }
+        if m.attr("http-equiv").is_some_and(|h| h.eq_ignore_ascii_case("refresh")) {
+            refresh = refresh_target(base, content);
+        }
+    }
+    let feeds = doc
+        .select(&SEL_ALT)
+        .filter(|l| l.attr("type").is_some_and(|t| t.contains("rss") || t.contains("atom")))
+        .filter_map(|l| base.join(l.attr("href")?.trim()).ok())
+        .take(3)
+        .collect();
+    Media { images, og_image, refresh, feeds }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn immagini_rinvio_feed() {
+        let html = r#"<html><head><meta property="og:image" content="/img/copertina.jpg">
+            <meta http-equiv="refresh" content="0; url=/nuova-pagina">
+            <link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body>
+            <figure><img src="/foto/colosseo.jpg"><figcaption>Il Colosseo al tramonto</figcaption></figure>
+            <img src="/logo.png" alt="Logo del sito"><img src="/foto/piccola.jpg" alt="minuscola" width="40">
+            <img src="/foto/foro.webp" alt="Il Foro Romano"></body></html>"#;
+        let base = Url::parse("https://esempio.it/a/").unwrap();
+        let m = extract(&Html::parse_document(html), &base);
+        let alts: Vec<&str> = m.images.iter().map(|i| i.alt.as_str()).collect();
+        assert_eq!(alts, vec!["Il Colosseo al tramonto", "Il Foro Romano"]);
+        assert_eq!(m.og_image.unwrap().as_str(), "https://esempio.it/img/copertina.jpg");
+        assert_eq!(m.refresh.unwrap().as_str(), "https://esempio.it/nuova-pagina");
+        assert_eq!(m.feeds[0].as_str(), "https://esempio.it/feed.xml");
+    }
+}

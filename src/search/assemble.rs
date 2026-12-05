@@ -44,6 +44,36 @@ impl Engine {
             docs.insert(addr, doc);
         }
         first.extend(rest);
+
+        // Sitelink: sotto un primo risultato che è la pagina principale di un sito,
+        // le altre sue pagine pertinenti (tolte dal resto dell'elenco).
+        let mut sitelinks = Vec::new();
+        if page == 1 && !first.is_empty() {
+            let d0 = &docs[&first[0].1];
+            let host0 = d0.get_first(self.f.host).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let url0 = d0.get_first(self.f.url).and_then(|v| v.as_str()).unwrap_or("");
+            if super::docs_depth(url0) <= 1 {
+                let mut keep = vec![first[0]];
+                for item in first.iter().skip(1) {
+                    let d = &docs[&item.1];
+                    let same = d.get_first(self.f.host).and_then(|v| v.as_str()) == Some(host0.as_str());
+                    let title0 = super::extras::short_title(d0.get_first(self.f.title).and_then(|v| v.as_str()).unwrap_or(""));
+                    let t = super::extras::sitelink_title(d.get_first(self.f.title).and_then(|v| v.as_str()).unwrap_or(""), &title0);
+                    let dup = t == title0 || sitelinks.iter().any(|s: &super::Sitelink| s.title == t);
+                    if same && sitelinks.len() < 4 && !dup && !t.is_empty() {
+                        let u = d.get_first(self.f.url).and_then(|v| v.as_str()).unwrap_or("");
+                        sitelinks.push(super::Sitelink { title: t, url: u.to_string() });
+                    } else {
+                        keep.push(*item);
+                    }
+                }
+                if sitelinks.len() >= 2 { first = keep } else { sitelinks.clear() }
+            }
+        }
+        if page == 1 && !query_words.is_empty() {
+            let top: Vec<&TantivyDocument> = first.iter().take(10).map(|(_, a)| &docs[a]).collect();
+            res.questions = self.questions(&res.query, &top);
+        }
         let top_n = |m: HashMap<String, usize>, n: usize| {
             let mut v: Vec<(String, usize)> = m.into_iter().collect();
             v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
@@ -158,6 +188,8 @@ impl Engine {
                 published,
                 score,
                 pagerank: doc.get_first(self.f.pagerank).and_then(|v| v.as_f64()).unwrap_or(0.0),
+                rich: self.rich_of(doc).filter(|r| !r.is_empty()),
+                sitelinks: if res.hits.is_empty() { std::mem::take(&mut sitelinks) } else { vec![] },
             });
         }
         Ok(())

@@ -28,6 +28,10 @@ struct Fields {
     published: Field,
     lang_code: Field,
     fetched: Field,
+    rich: Field,
+    og_image: Field,
+    images: Field,
+    img_alt: Field,
     stems: HashMap<&'static str, Field>,
 }
 
@@ -52,6 +56,10 @@ impl Fields {
             published: f("published"),
             lang_code: f("lang_code"),
             fetched: f("fetched"),
+            rich: f("rich"),
+            og_image: f("og_image"),
+            images: f("images"),
+            img_alt: f("img_alt"),
             stems: STEM_LANGS.iter().map(|(c, _)| (*c, f(&text::stem_field_name(c)))).collect(),
         }
     }
@@ -99,6 +107,13 @@ pub(crate) fn write_docs(
         doc.add_i64(f.published, d.published);
         doc.add_u64(f.lang_code, text::lang_code(&d.lang));
         doc.add_i64(f.fetched, d.fetched_at);
+        doc.add_text(f.rich, &d.rich);
+        doc.add_text(f.og_image, &d.og_image);
+        if !d.images.is_empty() {
+            doc.add_text(f.images, &d.images);
+            let alts: Vec<crate::parse::Image> = serde_json::from_str(&d.images).unwrap_or_default();
+            doc.add_text(f.img_alt, alts.iter().map(|i| i.alt.as_str()).collect::<Vec<_>>().join("\n"));
+        }
         w.add_document(doc)?;
         *langs.entry(if d.lang.is_empty() { "?".into() } else { d.lang.clone() }).or_default() += 1;
     }

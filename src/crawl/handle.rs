@@ -62,6 +62,18 @@ impl Crawler {
             return;
         }
 
+        // Rinvio automatico (meta refresh): si scarica la destinazione, non questa pagina.
+        if let Some(r) = &p.refresh {
+            if r != &f.final_url && !self.fetched_final.contains(r.as_str()) {
+                self.add_url(r.clone(), job.depth, true, Some(&p.lang));
+                let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
+                return;
+            }
+        }
+        for feed in &p.feeds {
+            let _ = self.db.send(DbMsg::Feed { url: feed.as_str().to_string(), host: crate::urlnorm::host_key(feed) });
+        }
+
         // L'URL canonico dichiarato è un altro, sullo stesso host: scarichiamo quello.
         if let Some(c) = &p.canonical {
             if c != &f.final_url
@@ -121,6 +133,9 @@ impl Crawler {
                 lang: p.lang,
                 http_status: f.status,
                 published: p.published,
+                rich: if p.rich.is_empty() { String::new() } else { serde_json::to_string(&p.rich).unwrap_or_default() },
+                images: if p.images.is_empty() { String::new() } else { serde_json::to_string(&p.images).unwrap_or_default() },
+                og_image: p.og_image.as_ref().map(|u| u.to_string()).unwrap_or_default(),
             };
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_STORED, page: Some(rec), links });
         } else {

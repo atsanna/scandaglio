@@ -134,6 +134,19 @@ footer a{color:var(--muted)}
 .kpanel p{margin:0 0 10px;font-size:14.5px;line-height:1.55}
 .kpanel .ksrc{font-size:13px}
 .kpanel .kl{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px}
+/* risultati arricchiti */
+.rich{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.rich .stars{color:#e0a100;letter-spacing:1px}
+.faq details,.paa details{border-top:1px solid var(--line);padding:6px 0}
+.faq summary,.paa summary{cursor:pointer;font-size:15px}
+.faq p,.paa p{margin:6px 0;font-size:14px}
+.sitelinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px;margin:8px 0 0 12px;font-size:15px}
+.sitelinks a{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.paa{margin:6px 0 30px;border:1px solid var(--line);border-radius:12px;padding:14px 18px 8px}
+.paa h2{font-size:18px;margin:0 0 6px}
+.paa summary{padding:6px 0;font-weight:550}
+.paa a{font-size:14px}
+.paa a .host{color:var(--muted)}
 aside .panel{position:sticky;top:16px;margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 aside h2{font-size:16px;margin:0 0 6px}
 aside h3{font-size:14px;color:var(--muted);font-weight:600;margin:14px 0 4px}

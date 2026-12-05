@@ -5,6 +5,7 @@ use super::layout::{error_page, header, page, simple_header, footer, SEARCH_ICON
 use super::params::{options, Params};
 use super::prefs::Prefs;
 use super::cards::{answer_card, aside, featured_card};
+use super::enrich::{questions_block, rich_line, sitelinks_block};
 use super::tools::{tools_bar, with_operator};
 use super::util::{capitalize, enc, esc, fmt_date, fmt_int, monogram};
 use crate::search::{Engine, Results};
@@ -18,7 +19,10 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
     let q = p.q();
     let target = if prefs.new_tab { r#" target="_blank" rel="noopener""# } else { "" };
     let mut r = String::new();
-    for h in &res.hits {
+    for (i, h) in res.hits.iter().enumerate() {
+        if i == 3 {
+            r.push_str(&questions_block(&res.questions, target));
+        }
         let mut path = String::new();
         for c in &h.crumbs {
             path.push_str(&format!(" › {}", esc(c)));
@@ -39,13 +43,18 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
         );
         let date = h.published.map(|t| format!(r#"<span class="date">{}</span> — "#, fmt_date(t))).unwrap_or_default();
         r.push_str(&format!(
-            r#"<article class="hit"><div class="crumb">{}<span class="path"><span class="host">{}</span>{path}</span>{lang}{menu}</div><h3><a href="{}"{target}>{}</a></h3><p class="snip">{date}{}</p></article>"#,
+            r#"<article class="hit"><div class="crumb">{}<span class="path"><span class="host">{}</span>{path}</span>{lang}{menu}</div><h3><a href="{}"{target}>{}</a></h3><p class="snip">{date}{}</p>{}{}</article>"#,
             monogram(&h.host),
             esc(h.host.trim_start_matches("www.")),
             esc(&h.url),
             esc(&h.title),
-            h.snippet_html
+            h.snippet_html,
+            h.rich.as_ref().map(rich_line).unwrap_or_default(),
+            sitelinks_block(&h.sitelinks, target)
         ));
+    }
+    if res.hits.len() <= 3 {
+        r.push_str(&questions_block(&res.questions, target));
     }
     r
 }

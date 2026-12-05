@@ -5,6 +5,7 @@
 mod assemble;
 mod boosts;
 mod build;
+mod extras;
 mod featured;
 mod open;
 mod panel;
@@ -14,6 +15,7 @@ mod sites;
 mod spell;
 
 pub use boosts::Boosts;
+pub use extras::{Question, Sitelink};
 pub use featured::Featured;
 pub use panel::Panel;
 pub use query::ParsedQuery;
@@ -87,6 +89,12 @@ pub struct Hit {
     pub published: Option<i64>,
     pub score: f32,
     pub pagerank: f64,
+    /// Dati strutturati per il risultato arricchito.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rich: Option<crate::parse::Rich>,
+    /// Altre pagine dello stesso sito, sotto il primo risultato.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sitelinks: Vec<Sitelink>,
 }
 
 #[derive(Serialize, Default)]
@@ -111,6 +119,8 @@ pub struct Results {
     pub panel: Option<Panel>,
     /// Frase che risponde alla domanda.
     pub featured: Option<Featured>,
+    /// «Le persone hanno chiesto anche».
+    pub questions: Vec<Question>,
 }
 
 pub struct Cached {
@@ -149,6 +159,14 @@ struct Fields {
     date: Field,
     published: Field,
     fetched: Field,
+    rich: Field,
+    // Campi della scheda Immagini e delle Notizie, usati nella fase 8.
+    #[allow(dead_code)]
+    images: Field,
+    #[allow(dead_code)]
+    img_alt: Field,
+    #[allow(dead_code)]
+    og_image: Field,
 }
 
 pub struct Engine {
@@ -186,4 +204,9 @@ impl Engine {
     pub(crate) fn analyze(&self, analyzer: &str, s: &str) -> Vec<String> {
         text::analyze(&self.index, analyzer, s)
     }
+}
+
+/// Numero di pezzi del percorso di un indirizzo: /a/b → 2.
+pub(crate) fn docs_depth(url: &str) -> usize {
+    url::Url::parse(url).ok().and_then(|u| u.path_segments().map(|s| s.filter(|x| !x.is_empty()).count())).unwrap_or(0)
 }

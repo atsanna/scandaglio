@@ -14,7 +14,6 @@ use schema::schema;
 
 use crate::text;
 use anyhow::{Context, Result};
-use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Instant;
@@ -36,7 +35,10 @@ pub const BUILD_INFO: &str = "build.json";
 
 pub fn build(data: &Path) -> Result<()> {
     let started = Instant::now();
-    let conn = Connection::open(data.join("crawl.db")).context("archivio del crawler non trovato: lancia prima `crawl`")?;
+    let db = data.join("crawl.db");
+    anyhow::ensure!(db.exists(), "archivio del crawler non trovato: lancia prima `crawl`");
+    // store::open aggiorna anche gli archivi creati da versioni precedenti.
+    let conn = crate::store::open(&db).context("apertura dell'archivio")?;
     let (docs, id_to_idx) = docs::load_docs(&conn)?;
     let n = docs.len();
     info!("{n} pagine distinte nell'archivio");

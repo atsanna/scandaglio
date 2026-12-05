@@ -138,6 +138,12 @@ In cima ai risultati, quando serve:
   città (`che ore sono a Tokyo`). Tutto in locale.
 - **Snippet in evidenza**: per le domande, la frase dei primi risultati che
   risponde meglio.
+- **Risultati arricchiti** da schema.org: stelle e recensioni, ricette (tempo,
+  porzioni), eventi (data, luogo), prodotti (prezzo), FAQ espandibili, video.
+- **Sitelink**: sotto la pagina principale di un sito, le sue altre pagine
+  pertinenti.
+- **Le persone hanno chiesto anche**: domande dalle FAQ e dalle intestazioni
+  dei primi risultati, con la risposta.
 - **Scheda informativa** a lato: il riassunto della voce di Wikipedia con lo
   stesso titolo della ricerca, se è nell'indice, nella lingua preferita.
 

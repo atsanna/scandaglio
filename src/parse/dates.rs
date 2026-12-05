@@ -1,8 +1,14 @@
 //! Date di pubblicazione: ISO 8601, RFC 3339, RFC 2822, JSON-LD.
 
 /// Legge una data in formato ISO 8601 / RFC 3339 o RFC 2822; scarta le date
-/// impossibili (prima del 1995 o nel futuro).
+/// impossibili per una pubblicazione (prima del 1995 o nel futuro).
 pub fn parse_date(s: &str) -> Option<i64> {
+    let ts = parse_date_any(s)?;
+    (ts < chrono::Utc::now().timestamp() + 86_400).then_some(ts)
+}
+
+/// Come `parse_date`, ma accetta anche date future (eventi).
+pub fn parse_date_any(s: &str) -> Option<i64> {
     use chrono::{DateTime, NaiveDate, NaiveDateTime};
     let s = s.trim();
     if s.len() < 8 {
@@ -20,8 +26,7 @@ pub fn parse_date(s: &str) -> Option<i64> {
                 .map(|d| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp())
         })
         .ok()?;
-    let now = chrono::Utc::now().timestamp();
-    (ts > 788_918_400 && ts < now + 86_400).then_some(ts)
+    (ts > 788_918_400).then_some(ts)
 }
 
 /// Cerca `"chiave": "valore"` in un blocco JSON-LD senza interpretarlo tutto

@@ -28,6 +28,10 @@ impl Engine {
             pagerank: g("pagerank")?,
             date: g("date")?,
             published: g("published")?,
+            rich: g("rich")?,
+            images: g("images")?,
+            img_alt: g("img_alt")?,
+            og_image: g("og_image")?,
             fetched: g("fetched")?,
         };
         let stems = STEM_LANGS

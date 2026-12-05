@@ -5,6 +5,7 @@ mod advanced;
 mod api;
 mod cache;
 mod cards;
+mod enrich;
 mod home;
 mod info;
 mod layout;

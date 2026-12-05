@@ -24,6 +24,10 @@ pub struct PageRec {
     pub simhash: u64,
     pub http_status: u16,
     pub published: Option<i64>,
+    /// Dati strutturati (JSON), immagini (JSON) e immagine di anteprima; vuoti se assenti.
+    pub rich: String,
+    pub images: String,
+    pub og_image: String,
 }
 
 pub enum DbMsg {
@@ -31,6 +35,8 @@ pub enum DbMsg {
     Done { id: i64, status: i64, page: Option<PageRec>, links: Vec<(i64, String)> },
     /// Avanzamento o chiusura di un'esecuzione del crawler.
     Run { id: i64, pages: i64, errors: i64, ended: bool, status: String },
+    /// Feed RSS o Atom trovato in una pagina.
+    Feed { url: String, host: String },
 }
 
 pub fn open(path: &Path) -> Result<Connection> {
@@ -70,13 +76,22 @@ pub fn open(path: &Path) -> Result<Connection> {
              pages_end INTEGER NOT NULL,
              errors INTEGER NOT NULL);",
     )?;
-    // Migrazione: archivi creati prima che esistesse la data di pubblicazione.
-    let has_published: bool = c
-        .prepare("SELECT 1 FROM pragma_table_info('pages') WHERE name = 'published'")?
-        .exists([])?;
-    if !has_published {
-        c.execute_batch("ALTER TABLE pages ADD COLUMN published INTEGER NOT NULL DEFAULT 0;")?;
+    // Migrazione: colonne aggiunte dopo la prima versione dell'archivio.
+    for (col, decl) in [
+        ("published", "INTEGER NOT NULL DEFAULT 0"),
+        ("rich", "TEXT NOT NULL DEFAULT ''"),
+        ("images", "TEXT NOT NULL DEFAULT ''"),
+        ("og_image", "TEXT NOT NULL DEFAULT ''"),
+    ] {
+        let has: bool = c.prepare(&format!("SELECT 1 FROM pragma_table_info('pages') WHERE name = '{col}'"))?.exists([])?;
+        if !has {
+            c.execute_batch(&format!("ALTER TABLE pages ADD COLUMN {col} {decl};"))?;
+        }
     }
+    c.execute_batch(
+        "CREATE TABLE IF NOT EXISTS feeds(
+             url TEXT PRIMARY KEY, host TEXT NOT NULL, found INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0);",
+    )?;
     Ok(c)
 }
 
@@ -147,6 +162,10 @@ fn writer_loop(conn: &mut Connection, rx: Receiver<DbMsg>) -> Result<()> {
 
 fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
     match m {
+        DbMsg::Feed { url, host } => {
+            tx.prepare_cached("INSERT OR IGNORE INTO feeds(url, host, found) VALUES (?1, ?2, ?3)")?
+                .execute(params![url, host, chrono::Utc::now().timestamp()])?;
+        }
         DbMsg::Run { id, pages, errors, ended, status } => {
             let ended = ended.then(|| chrono::Utc::now().timestamp());
             tx.prepare_cached("UPDATE runs SET pages_end = ?1, errors = ?2, status = ?3, ended = ?4 WHERE id = ?5")?
@@ -168,8 +187,8 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     .unwrap_or(0);
                 tx.prepare_cached(
                     "INSERT OR REPLACE INTO pages(url_id, final_url, title, description, headings,
-                         body, lang, simhash, http_status, fetched_at, published)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                         body, lang, simhash, http_status, fetched_at, published, rich, images, og_image)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
                 )?
                 .execute(params![
                     id,
@@ -182,7 +201,10 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     p.simhash as i64,
                     p.http_status,
                     now,
-                    p.published.unwrap_or(0)
+                    p.published.unwrap_or(0),
+                    p.rich,
+                    p.images,
+                    p.og_image
                 ])?;
             }
             tx.prepare_cached("DELETE FROM links WHERE src = ?1")?.execute(params![id])?;

@@ -20,7 +20,7 @@ pub(crate) fn schema() -> Schema {
     sb.add_text_field("lang", STRING | STORED);
     sb.add_text_field("title", words.clone().set_stored());
     sb.add_text_field("description", words.clone().set_stored());
-    sb.add_text_field("headings", words.clone());
+    sb.add_text_field("headings", words.clone().set_stored());
     sb.add_text_field("body", words.clone().set_stored());
     sb.add_text_field("anchor", words);
     for (code, _) in STEM_LANGS {
@@ -41,5 +41,12 @@ pub(crate) fn schema() -> Schema {
     sb.add_i64_field("published", STORED | FAST);
     sb.add_u64_field("lang_code", FAST);
     sb.add_i64_field("fetched", STORED);
+    // Dati strutturati (JSON), immagine di anteprima, immagini (JSON) e loro testi.
+    sb.add_text_field("rich", STORED);
+    sb.add_text_field("og_image", STORED);
+    sb.add_text_field("images", STORED);
+    sb.add_text_field("img_alt", TextOptions::default().set_indexing_options(
+        TextFieldIndexing::default().set_tokenizer(WORDS).set_index_option(IndexRecordOption::WithFreqsAndPositions),
+    ));
     sb.build()
 }
