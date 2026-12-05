@@ -1,10 +1,17 @@
 //! Estrazione da una pagina HTML: titolo, descrizione, intestazioni, testo
-//! principale (senza menu, piè di pagina e simili), link con il loro testo, lingua.
+//! principale, link con il loro testo, lingua, data di pubblicazione.
+
+mod dates;
+mod decode;
+mod extract;
+
+pub use decode::decode;
 
 use crate::text::iso3_to_2;
 use crate::urlnorm;
-use ego_tree::NodeRef;
-use scraper::{ElementRef, Html, Node, Selector};
+use dates::{json_date, parse_date};
+use extract::{collapse, extract_text};
+use scraper::{ElementRef, Html, Selector};
 use std::sync::LazyLock;
 use url::Url;
 
@@ -28,29 +35,7 @@ pub struct Parsed {
     pub published: Option<i64>,
 }
 
-const MAX_BODY_CHARS: usize = 100_000;
 const MAX_LINKS: usize = 1500;
-
-/// Elementi il cui contenuto non è testo della pagina.
-const SKIP_TAGS: &[&str] = &[
-    "script", "style", "noscript", "template", "svg", "math", "nav", "footer", "header",
-    "aside", "form", "iframe", "select", "button", "canvas", "object", "embed", "head",
-    "dialog", "menu",
-];
-
-/// Elementi di blocco: separano il testo con un a capo.
-const BLOCK_TAGS: &[&str] = &[
-    "p", "div", "section", "article", "main", "li", "ul", "ol", "dl", "dt", "dd", "table",
-    "tr", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "br", "hr",
-    "figure", "figcaption", "caption", "address", "details", "summary",
-];
-
-/// Classi o id che indicano contorno della pagina, non contenuto.
-const BOILERPLATE: &[&str] = &[
-    "cookie", "cookies", "navbar", "nav", "breadcrumb", "breadcrumbs", "sidebar", "footer",
-    "menu", "share", "social", "banner", "advert", "ads", "popup", "modal", "navbox",
-    "editsection", "noprint", "skip", "toc",
-];
 
 macro_rules! sel {
     ($name:ident, $s:expr) => {
@@ -69,85 +54,6 @@ sel!(SEL_BODY, "body");
 sel!(SEL_LDJSON, r#"script[type="application/ld+json"]"#);
 sel!(SEL_ITEMPROP_DATE, r#"[itemprop="datePublished"], [itemprop="dateCreated"]"#);
 sel!(SEL_TIME, "article time[datetime], main time[datetime]");
-
-pub fn collapse(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn is_boilerplate(e: &scraper::node::Element) -> bool {
-    if e.attr("hidden").is_some() || e.attr("aria-hidden") == Some("true") {
-        return true;
-    }
-    if matches!(e.attr("role"), Some("navigation" | "banner" | "contentinfo" | "complementary")) {
-        return true;
-    }
-    let check = |v: &str| {
-        v.split_whitespace().any(|cls| {
-            let cls = cls.to_ascii_lowercase();
-            BOILERPLATE.contains(&cls.as_str())
-                || cls.split(['-', '_']).any(|part| BOILERPLATE.contains(&part))
-        })
-    };
-    e.attr("class").is_some_and(check) || e.attr("id").is_some_and(check)
-}
-
-/// Testo visibile del sottoalbero, con visita iterativa (niente ricorsione:
-/// alcune pagine hanno annidamenti profondissimi).
-fn extract_text(root: NodeRef<'_, Node>, skip_boilerplate: bool) -> String {
-    enum Step<'a> {
-        Enter(NodeRef<'a, Node>),
-        Newline,
-    }
-    let mut out = String::new();
-    let mut stack = vec![Step::Enter(root)];
-    while let Some(step) = stack.pop() {
-        match step {
-            Step::Newline => out.push('\n'),
-            Step::Enter(node) => match node.value() {
-                Node::Text(t) => out.push_str(t),
-                Node::Element(e) => {
-                    let name = e.name();
-                    if SKIP_TAGS.contains(&name) || (skip_boilerplate && is_boilerplate(e)) {
-                        continue;
-                    }
-                    let block = BLOCK_TAGS.contains(&name);
-                    if block {
-                        out.push('\n');
-                        stack.push(Step::Newline);
-                    }
-                    let children: Vec<_> = node.children().collect();
-                    for c in children.into_iter().rev() {
-                        stack.push(Step::Enter(c));
-                    }
-                }
-                Node::Document | Node::Fragment => {
-                    let children: Vec<_> = node.children().collect();
-                    for c in children.into_iter().rev() {
-                        stack.push(Step::Enter(c));
-                    }
-                }
-                _ => {}
-            },
-        }
-        if out.len() > MAX_BODY_CHARS * 4 {
-            break;
-        }
-    }
-    let mut text = String::new();
-    for line in out.lines() {
-        let line = collapse(line);
-        if !line.is_empty() {
-            if !text.is_empty() {
-                text.push('\n');
-            }
-            text.push_str(&line);
-        }
-    }
-    if text.chars().count() > MAX_BODY_CHARS {
-        text = text.chars().take(MAX_BODY_CHARS).collect();
-    }
-    text
-}
 
 fn robots_flags(content: &str) -> (bool, bool) {
     let c = content.to_ascii_lowercase();
@@ -300,59 +206,6 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
     Parsed { title, description, headings, body, lang, links, noindex, nofollow, canonical, published }
 }
 
-/// Legge una data in formato ISO 8601 / RFC 3339 o RFC 2822; scarta le date
-/// impossibili (prima del 1995 o nel futuro).
-pub fn parse_date(s: &str) -> Option<i64> {
-    use chrono::{DateTime, NaiveDate, NaiveDateTime};
-    let s = s.trim();
-    if s.len() < 8 {
-        return None;
-    }
-    let ts = DateTime::parse_from_rfc3339(s)
-        .map(|d| d.timestamp())
-        .or_else(|_| DateTime::parse_from_rfc2822(s).map(|d| d.timestamp()))
-        .or_else(|_| DateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%z").map(|d| d.timestamp()))
-        .or_else(|_| DateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f%z").map(|d| d.timestamp()))
-        .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S").map(|d| d.and_utc().timestamp()))
-        .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").map(|d| d.and_utc().timestamp()))
-        .or_else(|_| {
-            NaiveDate::parse_from_str(s.get(..10).unwrap_or(s), "%Y-%m-%d")
-                .map(|d| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp())
-        })
-        .ok()?;
-    let now = chrono::Utc::now().timestamp();
-    (ts > 788_918_400 && ts < now + 86_400).then_some(ts)
-}
-
-/// Cerca `"chiave": "valore"` in un blocco JSON-LD senza interpretarlo tutto
-/// (molti siti pubblicano JSON-LD non valido).
-fn json_date(txt: &str, key: &str) -> Option<i64> {
-    let i = txt.find(key)?;
-    let rest = &txt[i + key.len()..];
-    let rest = rest.trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
-    let end = rest.find('"')?;
-    parse_date(&rest[..end])
-}
-
-/// Decodifica i byte della pagina: charset dell'header, poi `<meta charset>`, poi UTF-8.
-pub fn decode(bytes: &[u8], content_type: &str) -> String {
-    let from_label = |label: &str| encoding_rs::Encoding::for_label(label.trim().as_bytes());
-    let header = content_type
-        .split(';')
-        .find_map(|p| p.trim().strip_prefix("charset="))
-        .map(|s| s.trim_matches(['"', '\'']))
-        .and_then(from_label);
-    let enc = header.or_else(|| {
-        let head = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).to_ascii_lowercase();
-        let i = head.find("charset=")?;
-        let rest = head[i + 8..].trim_start_matches(['"', '\'']);
-        let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_')).unwrap_or(rest.len());
-        from_label(&rest[..end])
-    });
-    let enc = enc.unwrap_or(encoding_rs::UTF_8);
-    enc.decode(bytes).0.into_owned()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -378,23 +231,5 @@ mod tests {
         assert!(!p.body.contains("var x"));
         assert_eq!(p.lang, "it");
         assert!(p.links.iter().any(|l| l.url.as_str() == "https://altro.it/x" && l.anchor == "questo articolo"));
-    }
-
-    #[test]
-    fn date() {
-        assert_eq!(parse_date("2024-03-05T10:00:00Z"), Some(1709632800));
-        assert_eq!(parse_date("2024-03-05T11:00:00+01:00"), Some(1709632800));
-        assert_eq!(parse_date("2024-03-05"), Some(1709596800));
-        assert_eq!(parse_date("Tue, 05 Mar 2024 10:00:00 GMT"), Some(1709632800));
-        assert_eq!(parse_date("1970-01-01"), None);
-        let html = r#"<html><head><script type="application/ld+json">{"@type":"NewsArticle","datePublished": "2024-03-05T10:00:00Z"}</script></head><body><p>testo</p></body></html>"#;
-        let p = parse(html, &Url::parse("https://a.it/").unwrap());
-        assert_eq!(p.published, Some(1709632800));
-    }
-
-    #[test]
-    fn decodifica_latin1() {
-        let bytes = b"<meta charset=\"iso-8859-1\"><p>citt\xe0</p>";
-        assert!(decode(bytes, "text/html").contains("città"));
     }
 }

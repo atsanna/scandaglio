@@ -1,0 +1,70 @@
+//! Preferenze di chi cerca, salvate solo in un cookie del browser.
+
+use axum::http::{header, HeaderMap};
+
+// ---------------------------------------------------------------- preferenze
+
+pub(crate) const COOKIE: &str = "scandaglio";
+
+#[derive(Clone)]
+pub(crate) struct Prefs {
+    pub(crate) per_page: usize,
+    pub(crate) new_tab: bool,
+    pub(crate) lang: Option<String>,
+    pub(crate) autocomplete: bool,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Prefs { per_page: 10, new_tab: false, lang: None, autocomplete: true }
+    }
+}
+
+impl Prefs {
+    pub(crate) fn from_headers(h: &HeaderMap) -> Self {
+        let mut p = Prefs::default();
+        let Some(raw) = h.get(header::COOKIE).and_then(|v| v.to_str().ok()) else { return p };
+        let Some(val) = raw.split(';').find_map(|c| c.trim().strip_prefix(&format!("{COOKIE}="))) else {
+            return p;
+        };
+        for (k, v) in url::form_urlencoded::parse(val.as_bytes()) {
+            match k.as_ref() {
+                "n" => p.per_page = v.parse().unwrap_or(10),
+                "tab" => p.new_tab = v == "1",
+                "lang" if !v.is_empty() && v.len() <= 8 => p.lang = Some(v.to_lowercase()),
+                "ac" => p.autocomplete = v != "0",
+                _ => {}
+            }
+        }
+        p.per_page = match p.per_page {
+            10 | 20 | 30 | 50 => p.per_page,
+            _ => 10,
+        };
+        p
+    }
+
+    pub(crate) fn to_cookie(&self) -> String {
+        let mut s = url::form_urlencoded::Serializer::new(String::new());
+        s.append_pair("n", &self.per_page.to_string());
+        s.append_pair("tab", if self.new_tab { "1" } else { "0" });
+        s.append_pair("lang", self.lang.as_deref().unwrap_or(""));
+        s.append_pair("ac", if self.autocomplete { "1" } else { "0" });
+        format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", s.finish())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preferenze() {
+        let p = Prefs { per_page: 30, new_tab: true, lang: Some("it".into()), autocomplete: false };
+        let cookie = p.to_cookie();
+        let value = cookie.split(';').next().unwrap();
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, format!("altro=1; {value}").parse().unwrap());
+        let back = Prefs::from_headers(&h);
+        assert_eq!((back.per_page, back.new_tab, back.lang.as_deref(), back.autocomplete), (30, true, Some("it"), false));
+    }
+}

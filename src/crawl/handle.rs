@@ -1,0 +1,130 @@
+//! Cosa fare con una pagina scaricata: duplicati, canonici, link, archivio.
+
+use super::host::RobotsState;
+use super::{Crawler, Fetched, Job, Outcome, MIN_BODY_CHARS};
+use crate::store::{DbMsg, PageRec, ST_DUPLICATE, ST_SKIPPED, ST_STORED};
+use crate::text;
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::time::Duration;
+use tracing::debug;
+
+impl Crawler {
+    pub(crate) fn handle(&mut self, o: Outcome) {
+        match o {
+            Outcome::Robots { host, robot, reachable } => {
+                let min_delay = self.cfg.delay;
+                let mut dropped = 0;
+                {
+                    let h = self.host_mut(&host);
+                    if !reachable {
+                        h.dead = true;
+                        dropped = h.queue.len();
+                        h.queue.clear();
+                    } else {
+                        if let Some(d) = robot.as_ref().and_then(|r| r.delay) {
+                            h.delay = min_delay.max(Duration::from_secs_f32(d.clamp(0.0, 10.0)));
+                        }
+                        h.robots = RobotsState::Ready(robot.map(Arc::new));
+                    }
+                }
+                if !reachable {
+                    self.queued -= dropped;
+                    debug!("host irraggiungibile: {host}");
+                }
+                self.finish_host(&host);
+            }
+            Outcome::Page { host, job, result } => {
+                self.handle_page(&host, job, result);
+                self.finish_host(&host);
+            }
+        }
+    }
+
+    pub(crate) fn handle_page(&mut self, host: &str, job: Job, result: Result<Fetched, String>) {
+        let f = match result {
+            Ok(f) => f,
+            Err(e) => {
+                self.errors += 1;
+                debug!("errore {}: {e}", job.url);
+                let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
+                return;
+            }
+        };
+        let skip = |s: &mut Self| {
+            let _ = s.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
+        };
+        let Some(p) = f.parsed else { return skip(self) };
+
+        // Stessa pagina raggiunta per un'altra strada (redirect).
+        if !self.fetched_final.insert(f.final_url.as_str().to_string()) {
+            let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
+            return;
+        }
+
+        // L'URL canonico dichiarato è un altro, sullo stesso host: scarichiamo quello.
+        if let Some(c) = &p.canonical {
+            if c != &f.final_url
+                && c != &job.url
+                && c.host_str() == f.final_url.host_str()
+                && !self.fetched_final.contains(c.as_str())
+                && !self.seen.contains_key(c.as_str())
+            {
+                self.add_url(c.clone(), job.depth, true, Some(&p.lang));
+                let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
+                return;
+            }
+        }
+
+        let mut links: HashMap<i64, String> = HashMap::new();
+        if !p.nofollow {
+            let follow = job.depth < self.cfg.max_depth;
+            for l in p.links {
+                if l.nofollow {
+                    continue;
+                }
+                let id = if follow {
+                    self.add_url(l.url, job.depth + 1, true, Some(&p.lang))
+                } else if let Some(&id) = self.seen.get(l.url.as_str()) {
+                    id
+                } else {
+                    continue;
+                };
+                if id != job.id {
+                    let e = links.entry(id).or_default();
+                    if e.is_empty() {
+                        *e = l.anchor;
+                    }
+                }
+            }
+        }
+        let links: Vec<(i64, String)> = links.into_iter().collect();
+
+        let indexable = !p.noindex && p.body.chars().count() >= MIN_BODY_CHARS;
+        let suggested = self.hosts.get(host).is_some_and(|h| h.suggested);
+        let refetch = self.refetch.remove(&job.id);
+        if indexable && (self.stored < self.cfg.max_pages || suggested) {
+            if !refetch {
+                self.stored += 1;
+            }
+            if !p.lang.is_empty() && !refetch {
+                *self.stored_by_lang.entry(p.lang.clone()).or_default() += 1;
+                *self.host_mut(host).lang_counts.entry(p.lang.clone()).or_default() += 1;
+            }
+            let rec = PageRec {
+                final_url: f.final_url.as_str().to_string(),
+                simhash: text::simhash(&p.body),
+                title: p.title,
+                description: p.description,
+                headings: p.headings,
+                body: p.body,
+                lang: p.lang,
+                http_status: f.status,
+                published: p.published,
+            };
+            let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_STORED, page: Some(rec), links });
+        } else {
+            let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links });
+        }
+    }
+}

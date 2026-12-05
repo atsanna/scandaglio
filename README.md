@@ -70,15 +70,13 @@ seeds.txt ─► crawl ─► data/crawl.db ─► index ─► data/index ─�
 
 | Modulo | Compito |
 |---|---|
-| `crawl.rs` | coda per sito con pausa fra le richieste, robots.txt con `Crawl-delay`, limite totale e per sito, quota per lingua, lingue favorite, siti segnalati, URL canonici, ripresa dopo un'interruzione |
-| `config.rs` | lettura di `scandaglio.toml` accanto all'eseguibile, percorsi relativi, controlli dei valori |
-| `parse.rs` | titolo, descrizione, intestazioni, testo principale senza menu e piè di pagina, link con il loro testo, data di pubblicazione (meta, JSON-LD, `<time>`), meta robots, riconoscimento della lingua, decodifica dei charset |
-| `urlnorm.rs` | forma unica degli URL: niente frammenti né parametri di tracciamento, niente file binari |
-| `store.rs` | archivio SQLite con un unico thread di scrittura |
-| `text.rs` | tokenizzatore Unicode (UAX #29) adatto anche a cinese e giapponese, stemming in 18 lingue, simhash |
-| `index.rs` | PageRank sul grafo dei link, testo dei link in arrivo, scarto dei quasi-duplicati, scrittura dell'indice |
-| `search.rs` | operatori in stile Google, ranking BM25 per campo corretto da PageRank, profondità dell'URL e lingua preferita, massimo due risultati per sito in cima, snippet, «Forse cercavi», ricerche correlate, pagine simili, copia cache, completamento |
-| `web.rs` | pagina iniziale, risultati con Strumenti, Ricerca avanzata, Impostazioni, copia cache, statistiche, guida, API JSON |
+| `crawl/` | `run` ciclo principale e ripresa, `scheduler` scelta del prossimo sito (quote per lingua, segnalati), `host` stato dei siti, `fetch` richieste HTTP e robots.txt, `handle` pagine scaricate |
+| `parse/` | estrazione da HTML: `extract` testo senza contorno, `dates` date di pubblicazione, `decode` charset |
+| `index/` | costruzione dell'indice: `docs` pagine, `graph` link e PageRank, `dedup` quasi-duplicati, `write` scrittura, `schema` campi |
+| `search/` | motore: `query` operatori, `build` query tantivy, `run` ricerca, `assemble` pagina dei risultati, `spell` correzioni e completamento, `open` apertura |
+| `web/` | server pubblico: una pagina per file, `style.css` e gli script `.js` inclusi nell'eseguibile |
+| `text/` | tokenizzatore Unicode, stemming in 18 lingue, nomi delle lingue, simhash |
+| `config.rs`, `store.rs`, `urlnorm.rs` | configurazione, archivio SQLite, normalizzazione degli URL |
 
 ## Ricerca
 

@@ -1,0 +1,114 @@
+//! Esecuzione: ranking, ricerca, pagine simili, copia cache.
+
+use super::query::ParsedQuery;
+use super::{Cached, Engine, Results, SearchOptions, MAX_CANDIDATES};
+use crate::text;
+use anyhow::Result;
+use std::time::Instant;
+use tantivy::collector::{Count, TopDocs};
+use tantivy::query::{BooleanQuery, MoreLikeThisQuery, Occur, Query, TermQuery};
+use tantivy::schema::{Field, IndexRecordOption, Value};
+use tantivy::{DocAddress, DocId, Score, Searcher, SegmentReader, TantivyDocument, Term};
+
+impl Engine {
+    pub(crate) fn run(
+        &self,
+        searcher: &Searcher,
+        query: &dyn Query,
+        o: &SearchOptions,
+    ) -> Result<(Vec<(f32, DocAddress)>, usize)> {
+        let pref = o.pref_lang.as_deref().map(text::lang_code).unwrap_or(0);
+        let collector = TopDocs::with_limit(MAX_CANDIDATES).tweak_score(move |seg: &SegmentReader| {
+            let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
+            let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
+            let lang = seg.fast_fields().u64("lang_code").unwrap().first_or_default_col(0);
+            move |doc: DocId, score: Score| {
+                let p = pr.get_val(doc);
+                let d = depth.get_val(doc);
+                let lang_boost = if pref != 0 && lang.get_val(doc) == pref { 1.35 } else { 1.0 };
+                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost
+            }
+        });
+        Ok(searcher.search(query, &(collector, Count))?)
+    }
+
+    pub fn search(&self, q: &str, o: &SearchOptions) -> Result<Results> {
+        let start = Instant::now();
+        let pq = ParsedQuery::parse(q);
+        let searcher = self.reader.searcher();
+        let mut res = Results { query: q.to_string(), page: o.page.max(1), per_page: o.per_page, ..Default::default() };
+        let Some(mut query) = self.build_query(&pq, o, true) else {
+            return Ok(res);
+        };
+        let (mut top, mut total) = self.run(&searcher, &*query, o)?;
+        if total == 0 && pq.groups.len() >= 2 && !o.verbatim {
+            if let Some(q2) = self.build_query(&pq, o, false) {
+                let (t2, n2) = self.run(&searcher, &*q2, o)?;
+                if n2 > 0 {
+                    top = t2;
+                    total = n2;
+                    query = q2;
+                    res.partial = true;
+                }
+            }
+        }
+        if total < 5 && !o.verbatim {
+            res.suggestion = self.suggest(q, &pq);
+        }
+        let words: Vec<String> = pq.words().iter().map(|w| w.to_lowercase()).collect();
+        self.assemble(&searcher, top, total, Some(&*query), &words, o, &mut res)?;
+        res.took_ms = start.elapsed().as_secs_f64() * 1000.0;
+        Ok(res)
+    }
+
+    pub(crate) fn find(&self, searcher: &Searcher, id: u64) -> Result<Option<(DocAddress, TantivyDocument)>> {
+        let q = TermQuery::new(Term::from_field_u64(self.f.id, id), IndexRecordOption::Basic);
+        let top = searcher.search(&q, &TopDocs::with_limit(1).order_by_score())?;
+        match top.first() {
+            Some((_, addr)) => Ok(Some((*addr, searcher.doc(*addr)?))),
+            None => Ok(None),
+        }
+    }
+
+    /// Pagine simili a una pagina dell'indice (per contenuto).
+    pub fn similar(&self, id: u64, o: &SearchOptions) -> Result<Option<(String, Results)>> {
+        let start = Instant::now();
+        let searcher = self.reader.searcher();
+        let Some((addr, doc)) = self.find(&searcher, id)? else { return Ok(None) };
+        let title = doc.get_first(self.f.title).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let ndocs = searcher.num_docs();
+        let mlt = MoreLikeThisQuery::builder()
+            .with_min_doc_frequency(2)
+            .with_max_doc_frequency((ndocs / 8).max(3))
+            .with_min_term_frequency(2)
+            .with_max_query_terms(30)
+            .with_min_word_length(3)
+            .with_document(addr);
+        let not_self = TermQuery::new(Term::from_field_u64(self.f.id, id), IndexRecordOption::Basic);
+        let query = BooleanQuery::new(vec![
+            (Occur::Must, Box::new(mlt) as Box<dyn Query>),
+            (Occur::MustNot, Box::new(not_self)),
+        ]);
+        let (top, total) = self.run(&searcher, &query, o)?;
+        let mut res = Results { query: String::new(), page: o.page.max(1), per_page: o.per_page, ..Default::default() };
+        self.assemble(&searcher, top, total, None, &[], o, &mut res)?;
+        res.took_ms = start.elapsed().as_secs_f64() * 1000.0;
+        Ok(Some((title, res)))
+    }
+
+    /// Copia del testo archiviato di una pagina.
+    pub fn cached(&self, id: u64) -> Result<Option<Cached>> {
+        let searcher = self.reader.searcher();
+        let Some((_, doc)) = self.find(&searcher, id)? else { return Ok(None) };
+        let s = |f: Field| doc.get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let published = doc.get_first(self.f.published).and_then(|v| v.as_i64()).unwrap_or(0);
+        Ok(Some(Cached {
+            url: s(self.f.url),
+            title: s(self.f.title),
+            body: s(self.f.body),
+            lang: s(self.f.lang),
+            fetched: doc.get_first(self.f.fetched).and_then(|v| v.as_i64()).unwrap_or(0),
+            published: (published > 0).then_some(published),
+        }))
+    }
+}

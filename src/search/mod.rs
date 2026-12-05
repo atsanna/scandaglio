@@ -1,0 +1,163 @@
+//! Motore di ricerca: tipi condivisi e stato del motore. La logica sta nei
+//! sottomoduli: query (interpretazione), build (query tantivy), run (ricerca),
+//! assemble (pagina dei risultati), spell (correzioni e completamento), open.
+
+mod assemble;
+mod build;
+mod open;
+mod query;
+mod run;
+mod spell;
+
+pub use query::ParsedQuery;
+
+use crate::text::{self, WORDS};
+use serde::Serialize;
+use std::collections::HashMap;
+use tantivy::schema::Field;
+use tantivy::{Index, IndexReader};
+
+const MAX_CANDIDATES: usize = 300;
+
+/// Parole vuote delle lingue più presenti: non servono come ricerche correlate.
+const STOPWORDS: &[&str] = &[
+    // italiano
+    "il", "lo", "la", "gli", "le", "un", "una", "uno", "di", "da", "del", "della", "dei", "delle",
+    "dello", "degli", "nel", "nella", "nei", "con", "per", "tra", "fra", "che", "non", "sono",
+    "come", "più", "anche", "alla", "alle", "agli", "dal", "dalla", "sul", "sulla", "questo", "questa",
+    // inglese
+    "the", "and", "for", "with", "from", "that", "this", "are", "was", "you", "your", "our", "all",
+    "new", "about", "more", "home", "page", "how", "what", "who", "its", "into", "than", "can", "has",
+    // tedesco
+    "der", "die", "das", "und", "den", "dem", "des", "ein", "eine", "einer", "mit", "von", "für",
+    "auf", "ist", "im", "zu", "zum", "zur", "sich", "nicht", "auch", "aus", "bei", "über", "wie",
+    // francese
+    "les", "des", "une", "dans", "pour", "par", "sur", "avec", "qui", "que", "est", "aux", "pas", "plus",
+    // spagnolo e portoghese
+    "los", "las", "del", "con", "para", "por", "una", "que", "como", "más", "dos", "das", "uma", "com",
+    "não", "nos", "nas", "pelo", "pela",
+    // olandese
+    "het", "een", "van", "voor", "met", "zijn", "niet", "ook", "naar",
+];
+
+const MAX_PER_HOST: usize = 2;
+
+/// Opzioni della ricerca (da Strumenti e Impostazioni).
+#[derive(Clone, Debug)]
+pub struct SearchOptions {
+    pub page: usize,
+    pub per_page: usize,
+    /// Solo pagine dal momento indicato in poi (secondi Unix).
+    pub since: Option<i64>,
+    /// Solo pagine in questa lingua.
+    pub lang: Option<String>,
+    /// Alla lettera: niente forme flesse, niente correzioni, niente risultati parziali.
+    pub verbatim: bool,
+    /// Lingua da favorire nell'ordinamento.
+    pub pref_lang: Option<String>,
+}
+
+impl Default for SearchOptions {
+    fn default() -> Self {
+        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None }
+    }
+}
+
+#[derive(Serialize)]
+pub struct Hit {
+    pub id: u64,
+    pub url: String,
+    pub host: String,
+    pub crumbs: Vec<String>,
+    pub title: String,
+    /// HTML già sicuro: testo escapato con i termini in <b>.
+    pub snippet_html: String,
+    pub lang: String,
+    /// Data di pubblicazione dichiarata dalla pagina (secondi Unix).
+    pub published: Option<i64>,
+    pub score: f32,
+    pub pagerank: f64,
+}
+
+#[derive(Serialize, Default)]
+pub struct Results {
+    pub query: String,
+    pub total: usize,
+    pub page: usize,
+    pub per_page: usize,
+    pub pages: usize,
+    pub took_ms: f64,
+    pub hits: Vec<Hit>,
+    pub suggestion: Option<String>,
+    /// Nessun documento con tutte le parole: risultati con solo alcune.
+    pub partial: bool,
+    /// Lingue e siti più presenti fra i candidati, per affinare la ricerca.
+    pub facet_langs: Vec<(String, usize)>,
+    pub facet_sites: Vec<(String, usize)>,
+    pub related: Vec<String>,
+}
+
+pub struct Cached {
+    pub url: String,
+    pub title: String,
+    pub body: String,
+    pub lang: String,
+    /// Quando la pagina è stata scaricata.
+    pub fetched: i64,
+    /// Data di pubblicazione dichiarata, se nota.
+    pub published: Option<i64>,
+}
+
+#[derive(Serialize)]
+pub struct Stats {
+    pub docs: u64,
+    pub hosts: usize,
+    pub langs: Vec<(String, u32)>,
+    pub vocabulary: usize,
+    pub dated: u64,
+}
+
+struct Fields {
+    id: Field,
+    url: Field,
+    url_words: Field,
+    host: Field,
+    host_suffix: Field,
+    lang: Field,
+    title: Field,
+    description: Field,
+    headings: Field,
+    body: Field,
+    anchor: Field,
+    pagerank: Field,
+    date: Field,
+    published: Field,
+    fetched: Field,
+}
+
+pub struct Engine {
+    index: Index,
+    reader: IndexReader,
+    f: Fields,
+    stems: Vec<(String, Field)>,
+    /// Vocabolario per "Forse cercavi" e completamento: termine → documenti.
+    vocab: HashMap<String, u32>,
+    vocab_by_len: HashMap<usize, Vec<(String, u32)>>,
+    vocab_sorted: Vec<(String, u32)>,
+    stats: Stats,
+}
+
+impl Engine {
+    pub fn stats(&self) -> &Stats {
+        &self.stats
+    }
+
+    /// Token di ricerca di un testo (minuscole, senza accenti).
+    pub fn tokens(&self, s: &str) -> Vec<String> {
+        self.analyze(WORDS, s)
+    }
+
+    pub(crate) fn analyze(&self, analyzer: &str, s: &str) -> Vec<String> {
+        text::analyze(&self.index, analyzer, s)
+    }
+}

@@ -1,0 +1,106 @@
+//! Scrittura dei documenti nell'indice tantivy.
+
+use super::docs::{path_depth, Doc};
+use super::graph::anchor_text;
+use crate::text::{self, STEM_LANGS};
+use crate::urlnorm;
+use anyhow::Result;
+use std::collections::HashMap;
+use tantivy::schema::{Field, Schema};
+use tantivy::{IndexWriter, TantivyDocument};
+
+/// Campi dell'indice, risolti una volta sola.
+struct Fields {
+    id: Field,
+    url: Field,
+    url_words: Field,
+    host: Field,
+    suffix: Field,
+    lang: Field,
+    title: Field,
+    desc: Field,
+    head: Field,
+    body: Field,
+    anchor: Field,
+    pagerank: Field,
+    depth: Field,
+    date: Field,
+    published: Field,
+    lang_code: Field,
+    fetched: Field,
+    stems: HashMap<&'static str, Field>,
+}
+
+impl Fields {
+    fn new(schema: &Schema) -> Self {
+        let f = |name: &str| -> Field { schema.get_field(name).unwrap() };
+        Fields {
+            id: f("id"),
+            url: f("url"),
+            url_words: f("url_words"),
+            host: f("host"),
+            suffix: f("host_suffix"),
+            lang: f("lang"),
+            title: f("title"),
+            desc: f("description"),
+            head: f("headings"),
+            body: f("body"),
+            anchor: f("anchor"),
+            pagerank: f("pagerank"),
+            depth: f("depth"),
+            date: f("date"),
+            published: f("published"),
+            lang_code: f("lang_code"),
+            fetched: f("fetched"),
+            stems: STEM_LANGS.iter().map(|(c, _)| (*c, f(&text::stem_field_name(c)))).collect(),
+        }
+    }
+}
+
+/// Scrive i documenti non duplicati; restituisce quanti per lingua.
+pub(crate) fn write_docs(
+    w: &mut IndexWriter,
+    schema: &Schema,
+    docs: &[Doc],
+    mut anchors: Vec<Vec<(bool, String)>>,
+    pr: &[f64],
+    dup: &[bool],
+) -> Result<HashMap<String, usize>> {
+    let f = Fields::new(schema);
+    let n = docs.len() as f64;
+    let mut langs: HashMap<String, usize> = HashMap::new();
+    for (i, d) in docs.iter().enumerate() {
+        if dup[i] {
+            continue;
+        }
+        let mut doc = TantivyDocument::default();
+        doc.add_u64(f.id, d.id as u64);
+        doc.add_text(f.url, &d.url);
+        let url_words: String = d.url.chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
+        doc.add_text(f.url_words, url_words);
+        doc.add_text(f.host, &d.host);
+        for s in urlnorm::host_suffixes(d.host.split(':').next().unwrap_or("")) {
+            doc.add_text(f.suffix, s);
+        }
+        doc.add_text(f.lang, &d.lang);
+        doc.add_text(f.title, &d.title);
+        doc.add_text(f.desc, &d.description);
+        doc.add_text(f.head, &d.headings);
+        doc.add_text(f.body, &d.body);
+        doc.add_text(f.anchor, anchor_text(std::mem::take(&mut anchors[i])));
+        if let Some(&sf) = f.stems.get(d.lang.as_str()) {
+            doc.add_text(sf, format!("{}\n{}\n{}", d.title, d.headings, d.body));
+        }
+        doc.add_f64(f.pagerank, pr[i] * n);
+        doc.add_u64(f.depth, path_depth(&d.url));
+        if d.published > 0 {
+            doc.add_i64(f.date, d.published);
+        }
+        doc.add_i64(f.published, d.published);
+        doc.add_u64(f.lang_code, text::lang_code(&d.lang));
+        doc.add_i64(f.fetched, d.fetched_at);
+        w.add_document(doc)?;
+        *langs.entry(if d.lang.is_empty() { "?".into() } else { d.lang.clone() }).or_default() += 1;
+    }
+    Ok(langs)
+}
