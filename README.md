@@ -250,6 +250,11 @@ Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta
 per sito con almeno `crawl.delay_ms` di pausa, e scarica al massimo
 `crawl.max_page_kb` per pagina.
 
+## Prossimi passi
+
+Le idee per gli sviluppi futuri, con priorità e stima del lavoro, sono in
+[ROADMAP.md](ROADMAP.md).
+
 ## Problemi comuni
 
 - **Un sito segnalato non entra.** Guardare il motivo nella pagina
