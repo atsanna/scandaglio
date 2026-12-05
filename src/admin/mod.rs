@@ -140,6 +140,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .with_state(state.clone());
     // Controlla i lavori ogni 2 secondi: fine, esito, indice dopo il crawl.
     stats_cache::spawn(state.clone());
+    state.jobs.lock().unwrap().resume_suggestions(&state.ctx);
     let poll = state.clone();
     tokio::spawn(async move {
         loop {

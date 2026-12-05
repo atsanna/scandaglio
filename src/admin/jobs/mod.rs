@@ -181,6 +181,23 @@ impl Jobs {
         self.spawn(ctx, Lane::Main, "crawl_suggest", &["crawl".into()], Then::IndexAdd)
     }
 
+    /// All'avvio dell'amministrazione: se ci sono segnalazioni approvate non ancora
+    /// indicizzate, un crawl parte appena la corsia principale è libera (una volta sola).
+    pub fn resume_suggestions(&mut self, ctx: &Context) {
+        if !crate::config::current().admin.auto_crawl_suggestions {
+            return;
+        }
+        let waiting = crate::settings::Settings::open_existing(&ctx.data)
+            .ok()
+            .flatten()
+            .and_then(|s| s.approved_urls().ok())
+            .is_some_and(|v| !v.is_empty());
+        if waiting {
+            tracing::info!("segnalazioni approvate in attesa: crawl appena possibile");
+            self.pending_suggest = true;
+        }
+    }
+
     /// Una segnalazione è stata approvata: un crawl la prende in carico subito,
     /// entro un minuto se ne gira già uno, o appena finisce il lavoro in corso.
     pub fn suggestion_approved(&mut self, ctx: &Context) -> SuggestOutcome {
