@@ -364,6 +364,8 @@ lang_quota_warmup = "La quota per lingua scatta dopo questo numero di pagine arc
 sitemap_max_urls = "Indirizzi letti al massimo dalle sitemap di un sito, e file sitemap per sito."
 queue_per_host = "Indirizzi da tenere in serbo per sito oltre a max_per_host: quando un sito ne conosce max_per_host + queue_per_host, i suoi link nuovi si scartano. Tiene limitati memoria e archivio quando le pagine sono milioni."
 max_frontier = "Indirizzi in coda al massimo in tutto (tutti i siti): oltre, i link nuovi si scartano, salvo quelli dei siti segnalati. Senza questo limite, con centinaia di migliaia di siti la coda arriva a decine di milioni di indirizzi."
+prefer_recent = "Pagine più recenti per prime: sitemap ordinate per data (lastmod, prima quelle delle notizie), e in coda le pagine con una data nell'indirizzo (/2024/05/31/) davanti alle più vecchie."
+max_age_days = "Scarta le pagine più vecchie di questi giorni, secondo la data della sitemap o dell'indirizzo; quelle senza data si scaricano comunque. 0 = nessun limite."
 
 [admin.cfg.refresh]
 older_than_days = "Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione). Ricontrolla le pagine scaricate da più di questi giorni."

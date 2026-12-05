@@ -158,6 +158,10 @@ impl Crawler {
         if h.is_some_and(|h| h.known >= limit || h.dead) {
             return None;
         }
+        // Pagine con una data troppo vecchia nell'indirizzo (crawl.max_age_days).
+        if super::recent::too_old(super::recent::url_date(&url)) {
+            return None;
+        }
         // Limite totale della coda (crawl.max_frontier), salvo i siti segnalati.
         if self.frontier >= cfg.crawl.max_frontier && !h.is_some_and(|h| h.suggested) {
             return None;
@@ -172,7 +176,13 @@ impl Crawler {
         if h.dead || h.taken >= max_per_host || h.queue.len() >= cap {
             return;
         }
-        h.queue.push_back(job);
+        // Le pagine con una data nell'indirizzo passano davanti a quelle più vecchie
+        // (crawl.prefer_recent); quelle senza data restano nel loro ordine.
+        let date = if crate::config::current().crawl.prefer_recent { super::recent::url_date(&job.url) } else { None };
+        match date.and_then(|d| h.queue.iter().position(|j| super::recent::url_date(&j.url).is_some_and(|x| x < d))) {
+            Some(pos) => h.queue.insert(pos, job),
+            None => h.queue.push_back(job),
+        }
         self.queued += 1;
         self.schedule(host);
     }

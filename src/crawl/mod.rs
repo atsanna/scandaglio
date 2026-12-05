@@ -8,6 +8,7 @@ mod handle;
 mod host;
 mod registry;
 pub(crate) mod reasons;
+mod recent;
 mod refresh;
 mod run;
 mod scheduler;

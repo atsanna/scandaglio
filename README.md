@@ -212,6 +212,12 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `i18n/` | cataloghi delle lingue e scelta della lingua |
 | `store.rs`, `settings.rs` | archivio SQLite del crawler; pesi e segnalazioni |
 
+**Pagine recenti per prime.** Con `crawl.prefer_recent` le sitemap si leggono
+dalla più recente (prima quelle delle notizie, poi per `lastmod`) e i loro
+indirizzi dal più nuovo; nella coda di un sito le pagine con una data
+nell'indirizzo (`/2024/05/31/`) passano davanti alle più vecchie.
+`crawl.max_age_days` scarta le pagine più vecchie di N giorni (0 = nessun limite).
+
 ## Buona educazione del crawler
 
 Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta

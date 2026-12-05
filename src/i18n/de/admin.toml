@@ -355,6 +355,8 @@ lang_quota_warmup = "Die Sprachquote greift nach dieser Zahl archivierter Seiten
 sitemap_max_urls = "Höchstzahl der Adressen aus den Sitemaps einer Website und Sitemap-Dateien pro Website."
 queue_per_host = "Adressen, die pro Website über max_per_host hinaus vorgehalten werden: Kennt eine Website max_per_host + queue_per_host davon, werden ihre neuen Links verworfen. Begrenzt Speicher und Archiv bei Millionen von Seiten."
 max_frontier = "Höchstzahl der Adressen in der Warteschlange insgesamt (alle Websites): darüber werden neue Links verworfen, außer denen gemeldeter Websites. Ohne diese Grenze wächst die Warteschlange bei Hunderttausenden Websites auf zig Millionen Adressen."
+prefer_recent = "Neueste Seiten zuerst: Sitemaps nach Datum sortiert (lastmod, News-Sitemaps zuerst), und in der Warteschlange Seiten mit Datum in der Adresse (/2024/05/31/) vor älteren."
+max_age_days = "Verwirft Seiten, die älter als so viele Tage sind, nach Datum der Sitemap oder der Adresse; Seiten ohne Datum werden trotzdem abgerufen. 0 = keine Grenze."
 
 [admin.cfg.refresh]
 older_than_days = "Aktualisierung und Bereinigung: scandaglio aggiorna (auch aus der Verwaltung). Prüft Seiten erneut, die vor mehr als so vielen Tagen abgerufen wurden."

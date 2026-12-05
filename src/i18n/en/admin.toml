@@ -355,6 +355,8 @@ lang_quota_warmup = "The language quota starts after this number of archived pag
 sitemap_max_urls = "Maximum addresses read from a site's sitemaps, and sitemap files per site."
 queue_per_host = "Addresses kept in reserve per site beyond max_per_host: when a site knows max_per_host + queue_per_host of them, its new links are dropped. Keeps memory and archive bounded with millions of pages."
 max_frontier = "Maximum queued addresses overall (all sites): beyond it new links are dropped, except those of suggested sites. Without this limit, with hundreds of thousands of sites the queue grows to tens of millions of addresses."
+prefer_recent = "Newest pages first: sitemaps sorted by date (lastmod, news sitemaps first), and in the queue pages with a date in the address (/2024/05/31/) ahead of older ones."
+max_age_days = "Drops pages older than this many days, by sitemap or address date; pages without a date are fetched anyway. 0 = no limit."
 
 [admin.cfg.refresh]
 older_than_days = "Refresh and cleanup: scandaglio aggiorna (also from the admin). Rechecks pages fetched more than this many days ago."

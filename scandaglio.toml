@@ -98,6 +98,15 @@ queue_per_host = 600
 # di migliaia di siti la coda arriva a decine di milioni di indirizzi.
 max_frontier = 2000000
 
+# Pagine più recenti per prime: sitemap ordinate per data (lastmod, prima quelle
+# delle notizie), e in coda le pagine con una data nell'indirizzo (/2024/05/31/)
+# davanti alle più vecchie.
+prefer_recent = true
+
+# Scarta le pagine più vecchie di questi giorni, secondo la data della sitemap o
+# dell'indirizzo; quelle senza data si scaricano comunque. 0 = nessun limite.
+max_age_days = 0
+
 [refresh]
 # Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione).
 # Ricontrolla le pagine scaricate da più di questi giorni.

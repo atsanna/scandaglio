@@ -355,6 +355,8 @@ lang_quota_warmup = "La cuota por idioma se aplica tras este número de páginas
 sitemap_max_urls = "Direcciones leídas como máximo de los sitemaps de un sitio, y archivos sitemap por sitio."
 queue_per_host = "Direcciones que se guardan en reserva por sitio además de max_per_host: cuando un sitio conoce max_per_host + queue_per_host, sus enlaces nuevos se descartan. Limita memoria y archivo cuando las páginas son millones."
 max_frontier = "Máximo de direcciones en cola en total (todos los sitios): por encima, los enlaces nuevos se descartan, salvo los de sitios sugeridos. Sin este límite, con cientos de miles de sitios la cola llega a decenas de millones de direcciones."
+prefer_recent = "Páginas más recientes primero: sitemaps ordenados por fecha (lastmod, primero los de noticias), y en la cola las páginas con fecha en la dirección (/2024/05/31/) delante de las más antiguas."
+max_age_days = "Descarta las páginas más antiguas que estos días, según la fecha del sitemap o de la dirección; las que no tienen fecha se descargan igualmente. 0 = sin límite."
 
 [admin.cfg.refresh]
 older_than_days = "Actualización y limpieza: scandaglio aggiorna (también desde la administración). Vuelve a comprobar las páginas descargadas hace más de estos días."

@@ -355,6 +355,8 @@ lang_quota_warmup = "Le quota par langue s'applique après ce nombre de pages ar
 sitemap_max_urls = "Adresses lues au maximum dans les sitemaps d'un site, et fichiers sitemap par site."
 queue_per_host = "Adresses gardées en réserve par site au-delà de max_per_host : quand un site en connaît max_per_host + queue_per_host, ses nouveaux liens sont écartés. Limite la mémoire et l'archive quand les pages se comptent en millions."
 max_frontier = "Nombre maximal d'adresses en file d'attente au total (tous les sites) : au-delà, les nouveaux liens sont écartés, sauf ceux des sites signalés. Sans cette limite, avec des centaines de milliers de sites, la file atteint des dizaines de millions d'adresses."
+prefer_recent = "Pages les plus récentes d'abord : sitemaps triés par date (lastmod, d'abord ceux des actualités), et dans la file les pages avec une date dans l'adresse (/2024/05/31/) avant les plus anciennes."
+max_age_days = "Écarte les pages plus anciennes que ce nombre de jours, selon la date du sitemap ou de l'adresse ; les pages sans date sont téléchargées quand même. 0 = aucune limite."
 
 [admin.cfg.refresh]
 older_than_days = "Mise à jour et nettoyage : scandaglio aggiorna (aussi depuis l'administration). Revérifie les pages téléchargées il y a plus de ce nombre de jours."

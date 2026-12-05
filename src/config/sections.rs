@@ -32,6 +32,8 @@ pub struct CrawlSection {
     pub sitemap_max_files: usize,
     pub queue_per_host: usize,
     pub max_frontier: usize,
+    pub prefer_recent: bool,
+    pub max_age_days: u64,
 }
 
 impl CrawlSection {
