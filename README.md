@@ -101,7 +101,7 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
 | Pulizia | pagine e siti in osservazione, rimozioni |
-| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé: un riavvio dell'amministrazione non li interrompe |
+| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
 | Configurazione | tutte le opzioni |
 
 **Quando vengono prese in carico le segnalazioni.** Approvare una segnalazione
