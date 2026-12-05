@@ -34,7 +34,7 @@ use tantivy::schema::Field;
 use tantivy::{Index, IndexReader};
 
 /// Parole vuote delle lingue più presenti: non servono come ricerche correlate.
-const STOPWORDS: &[&str] = &[
+pub(crate) const STOPWORDS: &[&str] = &[
     // italiano
     "il", "lo", "la", "gli", "le", "un", "una", "uno", "di", "da", "del", "della", "dei", "delle",
     "dello", "degli", "nel", "nella", "nei", "con", "per", "tra", "fra", "che", "non", "sono",

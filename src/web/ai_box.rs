@@ -6,6 +6,7 @@ use super::util::{esc, monogram};
 use crate::i18n::L;
 
 /// Una fonte mostrata accanto alla risposta.
+#[derive(Clone)]
 pub(crate) struct Card {
     pub title: String,
     pub url: String,

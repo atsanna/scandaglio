@@ -48,6 +48,7 @@
         inline.innerHTML = d;
         const s = sideBox();
         if (isFirst && s && d.includes('class="src')) { s.querySelector('.aio-src').innerHTML = d; s.hidden = false; }
+        else if (isFirst && s) s.hidden = true;
       } else if (ev === 'html') {
         txt.innerHTML = d;
         if (isFirst) fit();

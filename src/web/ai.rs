@@ -62,34 +62,76 @@ fn to_sse(rx: mpsc::UnboundedReceiver<Event>) -> Stream {
     Sse::new(Box::pin(s) as futures_util::stream::BoxStream<'static, _>)
 }
 
-/// Le fonti: i primi risultati della domanda. Per una domanda successiva, prima
-/// quelli della prima domanda insieme a questa (il contesto), poi quelli della
-/// domanda da sola, senza ripetizioni.
+/// Parole che nelle domande successive non dicono di che cosa si parla.
+const ASK_WORDS: &[&str] = &[
+    "cosa", "dimmi", "dici", "dire", "sai", "puoi", "altro", "altra", "altri", "qualcos", "qualcosa", "ancora", "parlami", "spiega",
+    "quale", "quali", "quando", "dove", "perché", "perche", "chi", "come", "mi", "ci", "di", "più", "meglio",
+    "what", "tell", "about", "more", "else", "which", "when", "where", "why", "who", "how", "explain", "please",
+    "quoi", "dis", "plus", "autre", "was", "noch", "mehr", "über", "qué", "dime", "otra", "algo", "conte", "mais",
+];
+
+/// Le parole che indicano l'argomento della domanda (senza parole vuote né domande generiche).
+fn topic_words(q: &str) -> Vec<String> {
+    q.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() >= 3 && !crate::search::STOPWORDS.contains(w) && !ASK_WORDS.contains(w))
+        .map(String::from)
+        .collect()
+}
+
+/// Le fonti. Prima domanda: i primi risultati. Domanda successiva: i risultati
+/// della prima domanda insieme a questa e poi di questa sola, purché contengano
+/// una parola dell'argomento; se la domanda non ne ha ("dimmi altro") o nessuna
+/// pagina le contiene, quelli della prima domanda, che restano il contesto.
 fn find_sources(app: &AppState, q: &str, first: Option<&str>) -> (Vec<Source>, Vec<Card>) {
     let e = app.engine();
     let opts = SearchOptions::default();
     let hits = |query: &str| e.search(query, &opts).map(|r| r.hits).unwrap_or_default();
-    let mut list = match first {
+    let mut picked = Vec::new();
+    match first {
+        None => picked = hits(q).into_iter().take(5).map(|h| (h, None)).collect(),
         Some(f) => {
-            let mut v: Vec<_> = hits(&format!("{f} {q}")).into_iter().take(3).collect();
-            for h in hits(q) {
-                if v.len() < 5 && !v.iter().any(|x| x.id == h.id) {
-                    v.push(h);
+            let words = topic_words(q);
+            if !words.is_empty() {
+                let mut seen = std::collections::HashSet::new();
+                for h in hits(&format!("{f} {q}")).into_iter().take(5).chain(hits(q)) {
+                    if picked.len() >= 5 || !seen.insert(h.id) {
+                        continue;
+                    }
+                    let Ok(Some(c)) = e.cached(h.id) else { continue };
+                    let text = format!("{} {}", c.title, c.body).to_lowercase();
+                    if words.iter().any(|w| text.contains(w.as_str())) {
+                        picked.push((h, Some(c)));
+                    }
                 }
             }
-            v
+            if picked.is_empty() {
+                picked = hits(f).into_iter().take(5).map(|h| (h, None)).collect();
+            }
         }
-        None => hits(q),
-    };
-    list.truncate(5);
+    }
     let (mut sources, mut cards) = (Vec::new(), Vec::new());
-    for h in &list {
-        let Ok(Some(c)) = e.cached(h.id) else { continue };
+    for (h, c) in picked {
+        let Some(c) = c.or_else(|| e.cached(h.id).ok().flatten()) else { continue };
         let snippet: String = c.body.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(170).collect();
         cards.push(Card { title: c.title.clone(), url: c.url.clone(), site: h.host.trim_start_matches("www.").to_string(), snippet, thumb: e.thumb_of(h.id) });
         sources.push(Source { title: c.title, url: c.url, text: c.body });
     }
     (sources, cards)
+}
+
+/// Numeri delle fonti citate nel testo ([2], [1][3]).
+fn cited(text: &str, n: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    for part in text.split('[').skip(1) {
+        if let Some(Ok(k)) = part.split_once(']').map(|(d, _)| d.trim().parse::<usize>()) {
+            if (1..=n).contains(&k) && !out.contains(&k) {
+                out.push(k);
+            }
+        }
+    }
+    out.sort_unstable();
+    out
 }
 
 /// Genera la risposta mandando gli eventi: sources (HTML), html (testo finora), done (testo), error.
@@ -137,6 +179,16 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, tx: mp
         Ok(Ok(full)) => {
             let html = render(&full);
             send("html", html.clone());
+            // A risposta finita restano solo le fonti citate, nell'ordine dei numeri.
+            let used = cited(&full, cards.len());
+            let src_html = if used.is_empty() || used.len() == cards.len() {
+                src_html
+            } else {
+                let kept: Vec<Card> = used.iter().map(|k| cards[k - 1].clone()).collect();
+                let h = source_cards(&kept, l);
+                send("sources", h.clone());
+                h
+            };
             send("done", serde_json::json!({ "text": full }).to_string());
             if key.len() < 400 {
                 let mut cache = app.ai_state.cache.lock().unwrap();
@@ -193,4 +245,16 @@ pub(crate) async fn ai_vote(State(app): State<Arc<AppState>>, Json(v): Json<Vote
     })
     .await;
     "ok"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn argomento_e_citazioni() {
+        assert!(topic_words("Mi sai dire qualcos'altro?").is_empty());
+        assert_eq!(topic_words("cosa mi dici di BIMopen"), vec!["bimopen"]);
+        assert_eq!(cited("Uno [2]. Due [1][3] e [9] [2].", 5), vec![1, 2, 3]);
+    }
 }
