@@ -10,21 +10,21 @@ use super::verticals::{image_grid, tabs};
 use crate::search::Vertical;
 use super::enrich::{questions_block, rich_line, sitelinks_block};
 use super::tools::{tools_bar, with_operator};
-use super::util::{capitalize, enc, esc, fmt_date, fmt_int, monogram};
+use super::util::{capitalize, enc, esc, fmt_date, fmt_dec, fmt_int_l, lang_name_l, monogram};
+use crate::i18n::L;
 use crate::search::{Engine, Results};
-use crate::text::lang_name;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use std::sync::Arc;
 
 pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
-    let q = p.q();
+    let (q, l) = (p.q(), prefs.l);
     let target = if prefs.new_tab { r#" target="_blank" rel="noopener""# } else { "" };
     let mut r = String::new();
     for (i, h) in res.hits.iter().enumerate() {
         if i == 3 {
-            r.push_str(&questions_block(&res.questions, target));
+            r.push_str(&questions_block(&res.questions, target, l));
         }
         let mut path = String::new();
         for c in &h.crumbs {
@@ -33,44 +33,48 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
         let lang = if h.lang.is_empty() {
             String::new()
         } else {
-            format!(r#"<span class="lang" title="{}">{}</span>"#, esc(&capitalize(lang_name(&h.lang))), esc(&h.lang))
+            format!(r#"<span class="lang" title="{}">{}</span>"#, esc(&capitalize(&lang_name_l(&h.lang, l))), esc(&h.lang))
         };
         let site_q = if q.trim().is_empty() { format!("site:{}", h.host) } else { with_operator(&q, "site", &h.host) };
         let cache = if q.trim().is_empty() { format!("/cache?id={}", h.id) } else { format!("/cache?id={}&q={}", h.id, enc(&q)) };
+        let host = h.host.trim_start_matches("www.");
         let menu = format!(
-            r#"<details class="dd more"><summary aria-label="Altre opzioni per questo risultato">⋮</summary><div class="menu"><a href="{}">Copia cache</a><a href="/search?simili={}">Pagine simili</a><a href="{}">Altri risultati da {}</a></div></details>"#,
+            r#"<details class="dd more"><summary aria-label="{}">⋮</summary><div class="menu"><a href="{}">{}</a><a href="/search?simili={}">{}</a><a href="{}">{}</a></div></details>"#,
+            esc(l.t("results.more_options")),
             esc(&cache),
+            l.t("results.cached"),
             h.id,
+            l.t("results.similar"),
             esc(&p.same(&site_q)),
-            esc(h.host.trim_start_matches("www."))
+            l.f("results.more_from", &[("host", &esc(host))])
         );
-        let date = h.published.map(|t| format!(r#"<span class="date">{}</span> — "#, fmt_date(t))).unwrap_or_default();
+        let date = h.published.map(|t| format!(r#"<span class="date">{}</span> — "#, fmt_date(t, l))).unwrap_or_default();
         r.push_str(&format!(
             r#"<article class="hit"><div class="crumb">{}<span class="path"><span class="host">{}</span>{path}</span>{lang}{menu}</div><h3><a href="{}"{target}>{}</a></h3>{}<p class="snip">{date}{}</p>{}{}</article>"#,
             monogram(&h.host),
-            esc(h.host.trim_start_matches("www.")),
+            esc(host),
             esc(&h.url),
             esc(&h.title),
             h.thumb.as_ref().map(|t| format!(r#"<img class="thumb" src="{}" alt="" loading="lazy" onerror="this.remove()">"#, esc(t))).unwrap_or_default(),
             h.snippet_html,
-            h.rich.as_ref().map(rich_line).unwrap_or_default(),
-            sitelinks_block(&h.sitelinks, target)
+            h.rich.as_ref().map(|x| rich_line(x, l)).unwrap_or_default(),
+            sitelinks_block(&h.sitelinks, target, l)
         ));
     }
     if res.hits.len() <= 3 {
-        r.push_str(&questions_block(&res.questions, target));
+        r.push_str(&questions_block(&res.questions, target, l));
     }
     r
 }
 
-pub(crate) fn pager(res: &Results, link: &dyn Fn(usize) -> String) -> String {
+pub(crate) fn pager(res: &Results, link: &dyn Fn(usize) -> String, l: L) -> String {
     if res.pages <= 1 {
         return String::new();
     }
-    let mut r = String::from(r#"<nav class="pager" aria-label="Pagine dei risultati">"#);
+    let mut r = format!(r#"<nav class="pager" aria-label="{}">"#, esc(l.t("results.pager")));
     let a = |n: usize, label: &str| format!(r#"<a href="{}">{label}</a>"#, esc(&link(n)));
     if res.page > 1 {
-        r.push_str(&a(res.page - 1, "‹ Indietro"));
+        r.push_str(&a(res.page - 1, l.t("results.prev")));
     }
     let lo = res.page.saturating_sub(4).max(1);
     let hi = (lo + 9).min(res.pages);
@@ -82,25 +86,67 @@ pub(crate) fn pager(res: &Results, link: &dyn Fn(usize) -> String) -> String {
         }
     }
     if res.page < res.pages {
-        r.push_str(&a(res.page + 1, "Avanti ›"));
+        r.push_str(&a(res.page + 1, l.t("results.next")));
     }
     r.push_str("</nav>");
     r
 }
 
-pub(crate) fn meta_line(res: &Results) -> String {
+pub(crate) fn meta_line(res: &Results, l: L) -> String {
     if res.total == 0 {
         return String::new();
     }
-    let label = if res.total == 1 { "risultato" } else { "risultati" };
-    let secs = format!("{:.3}", res.took_ms / 1000.0).replace('.', ",");
-    let pg = if res.page > 1 { format!(", pagina {}", res.page) } else { String::new() };
-    format!(r#"<p class="meta">Circa {} {label} in {secs} secondi{pg}</p>"#, fmt_int(res.total as u64))
+    let key = if res.total == 1 { "results.about.one" } else { "results.about.other" };
+    let secs = fmt_dec(res.took_ms / 1000.0, 3, l);
+    let pg = if res.page > 1 { l.f("results.page_n", &[("n", &res.page)]) } else { String::new() };
+    let line = l.f(key, &[("n", &fmt_int_l(res.total as u64, l)), ("secs", &secs)]);
+    format!(r#"<p class="meta">{line}{pg}</p>"#)
+}
+
+/// Note sopra i risultati: correzione, ricerca semantica, risultati parziali.
+fn notes(p: &Params, res: &Results, l: L) -> String {
+    let mut r = String::new();
+    if let Some(s) = &res.suggestion {
+        r.push_str(&format!(r#"<p class="note spell">{} <a href="{}">{}</a></p>"#, l.t("results.did_you_mean"), esc(&p.same(s)), esc(s)));
+    }
+    if res.semantic_only {
+        r.push_str(&format!(r#"<p class="note warn">{}</p>"#, l.t("results.semantic_only")));
+    }
+    if res.partial {
+        r.push_str(&format!(r#"<p class="note warn">{}</p>"#, l.t("results.partial")));
+    }
+    r
+}
+
+/// Nessun risultato: consigli e, se ci sono filtri, il link per toglierli.
+fn empty_block(p: &Params, q: &str, l: L) -> String {
+    let mut tips = String::new();
+    for k in ["results.tip_spelling", "results.tip_words", "results.tip_fewer"] {
+        tips.push_str(&format!("<li>{}</li>", l.t(k)));
+    }
+    if p.t().is_some() || p.lr().is_some() || p.verbatim() {
+        tips.push_str(&format!(r#"<li><a href="{}">{}</a>.</li>"#, esc(&p.url(q, None, None, false)), l.t("results.tip_filters")));
+    }
+    format!(r#"<div class="empty"><p>{}</p><ul>{tips}</ul></div>"#, l.f("results.no_match", &[("q", &esc(q))]))
+}
+
+fn related_block(p: &Params, q: &str, res: &Results, l: L) -> String {
+    if res.related.is_empty() {
+        return String::new();
+    }
+    let mut r = format!(r#"<section class="related"><h2>{}</h2><div>"#, l.t("results.related"));
+    for rel in &res.related {
+        let extra = rel.strip_prefix(q.trim()).unwrap_or(rel).trim();
+        r.push_str(&format!(r#"<a href="{}">{SEARCH_ICON}<span>{} <b>{}</b></span></a>"#, esc(&p.same(rel)), esc(q.trim()), esc(extra)));
+    }
+    r.push_str("</div></section>");
+    r
 }
 
 pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
+    let l = prefs.l;
     if let Some(id) = p.simili {
         return similar_page(e, prefs, p, id).await;
     }
@@ -114,27 +160,15 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
         Err(err) => return error_page(&prefs, &err.to_string()),
     };
 
-    let mut r = meta_line(&res);
-    if let Some(s) = &res.suggestion {
-        r.push_str(&format!(r#"<p class="note spell">Forse cercavi: <a href="{}">{}</a></p>"#, esc(&p.same(s)), esc(s)));
-    }
-    if res.semantic_only {
-        r.push_str(r#"<p class="note warn">Nessuna pagina contiene le parole cercate. Ecco pagine dal significato affine, trovate con la ricerca semantica.</p>"#);
-    }
-    if res.partial {
-        r.push_str(r#"<p class="note warn">Nessuna pagina contiene tutte le parole cercate. Ecco quelle che ne contengono alcune.</p>"#);
-    }
-    r.push_str(&answer_card(&res));
+    let mut r = meta_line(&res, l);
+    r.push_str(&notes(&p, &res, l));
+    r.push_str(&answer_card(&res, l));
     if res.page == 1 && res.answer.is_none() && p.vertical() == Vertical::All && !res.hits.is_empty() {
-        r.push_str(&ai_box(&app, &q));
+        r.push_str(&ai_box(&app, &q, l));
     }
-    r.push_str(&featured_card(&res));
+    r.push_str(&featured_card(&res, l));
     if res.hits.is_empty() && res.answer.is_none() {
-        let mut tips = String::from("<li>Controlla l'ortografia.</li><li>Prova parole diverse o più generiche.</li><li>Usa meno parole.</li>");
-        if p.t().is_some() || p.lr().is_some() || p.verbatim() {
-            tips.push_str(&format!(r#"<li><a href="{}">Togli i filtri degli Strumenti</a>.</li>"#, esc(&p.url(&q, None, None, false))));
-        }
-        r.push_str(&format!(r#"<div class="empty"><p>Nessuna pagina corrisponde a <b>{}</b>.</p><ul>{tips}</ul></div>"#, esc(&q)));
+        r.push_str(&empty_block(&p, &q, l));
     }
     if p.vertical() == Vertical::Images {
         let target = if prefs.new_tab { r#" target="_blank" rel="noopener""# } else { "" };
@@ -142,32 +176,21 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     } else {
         r.push_str(&result_list(&p, &prefs, &res));
     }
-    if !res.related.is_empty() {
-        r.push_str(r#"<section class="related"><h2>Ricerche correlate</h2><div>"#);
-        for rel in &res.related {
-            let extra = rel.strip_prefix(q.trim()).unwrap_or(rel).trim();
-            r.push_str(&format!(
-                r#"<a href="{}">{SEARCH_ICON}<span>{} <b>{}</b></span></a>"#,
-                esc(&p.same(rel)),
-                esc(q.trim()),
-                esc(extra)
-            ));
-        }
-        r.push_str("</div></section>");
-    }
+    r.push_str(&related_block(&p, &q, &res, l));
     let p2 = p.clone();
-    r.push_str(&pager(&res, &move |n| format!("{}&p={n}", p2.same(&p2.q()))));
+    r.push_str(&pager(&res, &move |n| format!("{}&p={n}", p2.same(&p2.q())), l));
 
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main>{}</div>{}"#,
-        header(&p, &(tabs(&p) + &tools_bar(&p, &e, Some(&res)))),
-        aside(&p, &res),
-        footer()
+        header(&p, &(tabs(&p, l) + &tools_bar(&p, &e, Some(&res), l)), l),
+        aside(&p, &res, l),
+        footer(l)
     );
     page(&format!("{q} · Scandaglio"), &prefs, &body, "").into_response()
 }
 
 pub(crate) async fn similar_page(e: Arc<Engine>, prefs: Prefs, p: Params, id: u64) -> Response {
+    let l = prefs.l;
     let opts = options(&p, &prefs);
     let e2 = e.clone();
     let found = match tokio::task::spawn_blocking(move || e2.similar(id, &opts)).await {
@@ -176,19 +199,20 @@ pub(crate) async fn similar_page(e: Arc<Engine>, prefs: Prefs, p: Params, id: u6
         Err(err) => return error_page(&prefs, &err.to_string()),
     };
     let Some((title, res)) = found else {
-        return error_page(&prefs, "Questa pagina non è più nell'indice.");
+        return error_page(&prefs, l.t("error.gone"));
     };
-    let mut r = format!(r#"<p class="simhead">Pagine simili a <b>{}</b></p>"#, esc(&title));
-    r.push_str(&meta_line(&res));
+    let mut r = format!(r#"<p class="simhead">{}</p>"#, l.f("similar.head", &[("title", &esc(&title))]));
+    r.push_str(&meta_line(&res, l));
     if res.hits.is_empty() {
-        r.push_str(r#"<div class="empty"><p>Nessuna pagina abbastanza simile nell'indice.</p></div>"#);
+        r.push_str(&format!(r#"<div class="empty"><p>{}</p></div>"#, l.t("similar.none")));
     }
     r.push_str(&result_list(&p, &prefs, &res));
-    r.push_str(&pager(&res, &move |n| format!("/search?simili={id}&p={n}")));
+    r.push_str(&pager(&res, &move |n| format!("/search?simili={id}&p={n}"), l));
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main></div>{}"#,
-        simple_header(),
-        footer()
+        simple_header(l),
+        footer(l)
     );
-    page(&format!("Pagine simili a {title} · Scandaglio"), &prefs, &body, "").into_response()
+    let t = l.f("similar.title", &[("title", &title)]);
+    page(&format!("{t} · Scandaglio"), &prefs, &body, "").into_response()
 }

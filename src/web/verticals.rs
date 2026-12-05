@@ -2,15 +2,18 @@
 
 use super::params::Params;
 use super::util::esc;
+use crate::i18n::L;
 use crate::search::Results;
 
-const TABS: [(Option<&str>, &str); 4] = [(None, "Tutti"), (Some("img"), "Immagini"), (Some("news"), "Notizie"), (Some("video"), "Video")];
+/// (scheda, chiave del catalogo con il nome).
+const TABS: [(Option<&str>, &str); 4] = [(None, "tabs.all"), (Some("img"), "tabs.images"), (Some("news"), "tabs.news"), (Some("video"), "tabs.video")];
 
 /// Riga delle schede sotto la casella di ricerca.
-pub(crate) fn tabs(p: &Params) -> String {
+pub(crate) fn tabs(p: &Params, l: L) -> String {
     let cur = p.tab();
-    let mut h = String::from(r#"<nav class="tabs" aria-label="Tipo di risultati">"#);
-    for (tab, label) in TABS {
+    let mut h = format!(r#"<nav class="tabs" aria-label="{}">"#, esc(l.t("tabs.label")));
+    for (tab, key) in TABS {
+        let label = l.t(key);
         if tab == cur {
             h.push_str(&format!(r#"<span class="on" aria-current="page">{label}</span>"#));
         } else {

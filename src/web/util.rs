@@ -1,7 +1,8 @@
-//! Funzioni di servizio per le pagine: escape, numeri e date in italiano, etichette.
+//! Funzioni di servizio per le pagine: escape, numeri e date nella lingua
+//! dell'interfaccia, nomi delle lingue, etichette.
 
+use crate::i18n::L;
 use crate::search::Engine;
-use crate::text::lang_name;
 
 pub fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -23,7 +24,7 @@ pub(crate) fn enc(s: &str) -> String {
 }
 
 /// Numero intero con il separatore delle migliaia della lingua.
-pub(crate) fn fmt_int_l(n: u64, l: crate::i18n::L) -> String {
+pub(crate) fn fmt_int_l(n: u64, l: L) -> String {
     fmt_int(n).replace('.', l.t("num.thousands"))
 }
 
@@ -44,27 +45,37 @@ pub(crate) fn fmt_signed(n: i64) -> String {
     if n < 0 { format!("-{}", fmt_int(n.unsigned_abs())) } else { fmt_int(n as u64) }
 }
 
-pub(crate) const MONTHS: [&str; 12] = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+/// Numero decimale con la virgola o il punto della lingua: 4.6 → "4,6".
+pub(crate) fn fmt_dec(v: f64, decimals: usize, l: L) -> String {
+    format!("{v:.decimals$}").replace('.', l.t("num.decimal"))
+}
 
-/// "3 ore fa" per le date recenti, altrimenti "5 mar 2024".
-pub(crate) fn fmt_date(ts: i64) -> String {
-    use chrono::Datelike;
+/// Mese abbreviato nella lingua (date.months del catalogo comune), da 0 a 11.
+pub(crate) fn month_short(m0: usize, l: L) -> &'static str {
+    l.t("date.months").split(',').nth(m0).unwrap_or("")
+}
+
+/// "3 ore fa" per le date recenti, altrimenti "5 mar 2024", nella lingua.
+pub(crate) fn fmt_date(ts: i64, l: L) -> String {
     let now = chrono::Utc::now().timestamp();
     let ago = now - ts;
     if (0..3600).contains(&ago) {
-        let m = (ago / 60).max(1);
-        return if m == 1 { "1 minuto fa".into() } else { format!("{m} minuti fa") };
+        return l.n("when.minutes", (ago / 60).max(1) as u64);
     }
     if (0..86_400).contains(&ago) {
-        let h = ago / 3600;
-        return if h == 1 { "1 ora fa".into() } else { format!("{h} ore fa") };
+        return l.n("when.hours", (ago / 3600) as u64);
     }
     if (0..7 * 86_400).contains(&ago) {
-        let d = ago / 86_400;
-        return if d == 1 { "1 giorno fa".into() } else { format!("{d} giorni fa") };
+        return l.n("when.days", (ago / 86_400) as u64);
     }
+    fmt_day(ts, l)
+}
+
+/// Sempre la data del giorno, anche se recente: "5 mar 2024".
+pub(crate) fn fmt_day(ts: i64, l: L) -> String {
+    use chrono::Datelike;
     match chrono::DateTime::from_timestamp(ts, 0) {
-        Some(d) => format!("{} {} {}", d.day(), MONTHS[d.month0() as usize], d.year()),
+        Some(d) => l.f("when.date", &[("d", &d.day()), ("m", &month_short(d.month0() as usize, l)), ("y", &d.year())]),
         None => String::new(),
     }
 }
@@ -85,21 +96,42 @@ pub(crate) fn capitalize(s: &str) -> String {
     }
 }
 
-pub(crate) fn lang_label(code: &str) -> String {
-    let n = lang_name(code);
-    if n == code { code.to_string() } else { format!("{} ({code})", capitalize(n)) }
+/// Nome della lingua dei risultati nella lingua dell'interfaccia: "inglese".
+pub(crate) fn lang_name_l(code: &str, l: L) -> String {
+    l.try_t(&format!("langs.{code}")).map(String::from).unwrap_or_else(|| code.to_string())
 }
 
-pub(crate) fn lang_options(e: &Engine, selected: Option<&str>, any_label: &str) -> String {
+/// "Inglese (en)", o il solo codice se la lingua non ha un nome.
+pub(crate) fn lang_label(code: &str, l: L) -> String {
+    let n = lang_name_l(code, l);
+    if n == code { code.to_string() } else { format!("{} ({code})", capitalize(&n)) }
+}
+
+pub(crate) fn lang_options(e: &Engine, selected: Option<&str>, any_label: &str, l: L) -> String {
     let mut o = format!(r#"<option value="">{}</option>"#, esc(any_label));
-    for (l, n) in e.stats().langs.iter().filter(|(l, n)| !l.is_empty() && *n >= 3).take(40) {
+    for (code, n) in e.stats().langs.iter().filter(|(c, n)| !c.is_empty() && *n >= 3).take(40) {
         o.push_str(&format!(
-            r#"<option value="{}"{}>{} · {} pagine</option>"#,
-            esc(l),
-            if Some(l.as_str()) == selected { " selected" } else { "" },
-            esc(&lang_label(l)),
-            fmt_int(*n as u64)
+            r#"<option value="{}"{}>{} · {}</option>"#,
+            esc(code),
+            if Some(code.as_str()) == selected { " selected" } else { "" },
+            esc(&lang_label(code, l)),
+            esc(&l.n("count.pages", *n as u64))
         ));
     }
     o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn date_e_lingue() {
+        let (it, en) = (L::get("it"), L::get("en"));
+        assert_eq!(fmt_date(1_709_640_000, it), "5 mar 2024");
+        assert_eq!(fmt_date(1_709_640_000, en), "Mar 5, 2024");
+        assert_eq!(lang_label("en", it), "Inglese (en)");
+        assert_eq!(lang_label("de", en), "German (de)");
+        assert_eq!(fmt_dec(4.6, 1, it), "4,6");
+    }
 }

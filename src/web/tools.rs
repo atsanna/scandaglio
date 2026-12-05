@@ -1,79 +1,87 @@
 //! Barra Strumenti (periodo, lingua, alla lettera) e pannello Affina.
 
-use super::layout::MORE_MENU;
+use super::layout::more_menu;
 use super::params::{Params, PERIODS};
-use super::util::{esc, fmt_int, lang_label};
+use super::util::{esc, fmt_int_l, lang_label};
+use crate::i18n::L;
 use crate::search::{Engine, Results};
 
-/// Barra Strumenti: periodo, lingua, alla lettera.
-pub(crate) fn tools_bar(p: &Params, e: &Engine, res: Option<&Results>) -> String {
-    let q = p.q();
-    let (t, lr, v) = (p.t(), p.lr(), p.verbatim());
-    let mut h = String::from(r#"<nav class="tools" aria-label="Strumenti di ricerca">"#);
+/// Classe "on" per la voce scelta di un menu.
+fn on(sel: bool) -> &'static str {
+    if sel { r#" class="on""# } else { "" }
+}
 
-    let cur = PERIODS.iter().find(|(k, _, _)| Some(*k) == t).map(|(_, l, _)| *l).unwrap_or("Qualsiasi data");
+/// Menu del periodo di pubblicazione.
+fn period_menu(p: &Params, e: &Engine, l: L) -> String {
+    let (q, t, lr, v) = (p.q(), p.t(), p.lr(), p.verbatim());
+    let any = l.t("tools.any_time");
+    let cur = PERIODS.iter().find(|(k, _, _)| Some(*k) == t).map(|(_, key, _)| l.t(key)).unwrap_or(any);
     let s = e.stats();
-    h.push_str(&format!(
-        r#"<details class="dd{}"><summary>{cur}</summary><div class="menu"><a{} href="{}">Qualsiasi data</a>"#,
+    let mut h = format!(
+        r#"<details class="dd{}"><summary>{cur}</summary><div class="menu"><a{} href="{}">{any}</a>"#,
         if t.is_some() { " on" } else { "" },
-        if t.is_none() { r#" class="on""# } else { "" },
+        on(t.is_none()),
         esc(&p.url(&q, None, lr, v))
-    ));
-    for (k, label, _) in PERIODS {
-        h.push_str(&format!(
-            r#"<a{} href="{}">{label}</a>"#,
-            if Some(k) == t { r#" class="on""# } else { "" },
-            esc(&p.url(&q, Some(k), lr, v))
-        ));
+    );
+    for (k, key, _) in PERIODS {
+        h.push_str(&format!(r#"<a{} href="{}">{}</a>"#, on(Some(k) == t), esc(&p.url(&q, Some(k), lr, v)), l.t(key)));
     }
-    h.push_str(&format!(
-        r#"<p>Conta solo le pagine che dichiarano quando sono state pubblicate: {} su {}.</p></div></details>"#,
-        fmt_int(s.dated),
-        fmt_int(s.docs)
-    ));
+    let note = l.f("tools.dated_note", &[("dated", &fmt_int_l(s.dated, l)), ("total", &fmt_int_l(s.docs, l))]);
+    h.push_str(&format!("<p>{note}</p></div></details>"));
+    h
+}
 
-    let cur = lr.map(lang_label).unwrap_or_else(|| "Qualsiasi lingua".into());
-    h.push_str(&format!(
-        r#"<details class="dd{}"><summary>{}</summary><div class="menu"><a{} href="{}">Qualsiasi lingua</a>"#,
+/// Menu della lingua dei risultati.
+fn lang_menu(p: &Params, e: &Engine, res: Option<&Results>, l: L) -> String {
+    let (q, t, lr, v) = (p.q(), p.t(), p.lr(), p.verbatim());
+    let any = l.t("tools.any_lang");
+    let cur = lr.map(|c| lang_label(c, l)).unwrap_or_else(|| any.into());
+    let mut h = format!(
+        r#"<details class="dd{}"><summary>{}</summary><div class="menu"><a{} href="{}">{any}</a>"#,
         if lr.is_some() { " on" } else { "" },
         esc(&cur),
-        if lr.is_none() { r#" class="on""# } else { "" },
+        on(lr.is_none()),
         esc(&p.url(&q, t, None, v))
-    ));
-    let mut langs: Vec<String> = res.map(|r| r.facet_langs.iter().map(|(l, _)| l.clone()).collect()).unwrap_or_default();
-    for (l, _) in s.langs.iter().take(10) {
-        if !l.is_empty() && !langs.contains(l) {
-            langs.push(l.clone());
+    );
+    let mut langs: Vec<String> = res.map(|r| r.facet_langs.iter().map(|(c, _)| c.clone()).collect()).unwrap_or_default();
+    for (c, _) in e.stats().langs.iter().take(10) {
+        if !c.is_empty() && !langs.contains(c) {
+            langs.push(c.clone());
         }
     }
-    if let Some(l) = lr {
-        if !langs.iter().any(|x| x == l) {
-            langs.insert(0, l.to_string());
+    if let Some(c) = lr {
+        if !langs.iter().any(|x| x == c) {
+            langs.insert(0, c.to_string());
         }
     }
-    for l in langs.iter().take(12) {
-        h.push_str(&format!(
-            r#"<a{} href="{}">{}</a>"#,
-            if Some(l.as_str()) == lr { r#" class="on""# } else { "" },
-            esc(&p.url(&q, t, Some(l), v)),
-            esc(&lang_label(l))
-        ));
+    for c in langs.iter().take(12) {
+        h.push_str(&format!(r#"<a{} href="{}">{}</a>"#, on(Some(c.as_str()) == lr), esc(&p.url(&q, t, Some(c), v)), esc(&lang_label(c, l))));
     }
     h.push_str("</div></details>");
+    h
+}
 
+/// Barra Strumenti: periodo, lingua, alla lettera.
+pub(crate) fn tools_bar(p: &Params, e: &Engine, res: Option<&Results>, l: L) -> String {
+    let (q, t, lr, v) = (p.q(), p.t(), p.lr(), p.verbatim());
+    let mut h = format!(r#"<nav class="tools" aria-label="{}">"#, esc(l.t("tools.label")));
+    h.push_str(&period_menu(p, e, l));
+    h.push_str(&lang_menu(p, e, res, l));
+    let (all, verb) = (l.t("tools.all_results"), l.t("tools.verbatim"));
     h.push_str(&format!(
-        r#"<details class="dd{}"><summary>{}</summary><div class="menu"><a{} href="{}">Tutti i risultati</a><a{} href="{}">Alla lettera</a><p>Alla lettera cerca le parole esattamente come le scrivi: niente forme flesse, niente correzioni.</p></div></details>"#,
+        r#"<details class="dd{}"><summary>{}</summary><div class="menu"><a{} href="{}">{all}</a><a{} href="{}">{verb}</a><p>{}</p></div></details>"#,
         if v { " on" } else { "" },
-        if v { "Alla lettera" } else { "Tutti i risultati" },
-        if !v { r#" class="on""# } else { "" },
+        if v { verb } else { all },
+        on(!v),
         esc(&p.url(&q, t, lr, false)),
-        if v { r#" class="on""# } else { "" },
-        esc(&p.url(&q, t, lr, true))
+        on(v),
+        esc(&p.url(&q, t, lr, true)),
+        l.t("tools.verbatim_note")
     ));
     if t.is_some() || lr.is_some() || v {
-        h.push_str(&format!(r#"<a class="clear" href="{}">Cancella</a>"#, esc(&p.url(&q, None, None, false))));
+        h.push_str(&format!(r#"<a class="clear" href="{}">{}</a>"#, esc(&p.url(&q, None, None, false)), l.t("tools.clear")));
     }
-    h.push_str(MORE_MENU);
+    h.push_str(&more_menu(l));
     h.push_str("</nav>");
     h
 }
@@ -97,36 +105,35 @@ pub(crate) fn current_operator(q: &str, key: &str) -> Option<String> {
     q.split_whitespace().find_map(|t| t.strip_prefix(&prefix).map(|v| v.to_lowercase()))
 }
 
-pub(crate) fn facets_panel(p: &Params, res: &Results) -> String {
+pub(crate) fn facets_panel(p: &Params, res: &Results, l: L) -> String {
     let q = p.q();
     let langs_shown = res.facet_langs.len() >= 2 && p.lr().is_none();
     let sites_shown = res.facet_sites.len() >= 2 || current_operator(&q, "site").is_some();
     if !langs_shown && !sites_shown {
         return String::new();
     }
-    let mut h = String::from(r#"<div class="panel"><h2>Affina</h2>"#);
+    let mut h = format!(r#"<div class="panel"><h2>{}</h2>"#, l.t("facets.refine"));
     if langs_shown {
-        h.push_str(r#"<h3>Lingua</h3><div class="facet">"#);
-        for (l, n) in &res.facet_langs {
+        h.push_str(&format!(r#"<h3>{}</h3><div class="facet">"#, l.t("facets.language")));
+        for (c, n) in &res.facet_langs {
             h.push_str(&format!(
                 r#"<a href="{}">{}</a><span>{n}</span>"#,
-                esc(&p.url(&q, p.t(), Some(l), p.verbatim())),
-                esc(&lang_label(l))
+                esc(&p.url(&q, p.t(), Some(c), p.verbatim())),
+                esc(&lang_label(c, l))
             ));
         }
         h.push_str("</div>");
     }
     if sites_shown {
         let cur = current_operator(&q, "site");
-        h.push_str(r#"<h3>Sito</h3><div class="facet">"#);
+        h.push_str(&format!(r#"<h3>{}</h3><div class="facet">"#, l.t("facets.site")));
         if cur.is_some() {
-            h.push_str(&format!(r#"<a href="{}">Tutti i siti</a><span></span>"#, esc(&p.same(&without_operator(&q, "site")))));
+            h.push_str(&format!(r#"<a href="{}">{}</a><span></span>"#, esc(&p.same(&without_operator(&q, "site"))), l.t("facets.all_sites")));
         }
         for (s, n) in &res.facet_sites {
-            let on = cur.as_deref() == Some(s.as_str());
             h.push_str(&format!(
                 r#"<a{} href="{}">{}</a><span>{n}</span>"#,
-                if on { r#" class="on""# } else { "" },
+                on(cur.as_deref() == Some(s.as_str())),
                 esc(&p.same(&with_operator(&q, "site", s))),
                 esc(s.trim_start_matches("www."))
             ));

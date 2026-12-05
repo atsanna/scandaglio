@@ -77,12 +77,13 @@ impl Params {
     }
 }
 
+/// (codice, chiave del catalogo con il nome, durata in secondi).
 pub(crate) const PERIODS: [(&str, &str, i64); 5] = [
-    ("h", "Ultima ora", 3600),
-    ("d", "Ultime 24 ore", 86_400),
-    ("w", "Ultima settimana", 7 * 86_400),
-    ("m", "Ultimo mese", 31 * 86_400),
-    ("y", "Ultimo anno", 366 * 86_400),
+    ("h", "periods.h", 3600),
+    ("d", "periods.d", 86_400),
+    ("w", "periods.w", 7 * 86_400),
+    ("m", "periods.m", 31 * 86_400),
+    ("y", "periods.y", 366 * 86_400),
 ];
 
 pub(crate) fn options(p: &Params, prefs: &Prefs) -> SearchOptions {

@@ -5,13 +5,13 @@ use super::{prompt, AiConfig, Source};
 use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Value};
 
-pub async fn answer(client: &reqwest::Client, cfg: &AiConfig, key: &str, query: &str, sources: &[Source]) -> Result<String> {
+pub async fn answer(client: &reqwest::Client, cfg: &AiConfig, key: &str, query: &str, lang: &str, sources: &[Source]) -> Result<String> {
     let body = json!({
         "model": cfg.model,
         "max_tokens": cfg.max_tokens,
         "messages": [
             { "role": "system", "content": prompt::SYSTEM },
-            { "role": "user", "content": prompt::user_message(query, sources) },
+            { "role": "user", "content": prompt::user_message(query, lang, sources) },
         ],
     });
     let base = cfg.base_url.trim_end_matches('/');

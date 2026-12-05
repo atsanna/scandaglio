@@ -1,9 +1,9 @@
 //! Ricerca avanzata: un modulo che compone la query con gli operatori.
 
-use super::layout::{footer, page, simple_header};
+use super::layout::{footer, page, simple_header, title};
 use super::params::{Params, PERIODS};
 use super::prefs::Prefs;
-use super::util::{fmt_int, lang_options};
+use super::util::{fmt_int_l, lang_options};
 use super::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
@@ -28,37 +28,54 @@ pub(crate) struct Advanced {
 pub(crate) async fn advanced(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
-    let mut periods = String::from(r#"<option value="">In qualsiasi momento</option>"#);
-    for (k, l, _) in PERIODS {
-        periods.push_str(&format!(r#"<option value="{k}">{l}</option>"#));
+    let l = prefs.l;
+    let mut periods = format!(r#"<option value="">{}</option>"#, l.t("advanced.any_time"));
+    for (k, key, _) in PERIODS {
+        periods.push_str(&format!(r#"<option value="{k}">{}</option>"#, l.t(key)));
     }
-    let field = |id: &str, label: &str, hint: &str| {
+    // Etichetta e suggerimento di ogni campo: advanced.<id> e advanced.<id>_hint (HTML).
+    let field = |id: &str| {
+        let (label, hint) = (l.t(&format!("advanced.{id}")), l.t(&format!("advanced.{id}_hint")));
         format!(r#"<label for="{id}">{label}</label><input type="text" id="{id}" name="{id}" autocomplete="off"><span class="hint">{hint}</span>"#)
     };
+    let mut where_opts = String::new();
+    for (v, key) in [("", "advanced.where_any"), ("title", "advanced.where_title"), ("text", "advanced.where_text"), ("url", "advanced.where_url")] {
+        where_opts.push_str(&format!(r#"<option value="{v}">{}</option>"#, l.t(key)));
+    }
+    let s = e.stats();
+    let dated = l.f("advanced.date_hint", &[("dated", &fmt_int_l(s.dated, l)), ("total", &fmt_int_l(s.docs, l))]);
     let body = format!(
-        r#"{}<div class="wrap doc"><h1>Ricerca avanzata</h1>
+        r#"{}<div class="wrap doc"><h1>{}</h1>
 <form class="form" action="/avanzata/cerca" method="get">
-<h2>Trova pagine con</h2>
+<h2>{}</h2>
 {}{}{}{}
-<h2>Poi restringi i risultati per</h2>
-<label for="lr">Lingua</label><select id="lr" name="lr">{}</select><span class="hint">Pagine scritte nella lingua scelta.</span>
-<label for="t">Data di pubblicazione</label><select id="t" name="t">{periods}</select><span class="hint">Solo pagine che dichiarano una data ({} su {}).</span>
+<h2>{}</h2>
+<label for="lr">{}</label><select id="lr" name="lr">{}</select><span class="hint">{}</span>
+<label for="t">{}</label><select id="t" name="t">{periods}</select><span class="hint">{dated}</span>
 {}
-<label for="dove">Termini che compaiono</label><select id="dove" name="dove"><option value="">ovunque nella pagina</option><option value="title">nel titolo della pagina</option><option value="text">nel testo della pagina</option><option value="url">nell'indirizzo della pagina</option></select><span class="hint">Dove cercare le parole.</span>
-<div class="actions"><button class="btn primary" type="submit">Ricerca avanzata</button><a class="btn" href="/aiuto">Operatori da scrivere direttamente</a></div>
+<label for="dove">{}</label><select id="dove" name="dove">{where_opts}</select><span class="hint">{}</span>
+<div class="actions"><button class="btn primary" type="submit">{}</button><a class="btn" href="/aiuto">{}</a></div>
 </form></div>{}"#,
-        simple_header(),
-        field("tutte", "tutte queste parole:", "Scrivi le parole importanti: <code>pomodori ciliegino</code>"),
-        field("esatta", "questa esatta parola o frase:", "Tra virgolette: <code>\"pomodori ciliegino\"</code>"),
-        field("qualsiasi", "una qualsiasi di queste parole:", "OR tra le parole: <code>piccole OR standard</code>"),
-        field("nessuna", "nessuna di queste parole:", "Un trattino davanti: <code>-roditori -\"Jack Russell\"</code>"),
-        lang_options(&e, None, "Qualsiasi lingua"),
-        fmt_int(e.stats().dated),
-        fmt_int(e.stats().docs),
-        field("sito", "sito o dominio:", "Per esempio <code>wikipedia.org</code> o <code>it.wikipedia.org</code>"),
-        footer()
+        simple_header(l),
+        l.t("nav.advanced"),
+        l.t("advanced.find"),
+        field("tutte"),
+        field("esatta"),
+        field("qualsiasi"),
+        field("nessuna"),
+        l.t("advanced.narrow"),
+        l.t("advanced.lang"),
+        lang_options(&e, None, l.t("tools.any_lang"), l),
+        l.t("advanced.lang_hint"),
+        l.t("advanced.date"),
+        field("sito"),
+        l.t("advanced.where"),
+        l.t("advanced.where_hint"),
+        l.t("nav.advanced"),
+        l.t("advanced.operators"),
+        footer(l)
     );
-    page("Ricerca avanzata · Scandaglio", &prefs, &body, "")
+    page(&title(l, "nav.advanced"), &prefs, &body, "")
 }
 
 pub(crate) fn build_advanced_query(a: &Advanced) -> String {

@@ -3,6 +3,7 @@
 use super::params::Params;
 use super::prefs::Prefs;
 use super::util::esc;
+use crate::i18n::L;
 use axum::response::{Html, IntoResponse, Response};
 
 /// Foglio di stile unico (web/style.css), incluso nell'eseguibile.
@@ -14,66 +15,95 @@ pub(crate) const BRAND_SVG: &str = r#"<svg viewBox="0 0 20 32" aria-hidden="true
 
 pub(crate) const SEARCH_ICON: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>"#;
 
-pub(crate) fn brand() -> String {
-    format!(r#"<a class="brand" href="/" aria-label="Scandaglio, pagina iniziale">{BRAND_SVG}Scandaglio</a>"#)
+pub(crate) fn brand(l: L) -> String {
+    format!(r#"<a class="brand" href="/" aria-label="{}">{BRAND_SVG}Scandaglio</a>"#, esc(l.t("layout.home_label")))
 }
 
+/// Pagina completa; il titolo è già tradotto, `lang` è la lingua dell'interfaccia.
 pub(crate) fn page(title: &str, prefs: &Prefs, body: &str, script: &str) -> Html<String> {
     Html(format!(
-        r#"<!DOCTYPE html><html lang="it"><head><meta charset="utf-8">
+        r#"<!DOCTYPE html><html lang="{}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>{}</title><style>{CSS}</style></head><body data-ac="{}">{body}{COMMON_SCRIPT}{script}</body></html>"#,
+        prefs.l.code(),
         esc(title),
         if prefs.autocomplete { "1" } else { "0" }
     ))
 }
 
-pub(crate) fn search_form(p: &Params, autofocus: bool, extra: &str) -> String {
+/// Titolo della scheda del browser: "Impostazioni · Scandaglio".
+pub(crate) fn title(l: L, key: &str) -> String {
+    format!("{} · Scandaglio", l.t(key))
+}
+
+pub(crate) fn search_form(p: &Params, autofocus: bool, extra: &str, l: L) -> String {
     let mut hidden = String::new();
     if let Some(t) = p.t() {
         hidden.push_str(&format!(r#"<input type="hidden" name="t" value="{t}">"#));
     }
-    if let Some(l) = p.lr() {
-        hidden.push_str(&format!(r#"<input type="hidden" name="lr" value="{}">"#, esc(l)));
+    if let Some(lr) = p.lr() {
+        hidden.push_str(&format!(r#"<input type="hidden" name="lr" value="{}">"#, esc(lr)));
     }
     if p.verbatim() {
         hidden.push_str(r#"<input type="hidden" name="v" value="1">"#);
     }
+    let (ph, go) = (esc(l.t("layout.search_web")), esc(l.t("layout.search")));
     format!(
         r#"<form action="/search" method="get" role="search"><div class="search">
-<input id="q" name="q" type="search" value="{}" aria-label="Cerca nel web" placeholder="Cerca nel web" autocomplete="off" spellcheck="false" enterkeyhint="search"{}>
-<button type="submit" aria-label="Cerca">{SEARCH_ICON}<span>Cerca</span></button></div>{hidden}{extra}</form>"#,
+<input id="q" name="q" type="search" value="{}" aria-label="{ph}" placeholder="{ph}" autocomplete="off" spellcheck="false" enterkeyhint="search"{}>
+<button type="submit" aria-label="{go}">{SEARCH_ICON}<span>{go}</span></button></div>{hidden}{extra}</form>"#,
         esc(&p.q()),
         if autofocus { " autofocus" } else { "" }
     )
 }
 
-pub(crate) fn footer() -> String {
-    r#"<footer><div class="wrap"><a href="/">Scandaglio</a><a href="/aiuto">Come cercare</a><a href="/avanzata">Ricerca avanzata</a><a href="/impostazioni">Impostazioni</a><a href="/stats">Statistiche dell'indice</a><a href="/segnala">Segnala un sito</a><a href="/api/search?q=esempio">API JSON</a><span>Nessun tracciamento, nessuna risorsa esterna</span></div></footer>"#.to_string()
-}
-
-pub(crate) fn header(p: &Params, tools: &str) -> String {
+pub(crate) fn footer(l: L) -> String {
     format!(
-        r#"<header class="top"><div class="wrap">{}<div class="qcol">{}{tools}</div></div></header>"#,
-        brand(),
-        search_form(p, false, "")
+        r#"<footer><div class="wrap"><a href="/">Scandaglio</a><a href="/aiuto">{}</a><a href="/avanzata">{}</a><a href="/impostazioni">{}</a><a href="/stats">{}</a><a href="/segnala">{}</a><a href="/api/search?q={}">API JSON</a><span>{}</span></div></footer>"#,
+        l.t("nav.help"),
+        l.t("nav.advanced"),
+        l.t("nav.settings"),
+        l.t("nav.stats"),
+        l.t("nav.report"),
+        super::util::enc(l.t("layout.api_example")),
+        l.t("layout.no_tracking")
     )
 }
 
-pub(crate) fn simple_header() -> String {
-    header(&Params::default(), &format!(r#"<nav class="tools">{MORE_MENU}</nav>"#))
+pub(crate) fn header(p: &Params, tools: &str, l: L) -> String {
+    format!(
+        r#"<header class="top"><div class="wrap">{}<div class="qcol">{}{tools}</div></div></header>"#,
+        brand(l),
+        search_form(p, false, "", l)
+    )
+}
+
+pub(crate) fn simple_header(l: L) -> String {
+    header(&Params::default(), &format!(r#"<nav class="tools">{}</nav>"#, more_menu(l)), l)
 }
 
 /// Menu con le pagine di servizio, a destra nella barra Strumenti.
-pub(crate) const MORE_MENU: &str = r#"<span class="sp"></span><details class="dd right"><summary>Altro</summary><div class="menu"><a href="/avanzata">Ricerca avanzata</a><a href="/impostazioni">Impostazioni</a><a href="/aiuto">Come cercare</a><a href="/stats">Statistiche dell'indice</a></div></details>"#;
+pub(crate) fn more_menu(l: L) -> String {
+    format!(
+        r#"<span class="sp"></span><details class="dd right"><summary>{}</summary><div class="menu"><a href="/avanzata">{}</a><a href="/impostazioni">{}</a><a href="/aiuto">{}</a><a href="/stats">{}</a></div></details>"#,
+        l.t("nav.more"),
+        l.t("nav.advanced"),
+        l.t("nav.settings"),
+        l.t("nav.help"),
+        l.t("nav.stats")
+    )
+}
 
 pub(crate) fn error_page(prefs: &Prefs, msg: &str) -> Response {
+    let l = prefs.l;
     let body = format!(
-        r#"{}<div class="wrap doc"><h1>Qualcosa è andato storto</h1><p>{}</p><p><a href="/">Torna alla pagina iniziale</a></p></div>{}"#,
-        simple_header(),
+        r#"{}<div class="wrap doc"><h1>{}</h1><p>{}</p><p><a href="/">{}</a></p></div>{}"#,
+        simple_header(l),
+        l.t("error.title"),
         esc(msg),
-        footer()
+        l.t("error.back"),
+        footer(l)
     );
-    page("Errore · Scandaglio", prefs, &body, "").into_response()
+    page(&title(l, "error.page"), prefs, &body, "").into_response()
 }

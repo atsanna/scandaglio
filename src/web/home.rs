@@ -3,9 +3,8 @@
 use super::layout::{page, search_form, footer, BRAND_SVG};
 use super::params::Params;
 use super::prefs::Prefs;
-use super::util::{enc, esc, fmt_int};
+use super::util::{enc, esc, fmt_int_l, lang_name_l};
 use super::state::AppState;
-use crate::text::lang_name;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Html;
@@ -14,48 +13,59 @@ use std::sync::Arc;
 /// Disegno della carta nautica (web/home.js): isobate, fondali, scandagli, sagola.
 const HOME_SCRIPT: &str = concat!("<script>{", include_str!("home.js"), "}</script>");
 
+/// Esempi di operatori: chiavi del catalogo home.opN.q (la ricerca) e home.opN.d (la spiegazione).
+const OPS: [&str; 6] = ["op1", "op2", "op3", "op4", "op5", "op6"];
+
 pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
+    let l = prefs.l;
     let s = e.stats();
-    let label = format!("{} pagine di profondità", fmt_int(s.docs));
-    let example_lang = prefs.lang.clone().or_else(|| s.langs.first().map(|(l, _)| l.clone())).unwrap_or_else(|| "it".into());
-    let ops = [
-        ("roma OR milano", "almeno una delle parole"),
-        ("\"sistema solare\"", "la frase esatta, parola per parola"),
-        ("linux -windows", "esclude le pagine che contengono una parola"),
-        ("intitle:storia", "la parola deve essere nel titolo"),
-        ("storia site:wikipedia.org", "solo da un sito, sottodomini compresi"),
-        ("elezioni after:2025-01-01", "pubblicate dopo una data (anche before:)"),
-    ];
+    let label = l.f("home.depth", &[("n", &fmt_int_l(s.docs, l))]);
+    let example_lang = prefs.lang.clone().or_else(|| s.langs.first().map(|(c, _)| c.clone())).unwrap_or_else(|| "it".into());
     let mut ops_html = String::new();
-    for (q, d) in ops {
+    for op in OPS {
+        let (q, d) = (l.t(&format!("home.{op}.q")), l.t(&format!("home.{op}.d")));
         ops_html.push_str(&format!(r#"<dt><a href="/search?q={}">{}</a></dt><dd>{}</dd>"#, enc(q), esc(q), esc(d)));
     }
-    let lq = format!("musica lang:{example_lang}");
+    let lq = format!("{} lang:{example_lang}", l.t("home.lang_word"));
     ops_html.push_str(&format!(
-        r#"<dt><a href="/search?q={}">{}</a></dt><dd>solo pagine in una lingua ({})</dd>"#,
+        r#"<dt><a href="/search?q={}">{}</a></dt><dd>{}</dd>"#,
         enc(&lq),
         esc(&lq),
-        esc(lang_name(&example_lang))
+        esc(&l.f("home.lang_only", &[("lang", &lang_name_l(&example_lang, l))]))
     ));
-    let buttons = r#"<div class="btns"><button class="btn primary" type="submit">Cerca con Scandaglio</button><button class="btn" type="submit" formaction="/fortunato">Mi sento fortunato</button></div>"#;
+    let buttons = format!(
+        r#"<div class="btns"><button class="btn primary" type="submit">{}</button><button class="btn" type="submit" formaction="/fortunato">{}</button></div>"#,
+        l.t("home.search_button"),
+        l.t("home.lucky")
+    );
     let body = format!(
         r#"<section class="sea" id="sea"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
 <div class="hero"><span class="brand" role="heading" aria-level="1">{BRAND_SVG}Scandaglio</span>
-<p>Cerca nel web, in tutte le lingue.</p>{}</div></section>
+<p>{}</p>{}</div></section>
 <section class="below"><div class="wrap grid">
-<div><h2>Come cercare</h2><dl class="ops">{ops_html}</dl><p class="note"><a href="/aiuto">Tutti gli operatori</a> · <a href="/avanzata">Ricerca avanzata</a></p></div>
-<div><h2>L'indice oggi</h2><div class="figs">
-<div><b>{}</b><span>pagine</span></div><div><b>{}</b><span>siti</span></div><div><b>{}</b><span>lingue</span></div></div>
-<p class="note">I risultati sono ordinati per pertinenza del testo, importanza della pagina (PageRank) e parole dei link che la citano. Le forme flesse contano in 18 lingue. <a href="/stats">Statistiche complete</a></p></div>
+<div><h2>{}</h2><dl class="ops">{ops_html}</dl><p class="note"><a href="/aiuto">{}</a> · <a href="/avanzata">{}</a></p></div>
+<div><h2>{}</h2><div class="figs">
+<div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div></div>
+<p class="note">{} <a href="/stats">{}</a></p></div>
 </div></section>{}"#,
         esc(&label),
-        search_form(&Params::default(), true, buttons),
-        fmt_int(s.docs),
-        fmt_int(s.hosts as u64),
-        s.langs.iter().filter(|(l, _)| !l.is_empty()).count(),
-        footer()
+        l.t("home.tagline"),
+        search_form(&Params::default(), true, &buttons, l),
+        l.t("nav.help"),
+        l.t("home.all_operators"),
+        l.t("nav.advanced"),
+        l.t("home.index_today"),
+        fmt_int_l(s.docs, l),
+        l.t("home.pages"),
+        fmt_int_l(s.hosts as u64, l),
+        l.t("home.sites"),
+        s.langs.iter().filter(|(c, _)| !c.is_empty()).count(),
+        l.t("home.languages"),
+        l.t("home.ranking_note"),
+        l.t("home.full_stats"),
+        footer(l)
     );
     page("Scandaglio", &prefs, &body, HOME_SCRIPT)
 }

@@ -9,14 +9,14 @@ use serde_json::{json, Value};
 const VERSION: &str = "2026-10-21";
 const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 
-pub async fn answer(client: &reqwest::Client, cfg: &AiConfig, key: &str, query: &str, sources: &[Source]) -> Result<String> {
+pub async fn answer(client: &reqwest::Client, cfg: &AiConfig, key: &str, query: &str, lang: &str, sources: &[Source]) -> Result<String> {
     let body = json!({
         "model": cfg.model,
         "max_tokens": cfg.max_tokens,
         "system": prompt::SYSTEM,
         "output_config": { "effort": cfg.effort },
         "fallbacks": "default",
-        "messages": [{ "role": "user", "content": prompt::user_message(query, sources) }],
+        "messages": [{ "role": "user", "content": prompt::user_message(query, lang, sources) }],
     });
     let base = cfg.base_url.trim_end_matches('/');
     let resp = client

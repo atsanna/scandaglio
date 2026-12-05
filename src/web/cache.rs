@@ -3,7 +3,7 @@
 use super::state::AppState;
 use super::layout::{error_page, footer, page, simple_header};
 use super::prefs::Prefs;
-use super::util::{esc, fmt_date};
+use super::util::{esc, fmt_day};
 use crate::search::Engine;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
@@ -38,10 +38,11 @@ pub(crate) fn highlight(e: &Engine, text: &str, terms: &[String]) -> String {
 pub(crate) async fn cache(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(c): Query<CacheParams>) -> Response {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
+    let l = prefs.l;
     let e2 = e.clone();
     let doc = match tokio::task::spawn_blocking(move || e2.cached(c.id)).await {
         Ok(Ok(Some(d))) => d,
-        Ok(Ok(None)) => return error_page(&prefs, "Questa pagina non è più nell'indice."),
+        Ok(Ok(None)) => return error_page(&prefs, l.t("error.gone")),
         Ok(Err(err)) => return error_page(&prefs, &err.to_string()),
         Err(err) => return error_page(&prefs, &err.to_string()),
     };
@@ -52,22 +53,23 @@ pub(crate) async fn cache(State(app): State<Arc<AppState>>, headers: HeaderMap, 
     for line in doc.body.lines().take(4000) {
         paras.push_str(&format!("<p>{}</p>", highlight(&e, line, &terms)));
     }
-    let published = doc.published.map(|t| format!(" Pubblicata il {}.", fmt_date(t))).unwrap_or_default();
+    let published = doc.published.map(|t| format!(" {}", l.f("cache.published", &[("date", &fmt_day(t, l))]))).unwrap_or_default();
     let words_note = if terms.is_empty() {
         String::new()
     } else {
-        format!("<p>Le parole cercate sono evidenziate: {}.</p>", esc(&pq.words().join(", ")))
+        format!("<p>{}</p>", l.f("cache.highlighted", &[("words", &esc(&pq.words().join(", ")))]))
     };
+    let link = format!(r#"<a href="{}">{}</a>"#, esc(&doc.url), esc(&doc.url));
+    let intro = l.f("cache.intro", &[("link", &link), ("date", &fmt_day(doc.fetched, l))]);
     let body = format!(
-        r#"{}<div class="cachebar"><div class="wrap"><p>Questa è la copia del testo di <a href="{}">{}</a> archiviata da Scandaglio il {}.{published} La pagina attuale potrebbe essere cambiata.</p>{words_note}</div></div>
+        r#"{}<div class="cachebar"><div class="wrap"><p>{intro}{published} {}</p>{words_note}</div></div>
 <article class="wrap cachetext" lang="{}"><h1>{}</h1>{paras}</article>{}"#,
-        simple_header(),
-        esc(&doc.url),
-        esc(&doc.url),
-        fmt_date(doc.fetched),
+        simple_header(l),
+        l.t("cache.changed"),
         esc(&doc.lang),
         esc(&doc.title),
-        footer()
+        footer(l)
     );
-    page(&format!("Copia cache: {} · Scandaglio", doc.title), &prefs, &body, "").into_response()
+    let t = l.f("cache.title", &[("title", &doc.title)]);
+    page(&format!("{t} · Scandaglio"), &prefs, &body, "").into_response()
 }

@@ -1,9 +1,10 @@
 //! Impostazioni di chi cerca.
 
-use super::layout::{footer, page, simple_header};
+use super::layout::{footer, page, simple_header, title};
 use super::prefs::Prefs;
-use super::util::lang_options;
+use super::util::{esc, lang_options};
 use super::state::AppState;
+use crate::i18n::L;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap};
 use axum::response::{Html, IntoResponse, Redirect, Response};
@@ -17,9 +18,20 @@ pub(crate) struct SettingsQuery {
     pub(crate) salvate: Option<String>,
 }
 
+/// Scelta della lingua dell'interfaccia: automatica (dal browser) o una dei cataloghi.
+fn ui_options(selected: Option<&str>, l: L) -> String {
+    let mut o = format!(r#"<option value="">{}</option>"#, esc(l.t("settings.ui_auto")));
+    for (code, name) in crate::i18n::available() {
+        let sel = if Some(code) == selected { " selected" } else { "" };
+        o.push_str(&format!(r#"<option value="{}"{sel} lang="{}">{}</option>"#, esc(code), esc(code), esc(name)));
+    }
+    o
+}
+
 pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(sq): Query<SettingsQuery>) -> Html<String> {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
+    let l = prefs.l;
     let mut per_page = String::new();
     for n in [10, 20, 30, 50] {
         per_page.push_str(&format!(
@@ -27,31 +39,53 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
             if prefs.per_page == n { " checked" } else { "" }
         ));
     }
-    let check = |name: &str, on: bool, label: &str| {
-        format!(r#"<label><input type="checkbox" name="{name}" value="1"{}>{label}</label>"#, if on { " checked" } else { "" })
+    let check = |name: &str, on: bool, key: &str| {
+        format!(r#"<label><input type="checkbox" name="{name}" value="1"{}>{}</label>"#, if on { " checked" } else { "" }, l.t(key))
     };
-    let saved = if sq.salvate.is_some() { r#"<p class="saved" role="status">Impostazioni salvate.</p>"# } else { "" };
+    let saved = if sq.salvate.is_some() { format!(r#"<p class="saved" role="status">{}</p>"#, l.t("settings.saved")) } else { String::new() };
+    let t = |k: &str| l.t(k);
     let body = format!(
-        r#"{}<div class="wrap doc"><h1>Impostazioni</h1>{saved}
+        r#"{}<div class="wrap doc"><h1>{}</h1>{saved}
 <form class="form" action="/impostazioni/salva" method="get">
-<h2>Risultati</h2>
-<span><b>Risultati per pagina</b></span><div class="choices">{per_page}</div><span class="hint">Più risultati per pagina, meno clic.</span>
-<span><b>Dove aprire i risultati</b></span><div class="choices">{}</div><span class="hint">Ogni risultato in una nuova scheda del browser.</span>
-<label for="lang">Lingua da favorire</label><select id="lang" name="lang">{}</select><span class="hint">Le pagine in questa lingua salgono nell'ordinamento; le altre restano.</span>
-<h2>Ricerca</h2>
-<span><b>Suggerimenti</b></span><div class="choices">{}</div><span class="hint">Completa le parole mentre scrivi.</span>
-<span><b>SafeSearch</b></span><div class="choices">{}</div><span class="hint">Esclude i siti dell'elenco pubblico dei siti per adulti (UT1, Università di Tolosa).</span>
-<div class="actions"><button class="btn primary" type="submit">Salva</button><a class="btn" href="/">Annulla</a></div>
+<h2>{}</h2>
+<label for="ui">{}</label><select id="ui" name="ui">{}</select><span class="hint">{}</span>
+<h2>{}</h2>
+<span><b>{}</b></span><div class="choices">{per_page}</div><span class="hint">{}</span>
+<span><b>{}</b></span><div class="choices">{}</div><span class="hint">{}</span>
+<label for="lang">{}</label><select id="lang" name="lang">{}</select><span class="hint">{}</span>
+<h2>{}</h2>
+<span><b>{}</b></span><div class="choices">{}</div><span class="hint">{}</span>
+<span><b>SafeSearch</b></span><div class="choices">{}</div><span class="hint">{}</span>
+<div class="actions"><button class="btn primary" type="submit">{}</button><a class="btn" href="/">{}</a></div>
 </form>
-<p class="hint">Le impostazioni restano solo in un cookie di questo browser: il server non le registra.</p></div>{}"#,
-        simple_header(),
-        check("tab", prefs.new_tab, "Apri in una nuova scheda"),
-        lang_options(&e, prefs.lang.as_deref(), "Nessuna preferenza"),
-        check("ac", prefs.autocomplete, "Mostra suggerimenti durante la digitazione"),
-        check("safe", prefs.safe, "Nascondi i siti per adulti"),
-        footer()
+<p class="hint">{}</p></div>{}"#,
+        simple_header(l),
+        t("nav.settings"),
+        t("settings.interface"),
+        t("settings.ui_lang"),
+        ui_options(prefs.ui.as_deref(), l),
+        t("settings.ui_hint"),
+        t("settings.results"),
+        t("settings.per_page"),
+        t("settings.per_page_hint"),
+        t("settings.open_where"),
+        check("tab", prefs.new_tab, "settings.new_tab"),
+        t("settings.new_tab_hint"),
+        t("settings.pref_lang"),
+        lang_options(&e, prefs.lang.as_deref(), t("settings.no_pref"), l),
+        t("settings.pref_lang_hint"),
+        t("settings.search"),
+        t("settings.suggest"),
+        check("ac", prefs.autocomplete, "settings.suggest_box"),
+        t("settings.suggest_hint"),
+        check("safe", prefs.safe, "settings.safe_box"),
+        t("settings.safe_hint"),
+        t("settings.save"),
+        t("settings.cancel"),
+        t("settings.cookie_note"),
+        footer(l)
     );
-    page("Impostazioni · Scandaglio", &prefs, &body, "")
+    page(&title(l, "nav.settings"), &prefs, &body, "")
 }
 
 #[derive(Deserialize)]

@@ -53,7 +53,8 @@ pub(crate) async fn rate_limit(State(app): State<Arc<AppState>>, req: Request, n
         let peer = req.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0);
         if let Some(ip) = client_ip(req.headers(), peer, cfg.server.trust_proxy) {
             if !app.limits.allow(ip, limit) {
-                let mut r = (StatusCode::TOO_MANY_REQUESTS, "Troppe ricerche in poco tempo da questo indirizzo: riprova fra un minuto.").into_response();
+                let l = super::prefs::Prefs::from_headers(req.headers()).l;
+                let mut r = (StatusCode::TOO_MANY_REQUESTS, l.t("error.rate_limited")).into_response();
                 r.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
                 return r;
             }
