@@ -105,7 +105,7 @@ impl Engine {
                         continue;
                     }
                     let Some(folded) = self.analyze(WORDS, &lw).pop() else { continue };
-                    let df = self.vocab.get(&folded).copied().unwrap_or(0) as f64;
+                    let df = self.vocab().and_then(|v| v.map.get(&folded)).copied().unwrap_or(0) as f64;
                     if df / ndocs > 0.08 || query_words.iter().any(|q| self.analyze(WORDS, q).pop() == Some(folded.clone())) {
                         continue;
                     }

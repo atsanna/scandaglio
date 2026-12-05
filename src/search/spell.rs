@@ -12,9 +12,10 @@ impl Engine {
         let maxd = if len <= 4 { 1 } else { 2 };
         let first = tok.chars().next()?;
         let tail: String = tok.chars().rev().take(2).collect::<Vec<_>>().into_iter().rev().collect();
+        let v = self.vocab()?;
         let mut best: Option<(usize, u32, &str)> = None;
         for l in len.saturating_sub(maxd)..=len + maxd {
-            let Some(cands) = self.vocab_by_len.get(&l) else { continue };
+            let Some(cands) = v.by_len.get(&l) else { continue };
             for (w, wdf) in cands {
                 if *wdf < (df * 10).max(3) {
                     continue;
@@ -40,12 +41,13 @@ impl Engine {
 
     /// "Forse cercavi": sostituisce nella query originale le parole sospette.
     pub(crate) fn suggest(&self, q: &str, pq: &ParsedQuery) -> Option<String> {
+        let vocab = self.vocab()?;
         let mut fixes: HashMap<String, String> = HashMap::new();
         for w in pq.groups.iter().flatten() {
             let toks = self.analyze(WORDS, &w.text);
             if let [tok] = toks.as_slice() {
                 if tok.chars().count() >= 3 && tok.chars().all(char::is_alphabetic) {
-                    let df = self.vocab.get(tok).copied().unwrap_or(0);
+                    let df = vocab.map.get(tok).copied().unwrap_or(0);
                     if df < 3 {
                         if let Some(c) = self.closest(tok, df) {
                             fixes.insert(w.text.to_lowercase(), c);
@@ -89,8 +91,9 @@ impl Engine {
         if prefix.chars().count() < 2 {
             return vec![];
         }
-        let start = self.vocab_sorted.partition_point(|(t, _)| t.as_str() < prefix.as_str());
-        let mut cands: Vec<&(String, u32)> = self.vocab_sorted[start..]
+        let Some(v) = self.vocab() else { return vec![] };
+        let start = v.sorted.partition_point(|(t, _)| t.as_str() < prefix.as_str());
+        let mut cands: Vec<&(String, u32)> = v.sorted[start..]
             .iter()
             .take_while(|(t, _)| t.starts_with(&prefix))
             .filter(|(t, _)| t != &prefix)

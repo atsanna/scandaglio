@@ -95,6 +95,8 @@ pub fn compact(path: &Path, keep_queued: usize) -> Result<(usize, usize)> {
 
 pub fn open(path: &Path) -> Result<Connection> {
     let c = Connection::open(path)?;
+    // Un altro processo (crawl, indice, import) può scrivere nello stesso momento.
+    c.busy_timeout(std::time::Duration::from_secs(60))?;
     c.execute_batch(
         "PRAGMA journal_mode=WAL;
          PRAGMA synchronous=NORMAL;
@@ -156,6 +158,15 @@ pub fn open(path: &Path) -> Result<Connection> {
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS feeds(
              url TEXT PRIMARY KEY, host TEXT NOT NULL, found INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0);",
+    )?;
+    // Indici per i conteggi dell'amministrazione: senza, con un milione di pagine
+    // ogni conteggio scorre gigabyte di testo. La prima volta richiedono qualche secondo.
+    c.execute_batch(
+        "CREATE INDEX IF NOT EXISTS urls_status ON urls(status);
+         CREATE INDEX IF NOT EXISTS urls_host ON urls(host, status);
+         CREATE INDEX IF NOT EXISTS pages_published ON pages(published) WHERE published > 0;
+         CREATE INDEX IF NOT EXISTS pages_fetched ON pages(fetched_at);
+         CREATE INDEX IF NOT EXISTS pages_lang ON pages(url_id, lang, fetched_at);",
     )?;
     Ok(c)
 }

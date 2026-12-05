@@ -159,7 +159,14 @@ pub struct Cached {
     pub published: Option<i64>,
 }
 
-#[derive(Serialize)]
+/// Parole dell'indice: termine → documenti, per lunghezza, in ordine alfabetico.
+pub(crate) struct Vocab {
+    pub(crate) map: HashMap<String, u32>,
+    pub(crate) by_len: HashMap<usize, Vec<(String, u32)>>,
+    pub(crate) sorted: Vec<(String, u32)>,
+}
+
+#[derive(Serialize, Clone)]
 pub struct Stats {
     pub docs: u64,
     pub hosts: usize,
@@ -198,10 +205,10 @@ pub struct Engine {
     reader: IndexReader,
     f: Fields,
     stems: Vec<(String, Field)>,
-    /// Vocabolario per "Forse cercavi" e completamento: termine → documenti.
-    vocab: HashMap<String, u32>,
-    vocab_by_len: HashMap<usize, Vec<(String, u32)>>,
-    vocab_sorted: Vec<(String, u32)>,
+    /// Vocabolario per "Forse cercavi" e completamento, pronto poco dopo l'apertura.
+    vocab: Arc<std::sync::OnceLock<Vocab>>,
+    /// Statistiche per sito, calcolate alla prima richiesta.
+    site_stats: std::sync::OnceLock<HashMap<String, sites::SiteIndexStats>>,
     stats: Stats,
     /// Pesi dei siti, sostituibili mentre il server gira.
     boosts: RwLock<Arc<Boosts>>,
@@ -223,8 +230,15 @@ impl Engine {
         *self.boosts.write().unwrap() = Arc::new(b);
     }
 
-    pub fn stats(&self) -> &Stats {
-        &self.stats
+    /// Statistiche dell'indice (il vocabolario conta 0 finché non è pronto).
+    pub fn stats(&self) -> Stats {
+        let mut s = self.stats.clone();
+        s.vocabulary = self.vocab().map_or(0, |v| v.map.len());
+        s
+    }
+
+    pub(crate) fn vocab(&self) -> Option<&Vocab> {
+        self.vocab.get()
     }
 
     /// Token di ricerca di un testo (minuscole, senza accenti).
