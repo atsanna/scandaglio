@@ -1,120 +1,125 @@
 # Scandaglio
 
-Motore di ricerca generalista e multilingue scritto in Rust: crawler, indice,
-ranking e interfaccia web in un solo eseguibile.
+Motore di ricerca generalista e multilingue scritto in Rust: crawler, import da
+Common Crawl, indice, ranking, ricerca semantica, panoramica AI e interfaccia
+web in un solo eseguibile, con un servizio di amministrazione separato.
 
 ## Uso
 
 ```bash
-./dist.sh                 # compila e prepara dist/: eseguibile, scandaglio.toml, seeds.txt
+./dist.sh                    # compila e prepara dist/: eseguibile, scandaglio.toml, seeds.txt
 cd dist
-./scandaglio crawl        # scandaglia il web partendo da seeds.txt
-./scandaglio index        # costruisce l'indice
-./scandaglio serve        # http://127.0.0.1:8077
-./scandaglio search roma  # ricerca dalla riga di comando
+./scandaglio serve           # ricerca pubblica: http://127.0.0.1:8077
+./scandaglio admin           # amministrazione (solo locale): http://127.0.0.1:8078
 ```
 
-`dist/` è una cartella autosufficiente: si può spostare o copiare altrove,
-eseguibile, configurazione e dati viaggiano insieme. `./dist.sh` si può
-rilanciare dopo ogni modifica al codice: aggiorna solo l'eseguibile.
+`dist/` è autosufficiente: eseguibile, configurazione e dati viaggiano insieme.
+`./dist.sh` si rilancia dopo ogni modifica al codice e aggiorna solo
+l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
+(Crawl e indice); da riga di comando:
 
-`./scandaglio aggiorna` ricontrolla le pagine scaricate da più giorni (chiede al
-server solo se sono cambiate), legge i feed RSS e Atom per le novità e fa
-pulizia: una pagina che risponde 404 o 410 esce subito dall'archivio, una che
-non risponde dopo 3 tentativi falliti distanziati di almeno 24 ore, un sito
-intero irraggiungibile dopo 3 tentativi. Le soglie stanno nella sezione
-`[refresh]` della configurazione; l'amministrazione mostra pagine e siti in
-osservazione e le rimozioni, e permette di togliere o tenere a mano.
+| Comando | Cosa fa |
+|---|---|
+| `crawl` | scandaglia il web da `seeds.txt` e dai siti segnalati; Ctrl-C lo ferma, al lancio successivo riprende |
+| `importa tutti` | importa pagine da Common Crawl (file WET): fino a `import.max_files` file della raccolta, saltando quelli già importati. Anche `importa ultimo`, un percorso o un indirizzo |
+| `index` | ricostruisce l'indice dall'archivio, a blocchi (memoria costante) |
+| `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità |
+| `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
+| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) |
+| `liste` | scarica la lista UT1 dei siti per adulti per SafeSearch |
+| `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
+| `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi, VACUUM |
+| `search …` | ricerca dalla riga di comando |
+| `init` | crea configurazione e semi accanto all'eseguibile se mancano |
 
-Oltre alle pagine web il crawler indicizza documenti PDF, Word (DOCX) e
-OpenDocument (ODT), e legge le sitemap dichiarate nel robots.txt di ogni sito.
+Il server pubblico carica da solo, entro 5 secondi e senza riavvio, un indice
+ricostruito, i vettori aggiornati, i pesi dei siti e la configurazione cambiata.
 
-Il crawl si interrompe con Ctrl-C e riprende da dove era rimasto al lancio
-successivo. Dopo un nuovo `index` va riavviato `serve`.
+## Un milione di pagine
+
+L'indice di riferimento ha circa un milione di pagine: la maggior parte da
+Common Crawl (circa 18.000 pagine per file WET da 60 MB, cancellato dopo
+l'import), il resto dal crawler, che porta freschezza, link per il PageRank e i
+siti segnalati. Misure su questo computer (i9-9880H, 61 GB di RAM):
+
+| | |
+|---|---|
+| spazio | circa 12 KB a pagina: archivio 3,9 GB e indice 5,8 GB a 876.000 pagine |
+| import | circa 8 s per file WET |
+| indicizzazione | 7,5 minuti per 876.000 pagine, circa 550 MB di memoria |
+| vettori semantici | 13–20 al secondo: circa 14 ore la prima volta, poi solo le pagine nuove |
+| ricerca | 0,25–0,5 s (0,6 ms se già in cache) |
 
 ## Configurazione
 
-Tutte le opzioni stanno in `scandaglio.toml`, commentate. Scandaglio cerca il
-file **accanto al proprio eseguibile**, poi nella cartella corrente;
-`--config altro.toml` ne indica un altro. I percorsi relativi scritti nel file
-(`data`, `seeds`) valgono rispetto alla cartella del file, quindi i dati
-restano accanto all'eseguibile. `scandaglio init` crea configurazione e semi
-accanto all'eseguibile se mancano.
+Tutte le opzioni stanno in `scandaglio.toml`, commentate, e si modificano
+anche dalla pagina **Configurazione** dell'amministrazione, che riscrive il
+file conservando commenti e formattazione e controlla i valori prima di
+salvare. I valori predefiniti sono quelli del file di esempio incluso
+nell'eseguibile: un'opzione tolta dal file torna al predefinito. Il file si
+cerca accanto all'eseguibile, poi nella cartella corrente (`--config` ne indica
+un altro); i percorsi relativi valgono rispetto alla sua cartella.
 
-| Opzione | Predefinito | Significato |
+| Sezione | Contenuto | Quando vale |
 |---|---|---|
-| `data` | `"data"` | cartella di archivio e indice |
-| `crawl.seeds` | `"seeds.txt"` | siti di partenza, uno per riga |
-| `crawl.max_pages` | 10000 | pagine da archiviare in tutto |
-| `crawl.max_per_host` | 200 | pagine massime per sito |
-| `crawl.concurrency` | 48 | siti scaricati in parallelo |
-| `crawl.delay_ms` | 1000 | pausa minima fra due richieste allo stesso sito |
-| `crawl.max_depth` | 6 | distanza massima in link dai semi |
-| `crawl.max_lang_share` | 0.35 | quota massima di una lingua sulle pagine archiviate (1 = nessuna) |
-| `crawl.favor_langs` | `[]` | lingue da visitare per prime, per esempio `["it"]` |
-| `crawl.suggest` | `[]` | siti o pagine segnalati per l'indicizzazione |
-| `server.addr` | `"127.0.0.1:8077"` | indirizzo del server di ricerca |
+| (in cima) | cartella dei dati | al riavvio |
+| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito | dal prossimo crawl |
+| `[refresh]` | età delle pagine da ricontrollare, soglie di pulizia, feed | dal prossimo aggiornamento |
+| `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
+| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti | subito |
+| `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
+| `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
+| `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
+| `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
+| `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser | subito |
+| `[admin]` | indirizzo dell'amministrazione | al riavvio |
 
-Ogni opzione del crawl ha il suo parametro da riga di comando, che prevale sul
-file: `--max-pages`, `--max-lang-share`, `--favor-langs it,fr`,
-`--suggest URL` (ripetibile) e così via (`scandaglio crawl --help`).
+**Chiave dell'AI.** Nel campo `ai.api_key` (mascherato nel pannello; il file
+viene salvato leggibile solo dal proprietario), oppure in una variabile
+d'ambiente indicata da `ai.api_key_env`, oppure in un file `.env` accanto a
+`scandaglio.toml` con la riga `ANTHROPIC_API_KEY=…`. Per un modello locale:
+`provider = "openai"`, `base_url = "http://localhost:11434/v1"` (Ollama),
+`model = "…"`, chiave vuota.
 
-**Quota per lingua.** Il crawler stima la lingua di un sito prima di visitarlo
-(sottodominio come `it.wikipedia.org`, prefisso come `/de/`, dominio nazionale
-come `.jp`, altrimenti la lingua della pagina che lo cita) e la corregge con le
-pagine scaricate. Quando una lingua supera la quota, i suoi siti aspettano
-finché ce ne sono in altre lingue da visitare.
-
-**Siti segnalati.** Come una richiesta di indicizzazione: a ogni avvio del
-crawl la pagina segnalata viene scaricata o riscaricata, il sito passa davanti
-a tutti e se ne seguono i link interni fino a `max_per_host` pagine, senza
-quota per lingua e anche a limite di pagine raggiunto.
+**HTTPS.** `server.tls_cert` e `server.tls_key` con i percorsi dei file PEM;
+vuoti, il server parla HTTP (per esempio dietro nginx o Caddy, con
+`server.trust_proxy = true` per il limite per IP).
 
 ## Amministrazione
 
-Un servizio a parte, che non va esposto all'esterno:
-
-```bash
-./scandaglio admin        # http://127.0.0.1:8078
-```
-
-Ascolta solo su indirizzi locali (per un indirizzo diverso serve
-`admin.allow_remote = true`); per usarla da un altro computer meglio un tunnel
-SSH o una VPN. Il server pubblico non ha nessuna pagina di amministrazione: i
-due servizi si parlano solo attraverso i file nella cartella dei dati.
+Servizio a parte che non va esposto: ascolta solo su indirizzi locali (salvo
+`admin.allow_remote = true`); da un altro computer meglio un tunnel SSH o una
+VPN. Comunica col server pubblico solo attraverso i file della cartella dati.
 
 | Pagina | Cosa fa |
 |---|---|
-| Panoramica | pagine, siti, lingue, dimensione dell'indice, ultima costruzione, stato dell'archivio, esecuzioni del crawler |
-| Siti | pagine archiviate e indicizzate, PageRank medio e peso di ogni sito; dettaglio con le pagine |
-| Pesi dei siti | promuove (peso > 1), retrocede (< 1) o esclude (0) un sito e i suoi sottodomini; anteprima della stessa ricerca senza e con i pesi |
-| Segnalazioni | approva o rifiuta i siti segnalati dal pubblico («Segnala un sito») o ne aggiunge |
-| Crawl e indice | avvia un crawl (anche seguito dall'indice) o la sola indicizzazione, lo ferma, ne mostra il registro |
+| Panoramica | pagine, siti, lingue, spazio, ultima indicizzazione, archivio del crawler, esecuzioni |
+| Siti | pagine archiviate e indicizzate, PageRank medio, peso di ogni sito |
+| Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
+| Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
+| Pulizia | pagine e siti in osservazione, rimozioni |
+| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/` |
+| Configurazione | tutte le opzioni |
 
-Il server pubblico applica pesi nuovi e carica un indice ricostruito da solo,
-entro 5 secondi, senza riavvio. Pesi e segnalazioni stanno in
-`data/settings.db`, i registri dei lavori in `data/logs/`.
+**Quando vengono prese in carico le segnalazioni.** Una segnalazione approvata
+entra nel crawl in corso entro un minuto (il crawler controlla ogni minuto) e
+passa in testa alla coda; se nessun crawl è in corso, al prossimo avvio. La
+pagina segnalata si scarica (o si riscarica), il sito si visita per primo fino a
+`max_per_host` pagine, anche oltre `max_pages`. Diventa «indicizzata» quando
+la pagina è archiviata; compare nei risultati dopo la successiva indicizzazione.
+Se non viene archiviata, sotto la segnalazione compare il motivo: la pagina
+chiede `noindex`, il sito non risponde, risposta HTTP diversa da 200, errore
+DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
 
-## Come funziona
+## Interfacce multilingua
 
-```
-seeds.txt ─► crawl ─► data/crawl.db ─► index ─► data/index ─► serve
-             (robots.txt,  (pagine, link,    (PageRank,       (query, ranking,
-              pause per     testo dei link)   testo dei link,  snippet, filtri)
-              sito)                           duplicati)
-```
-
-| Modulo | Compito |
-|---|---|
-| `crawl/` | `run` ciclo principale, `setup` ripresa e segnalati, `refresh` aggiornamento, `feeds`, `sitemap`, `scheduler` scelta del prossimo sito (quote per lingua, segnalati), `host` stato dei siti, `fetch` richieste HTTP e robots.txt, `handle` pagine scaricate |
-| `parse/` | estrazione: `extract` testo senza contorno, `dates` date, `decode` charset, `rich` schema.org, `media` immagini e feed, `documents` PDF/DOCX/ODT |
-| `index/` | costruzione dell'indice: `docs` pagine, `graph` link e PageRank, `dedup` quasi-duplicati, `write` scrittura, `schema` campi |
-| `search/` | motore: `query` operatori, `build` query tantivy, `run` ricerca, `assemble` pagina dei risultati, `spell` correzioni e completamento, `open` apertura |
-| `web/` | server pubblico: una pagina per file, `style.css` e gli script `.js` inclusi nell'eseguibile |
-| `text/` | tokenizzatore Unicode, stemming in 18 lingue, nomi delle lingue, simhash |
-| `admin/` | servizio di amministrazione: una pagina per file, `admin.css` |
-| `cleanup.rs` | pulizia: pagine sparite, pagine e siti irraggiungibili |
-| `config.rs`, `store.rs`, `settings.rs`, `urlnorm.rs` | configurazione, archivio SQLite del crawler, pesi e segnalazioni, normalizzazione degli URL |
+Ricerca pubblica e amministrazione sono in italiano, inglese, francese,
+tedesco, spagnolo e portoghese. La lingua è quella scelta nelle Impostazioni
+(o nel selettore in fondo alla barra dell'amministrazione), altrimenti quella
+del browser, altrimenti `ui.lang`. I testi stanno in `src/i18n/<lingua>/*.toml`;
+`scandaglio lingue` li copia in `lang/` accanto alla configurazione, dove si
+possono correggere o si aggiunge una lingua nuova (le chiavi mancanti restano in
+italiano). Anche la panoramica AI risponde nella lingua dell'interfaccia.
 
 ## Ricerca
 
@@ -130,80 +135,80 @@ Operatori, come su Google:
 | `inurl:wiki`, `allinurl:` | nell'indirizzo |
 | `intext:gatto`, `allintext:` | nel testo |
 | `gatto site:wikipedia.org` | solo un sito, sottodomini compresi |
-| `gatto lang:it` | solo una lingua |
-| `gatto after:2024-01-01`, `before:2025` | per data di pubblicazione (anno, mese o giorno) |
 | `gatto -site:esempio.it` | esclude un sito |
+| `gatto lang:it` | solo una lingua |
+| `gatto after:2024-01-01`, `before:2025` | per data di pubblicazione |
 | `"il * di roma"` | frase con una parola qualsiasi al posto di `*` |
 | `olimpiadi 2020..2024` | uno qualsiasi dei numeri dell'intervallo |
 | `define:entropia` | la frase che definisce la parola |
 | `relazione filetype:pdf` | solo un tipo di documento |
 
-Le parole trovano anche i loro sinonimi più comuni (auto/automobile,
-UE/Unione europea…), salvo in modalità *alla lettera*. Le pagine scadenti
-(quasi vuote, fatte solo di link, piene di parole ripetute, pagine di errore)
-scendono nella classifica. **SafeSearch**, attivo di default e disattivabile
-nelle Impostazioni, nasconde i siti della lista UT1 dei siti per adulti:
-`scandaglio liste` la scarica (o la aggiorna dall'amministrazione).
+Nella pagina dei risultati: Strumenti (periodo, lingua, alla lettera), Affina
+(lingue e siti), menu ⋮ (copia cache, pagine simili, stesso sito), ricerche
+correlate, «Forse cercavi», completamento, sinonimi, SafeSearch, sitelink,
+«Le persone hanno chiesto anche», scheda informativa, risultati arricchiti
+schema.org, risposte immediate (calcoli, conversioni, ora nelle città), schede
+Immagini, Notizie e Video. La stessa pagina tradotta in più lingue compare una
+volta sola, nella lingua di chi cerca (`search.collapse_translations`).
 
-Nella pagina dei risultati:
+**Panoramica AI** (sezione `[ai]`, spenta di default): in cima ai risultati,
+in streaming, con elenchi, citazioni come etichette col nome del sito e le
+fonti a lato (a risposta finita restano quelle citate). «Mostra di più»,
+copia, voto (`data/ai-voti.jsonl`) e «Chiedi qualsiasi cosa» per continuare la
+conversazione: le domande successive cercano fonti nuove insieme al contesto
+della prima, e se sono generiche («dimmi altro») riusano le fonti iniziali.
+Claude via API Anthropic, con ripiego automatico, o qualsiasi modello con API
+compatibile OpenAI, anche locale. Accesa, invia domanda e testi dei primi
+risultati al fornitore scelto.
 
-- **Strumenti**: periodo (ultima ora, 24 ore, settimana, mese, anno), lingua,
-  *alla lettera* (niente forme flesse né correzioni). Il filtro per data conta
-  solo le pagine che dichiarano quando sono state pubblicate.
-- **Affina**: lingue e siti più presenti fra i risultati.
-- **Menu ⋮** su ogni risultato: copia cache con le parole evidenziate, pagine
-  simili, altri risultati dallo stesso sito.
-- **Ricerche correlate**, **Forse cercavi**, completamento mentre si scrive.
+**Ricerca semantica.** Con il modello locale multilingual-e5-small ogni pagina
+ha un vettore di significato: i risultati si riordinano tenendone conto, e se
+nessuna pagina contiene le parole cercate compaiono pagine affini.
 
-In cima ai risultati, quando serve:
+API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`), `/suggest?q=…`.
 
-- **Risposte immediate**: calcoli (`2+2*3`, `15% di 80`, `sqrt(16)`),
-  conversioni (`10 km in miglia`, `100 °F in °C`, `5 GB in MB`), ora nelle
-  città (`che ore sono a Tokyo`). Tutto in locale.
-- **Snippet in evidenza**: per le domande, la frase dei primi risultati che
-  risponde meglio.
-- **Risultati arricchiti** da schema.org: stelle e recensioni, ricette (tempo,
-  porzioni), eventi (data, luogo), prodotti (prezzo), FAQ espandibili, video.
-- **Sitelink**: sotto la pagina principale di un sito, le sue altre pagine
-  pertinenti.
-- **Le persone hanno chiesto anche**: domande dalle FAQ e dalle intestazioni
-  dei primi risultati, con la risposta.
-- **Scheda informativa** a lato: il riassunto della voce di Wikipedia con lo
-  stesso titolo della ricerca, se è nell'indice, nella lingua preferita.
+## Come funziona
 
-**Schede** sotto la casella di ricerca: Tutti, **Immagini** (dal testo
-alternativo e dalle didascalie), **Notizie** (pagine pubblicate negli ultimi 90
-giorni, le più recenti prima) e **Video** (dai dati schema.org). Le immagini
-passano dal nostro server, così chi cerca non viene contattato dai siti
-d'origine; il server scarica solo immagini presenti nell'indice e mai SVG.
+```
+seeds.txt, segnalati ─► crawl ─┐
+Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─► data/index ─► serve
+                                                    vettori ─► data/vectors.bin ─┘
+```
 
-**Ricerca semantica.** Con il modello multilingual-e5-small (`scandaglio
-modello`, circa 470 MB, gira in locale) ogni pagina ha un vettore che ne
-rappresenta il significato: i risultati vengono riordinati tenendone conto, e
-quando nessuna pagina contiene le parole cercate compaiono pagine dal
-significato affine. I vettori si calcolano all'indicizzazione e si riusano per
-le pagine non cambiate. Si spegne con `[semantic] enabled = false`.
-
-**Risposta AI** (spenta di default, sezione `[ai]`): un riassunto dei primi
-cinque risultati con le fonti citate, da Claude (API Anthropic, con ripiego
-automatico su un altro modello se Claude rifiuta) o da qualsiasi modello con
-API compatibile OpenAI, anche locale (Ollama, llama.cpp, LM Studio, vLLM). La
-pagina la chiede dopo il caricamento, con un limite di risposte al minuto.
-Accesa, invia la domanda e i testi dei primi risultati al fornitore scelto.
-
-Altre pagine: **Mi sento fortunato** (apre il primo risultato),
-**Ricerca avanzata** (`/avanzata`), **Impostazioni** (`/impostazioni`:
-risultati per pagina, apertura in una nuova scheda, lingua da favorire,
-suggerimenti; restano in un cookie del browser), statistiche (`/stats`).
-
-API: `/api/search?q=…` (stessi parametri della pagina: `p`, `t`, `lr`, `v`),
-`/suggest?q=…`.
-
-Se nessuna pagina contiene tutte le parole, compaiono quelle che ne contengono
-alcune.
+| Modulo | Compito |
+|---|---|
+| `crawl/` | ciclo, ripresa e segnalati, scheduler con quote per lingua, robots.txt, richieste con nuovi tentativi, motivi degli scarti (`reasons`), feed, sitemap, aggiornamento |
+| `import/` | file WET di Common Crawl: lettura in streaming, scaricamento, quota per lingua |
+| `parse/` | testo, date, charset, schema.org, immagini, feed, PDF/DOCX/ODT |
+| `index/` | catalogo leggero, PageRank, quasi-duplicati, scrittura a blocchi |
+| `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, doppioni tradotti, pagina dei risultati |
+| `semantic/` | modello, vettori, calcolo a bassa priorità con salvataggi periodici |
+| `ai/` | prompt, streaming Anthropic e OpenAI, Markdown sicuro |
+| `web/` | server pubblico: pagine, panoramica AI, cache, limite per IP, HTTPS |
+| `admin/` | amministrazione: una pagina per file |
+| `config/` | sezioni, valori dal file di esempio, modulo della pagina Configurazione |
+| `i18n/` | cataloghi delle lingue e scelta della lingua |
+| `store.rs`, `settings.rs` | archivio SQLite del crawler; pesi e segnalazioni |
 
 ## Buona educazione del crawler
 
-Si presenta come `ScandaglioBot/0.1`, rispetta `robots.txt` (anche
-`Crawl-delay`, fino a 10 secondi), `noindex`/`nofollow` e i link `rel=nofollow`,
-fa una sola richiesta alla volta per sito e scarica al massimo 3 MB per pagina.
+Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta
+`robots.txt` (anche `Crawl-delay`, fino a `crawl.max_crawl_delay_secs`),
+`noindex`/`nofollow` e i link `rel=nofollow`, fa una sola richiesta alla volta
+per sito con almeno `crawl.delay_ms` di pausa, e scarica al massimo
+`crawl.max_page_kb` per pagina.
+
+## Problemi comuni
+
+- **Un sito segnalato non entra.** Guardare il motivo nella pagina
+  Segnalazioni. Molti siti WordPress hanno attiva l'opzione «Scoraggia i
+  motori di ricerca» (Impostazioni → Lettura), che mette `noindex` su ogni
+  pagina: Scandaglio la rispetta, come Google.
+- **«Il sito non risponde».** Il crawler non riesce a connettersi: server
+  spento, firewall o instradamento. Resta in coda e si riprova al crawl
+  successivo.
+- **Errori DNS a raffica.** Il crawler riprova robots.txt e pagine fino a 3
+  volte con pause crescenti; se continuano, ridurre `crawl.concurrency`.
+- **La panoramica AI non compare.** Controllare `ai.enabled` e la chiave
+  (amministrazione, Configurazione); gli errori sono nel registro del server,
+  senza mai la chiave.
