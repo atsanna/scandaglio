@@ -110,7 +110,7 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Pagina | Cosa fa |
 |---|---|
 | Panoramica | pagine, siti, lingue, spazio, ultima indicizzazione, archivio del crawler, esecuzioni |
-| Siti | pagine archiviate e indicizzate, PageRank medio, peso di ogni sito |
+| Siti | pagine archiviate e indicizzate, PageRank medio, peso di ogni sito; «Riscarica il sito» toglie le sue pagine e lo riscarica da capo (le più recenti per prime), poi l'indice si aggiorna da solo |
 | Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
 | Pulizia | pagine e siti in osservazione, rimozioni |

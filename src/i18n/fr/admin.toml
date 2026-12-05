@@ -67,6 +67,9 @@ langs_sub = "{langs} langues sur {pages} pages"
 langs_others = ", {n} autres non affichées"
 
 [admin.sites]
+refetch = "Retélécharger le site"
+refetch_help = "Retire de l'archive les pages et la file de ce site et le retélécharge depuis le début, les pages les plus récentes d'abord ; puis l'index se met à jour tout seul."
+refetch_confirm = "Retirer toutes les pages archivées de ce site et le retélécharger depuis le début ?"
 filter_placeholder = "Filtrer par nom, par exemple wikipedia"
 filter_aria = "Filtrer les sites"
 filter = "Filtrer"
@@ -254,6 +257,8 @@ save = "Enregistrer la configuration"
 save_note = "Les valeurs sont vérifiées avant l'enregistrement."
 
 [admin.msg]
+site_refetched = "{n} pages retirées : le site est retéléchargé (les plus récentes d'abord), puis l'index se met à jour tout seul"
+busy_writer = "Une tâche qui écrit dans l'archive est en cours : réessayez quand elle sera terminée"
 sugg_crawl_started = "Signalement approuvé : crawl lancé, puis l'index se met à jour tout seul"
 sugg_crawl_running = "Signalement approuvé : le crawl en cours le prend en charge d'ici une minute"
 sugg_crawl_queued = "Signalement approuvé : le crawl démarre dès la fin de la tâche en cours"

@@ -67,6 +67,9 @@ langs_sub = "{langs} idiomas en {pages} páginas"
 langs_others = ", otros {n} no mostrados"
 
 [admin.sites]
+refetch = "Volver a descargar el sitio"
+refetch_help = "Quita del archivo las páginas y la cola de este sitio y lo vuelve a descargar desde cero, primero las páginas más recientes; luego el índice se actualiza solo."
+refetch_confirm = "¿Quitar todas las páginas archivadas de este sitio y volver a descargarlo desde cero?"
 filter_placeholder = "Filtrar por nombre, por ejemplo wikipedia"
 filter_aria = "Filtrar los sitios"
 filter = "Filtrar"
@@ -254,6 +257,8 @@ save = "Guardar la configuración"
 save_note = "Los valores se comprueban antes de guardar."
 
 [admin.msg]
+site_refetched = "{n} páginas quitadas: el sitio se vuelve a descargar (las más recientes primero) y luego el índice se actualiza solo"
+busy_writer = "Hay una tarea que escribe en el archivo: inténtalo cuando termine"
 sugg_crawl_started = "Sugerencia aprobada: rastreo iniciado, después el índice se actualiza solo"
 sugg_crawl_running = "Sugerencia aprobada: el rastreo en curso la recoge en un minuto"
 sugg_crawl_queued = "Sugerencia aprobada: el rastreo empieza en cuanto termine la tarea en curso"

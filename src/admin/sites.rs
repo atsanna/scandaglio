@@ -91,6 +91,8 @@ fn render_list(state: &AdminState, l: L, q: &str) -> String {
 #[derive(Deserialize)]
 pub struct DetailParams {
     h: String,
+    ok: Option<String>,
+    err: Option<String>,
 }
 
 pub async fn detail(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<DetailParams>) -> Html<String> {
@@ -98,7 +100,8 @@ pub async fn detail(State(state): State<Arc<AdminState>>, headers: HeaderMap, Qu
     let l = ui.l;
     let st = state.clone();
     let host = p.h.clone();
-    let body = tokio::task::spawn_blocking(move || render_detail(&st, l, &host)).await.unwrap_or_else(|e| task_error(l, e));
+    let note = super::layout::flash(l, p.ok.as_deref(), p.err.as_deref());
+    let body = note + &tokio::task::spawn_blocking(move || render_detail(&st, l, &host)).await.unwrap_or_else(|e| task_error(l, e));
     shell(&ui, &p.h, "/siti", &body, None)
 }
 
@@ -141,12 +144,13 @@ fn render_detail(state: &AdminState, l: L, host: &str) -> String {
     format!(
         r#"<p><a href="/siti">{}</a></p><h1>{}</h1>
 <div class="figs">{figs}</div>
-<p><a class="btn" href="/pesi?site={}">{}</a></p>
+<p class="acts"><a class="btn" href="/pesi?site={}">{}</a> {}</p>
 <div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>"#,
         t("all_sites"),
         esc(host),
         enc(host.trim_start_matches("www.")),
         t("change_weight"),
+        super::refetch::button(state, l, host),
         t("th_page"),
         t("th_lang"),
         t("th_published"),

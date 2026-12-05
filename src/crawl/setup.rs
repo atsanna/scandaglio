@@ -124,7 +124,14 @@ impl Crawler {
         };
         let status = status.unwrap_or(ST_QUEUED);
         if status == ST_QUEUED && !self.fetched_final.contains(u.as_str()) {
-            // Già in coda: la coda del sito segnalato passa comunque in testa.
+            // Già in coda nell'archivio: se manca dalla coda in memoria (scartata
+            // perché piena, o mai caricata), la pagina segnalata va in testa.
+            let h = self.host_mut(&host);
+            h.dead = false;
+            if !h.queue.iter().any(|j| j.id == id) {
+                h.queue.push_front(Job { id, url: u, depth: 0, refresh: None });
+                self.queued += 1;
+            }
             self.schedule(&host);
             return;
         }

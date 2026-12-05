@@ -68,6 +68,9 @@ langs_sub = "{langs} lingue su {pages} pagine"
 langs_others = ", altre {n} non mostrate"
 
 [admin.sites]
+refetch = "Riscarica il sito"
+refetch_help = "Toglie dall'archivio le pagine e la coda di questo sito e lo riscarica da capo, le pagine più recenti per prime; poi l'indice si aggiorna da solo."
+refetch_confirm = "Togliere tutte le pagine archiviate di questo sito e riscaricarlo da capo?"
 filter_placeholder = "Filtra per nome, per esempio wikipedia"
 filter_aria = "Filtra i siti"
 filter = "Filtra"
@@ -260,6 +263,8 @@ save_note = "I valori vengono controllati prima di salvare."
 
 # Messaggi di esito (?ok= e ?err=).
 [admin.msg]
+site_refetched = "{n} pagine tolte: il sito si riscarica (le più recenti per prime) e poi l'indice si aggiorna da solo"
+busy_writer = "C'è un lavoro in corso che scrive nell'archivio: riprova quando finisce"
 sugg_crawl_started = "Segnalazione approvata: crawl avviato, poi l'indice si aggiorna da solo"
 sugg_crawl_running = "Segnalazione approvata: il crawl in corso la prende entro un minuto"
 sugg_crawl_queued = "Segnalazione approvata: il crawl parte appena finisce il lavoro in corso"

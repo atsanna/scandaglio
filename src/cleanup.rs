@@ -113,3 +113,24 @@ mod tests {
         assert_eq!(n, 0);
     }
 }
+
+/// Toglie dall'archivio tutte le pagine, i link e la coda di un sito, per
+/// riscaricarlo da capo (le pagine tolte restano annotate fra le rimozioni).
+/// Restituisce quante pagine sono state tolte.
+pub fn forget_host(path: &std::path::Path, host: &str) -> Result<usize> {
+    let mut c = crate::store::open(path)?;
+    let tx = c.transaction()?;
+    let now = chrono::Utc::now().timestamp();
+    let ids = "SELECT id FROM urls WHERE host = ?1";
+    tx.execute(
+        &format!("INSERT INTO removed(url, host, reason, at) SELECT final_url, ?1, 'riscaricato', ?2 FROM pages WHERE url_id IN ({ids})"),
+        params![host, now],
+    )?;
+    let pages = tx.execute(&format!("DELETE FROM pages WHERE url_id IN ({ids})"), params![host])?;
+    tx.execute(&format!("DELETE FROM links WHERE src IN ({ids}) OR dst IN ({ids})"), params![host])?;
+    tx.execute(&format!("DELETE FROM skips WHERE url_id IN ({ids})"), params![host]).ok();
+    tx.execute("DELETE FROM urls WHERE host = ?1", params![host])?;
+    tx.execute("DELETE FROM host_health WHERE host = ?1", params![host]).ok();
+    tx.commit()?;
+    Ok(pages)
+}

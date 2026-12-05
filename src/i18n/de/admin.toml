@@ -67,6 +67,9 @@ langs_sub = "{langs} Sprachen auf {pages} Seiten"
 langs_others = ", {n} weitere nicht angezeigt"
 
 [admin.sites]
+refetch = "Website neu abrufen"
+refetch_help = "Entfernt die Seiten und die Warteschlange dieser Website aus dem Archiv und ruft sie von vorn ab, neueste Seiten zuerst; danach aktualisiert sich der Index selbst."
+refetch_confirm = "Alle archivierten Seiten dieser Website entfernen und sie von vorn abrufen?"
 filter_placeholder = "Nach Name filtern, z. B. wikipedia"
 filter_aria = "Websites filtern"
 filter = "Filtern"
@@ -254,6 +257,8 @@ save = "Konfiguration speichern"
 save_note = "Die Werte werden vor dem Speichern geprüft."
 
 [admin.msg]
+site_refetched = "{n} Seiten entfernt: Die Website wird neu abgerufen (neueste zuerst), danach aktualisiert sich der Index selbst"
+busy_writer = "Ein Auftrag, der ins Archiv schreibt, läuft: später erneut versuchen"
 sugg_crawl_started = "Meldung genehmigt: Crawl gestartet, danach aktualisiert sich der Index selbst"
 sugg_crawl_running = "Meldung genehmigt: Der laufende Crawl übernimmt sie innerhalb einer Minute"
 sugg_crawl_queued = "Meldung genehmigt: Der Crawl startet, sobald der laufende Auftrag endet"

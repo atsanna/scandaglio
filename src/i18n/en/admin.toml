@@ -67,6 +67,9 @@ langs_sub = "{langs} languages across {pages} pages"
 langs_others = ", {n} more not shown"
 
 [admin.sites]
+refetch = "Refetch the site"
+refetch_help = "Removes this site's pages and queue from the archive and fetches it again from scratch, newest pages first; then the index updates itself."
+refetch_confirm = "Remove all archived pages of this site and fetch it again from scratch?"
 filter_placeholder = "Filter by name, e.g. wikipedia"
 filter_aria = "Filter sites"
 filter = "Filter"
@@ -254,6 +257,8 @@ save = "Save configuration"
 save_note = "Values are checked before saving."
 
 [admin.msg]
+site_refetched = "{n} pages removed: the site is being refetched (newest first), then the index updates itself"
+busy_writer = "A job writing to the archive is running: try again when it ends"
 sugg_crawl_started = "Suggestion approved: crawl started, then the index updates itself"
 sugg_crawl_running = "Suggestion approved: the running crawl picks it up within a minute"
 sugg_crawl_queued = "Suggestion approved: the crawl starts as soon as the current job ends"

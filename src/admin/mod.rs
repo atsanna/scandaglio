@@ -13,6 +13,7 @@ mod format;
 mod jobs;
 mod layout;
 mod overview;
+mod refetch;
 mod sites;
 mod stats_cache;
 mod suggestions;
@@ -129,6 +130,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/", get(overview::page))
         .route("/siti", get(sites::list))
         .route("/sito", get(sites::detail))
+        .route("/sito/riscarica", post(refetch::refetch))
         .route("/pesi", get(boosts::page).post(boosts::save))
         .route("/pesi/elimina", post(boosts::delete))
         .route("/segnalazioni", get(suggestions::page).post(suggestions::add))

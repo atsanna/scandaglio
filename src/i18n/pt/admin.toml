@@ -67,6 +67,9 @@ langs_sub = "{langs} idiomas em {pages} páginas"
 langs_others = ", outros {n} não mostrados"
 
 [admin.sites]
+refetch = "Baixar o site de novo"
+refetch_help = "Remove do arquivo as páginas e a fila deste site e o baixa de novo do zero, primeiro as páginas mais recentes; depois o índice se atualiza sozinho."
+refetch_confirm = "Remover todas as páginas arquivadas deste site e baixá-lo de novo do zero?"
 filter_placeholder = "Filtrar por nome, por exemplo wikipedia"
 filter_aria = "Filtrar os sites"
 filter = "Filtrar"
@@ -254,6 +257,8 @@ save = "Guardar a configuração"
 save_note = "Os valores são verificados antes de guardar."
 
 [admin.msg]
+site_refetched = "{n} páginas removidas: o site está sendo baixado de novo (as mais recentes primeiro) e depois o índice se atualiza sozinho"
+busy_writer = "Há uma tarefa gravando no arquivo: tente de novo quando terminar"
 sugg_crawl_started = "Sugestão aprovada: crawl iniciado, depois o índice se atualiza sozinho"
 sugg_crawl_running = "Sugestão aprovada: o crawl em andamento a recebe em um minuto"
 sugg_crawl_queued = "Sugestão aprovada: o crawl começa assim que a tarefa atual terminar"
