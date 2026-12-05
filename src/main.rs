@@ -14,6 +14,7 @@ mod crawl;
 mod i18n;
 mod gpu;
 mod import;
+mod lock;
 mod index;
 mod lists;
 mod parse;
@@ -162,6 +163,13 @@ async fn main() -> Result<()> {
         tracing::info!("dati: {}", data.display());
     }
     config::set_current(cfg.clone());
+    // I lavori che scrivono nell'archivio o nell'indice girano uno alla volta.
+    let _writer = match &cli.cmd {
+        Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Importa { .. } | Cmd::Compatta | Cmd::Index { .. } => {
+            Some(lock::Lock::take(&data, lock::WRITER, "lavoro rifiutato")?)
+        }
+        _ => None,
+    };
     match cli.cmd {
         Cmd::Init => unreachable!(),
         Cmd::Crawl { seeds, max_pages, max_per_host, concurrency, delay_ms, max_depth, max_lang_share, favor_langs, suggest } => {

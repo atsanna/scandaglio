@@ -197,6 +197,10 @@ impl Jobs {
             .flatten()
             .and_then(|s| s.approved_urls().ok())
             .is_some_and(|v| !v.is_empty());
+        if let Some(pid) = crate::lock::Lock::holder(&ctx.data, crate::lock::WRITER) {
+            tracing::info!("segnalazioni approvate in attesa, ma c'è già un lavoro in corso (processo {pid}): le prenderà quello");
+            return;
+        }
         if waiting {
             tracing::info!("segnalazioni approvate in attesa: crawl appena possibile");
             self.pending_suggest = true;
@@ -216,6 +220,7 @@ impl Jobs {
                 self.pending_suggest = true;
                 SuggestOutcome::Queued
             }
+            None if crate::lock::Lock::holder(&ctx.data, crate::lock::WRITER).is_some() => SuggestOutcome::Running,
             None => match self.start_suggest_crawl(ctx) {
                 Ok(()) => SuggestOutcome::Started,
                 Err(e) => {
