@@ -33,7 +33,7 @@ pub(crate) fn load_docs(conn: &Connection) -> Result<(Vec<Doc>, HashMap<i64, usi
     let mut by_final: HashMap<String, usize> = HashMap::new();
     let mut st = conn.prepare(
         "SELECT url_id, final_url, title, description, headings, body, lang, simhash,
-                published, fetched_at, rich, images, og_image, filetype
+                published, fetched_at, rich, images, og_image, filetype, body_z
          FROM pages ORDER BY url_id",
     )?;
     let mut rows = st.query([])?;
@@ -56,7 +56,7 @@ pub(crate) fn load_docs(conn: &Connection) -> Result<(Vec<Doc>, HashMap<i64, usi
             title: r.get(2)?,
             description: r.get(3)?,
             headings: r.get(4)?,
-            body: r.get(5)?,
+            body: crate::store::unpack(r.get(5)?, r.get(14)?),
             lang: r.get(6)?,
             simhash: simhash as u64,
             published: r.get(8)?,

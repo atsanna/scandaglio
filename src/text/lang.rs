@@ -7,7 +7,7 @@ pub fn iso3_to_2(c: &str) -> &str {
         "por" => "pt", "rus" => "ru", "ukr" => "uk", "pol" => "pl", "nld" => "nl",
         "swe" => "sv", "dan" => "da", "nob" => "no", "fin" => "fi", "ell" => "el",
         "tur" => "tr", "ara" => "ar", "heb" => "he", "hin" => "hi", "ben" => "bn",
-        "jpn" => "ja", "cmn" => "zh", "kor" => "ko", "tha" => "th", "vie" => "vi",
+        "jpn" => "ja", "cmn" | "zho" => "zh", "kor" => "ko", "tha" => "th", "vie" => "vi",
         "ind" => "id", "ces" => "cs", "slk" => "sk", "hun" => "hu", "ron" => "ro",
         "bul" => "bg", "hrv" => "hr", "srp" => "sr", "slv" => "sl", "lit" => "lt",
         "lav" => "lv", "est" => "et", "cat" => "ca", "pes" => "fa", "urd" => "ur",
@@ -17,7 +17,9 @@ pub fn iso3_to_2(c: &str) -> &str {
         "tgl" => "tl", "jav" => "jv", "zul" => "zu", "khm" => "km", "mya" => "my",
         "sin" => "si", "amh" => "am", "nep" => "ne", "ori" => "or", "uzb" => "uz",
         "tuk" => "tk", "aka" => "ak", "sna" => "sn", "cym" => "cy", "gle" => "ga",
-        "eus" => "eu", "glg" => "gl", "mkd" => "mk", "msa" => "ms",
+        "eus" => "eu", "glg" => "gl", "mkd" => "mk", "msa" | "zsm" => "ms",
+        "isl" => "is", "sqi" => "sq", "bos" => "bs", "kaz" => "kk", "mon" => "mn",
+        "swa" => "sw", "fil" => "tl", "nno" => "nn", "ltz" => "lb", "mlt" => "mt",
         other => other,
     }
 }

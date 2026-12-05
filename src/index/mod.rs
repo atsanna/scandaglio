@@ -19,7 +19,8 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Instant;
-use tantivy::{Index, IndexWriter};
+use tantivy::store::{Compressor, ZstdCompressor};
+use tantivy::{Index, IndexSettings, IndexWriter};
 use tracing::info;
 
 /// Riepilogo dell'ultima costruzione, salvato accanto all'indice (index/build.json).
@@ -59,7 +60,13 @@ pub fn build(data: &Path, semantic: bool) -> Result<()> {
     }
     std::fs::create_dir_all(&dir_new)?;
     let schema = schema();
-    let index = Index::create_in_dir(&dir_new, schema.clone())?;
+    // Testo conservato compresso con zstd a blocchi grandi: circa metà spazio di LZ4.
+    let settings = IndexSettings {
+        docstore_compression: Compressor::Zstd(ZstdCompressor { compression_level: Some(9) }),
+        docstore_blocksize: 65_536,
+        ..Default::default()
+    };
+    let index = Index::builder().schema(schema.clone()).settings(settings).create_in_dir(&dir_new)?;
     text::register_tokenizers(&index);
     let mut w: IndexWriter = index.writer(300_000_000)?;
     let hosts: std::collections::HashSet<String> = docs.iter().map(|d| d.host.clone()).collect();

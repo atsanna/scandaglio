@@ -11,6 +11,7 @@ mod answers;
 mod cleanup;
 mod config;
 mod crawl;
+mod import;
 mod index;
 mod lists;
 mod parse;
@@ -78,6 +79,15 @@ enum Cmd {
     Init,
     /// Scarica o aggiorna la lista dei siti per adulti usata da SafeSearch (UT1)
     Liste,
+    /// Comprime il testo delle pagine già archiviate e recupera spazio
+    Compatta,
+    /// Importa pagine da un file WET di Common Crawl (percorso, indirizzo o "ultimo")
+    Importa {
+        sorgente: String,
+        /// Pagine massime in archivio (predefinito: crawl.max_pages)
+        #[arg(long)]
+        max_pages: Option<usize>,
+    },
     /// Scarica il modello per la ricerca semantica (multilingual-e5-small, circa 470 MB)
     Modello,
     /// Costruisce l'indice dall'archivio del crawler
@@ -156,6 +166,12 @@ async fn main() -> Result<()> {
             crawl::run(crawl_config(&cfg, data, false)?).await
         }
         Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
+        Cmd::Importa { sorgente, max_pages } => import::run(&data, &sorgente, max_pages.unwrap_or(cfg.crawl.max_pages)).await,
+        Cmd::Compatta => {
+            let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.max_per_host * 3)?;
+            tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");
+            Ok(())
+        }
         Cmd::Modello => semantic::download::download(&data).await,
         Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
         Cmd::Index => {

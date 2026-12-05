@@ -3064,6 +3064,7 @@ dependencies = [
  "url",
  "whatlang",
  "zip",
+ "zstd",
 ]
 
 [[package]]
@@ -3534,6 +3535,7 @@ dependencies = [
  "unwrap-infallible",
  "uuid",
  "winapi",
+ "zstd",
 ]
 
 [[package]]

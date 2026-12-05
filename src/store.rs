@@ -54,6 +54,45 @@ pub enum DbMsg {
     HostOk { host: String },
 }
 
+/// Testo compresso con zstd, per l'archivio.
+pub fn pack(text: &str) -> Vec<u8> {
+    zstd::encode_all(text.as_bytes(), 9).unwrap_or_else(|_| text.as_bytes().to_vec())
+}
+
+/// Testo di una pagina dall'archivio: compresso (body_z) o, negli archivi vecchi, in chiaro.
+pub fn unpack(plain: String, packed: Option<Vec<u8>>) -> String {
+    match packed {
+        Some(z) if !z.is_empty() => zstd::decode_all(&z[..]).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or(plain),
+        _ => plain,
+    }
+}
+
+/// Comprime il testo delle pagine archiviate in chiaro, sfoltisce la frontiera
+/// (al più `keep_queued` indirizzi in coda per sito, i più vicini ai semi) e
+/// recupera lo spazio (VACUUM). Restituisce (pagine compresse, indirizzi tolti).
+pub fn compact(path: &Path, keep_queued: usize) -> Result<(usize, usize)> {
+    let mut c = open(path)?;
+    let tx = c.transaction()?;
+    let rows: Vec<(i64, String)> = tx
+        .prepare("SELECT url_id, body FROM pages WHERE body <> ''")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, body) in &rows {
+        tx.execute("UPDATE pages SET body_z = ?1, body = '' WHERE url_id = ?2", params![pack(body), id])?;
+    }
+    let trimmed = tx.execute(
+        "DELETE FROM urls WHERE id IN (
+             SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY host ORDER BY depth, id) AS rn
+                             FROM urls WHERE status = 0)
+             WHERE rn > ?1)",
+        params![keep_queued as i64],
+    )?;
+    tx.execute("DELETE FROM links WHERE dst NOT IN (SELECT id FROM urls)", [])?;
+    tx.commit()?;
+    c.execute_batch("VACUUM;")?;
+    Ok((rows.len(), trimmed))
+}
+
 pub fn open(path: &Path) -> Result<Connection> {
     let c = Connection::open(path)?;
     c.execute_batch(
@@ -100,6 +139,7 @@ pub fn open(path: &Path) -> Result<Connection> {
         ("filetype", "TEXT NOT NULL DEFAULT 'html'"),
         ("fail_count", "INTEGER NOT NULL DEFAULT 0"),
         ("last_fail", "INTEGER NOT NULL DEFAULT 0"),
+        ("body_z", "BLOB"),
     ] {
         let has: bool = c.prepare(&format!("SELECT 1 FROM pragma_table_info('pages') WHERE name = '{col}'"))?.exists([])?;
         if !has {
@@ -226,8 +266,8 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     .unwrap_or(0);
                 tx.prepare_cached(
                     "INSERT OR REPLACE INTO pages(url_id, final_url, title, description, headings,
-                         body, lang, simhash, http_status, fetched_at, published, rich, images, og_image, filetype)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                         body, lang, simhash, http_status, fetched_at, published, rich, images, og_image, filetype, body_z)
+                     VALUES (?1, ?2, ?3, ?4, ?5, '', ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?6)",
                 )?
                 .execute(params![
                     id,
@@ -235,7 +275,7 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     p.title,
                     p.description,
                     p.headings,
-                    p.body,
+                    pack(&p.body),
                     p.lang,
                     p.simhash as i64,
                     p.http_status,
