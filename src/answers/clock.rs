@@ -1,41 +1,43 @@
 //! Ora in una città: "che ore sono a Tokyo", "ora a New York", "time in London".
+//! Qui solo i dati (ora, data, fuso); i testi li compone `answers` nella lingua.
 
 use chrono::{Datelike, Timelike, Utc};
 use chrono_tz::Tz;
 
-/// Città più cercate, in italiano e in inglese, col loro fuso orario.
-const CITIES: &[(&[&str], &str, &str)] = &[
-    (&["roma", "rome", "milano", "milan", "italia", "italy", "napoli", "torino", "firenze", "venezia"], "Europe/Rome", "Roma"),
-    (&["londra", "london", "regno unito", "uk", "inghilterra"], "Europe/London", "Londra"),
-    (&["parigi", "paris", "francia", "france"], "Europe/Paris", "Parigi"),
-    (&["berlino", "berlin", "germania", "germany", "monaco di baviera", "munich"], "Europe/Berlin", "Berlino"),
-    (&["madrid", "spagna", "spain", "barcellona", "barcelona"], "Europe/Madrid", "Madrid"),
-    (&["lisbona", "lisbon", "portogallo", "portugal"], "Europe/Lisbon", "Lisbona"),
-    (&["atene", "athens", "grecia", "greece"], "Europe/Athens", "Atene"),
-    (&["mosca", "moscow", "russia"], "Europe/Moscow", "Mosca"),
-    (&["istanbul", "turchia", "turkey"], "Europe/Istanbul", "Istanbul"),
-    (&["new york", "nyc", "washington", "boston", "miami"], "America/New_York", "New York"),
-    (&["chicago"], "America/Chicago", "Chicago"),
-    (&["denver"], "America/Denver", "Denver"),
-    (&["los angeles", "san francisco", "seattle", "california"], "America/Los_Angeles", "Los Angeles"),
-    (&["città del messico", "mexico city", "messico", "mexico"], "America/Mexico_City", "Città del Messico"),
-    (&["san paolo", "são paulo", "sao paulo", "rio de janeiro", "brasile", "brazil"], "America/Sao_Paulo", "San Paolo"),
-    (&["buenos aires", "argentina"], "America/Argentina/Buenos_Aires", "Buenos Aires"),
-    (&["toronto", "montreal", "canada"], "America/Toronto", "Toronto"),
-    (&["tokyo", "giappone", "japan"], "Asia/Tokyo", "Tokyo"),
-    (&["pechino", "beijing", "shanghai", "cina", "china"], "Asia/Shanghai", "Pechino"),
-    (&["hong kong"], "Asia/Hong_Kong", "Hong Kong"),
-    (&["seul", "seoul", "corea", "korea"], "Asia/Seoul", "Seul"),
-    (&["singapore"], "Asia/Singapore", "Singapore"),
-    (&["bangkok", "thailandia", "thailand"], "Asia/Bangkok", "Bangkok"),
-    (&["nuova delhi", "new delhi", "delhi", "mumbai", "india"], "Asia/Kolkata", "Nuova Delhi"),
-    (&["dubai", "emirati", "abu dhabi"], "Asia/Dubai", "Dubai"),
-    (&["tel aviv", "gerusalemme", "jerusalem", "israele", "israel"], "Asia/Jerusalem", "Gerusalemme"),
-    (&["il cairo", "cairo", "egitto", "egypt"], "Africa/Cairo", "Il Cairo"),
-    (&["johannesburg", "sudafrica", "south africa", "città del capo", "cape town"], "Africa/Johannesburg", "Johannesburg"),
-    (&["nairobi", "kenya"], "Africa/Nairobi", "Nairobi"),
-    (&["sydney", "melbourne", "australia"], "Australia/Sydney", "Sydney"),
-    (&["auckland", "nuova zelanda", "new zealand"], "Pacific/Auckland", "Auckland"),
+/// Città più cercate, in italiano e in inglese: (nomi, fuso orario, nome
+/// italiano, chiave del nome nei cataloghi: city.<chiave>).
+const CITIES: &[(&[&str], &str, &str, &str)] = &[
+    (&["roma", "rome", "milano", "milan", "italia", "italy", "napoli", "torino", "firenze", "venezia"], "Europe/Rome", "Roma", "rome"),
+    (&["londra", "london", "regno unito", "uk", "inghilterra"], "Europe/London", "Londra", "london"),
+    (&["parigi", "paris", "francia", "france"], "Europe/Paris", "Parigi", "paris"),
+    (&["berlino", "berlin", "germania", "germany", "monaco di baviera", "munich"], "Europe/Berlin", "Berlino", "berlin"),
+    (&["madrid", "spagna", "spain", "barcellona", "barcelona"], "Europe/Madrid", "Madrid", "madrid"),
+    (&["lisbona", "lisbon", "portogallo", "portugal"], "Europe/Lisbon", "Lisbona", "lisbon"),
+    (&["atene", "athens", "grecia", "greece"], "Europe/Athens", "Atene", "athens"),
+    (&["mosca", "moscow", "russia"], "Europe/Moscow", "Mosca", "moscow"),
+    (&["istanbul", "turchia", "turkey"], "Europe/Istanbul", "Istanbul", "istanbul"),
+    (&["new york", "nyc", "washington", "boston", "miami"], "America/New_York", "New York", "new_york"),
+    (&["chicago"], "America/Chicago", "Chicago", "chicago"),
+    (&["denver"], "America/Denver", "Denver", "denver"),
+    (&["los angeles", "san francisco", "seattle", "california"], "America/Los_Angeles", "Los Angeles", "los_angeles"),
+    (&["città del messico", "mexico city", "messico", "mexico"], "America/Mexico_City", "Città del Messico", "mexico_city"),
+    (&["san paolo", "são paulo", "sao paulo", "rio de janeiro", "brasile", "brazil"], "America/Sao_Paulo", "San Paolo", "sao_paulo"),
+    (&["buenos aires", "argentina"], "America/Argentina/Buenos_Aires", "Buenos Aires", "buenos_aires"),
+    (&["toronto", "montreal", "canada"], "America/Toronto", "Toronto", "toronto"),
+    (&["tokyo", "giappone", "japan"], "Asia/Tokyo", "Tokyo", "tokyo"),
+    (&["pechino", "beijing", "shanghai", "cina", "china"], "Asia/Shanghai", "Pechino", "beijing"),
+    (&["hong kong"], "Asia/Hong_Kong", "Hong Kong", "hong_kong"),
+    (&["seul", "seoul", "corea", "korea"], "Asia/Seoul", "Seul", "seoul"),
+    (&["singapore"], "Asia/Singapore", "Singapore", "singapore"),
+    (&["bangkok", "thailandia", "thailand"], "Asia/Bangkok", "Bangkok", "bangkok"),
+    (&["nuova delhi", "new delhi", "delhi", "mumbai", "india"], "Asia/Kolkata", "Nuova Delhi", "new_delhi"),
+    (&["dubai", "emirati", "abu dhabi"], "Asia/Dubai", "Dubai", "dubai"),
+    (&["tel aviv", "gerusalemme", "jerusalem", "israele", "israel"], "Asia/Jerusalem", "Gerusalemme", "jerusalem"),
+    (&["il cairo", "cairo", "egitto", "egypt"], "Africa/Cairo", "Il Cairo", "cairo"),
+    (&["johannesburg", "sudafrica", "south africa", "città del capo", "cape town"], "Africa/Johannesburg", "Johannesburg", "johannesburg"),
+    (&["nairobi", "kenya"], "Africa/Nairobi", "Nairobi", "nairobi"),
+    (&["sydney", "melbourne", "australia"], "Australia/Sydney", "Sydney", "sydney"),
+    (&["auckland", "nuova zelanda", "new zealand"], "Pacific/Auckland", "Auckland", "auckland"),
 ];
 
 const PREFIXES: &[&str] = &[
@@ -43,34 +45,35 @@ const PREFIXES: &[&str] = &[
     "what time is it in ", "time in ", "current time in ", "che ore sono in ", "ore a ",
 ];
 
-const WEEKDAYS: [&str; 7] = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"];
-const MONTHS: [&str; 12] = [
-    "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
-];
-
 pub struct CityTime {
+    /// Nome italiano della città.
     pub city: &'static str,
+    /// Chiave del nome nei cataloghi (city.<key>).
+    pub key: &'static str,
     pub time: String,
-    pub date: String,
+    /// Giorno della settimana, da 0 (lunedì) a 6.
+    pub weekday: usize,
+    pub day: u32,
+    /// Mese, da 0 a 11.
+    pub month0: usize,
+    pub year: i32,
     pub zone: String,
 }
 
 pub fn city_time(q: &str) -> Option<CityTime> {
     let q = q.trim().trim_end_matches('?').to_lowercase();
     let place = PREFIXES.iter().find_map(|p| q.strip_prefix(p))?.trim();
-    let (_, tz, city) = CITIES.iter().find(|(names, ..)| names.contains(&place))?;
+    let (_, tz, city, key) = CITIES.iter().find(|(names, ..)| names.contains(&place))?;
     let tz: Tz = tz.parse().ok()?;
     let now = Utc::now().with_timezone(&tz);
     Some(CityTime {
         city,
+        key,
         time: format!("{:02}:{:02}", now.hour(), now.minute()),
-        date: format!(
-            "{} {} {} {}",
-            WEEKDAYS[now.weekday().num_days_from_monday() as usize],
-            now.day(),
-            MONTHS[now.month0() as usize],
-            now.year()
-        ),
+        weekday: now.weekday().num_days_from_monday() as usize,
+        day: now.day(),
+        month0: now.month0() as usize,
+        year: now.year(),
         zone: now.format("%Z (UTC%:z)").to_string(),
     })
 }
@@ -82,7 +85,7 @@ mod tests {
     #[test]
     fn citta() {
         assert_eq!(city_time("che ore sono a Tokyo?").unwrap().city, "Tokyo");
-        assert_eq!(city_time("time in London").unwrap().city, "Londra");
+        assert_eq!(city_time("time in London").unwrap().key, "london");
         assert!(city_time("ora a Pippo").is_none());
         assert!(city_time("tokyo").is_none());
     }

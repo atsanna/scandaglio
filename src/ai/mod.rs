@@ -36,8 +36,8 @@ pub struct Source {
     pub text: String,
 }
 
-/// Chiede la risposta al modello configurato.
-pub async fn answer(cfg: &AiConfig, query: &str, sources: &[Source]) -> Result<String> {
+/// Chiede la risposta al modello configurato, scritta nella lingua `lang` ("English (en)").
+pub async fn answer(cfg: &AiConfig, query: &str, lang: &str, sources: &[Source]) -> Result<String> {
     if sources.is_empty() {
         bail!("nessuna fonte");
     }
@@ -48,9 +48,9 @@ pub async fn answer(cfg: &AiConfig, query: &str, sources: &[Source]) -> Result<S
             if key.is_empty() {
                 bail!("manca la chiave: imposta la variabile d'ambiente {}", cfg.api_key_env);
             }
-            anthropic::answer(&client, cfg, &key, query, sources).await
+            anthropic::answer(&client, cfg, &key, query, lang, sources).await
         }
-        "openai" => openai::answer(&client, cfg, &key, query, sources).await,
+        "openai" => openai::answer(&client, cfg, &key, query, lang, sources).await,
         other => bail!("fornitore AI sconosciuto: {other}"),
     }
 }

@@ -1,7 +1,8 @@
 //! Arricchimenti dei risultati: riga dei dati strutturati, sitelink,
 //! «Le persone hanno chiesto anche».
 
-use super::util::{esc, fmt_date};
+use super::util::{esc, fmt_date, fmt_dec};
+use crate::i18n::L;
 use crate::parse::Rich;
 use crate::search::{Question, Sitelink};
 
@@ -11,20 +12,27 @@ fn stars(rating: f32, best: f32) -> String {
     format!(r#"<span class="stars" aria-hidden="true">{}{}</span>"#, "★".repeat(full), "☆".repeat(5 - full))
 }
 
+/// Il tipo di contenuto, salvato nell'indice in italiano, nella lingua dell'interfaccia.
+fn kind_label(kind: &str, l: L) -> String {
+    let key = match kind {
+        "Ricetta" => "rich.recipe",
+        "Evento" => "rich.event",
+        "Prodotto" => "rich.product",
+        other => return esc(other),
+    };
+    esc(l.t(key))
+}
+
 /// "★★★★☆ 4,6 · 128 recensioni · Ricetta · 30 min".
-pub(crate) fn rich_line(r: &Rich) -> String {
+pub(crate) fn rich_line(r: &Rich, l: L) -> String {
     let mut parts: Vec<String> = Vec::new();
     if let Some(v) = r.rating {
         let best = r.best.unwrap_or(5.0);
-        let n = r.reviews.map(|n| format!(" · {} recensioni", crate::web::fmt_int(n as u64))).unwrap_or_default();
-        parts.push(format!(
-            r#"{} <span title="valutazione">{}</span>{n}"#,
-            stars(v, best),
-            format!("{v:.1}").replace('.', ",")
-        ));
+        let n = r.reviews.map(|n| format!(" · {}", l.n("rich.reviews", n as u64))).unwrap_or_default();
+        parts.push(format!(r#"{} <span title="{}">{}</span>{n}"#, stars(v, best), esc(l.t("rich.rating")), fmt_dec(v as f64, 1, l)));
     }
     if let Some(k) = &r.kind {
-        parts.push(esc(k));
+        parts.push(kind_label(k, l));
     }
     if let Some(m) = r.minutes.filter(|m| *m > 0) {
         parts.push(if m >= 60 { format!("{} h {} min", m / 60, m % 60) } else { format!("{m} min") });
@@ -33,7 +41,7 @@ pub(crate) fn rich_line(r: &Rich) -> String {
         parts.push(esc(s));
     }
     if let Some(t) = r.start {
-        parts.push(fmt_date(t));
+        parts.push(fmt_date(t, l));
     }
     if let Some(p) = &r.place {
         parts.push(esc(p));
@@ -55,22 +63,22 @@ pub(crate) fn rich_line(r: &Rich) -> String {
     h
 }
 
-pub(crate) fn sitelinks_block(links: &[Sitelink], target: &str) -> String {
+pub(crate) fn sitelinks_block(links: &[Sitelink], target: &str, l: L) -> String {
     if links.is_empty() {
         return String::new();
     }
     let items: String = links
         .iter()
-        .map(|l| format!(r#"<a href="{}"{target}>{}</a>"#, esc(&l.url), esc(if l.title.is_empty() { &l.url } else { &l.title })))
+        .map(|s| format!(r#"<a href="{}"{target}>{}</a>"#, esc(&s.url), esc(if s.title.is_empty() { &s.url } else { &s.title })))
         .collect();
-    format!(r#"<nav class="sitelinks" aria-label="Altre pagine del sito">{items}</nav>"#)
+    format!(r#"<nav class="sitelinks" aria-label="{}">{items}</nav>"#, esc(l.t("rich.sitelinks")))
 }
 
-pub(crate) fn questions_block(qs: &[Question], target: &str) -> String {
+pub(crate) fn questions_block(qs: &[Question], target: &str, l: L) -> String {
     if qs.is_empty() {
         return String::new();
     }
-    let mut h = String::from(r#"<section class="paa"><h2>Le persone hanno chiesto anche</h2>"#);
+    let mut h = format!(r#"<section class="paa"><h2>{}</h2>"#, l.t("rich.questions"));
     for q in qs {
         h.push_str(&format!(
             r#"<details><summary>{}</summary><p>{}</p><a href="{}"{target}><span class="host">{}</span> {}</a></details>"#,
@@ -92,7 +100,9 @@ mod tests {
     #[test]
     fn riga_arricchita() {
         let r = Rich { rating: Some(4.6), reviews: Some(128), kind: Some("Ricetta".into()), minutes: Some(90), ..Default::default() };
-        let h = rich_line(&r);
+        let h = rich_line(&r, L::get("it"));
         assert!(h.contains("★★★★★") && h.contains("4,6") && h.contains("128 recensioni") && h.contains("1 h 30 min"));
+        let h = rich_line(&r, L::get("en"));
+        assert!(h.contains("4.6") && h.contains("128 reviews") && h.contains("Recipe"));
     }
 }

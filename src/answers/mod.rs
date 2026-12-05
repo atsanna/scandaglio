@@ -1,10 +1,13 @@
 //! Risposte immediate, mostrate sopra i risultati: calcoli, conversioni di
 //! unità, ora nelle città. Tutto calcolato in locale, senza servizi esterni.
+//! I testi (nomi delle unità e delle città, date, numeri) seguono la lingua
+//! dell'interfaccia; i calcoli sono gli stessi in ogni lingua.
 
 mod calc;
 mod clock;
 mod units;
 
+use crate::i18n::L;
 use serde::Serialize;
 
 #[derive(Serialize, Clone, Debug)]
@@ -19,12 +22,7 @@ pub struct Answer {
     pub detail: String,
 }
 
-/// Numero in italiano: separatore delle migliaia e virgola decimale, al più 10 cifre significative.
-pub fn fmt_number(v: f64) -> String {
-    fmt_sig(v, 10)
-}
-
-/// Come `fmt_number`, con al più `sig` cifre significative.
+/// Numero in italiano: separatore delle migliaia e virgola decimale, al più `sig` cifre significative.
 pub fn fmt_sig(v: f64, sig: i32) -> String {
     let rounded = if v == 0.0 { 0.0 } else {
         let p = 10f64.powi(sig - 1 - v.abs().log10().floor() as i32);
@@ -45,26 +43,45 @@ pub fn fmt_sig(v: f64, sig: i32) -> String {
     if frac.is_empty() { int } else { format!("{int},{frac}") }
 }
 
-/// La risposta immediata alla query, se ce n'è una.
+/// Come `fmt_sig`, con i separatori della lingua.
+pub fn fmt_sig_l(v: f64, sig: i32, l: L) -> String {
+    fmt_sig(v, sig).replace('.', "\u{1}").replace(',', l.t("num.decimal")).replace('\u{1}', l.t("num.thousands"))
+}
+
+/// Nome di un'unità nella lingua (units.<nome>, spazi come _); i simboli restano.
+fn unit(name: &str, l: L) -> String {
+    l.try_t(&format!("units.{}", name.replace(' ', "_"))).unwrap_or(name).to_string()
+}
+
+/// La risposta immediata alla query, in italiano (per l'API e la cache delle ricerche).
 pub fn answer(q: &str) -> Option<Answer> {
+    answer_in(q, L::get(crate::i18n::BASE))
+}
+
+/// La risposta immediata alla query, con i testi nella lingua indicata.
+pub fn answer_in(q: &str, l: L) -> Option<Answer> {
     if let Some(c) = units::convert(q) {
         return Some(Answer {
             kind: "conversione",
-            question: format!("{} {} =", fmt_number(c.value), c.from),
-            result: format!("{} {}", fmt_sig(c.result, 6), c.to),
+            question: format!("{} {} =", fmt_sig_l(c.value, 10, l), unit(c.from, l)),
+            result: format!("{} {}", fmt_sig_l(c.result, 6, l), unit(c.to, l)),
             detail: String::new(),
         });
     }
     if let Some(t) = clock::city_time(q) {
+        let city = l.try_t(&format!("city.{}", t.key)).unwrap_or(t.city);
+        let weekday = l.t("answers.weekdays").split(',').nth(t.weekday).unwrap_or("");
+        let month = l.t("date.months_long").split(',').nth(t.month0).unwrap_or("");
+        let date = l.f("answers.date", &[("weekday", &weekday), ("day", &t.day), ("month", &month), ("year", &t.year)]);
         return Some(Answer {
             kind: "ora",
-            question: format!("Ora a {}", t.city),
+            question: l.f("answers.time_in", &[("city", &city)]),
             result: t.time,
-            detail: format!("{} · {}", t.date, t.zone),
+            detail: format!("{date} · {}", t.zone),
         });
     }
     if let Some((expr, v)) = calc::evaluate(q) {
-        return Some(Answer { kind: "calcolo", question: format!("{expr} ="), result: fmt_number(v), detail: String::new() });
+        return Some(Answer { kind: "calcolo", question: format!("{expr} ="), result: fmt_sig_l(v, 10, l), detail: String::new() });
     }
     None
 }
@@ -75,12 +92,13 @@ mod tests {
 
     #[test]
     fn numeri() {
-        assert_eq!(fmt_number(1234567.0), "1.234.567");
-        assert_eq!(fmt_number(3.14159265358979), "3,141592654");
-        assert_eq!(fmt_number(-0.5), "-0,5");
-        assert_eq!(fmt_number(6.2137119), "6,2137119");
+        assert_eq!(fmt_sig(1234567.0, 10), "1.234.567");
+        assert_eq!(fmt_sig(3.14159265358979, 10), "3,141592654");
+        assert_eq!(fmt_sig(-0.5, 10), "-0,5");
+        assert_eq!(fmt_sig(6.2137119, 10), "6,2137119");
         assert_eq!(fmt_sig(6.213711922, 6), "6,21371");
         assert_eq!(fmt_sig(37.7777777, 6), "37,7778");
+        assert_eq!(fmt_sig_l(1234.5, 10, L::get("en")), "1,234.5");
     }
 
     #[test]
@@ -88,5 +106,15 @@ mod tests {
         assert_eq!(answer("2+2").unwrap().result, "4");
         assert_eq!(answer("10 km in miglia").unwrap().kind, "conversione");
         assert!(answer("storia di roma").is_none());
+    }
+
+    #[test]
+    fn lingue() {
+        let it = answer("10 km in miglia").unwrap();
+        assert_eq!((it.question.as_str(), it.result.as_str()), ("10 km =", "6,21371 miglia"));
+        let en = answer_in("10 km in miglia", L::get("en")).unwrap();
+        assert_eq!(en.result, "6.21371 miles");
+        assert_eq!(answer_in("ora a Roma", L::get("en")).unwrap().question, "Time in Rome");
+        assert_eq!(answer("ora a Roma").unwrap().question, "Ora a Roma");
     }
 }

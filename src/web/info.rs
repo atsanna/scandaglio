@@ -1,10 +1,9 @@
 //! Statistiche pubbliche dell'indice e guida alla ricerca.
 
-use super::layout::{footer, page, simple_header};
+use super::layout::{footer, page, simple_header, title};
 use super::prefs::Prefs;
-use super::util::{capitalize, enc, esc, fmt_int, lang_label};
+use super::util::{capitalize, enc, esc, fmt_int_l, lang_label, lang_name_l};
 use super::state::AppState;
-use crate::text::lang_name;
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Html;
@@ -15,85 +14,81 @@ use std::sync::Arc;
 pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
+    let l = prefs.l;
     let s = e.stats();
     let max = s.langs.first().map(|(_, n)| *n).unwrap_or(1).max(1) as f64;
     let mut bars = String::new();
-    for (i, (l, n)) in s.langs.iter().enumerate().take(40) {
-        let name = if l.is_empty() { "non riconosciuta".to_string() } else { lang_label(l) };
+    for (i, (c, n)) in s.langs.iter().enumerate().take(40) {
+        let name = if c.is_empty() { l.t("stats.unknown").to_string() } else { lang_label(c, l) };
         let pct = (*n as f64 / max * 100.0).max(0.6);
-        let link = if l.is_empty() { esc(&name) } else { format!(r#"<a href="/search?q=lang:{}">{}</a>"#, enc(l), esc(&name)) };
+        let link = if c.is_empty() { esc(&name) } else { format!(r#"<a href="/search?q=lang:{}">{}</a>"#, enc(c), esc(&name)) };
         bars.push_str(&format!(
             r#"<div>{link}</div><div class="bar{}" style="width:{pct:.1}%"></div><div class="n">{}</div>"#,
             if i == 0 { " lead" } else { "" },
-            fmt_int(*n as u64)
+            fmt_int_l(*n as u64, l)
         ));
     }
     let rest = s.langs.len().saturating_sub(40);
-    let rest_note = if rest > 0 { format!("<p>Altre {rest} lingue con meno pagine.</p>") } else { String::new() };
+    let rest_note = if rest > 0 { format!("<p>{}</p>", l.f("stats.rest", &[("n", &rest)])) } else { String::new() };
     let lead = s
         .langs
         .first()
-        .map(|(l, n)| {
-            let share = *n as f64 / s.docs.max(1) as f64 * 100.0;
-            format!("{} copre il {:.0}% delle pagine", capitalize(lang_name(l)), share)
+        .map(|(c, n)| {
+            let share = format!("{:.0}", *n as f64 / s.docs.max(1) as f64 * 100.0);
+            l.f("stats.lead", &[("lang", &capitalize(&lang_name_l(c, l))), ("pct", &share)])
         })
         .unwrap_or_default();
+    let nlangs = s.langs.iter().filter(|(c, _)| !c.is_empty()).count();
+    let heading = l.f("stats.heading", &[("pages", &fmt_int_l(s.docs, l)), ("langs", &nlangs)]);
+    let fig = |v: u64, key: &str| format!("<div><b>{}</b><span>{}</span></div>", fmt_int_l(v, l), l.t(key));
     let body = format!(
-        r#"{}<div class="wrap doc"><h1>{} pagine in {} lingue</h1>
-<div class="figs"><div><b>{}</b><span>pagine indicizzate</span></div><div><b>{}</b><span>siti</span></div><div><b>{}</b><span>con data di pubblicazione</span></div><div><b>{}</b><span>parole nel vocabolario</span></div></div>
-<h2>Pagine per lingua: {}</h2><div class="bars">{bars}</div>{rest_note}</div>{}"#,
-        simple_header(),
-        fmt_int(s.docs),
-        s.langs.iter().filter(|(l, _)| !l.is_empty()).count(),
-        fmt_int(s.docs),
-        fmt_int(s.hosts as u64),
-        fmt_int(s.dated),
-        fmt_int(s.vocabulary as u64),
-        esc(&lead),
-        footer()
+        r#"{}<div class="wrap doc"><h1>{heading}</h1>
+<div class="figs">{}{}{}{}</div>
+<h2>{}</h2><div class="bars">{bars}</div>{rest_note}</div>{}"#,
+        simple_header(l),
+        fig(s.docs, "stats.indexed"),
+        fig(s.hosts as u64, "stats.sites"),
+        fig(s.dated, "stats.dated"),
+        fig(s.vocabulary as u64, "stats.vocabulary"),
+        l.f("stats.by_lang", &[("lead", &esc(&lead))]),
+        footer(l)
     );
-    page("Statistiche · Scandaglio", &prefs, &body, "")
+    page(&title(l, "stats.title"), &prefs, &body, "")
 }
+
+/// Righe della guida agli operatori: chiavi help.rN.q (la ricerca) e help.rN.d.
+const HELP_ROWS: usize = 17;
+
+/// Paragrafi della guida, in ordine: (chiave del titolo, o "" se continua il precedente; chiave del testo HTML).
+const HELP_PARAS: [(&str, &str); 5] = [
+    ("help.tools", "help.tools_p1"),
+    ("", "help.tools_p2"),
+    ("help.tabs", "help.tabs_p"),
+    ("help.ranking", "help.ranking_p"),
+    ("help.languages", "help.languages_p"),
+];
 
 pub(crate) async fn help(headers: HeaderMap) -> Html<String> {
     let prefs = Prefs::from_headers(&headers);
-    let rows = [
-        ("gatto nero", "Pagine che contengono tutte le parole, in qualunque punto."),
-        ("\"gatto nero\"", "La frase esatta."),
-        ("gatto OR cane", "Almeno una delle parole (anche con |)."),
-        ("gatto -cane", "Esclude le pagine che contengono «cane»."),
-        ("gatto -site:esempio.it", "Esclude un sito."),
-        ("\"il * di roma\"", "Frase con una parola qualsiasi al posto di *."),
-        ("olimpiadi 2020..2024", "Uno qualsiasi dei numeri dell'intervallo."),
-        ("define:entropia", "La frase che definisce la parola, dai primi risultati."),
-        ("relazione filetype:pdf", "Solo documenti di un tipo (pdf, doc, html…)."),
-        ("intitle:gatto", "La parola deve comparire nel titolo; intitle:\"gatto nero\" per una frase."),
-        ("allintitle: gatto nero", "Tutte le parole che seguono nel titolo."),
-        ("inurl:wiki", "La parola deve comparire nell'indirizzo (anche allinurl:)."),
-        ("intext:gatto", "La parola deve comparire nel testo della pagina (anche allintext:)."),
-        ("gatto site:wikipedia.org", "Solo pagine di un sito, sottodomini compresi."),
-        ("gatto lang:it", "Solo pagine in una lingua, con il codice a due lettere (it, en, de, ja…)."),
-        ("gatto after:2024-01-01", "Pubblicate da quella data in poi; vale anche after:2024 o after:2024-06."),
-        ("gatto before:2025", "Pubblicate prima di quella data."),
-    ];
+    let l = prefs.l;
     let mut dl = String::new();
-    for (q, d) in rows {
+    for i in 1..=HELP_ROWS {
+        let (q, d) = (l.t(&format!("help.r{i}.q")), l.t(&format!("help.r{i}.d")));
         dl.push_str(&format!(r#"<dt><a href="/search?q={}">{}</a></dt><dd>{}</dd>"#, enc(q), esc(q), esc(d)));
     }
+    let mut paras = String::new();
+    for (h, p) in HELP_PARAS {
+        if !h.is_empty() {
+            paras.push_str(&format!("\n<h2>{}</h2>", l.t(h)));
+        }
+        paras.push_str(&format!("\n<p>{}</p>", l.t(p)));
+    }
     let body = format!(
-        r#"{}<div class="wrap doc"><h1>Come cercare</h1><dl class="ops">{dl}</dl>
-<h2>Strumenti</h2>
-<p>Sotto la casella di ricerca, nella pagina dei risultati: <b>data</b> (ultima ora, 24 ore, settimana, mese, anno), <b>lingua</b> e <b>alla lettera</b>, che cerca le parole esattamente come le scrivi, senza forme flesse né correzioni. Il filtro per data considera solo le pagine che dichiarano quando sono state pubblicate. Per combinare tutto con un modulo c'è la <a href="/avanzata">Ricerca avanzata</a>.</p>
-<p>Il menu <b>⋮</b> accanto a ogni risultato offre la <b>copia cache</b> (il testo archiviato, con le parole cercate evidenziate), le <b>pagine simili</b> e gli altri risultati dello stesso sito. <b>Mi sento fortunato</b>, nella pagina iniziale, apre direttamente il primo risultato.</p>
-<h2>Schede, significato, risposte</h2>
-<p>Sotto la casella di ricerca si sceglie fra tutti i risultati, <b>Immagini</b>, <b>Notizie</b> (pagine degli ultimi 90 giorni, le più recenti prima) e <b>Video</b>. La <b>ricerca semantica</b> riordina i risultati anche secondo il significato e, se nessuna pagina contiene le parole cercate, propone pagine dal significato affine. In cima possono comparire calcoli e conversioni, la frase che risponde a una domanda, la scheda di Wikipedia e, se attivata da chi gestisce il motore, una risposta generata da IA con le fonti.</p>
-<h2>Come sono ordinati i risultati</h2>
-<p>Ogni pagina riceve un punteggio di pertinenza (BM25) separato per titolo, intestazioni, indirizzo, descrizione, testo e parole dei link che la citano: il titolo e i link pesano di più. Il punteggio è poi corretto dall'importanza della pagina nel grafo dei link (PageRank), dalla profondità dell'indirizzo e, se l'hai scelta nelle <a href="/impostazioni">Impostazioni</a>, dalla lingua da favorire. Ogni sito compare al massimo due volte in cima, così i risultati restano vari.</p>
-<h2>Lingue</h2>
-<p>Maiuscole e accenti non contano. Per 18 lingue la ricerca trova anche le forme flesse: «gatti» trova «gatto». Cinese e giapponese sono cercati per sequenze di ideogrammi. Se nessuna pagina contiene tutte le parole, compaiono quelle che ne contengono alcune; se una parola sembra scritta male, compare «Forse cercavi».</p>
+        r#"{}<div class="wrap doc"><h1>{}</h1><dl class="ops">{dl}</dl>{paras}
 </div>{}"#,
-        simple_header(),
-        footer()
+        simple_header(l),
+        l.t("nav.help"),
+        footer(l)
     );
-    page("Come cercare · Scandaglio", &prefs, &body, "")
+    page(&title(l, "nav.help"), &prefs, &body, "")
 }

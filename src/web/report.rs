@@ -1,8 +1,9 @@
 //! «Segnala un sito»: chiunque può proporre un indirizzo da indicizzare.
 //! La segnalazione resta in attesa finché l'amministrazione non la approva.
 
-use super::layout::{footer, page, simple_header};
+use super::layout::{footer, page, simple_header, title};
 use super::prefs::Prefs;
+use super::util::esc;
 use super::state::AppState;
 use crate::settings::{self, Settings};
 use axum::extract::{Form, Query, State};
@@ -20,27 +21,38 @@ pub(crate) struct ReportQuery {
 
 pub(crate) async fn report_page(headers: HeaderMap, Query(q): Query<ReportQuery>) -> Html<String> {
     let prefs = Prefs::from_headers(&headers);
+    let l = prefs.l;
     let msg = match q.esito.as_deref() {
-        Some("ok") => r#"<p class="saved" role="status">Grazie: la segnalazione è arrivata e verrà valutata.</p>"#,
-        Some("gia") => r#"<p class="saved" role="status">Questo indirizzo era già stato segnalato.</p>"#,
-        Some("troppe") => r#"<p class="saved" role="alert">Troppe segnalazioni in questo momento: riprova più tardi.</p>"#,
-        Some("errore") => r#"<p class="saved" role="alert">Indirizzo non valido: deve cominciare con http:// o https://.</p>"#,
-        _ => "",
+        Some("ok") => ("status", "report.ok"),
+        Some("gia") => ("status", "report.already"),
+        Some("troppe") => ("alert", "report.too_many"),
+        Some("errore") => ("alert", "report.invalid"),
+        _ => ("", ""),
     };
+    let msg = if msg.1.is_empty() { String::new() } else { format!(r#"<p class="saved" role="{}">{}</p>"#, msg.0, l.t(msg.1)) };
     let body = format!(
-        r#"{}<div class="wrap doc"><h1>Segnala un sito</h1>{msg}
-<p>Conosci un sito che dovrebbe comparire nei risultati? Segnalalo qui. Le segnalazioni vengono controllate a mano: quelle approvate sono visitate per prime al prossimo aggiornamento dell'indice.</p>
+        r#"{}<div class="wrap doc"><h1>{}</h1>{msg}
+<p>{}</p>
 <form class="form" method="post" action="/segnala">
-<label for="url">Indirizzo del sito o della pagina</label><input type="text" id="url" name="url" placeholder="https://www.esempio.it/" required maxlength="400"><span class="hint">La pagina iniziale basta: i link interni vengono seguiti.</span>
-<label for="note">Perché è utile (facoltativo)</label><input type="text" id="note" name="note" maxlength="200"><span class="hint">Un cenno al contenuto aiuta chi valuta.</span>
+<label for="url">{}</label><input type="text" id="url" name="url" placeholder="{}" required maxlength="400"><span class="hint">{}</span>
+<label for="note">{}</label><input type="text" id="note" name="note" maxlength="200"><span class="hint">{}</span>
 <input type="text" name="sito_web" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-<div class="actions"><button class="btn primary" type="submit">Invia la segnalazione</button></div>
+<div class="actions"><button class="btn primary" type="submit">{}</button></div>
 </form>
-<p class="hint">Rispettiamo robots.txt: le pagine che i siti chiedono di non visitare restano escluse.</p></div>{}"#,
-        simple_header(),
-        footer()
+<p class="hint">{}</p></div>{}"#,
+        simple_header(l),
+        l.t("nav.report"),
+        l.t("report.intro"),
+        l.t("report.url"),
+        esc(l.t("report.url_placeholder")),
+        l.t("report.url_hint"),
+        l.t("report.note"),
+        l.t("report.note_hint"),
+        l.t("report.send"),
+        l.t("report.robots"),
+        footer(l)
     );
-    page("Segnala un sito · Scandaglio", &prefs, &body, "")
+    page(&title(l, "nav.report"), &prefs, &body, "")
 }
 
 #[derive(Deserialize)]

@@ -1,11 +1,14 @@
 //! Risposta AI in cima ai risultati, chiesta dalla pagina dopo il caricamento
 //! (la ricerca non aspetta il modello). Limite al minuto e piccola cache.
 
+use super::prefs::Prefs;
 use super::state::AppState;
 use super::util::esc;
 use crate::ai::{self, Source};
+use crate::i18n::L;
 use crate::search::SearchOptions;
 use axum::extract::{Query, State};
+use axum::http::HeaderMap;
 use axum::response::Json;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -53,19 +56,22 @@ fn render(text: &str, urls: &[String]) -> String {
     out
 }
 
-pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, Query(p): Query<AiParams>) -> Json<AiReply> {
+pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<AiParams>) -> Json<AiReply> {
     let fail = |m: &str| Json(AiReply { html: String::new(), error: Some(m.to_string()) });
+    let l = Prefs::from_headers(&headers).l;
     let conf = crate::config::current();
     let cfg = &conf.ai;
     let q = p.q.trim().chars().take(300).collect::<String>();
     if !cfg.enabled || q.is_empty() {
-        return fail("risposta AI non attiva");
+        return fail(l.t("ai.off"));
     }
-    if let Some(r) = app.ai_state.cache.lock().unwrap().get(&q) {
+    // La stessa domanda ha una risposta per ogni lingua dell'interfaccia.
+    let key = format!("{}\u{1}{q}", l.code());
+    if let Some(r) = app.ai_state.cache.lock().unwrap().get(&key) {
         return Json(r.clone());
     }
     if !app.ai_state.allow(cfg.max_per_minute) {
-        return fail("troppe richieste in questo momento: riprova tra un minuto");
+        return fail(l.t("ai.busy"));
     }
     let e = app.engine();
     let q2 = q.clone();
@@ -81,25 +87,26 @@ pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, Query(p): Query<
     .await
     .unwrap_or_default();
     let urls: Vec<String> = sources.iter().map(|s| s.url.clone()).collect();
-    match ai::answer(cfg, &q, &sources).await {
+    let lang = format!("{} ({})", l.name(), l.code());
+    match ai::answer(cfg, &q, &lang, &sources).await {
         Ok(text) => {
             let reply = AiReply { html: render(&text, &urls), error: None };
             let mut cache = app.ai_state.cache.lock().unwrap();
             if cache.len() > 200 {
                 cache.clear();
             }
-            cache.insert(q, reply.clone());
+            cache.insert(key, reply.clone());
             Json(reply)
         }
         Err(err) => {
             tracing::warn!("risposta AI: {err}");
-            fail("la risposta AI non è disponibile ora")
+            fail(l.t("ai.unavailable"))
         }
     }
 }
 
 /// Riquadro della risposta AI e script che la chiede; vuoto se l'AI è spenta.
-pub(crate) fn ai_box(app: &AppState, q: &str) -> String {
+pub(crate) fn ai_box(app: &AppState, q: &str, l: L) -> String {
     let _ = app;
     let conf = crate::config::current();
     let ai = &conf.ai;
@@ -108,9 +115,11 @@ pub(crate) fn ai_box(app: &AppState, q: &str) -> String {
     }
     let who = if ai.provider == "anthropic" { "Claude".to_string() } else { esc(&ai.model) };
     format!(
-        r#"<section class="aibox" id="aibox" data-q="{}" aria-live="polite"><p class="ah">Risposta generata da IA ({who}) dai primi risultati: può contenere errori.</p><div class="ab">Sto preparando la risposta…</div></section>
+        r#"<section class="aibox" id="aibox" data-q="{}" aria-live="polite"><p class="ah">{}</p><div class="ab">{}</div></section>
 <script>{{const b=document.getElementById('aibox');fetch('/ai?q='+encodeURIComponent(b.dataset.q)).then(r=>r.json()).then(j=>{{const d=b.querySelector('.ab');if(j.error){{b.remove();return}}d.innerHTML=j.html}}).catch(()=>b.remove())}}</script>"#,
-        esc(q)
+        esc(q),
+        l.f("ai.disclaimer", &[("who", &who)]),
+        l.t("ai.preparing")
     )
 }
 
