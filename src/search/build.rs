@@ -21,14 +21,16 @@ impl Engine {
 
     pub(crate) fn scope_fields(&self, scope: Scope) -> Vec<(Field, f32)> {
         let f = &self.f;
+        let c = crate::config::current();
+        let s = &c.search;
         match scope {
             Scope::Any => vec![
-                (f.title, 3.0),
-                (f.anchor, 2.0),
-                (f.headings, 1.5),
-                (f.url_words, 1.5),
-                (f.description, 1.2),
-                (f.body, 1.0),
+                (f.title, s.weight_title),
+                (f.anchor, s.weight_anchor),
+                (f.headings, s.weight_headings),
+                (f.url_words, s.weight_url),
+                (f.description, s.weight_description),
+                (f.body, s.weight_body),
             ],
             Scope::Title => vec![(f.title, 1.0)],
             Scope::Url => vec![(f.url_words, 1.0)],
@@ -157,7 +159,7 @@ impl Engine {
                 clauses.push((Occur::Must, Box::new(BooleanQuery::new(alts))));
             }
             Vertical::News => {
-                let since = chrono::Utc::now().timestamp() - super::NEWS_DAYS * 86_400;
+                let since = chrono::Utc::now().timestamp() - crate::config::current().search.news_days * 86_400;
                 let lb = Bound::Included(Term::from_field_i64(self.f.date, since));
                 clauses.push((Occur::Must, Box::new(RangeQuery::new(lb, Bound::Unbounded))));
             }

@@ -19,8 +19,6 @@ pub struct ImageHit {
     pub host: String,
 }
 
-const MAX_IMAGES: usize = 60;
-
 impl Engine {
     fn images_of(&self, d: &TantivyDocument) -> Vec<Image> {
         d.get_first(self.f.images).and_then(|v| v.as_str()).and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
@@ -31,6 +29,7 @@ impl Engine {
         let mut out = Vec::new();
         // La stessa foto usata da più pagine compare una volta sola.
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let max = crate::config::current().search.max_images;
         for d in docs {
             let get = |f| d.get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let id = d.get_first(self.f.id).and_then(|v| v.as_u64()).unwrap_or(0);
@@ -39,7 +38,7 @@ impl Engine {
                 let key = img.url.split('?').next().unwrap_or(&img.url).to_string();
                 if terms.iter().any(|t| alt_toks.contains(t)) && seen.insert(key) {
                     out.push(ImageHit { doc: id, n, alt: img.alt, page_url: get(self.f.url), page_title: get(self.f.title), host: get(self.f.host) });
-                    if out.len() >= MAX_IMAGES {
+                    if out.len() >= max {
                         return out;
                     }
                 }

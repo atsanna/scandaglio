@@ -13,7 +13,7 @@ mod scheduler;
 mod setup;
 mod sitemap;
 
-pub use fetch::USER_AGENT;
+pub use fetch::user_agent;
 pub use run::run;
 
 use crate::parse::Parsed;
@@ -25,8 +25,6 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 use texting_robots::Robot;
 use url::Url;
-
-pub(crate) const MIN_BODY_CHARS: usize = 30;
 
 pub struct CrawlConfig {
     pub data: PathBuf,
@@ -46,9 +44,6 @@ pub struct CrawlConfig {
     /// Modalità aggiornamento: ricontrolla le pagine vecchie, legge i feed, pulisce.
     pub refresh: Option<crate::config::RefreshSection>,
 }
-
-/// Sotto questo numero di pagine archiviate la quota per lingua non scatta.
-pub(crate) const LANG_QUOTA_WARMUP: usize = 300;
 
 pub(crate) struct Job {
     pub(crate) id: i64,

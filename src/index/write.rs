@@ -91,23 +91,19 @@ fn filetype(url: &str) -> String {
     }
 }
 
-/// Scrive i documenti non duplicati; restituisce quanti per lingua.
-pub(crate) fn write_docs(
-    w: &mut IndexWriter,
-    schema: &Schema,
-    docs: &[Doc],
-    mut anchors: Vec<Vec<(bool, String)>>,
-    pr: &[f64],
-    dup: &[bool],
-    extras: &Extras,
-) -> Result<HashMap<String, usize>> {
-    let f = Fields::new(schema);
-    let n = docs.len() as f64;
-    let mut langs: HashMap<String, usize> = HashMap::new();
-    for (i, d) in docs.iter().enumerate() {
-        if dup[i] {
-            continue;
-        }
+/// Scrive le pagine nell'indice, una alla volta.
+pub(crate) struct DocWriter {
+    f: Fields,
+}
+
+impl DocWriter {
+    pub(crate) fn new(schema: &Schema) -> Self {
+        DocWriter { f: Fields::new(schema) }
+    }
+
+    /// `pagerank` già scalato (1 = media); `anchors`: testi dei link in arrivo.
+    pub(crate) fn write(&self, w: &IndexWriter, d: &Doc, anchors: Vec<(bool, String)>, pagerank: f64, extras: &Extras) -> Result<()> {
+        let f = &self.f;
         let mut doc = TantivyDocument::default();
         doc.add_u64(f.id, d.id as u64);
         doc.add_text(f.url, &d.url);
@@ -122,11 +118,11 @@ pub(crate) fn write_docs(
         doc.add_text(f.desc, &d.description);
         doc.add_text(f.head, &d.headings);
         doc.add_text(f.body, &d.body);
-        doc.add_text(f.anchor, anchor_text(std::mem::take(&mut anchors[i])));
+        doc.add_text(f.anchor, anchor_text(anchors));
         if let Some(&sf) = f.stems.get(d.lang.as_str()) {
             doc.add_text(sf, format!("{}\n{}\n{}", d.title, d.headings, d.body));
         }
-        doc.add_f64(f.pagerank, pr[i] * n);
+        doc.add_f64(f.pagerank, pagerank);
         doc.add_u64(f.depth, path_depth(&d.url));
         if d.published > 0 {
             doc.add_i64(f.date, d.published);
@@ -150,7 +146,6 @@ pub(crate) fn write_docs(
             doc.add_text(f.img_alt, alts.iter().map(|i| i.alt.as_str()).collect::<Vec<_>>().join("\n"));
         }
         w.add_document(doc)?;
-        *langs.entry(if d.lang.is_empty() { "?".into() } else { d.lang.clone() }).or_default() += 1;
+        Ok(())
     }
-    Ok(langs)
 }

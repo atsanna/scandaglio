@@ -5,6 +5,7 @@
 
 mod boosts;
 mod cleanup;
+mod configuration;
 mod data;
 mod jobs;
 mod layout;
@@ -28,8 +29,6 @@ pub struct Context {
     pub config: Option<PathBuf>,
     /// Indirizzo del server pubblico, per i link alle pagine.
     pub server_addr: String,
-    /// Soglie della pulizia, per mostrarle e calcolare le scadenze.
-    pub refresh: crate::config::RefreshSection,
 }
 
 pub struct AdminState {
@@ -58,6 +57,24 @@ impl AdminState {
         e.set_boosts(Boosts::load(&self.ctx.data).unwrap_or_default());
         *slot = Some((stamp, e.clone()));
         Some(e)
+    }
+
+    /// Il file di configurazione da mostrare e modificare (creato accanto all'eseguibile se manca).
+    pub fn config_file(&self) -> PathBuf {
+        self.ctx.config.clone().unwrap_or_else(|| crate::config::exe_dir().unwrap_or_else(|| PathBuf::from(".")).join(crate::config::FILE_NAME))
+    }
+
+    /// Rilegge la configurazione dopo una modifica; i percorsi restano quelli dell'avvio.
+    pub fn reload_config(&self) {
+        match crate::config::Config::load(&self.config_file(), true) {
+            Ok(mut cfg) => {
+                let old = crate::config::current();
+                cfg.data = old.data.clone();
+                cfg.crawl.seeds = old.crawl.seeds.clone();
+                crate::config::set_current(cfg);
+            }
+            Err(e) => tracing::warn!("configurazione non ricaricata: {e:#}"),
+        }
     }
 
     pub fn crawl_db(&self) -> PathBuf {
@@ -109,6 +126,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/segnalazioni", get(suggestions::page).post(suggestions::add))
         .route("/segnalazioni/stato", post(suggestions::set_status))
         .route("/pulizia", get(cleanup::page).post(cleanup::act))
+        .route("/configurazione", get(configuration::page).post(configuration::save))
         .route("/lavori", get(jobs::page))
         .route("/lavori/avvia", post(jobs::start))
         .route("/lavori/ferma", post(jobs::stop))

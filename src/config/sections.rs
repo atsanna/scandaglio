@@ -1,0 +1,158 @@
+//! Le sezioni di `scandaglio.toml`. I valori predefiniti non stanno qui ma
+//! nel file di esempio stesso (TEMPLATE): un'unica fonte, che è anche ciò che
+//! la pagina Configurazione dell'amministrazione mostra e modifica.
+
+use serde::Deserialize;
+use std::path::PathBuf;
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct CrawlSection {
+    pub seeds: PathBuf,
+    pub max_pages: usize,
+    pub max_per_host: usize,
+    pub concurrency: usize,
+    pub delay_ms: u64,
+    pub max_depth: u32,
+    pub max_lang_share: f64,
+    pub favor_langs: Vec<String>,
+    pub suggest: Vec<String>,
+    pub user_agent: String,
+    pub timeout_secs: u64,
+    pub max_crawl_delay_secs: u64,
+    pub max_page_kb: usize,
+    pub max_document_kb: usize,
+    pub documents: bool,
+    pub max_text_chars: usize,
+    pub min_text_chars: usize,
+    pub max_links_per_page: usize,
+    pub max_images_per_page: usize,
+    pub lang_quota_warmup: usize,
+    pub sitemap_max_urls: usize,
+    pub sitemap_max_files: usize,
+    pub queue_per_host: usize,
+}
+
+impl CrawlSection {
+    /// Nome del crawler per robots.txt: la prima parola dello User-Agent, senza versione.
+    pub fn robots_agent(&self) -> &str {
+        self.user_agent.split(['/', ' ']).next().unwrap_or("ScandaglioBot")
+    }
+}
+
+/// Aggiornamento e pulizia (scandaglio aggiorna).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct RefreshSection {
+    pub older_than_days: u64,
+    pub max_pages: usize,
+    pub failures_before_removal: i64,
+    pub failure_spacing_hours: i64,
+    pub site_failures_before_removal: i64,
+    pub max_feeds: usize,
+}
+
+/// Costruzione dell'indice (scandaglio index).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct IndexSection {
+    pub memory_mb: usize,
+    pub threads: usize,
+    pub batch_pages: usize,
+    pub pagerank_iterations: usize,
+    pub near_duplicates: bool,
+}
+
+/// Ordinamento e presentazione dei risultati.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct SearchSection {
+    pub results_per_page: usize,
+    pub max_results_per_site: usize,
+    pub max_candidates: usize,
+    pub news_days: i64,
+    pub max_images: usize,
+    pub weight_title: f32,
+    pub weight_anchor: f32,
+    pub weight_headings: f32,
+    pub weight_url: f32,
+    pub weight_description: f32,
+    pub weight_body: f32,
+    pub pagerank_weight: f32,
+    pub depth_penalty: f32,
+    pub pref_lang_boost: f32,
+    pub news_freshness_boost: f32,
+    pub news_freshness_days: f32,
+}
+
+/// Ricerca semantica (serve il modello: scandaglio modello).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct SemanticSection {
+    pub enabled: bool,
+    pub batch: usize,
+    pub passage_tokens: usize,
+    pub threads: usize,
+    pub low_priority: bool,
+    pub recall_min: f32,
+    pub recall_max: usize,
+    pub fusion_k: f32,
+}
+
+/// Import da Common Crawl (scandaglio importa).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ImportSection {
+    pub collection: String,
+    pub max_files: usize,
+    pub min_text_chars: usize,
+    pub max_lang_share: f64,
+    pub keep_files: bool,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ServerSection {
+    pub addr: String,
+    pub tls_cert: String,
+    pub tls_key: String,
+    pub cache_entries: usize,
+    pub cache_secs: u64,
+    pub requests_per_minute: u32,
+    pub trust_proxy: bool,
+    pub compression: bool,
+    pub reports_per_hour: i64,
+    pub image_max_kb: usize,
+    pub thumbs_cache_mb: u64,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct AdminSection {
+    pub addr: String,
+    /// Permette un indirizzo non locale (sconsigliato: l'amministrazione non ha password).
+    pub allow_remote: bool,
+}
+
+/// `Default` di ogni sezione: quella del file di esempio.
+macro_rules! from_template {
+    ($($t:ty => $f:ident),* $(,)?) => {$(
+        impl Default for $t {
+            fn default() -> Self {
+                super::Config::default().$f
+            }
+        }
+    )*};
+}
+
+from_template!(
+    CrawlSection => crawl,
+    RefreshSection => refresh,
+    IndexSection => index,
+    SearchSection => search,
+    SemanticSection => semantic,
+    ImportSection => import,
+    ServerSection => server,
+    AdminSection => admin,
+    crate::ai::AiConfig => ai,
+);

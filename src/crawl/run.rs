@@ -40,7 +40,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
         for (feed, items) in feeds {
             for u in items {
                 if !c.seen.contains_key(u.as_str()) {
-                    c.add_url(u, 1, true, None);
+                    c.add_link(u, 1, None);
                     fresh += 1;
                 }
             }

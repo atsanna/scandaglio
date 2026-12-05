@@ -1,7 +1,7 @@
 //! Esecuzione: ranking, ricerca, pagine simili, copia cache.
 
 use super::query::ParsedQuery;
-use super::{Boosts, Cached, Engine, Results, SearchOptions, MAX_CANDIDATES};
+use super::{Boosts, Cached, Engine, Results, SearchOptions};
 use crate::text;
 use anyhow::Result;
 use std::time::Instant;
@@ -36,18 +36,21 @@ impl Engine {
         let boosts = Some(self.boosts()).filter(|b| o.use_boosts && !b.is_empty());
         let news = o.vertical == super::Vertical::News;
         let now = chrono::Utc::now().timestamp();
-        let collector = TopDocs::with_limit(MAX_CANDIDATES).tweak_score(move |seg: &SegmentReader| {
+        let cfg = crate::config::current();
+        let s = cfg.search.clone();
+        let collector = TopDocs::with_limit(s.max_candidates.max(10)).tweak_score(move |seg: &SegmentReader| {
             let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
             let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
             let lang = seg.fast_fields().u64("lang_code").unwrap().first_or_default_col(0);
             let quality = seg.fast_fields().f64("quality").ok().map(|c| c.first_or_default_col(1.0));
-            // Notizie: più è recente, più conta (mezza vita di una settimana).
+            // Notizie: più è recente, più conta (search.news_freshness_*).
             let dates = news.then(|| seg.fast_fields().i64("date").ok().map(|c| c.first_or_default_col(0))).flatten();
             let site_weight = boosts.as_ref().and_then(|b| site_weights(seg, b));
+            let s = s.clone();
             move |doc: DocId, score: Score| {
                 let p = pr.get_val(doc);
                 let d = depth.get_val(doc);
-                let lang_boost = if pref != 0 && lang.get_val(doc) == pref { 1.35 } else { 1.0 };
+                let lang_boost = if pref != 0 && lang.get_val(doc) == pref { s.pref_lang_boost } else { 1.0 };
                 let site = match &site_weight {
                     Some((ords, w)) => ords.first(doc).map_or(1.0, |o| w[o as usize]),
                     None => 1.0,
@@ -55,9 +58,9 @@ impl Engine {
                 let q = quality.as_ref().map_or(1.0, |c| c.get_val(doc)) as f32;
                 let fresh = dates.as_ref().map_or(1.0, |c| {
                     let age_days = ((now - c.get_val(doc)).max(0) as f32) / 86_400.0;
-                    1.0 + 3.0 * (-age_days / 7.0).exp()
+                    1.0 + s.news_freshness_boost * (-age_days / s.news_freshness_days.max(0.1)).exp()
                 });
-                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost * site * q * fresh
+                score * (1.0 + s.pagerank_weight * (1.0 + p).ln() as f32) / (1.0 + s.depth_penalty * d as f32) * lang_boost * site * q * fresh
             }
         });
         Ok(searcher.search(query, &(collector, Count))?)

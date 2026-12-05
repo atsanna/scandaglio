@@ -10,17 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use tantivy::{DocAddress, Searcher};
 
-/// Somiglianza minima per proporre una pagina senza le parole cercate.
-const RECALL_MIN: f32 = 0.82;
-const RECALL_MAX: usize = 20;
-/// Costante della fusione degli ordinamenti (reciprocal rank fusion).
-const RRF_K: f32 = 60.0;
-
 pub struct Semantic {
     vectors: HashMap<u64, Vector>,
     data: PathBuf,
-    model: OnceLock<Option<Embedder>>,
 }
+
+/// Il modello si carica una volta sola per processo, anche se i vettori si ricaricano.
+static MODEL: OnceLock<Option<Embedder>> = OnceLock::new();
 
 impl Semantic {
     /// Disponibile se ci sono il modello e i vettori delle pagine.
@@ -29,7 +25,7 @@ impl Semantic {
             return None;
         }
         let vectors = vectors::load(data).ok().filter(|v| !v.is_empty())?;
-        Some(Semantic { vectors, data: data.to_path_buf(), model: OnceLock::new() })
+        Some(Semantic { vectors, data: data.to_path_buf() })
     }
 
     pub fn vectors_len(&self) -> usize {
@@ -37,7 +33,7 @@ impl Semantic {
     }
 
     fn model(&self) -> Option<&Embedder> {
-        self.model.get_or_init(|| Embedder::load(&self.data, 64).map_err(|e| tracing::warn!("modello semantico: {e}")).ok()).as_ref()
+        MODEL.get_or_init(|| Embedder::load(&self.data, 64).map_err(|e| tracing::warn!("modello semantico: {e}")).ok()).as_ref()
     }
 
 }
@@ -77,13 +73,15 @@ impl Engine {
         let Some(s) = &self.semantic else { return 0 };
         let Some(model) = s.model() else { return 0 };
         let Ok(qv) = model.embed_query(q) else { return 0 };
+        let cfg = crate::config::current();
+        let (recall_min, recall_max, k) = (cfg.semantic.recall_min, cfg.semantic.recall_max, cfg.semantic.fusion_k);
         let mut ids: Vec<Option<u64>> = top.iter().map(|(_, a)| self.doc_id(searcher, a)).collect();
         let mut added = 0;
         if recall && top.len() < 10 {
-            let mut best: Vec<(f32, u64)> = s.vectors.iter().map(|(id, v)| (v.cosine(&qv), *id)).filter(|(c, _)| *c >= RECALL_MIN).collect();
+            let mut best: Vec<(f32, u64)> = s.vectors.iter().map(|(id, v)| (v.cosine(&qv), *id)).filter(|(c, _)| *c >= recall_min).collect();
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
-            for (_, id) in best.into_iter().take(RECALL_MAX * 2) {
-                if added >= RECALL_MAX || ids.contains(&Some(id)) {
+            for (_, id) in best.into_iter().take(recall_max * 2) {
+                if added >= recall_max || ids.contains(&Some(id)) {
                     continue;
                 }
                 if let Ok(Some((addr, _))) = self.find(searcher, id) {
@@ -105,7 +103,7 @@ impl Engine {
         let mut fused: Vec<(f32, DocAddress)> = top
             .iter()
             .enumerate()
-            .map(|(r, (_, a))| (1000.0 * (1.0 / (RRF_K + r as f32) + 1.0 / (RRF_K + cos_rank[r] as f32)), *a))
+            .map(|(r, (_, a))| (1000.0 * (1.0 / (k + r as f32) + 1.0 / (k + cos_rank[r] as f32)), *a))
             .collect();
         fused.sort_by(|a, b| b.0.total_cmp(&a.0));
         *top = fused;

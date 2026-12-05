@@ -18,7 +18,7 @@ pub(crate) struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { per_page: 10, new_tab: false, lang: None, autocomplete: true, safe: true }
+        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true }
     }
 }
 

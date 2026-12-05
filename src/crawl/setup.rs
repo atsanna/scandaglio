@@ -55,6 +55,7 @@ pub(crate) fn prepare(
         c.seen.insert(r.url.clone(), r.id);
         let Ok(url) = Url::parse(&r.url) else { continue };
         let host = urlnorm::host_key(&url);
+        c.host_mut(&host).known += 1;
         if c.host_mut(&host).lang_guess.is_none() {
             c.host_mut(&host).lang_guess = urlnorm::guess_lang(&url);
         }

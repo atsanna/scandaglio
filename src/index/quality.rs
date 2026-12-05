@@ -77,7 +77,7 @@ mod tests {
     fn doc(title: &str, body: &str) -> Doc {
         Doc {
             id: 1, url: String::new(), host: String::new(), title: title.into(), description: String::new(),
-            headings: String::new(), body: body.into(), lang: String::new(), simhash: 0, published: 0,
+            headings: String::new(), body: body.into(), lang: String::new(), published: 0,
             fetched_at: 0, rich: String::new(), images: String::new(), og_image: String::new(), filetype: String::new(),
         }
     }

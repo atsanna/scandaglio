@@ -8,11 +8,10 @@ use std::time::Duration;
 use texting_robots::Robot;
 use url::Url;
 
-pub const USER_AGENT: &str = "ScandaglioBot/0.1 (motore di ricerca sperimentale)";
-
-pub(crate) const ROBOTS_AGENT: &str = "ScandaglioBot";
-
-pub(crate) const MAX_BODY: usize = 3 * 1024 * 1024;
+/// Come il crawler si presenta ai siti (crawl.user_agent).
+pub fn user_agent() -> String {
+    crate::config::current().crawl.user_agent.clone()
+}
 
 pub(crate) fn build_client() -> Result<reqwest::Client> {
     let mut headers = HeaderMap::new();
@@ -20,10 +19,11 @@ pub(crate) fn build_client() -> Result<reqwest::Client> {
         ACCEPT,
         HeaderValue::from_static("text/html,application/xhtml+xml;q=0.9,*/*;q=0.1"),
     );
+    let cfg = crate::config::current();
     Ok(reqwest::Client::builder()
-        .user_agent(USER_AGENT)
+        .user_agent(cfg.crawl.user_agent.as_str())
         .default_headers(headers)
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(cfg.crawl.timeout_secs.max(1)))
         .connect_timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::limited(5))
         .pool_max_idle_per_host(2)
@@ -50,7 +50,7 @@ pub(crate) async fn fetch_robots(client: reqwest::Client, origin: String) -> (Op
     let status = resp.status();
     if status.is_success() {
         match read_capped(resp, 512 * 1024).await {
-            Ok(b) => (Robot::new(ROBOTS_AGENT, &b).ok(), true),
+            Ok(b) => (Robot::new(crate::config::current().crawl.robots_agent(), &b).ok(), true),
             Err(_) => (None, true),
         }
     } else if status.is_server_error() {
@@ -61,9 +61,6 @@ pub(crate) async fn fetch_robots(client: reqwest::Client, origin: String) -> (Op
         (None, true)
     }
 }
-
-/// Documenti (PDF, DOCX, ODT) fino a 10 MB.
-const MAX_DOC: usize = 10 * 1024 * 1024;
 
 /// Scarica e analizza una pagina o un documento. `since`: per un ricontrollo,
 /// chiede al server solo se è cambiata da allora (risposta 304 se no).
@@ -85,11 +82,13 @@ pub(crate) async fn fetch_page(client: reqwest::Client, url: Url, since: Option<
         return Ok(Fetched { final_url, status, parsed: None });
     }
     let len = resp.content_length().unwrap_or(0) as usize;
+    let cfg = crate::config::current();
+    let (max_page, max_doc) = (cfg.crawl.max_page_kb * 1024, cfg.crawl.max_document_kb * 1024);
     if let Some(kind) = parse::documents::kind_of(&ctype, &final_url) {
-        if len > MAX_DOC {
+        if !cfg.crawl.documents || len > max_doc {
             return Ok(Fetched { final_url, status, parsed: None });
         }
-        let bytes = read_capped(resp, MAX_DOC).await?;
+        let bytes = read_capped(resp, max_doc).await?;
         let base = final_url.clone();
         let parsed = tokio::task::spawn_blocking(move || parse::documents::parse_document(&bytes, kind, &base))
             .await
@@ -97,10 +96,10 @@ pub(crate) async fn fetch_page(client: reqwest::Client, url: Url, since: Option<
         return Ok(Fetched { final_url, status, parsed });
     }
     let is_html = ctype.is_empty() || ctype.contains("text/html") || ctype.contains("xhtml");
-    if !is_html || len > MAX_BODY {
+    if !is_html || len > max_page {
         return Ok(Fetched { final_url, status, parsed: None });
     }
-    let bytes = read_capped(resp, MAX_BODY).await?;
+    let bytes = read_capped(resp, max_page).await?;
     let base = final_url.clone();
     let parsed = tokio::task::spawn_blocking(move || {
         let html = parse::decode(&bytes, &ctype);

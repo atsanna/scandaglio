@@ -1,6 +1,6 @@
 //! Dai documenti trovati alla pagina dei risultati: varietà dei siti, filtri, snippet, ricerche correlate.
 
-use super::{Engine, Hit, Results, SearchOptions, MAX_PER_HOST, STOPWORDS};
+use super::{Engine, Hit, Results, SearchOptions, STOPWORDS};
 use crate::text::WORDS;
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
@@ -40,7 +40,7 @@ impl Engine {
             let host = doc.get_first(self.f.host).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let n = per_host.entry(host).or_default();
             *n += 1;
-            if *n <= MAX_PER_HOST { first.push((score, addr)) } else { rest.push((score, addr)) }
+            if *n <= crate::config::current().search.max_results_per_site { first.push((score, addr)) } else { rest.push((score, addr)) }
             docs.insert(addr, doc);
         }
         first.extend(rest);

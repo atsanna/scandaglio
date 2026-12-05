@@ -3,7 +3,10 @@
 use ego_tree::NodeRef;
 use scraper::Node;
 
-pub(crate) const MAX_BODY_CHARS: usize = 100_000;
+/// Caratteri di testo conservati al massimo (crawl.max_text_chars).
+fn max_chars() -> usize {
+    crate::config::current().crawl.max_text_chars
+}
 
 /// Elementi il cui contenuto non è testo della pagina.
 pub(crate) const SKIP_TAGS: &[&str] = &[
@@ -56,6 +59,7 @@ pub(crate) fn extract_text(root: NodeRef<'_, Node>, skip_boilerplate: bool) -> S
     }
     let mut out = String::new();
     let mut stack = vec![Step::Enter(root)];
+    let limit = max_chars() * 4;
     while let Some(step) = stack.pop() {
         match step {
             Step::Newline => out.push('\n'),
@@ -85,7 +89,7 @@ pub(crate) fn extract_text(root: NodeRef<'_, Node>, skip_boilerplate: bool) -> S
                 _ => {}
             },
         }
-        if out.len() > MAX_BODY_CHARS * 4 {
+        if out.len() > limit {
             break;
         }
     }
@@ -99,8 +103,9 @@ pub(crate) fn extract_text(root: NodeRef<'_, Node>, skip_boilerplate: bool) -> S
             text.push_str(&line);
         }
     }
-    if text.chars().count() > MAX_BODY_CHARS {
-        text = text.chars().take(MAX_BODY_CHARS).collect();
+    let max = max_chars();
+    if text.chars().count() > max {
+        text = text.chars().take(max).collect();
     }
     text
 }

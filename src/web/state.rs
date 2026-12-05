@@ -1,6 +1,8 @@
 //! Stato del server pubblico: il motore in uso, sostituibile senza riavvio.
-//! Ogni 5 secondi controlla la cartella dei dati: se l'indice è stato
-//! ricostruito lo riapre, se i pesi dei siti sono cambiati li ricarica.
+//! Ogni 5 secondi controlla la cartella dei dati e la configurazione: se
+//! l'indice è stato ricostruito o i vettori semantici aggiornati riapre il
+//! motore, se i pesi dei siti sono cambiati li ricarica, se scandaglio.toml è
+//! cambiato (per esempio dall'amministrazione) applica i nuovi valori.
 
 use crate::index::BUILD_INFO;
 use crate::search::{Boosts, Engine, Semantic};
@@ -14,21 +16,31 @@ use tracing::{info, warn};
 pub struct AppState {
     engine: RwLock<Arc<Engine>>,
     pub data: PathBuf,
+    /// File di configurazione da tenere d'occhio (se c'è).
+    config_path: Option<PathBuf>,
     /// Client HTTP per le immagini servite dal nostro server.
     pub http: reqwest::Client,
-    /// Risposta AI (configurazione, limite al minuto, cache).
-    pub ai: crate::ai::AiConfig,
+    /// Risposta AI: limite al minuto e cache (la configurazione è in config::current()).
     pub ai_state: super::ai::AiState,
-    semantic: bool,
+}
+
+/// Date di modifica dei file da cui dipende il server.
+#[derive(PartialEq, Clone, Copy, Default)]
+struct Stamps {
+    index: Option<SystemTime>,
+    vectors: Option<SystemTime>,
+    config: Option<SystemTime>,
+}
+
+fn modified(p: &Path) -> Option<SystemTime> {
+    std::fs::metadata(p).and_then(|m| m.modified()).ok()
 }
 
 impl AppState {
-    pub fn open(data: &Path, semantic: bool, ai: crate::ai::AiConfig) -> Result<Arc<Self>> {
-        let mut engine = Engine::open(&data.join("index"))?;
-        engine.set_semantic(semantic.then(|| Semantic::load(data)).flatten());
-        engine.set_boosts(Boosts::load(data)?);
-        let http = reqwest::Client::builder().user_agent(crate::crawl::USER_AGENT).build()?;
-        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), http, ai, ai_state: Default::default(), semantic }))
+    pub fn open(data: &Path, config_path: Option<PathBuf>) -> Result<Arc<Self>> {
+        let engine = open_engine(data)?;
+        let http = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
+        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default() }))
     }
 
     /// Il motore in uso adesso.
@@ -39,40 +51,75 @@ impl AppState {
     fn replace(&self, e: Engine) {
         *self.engine.write().unwrap() = Arc::new(e);
     }
+
+    fn stamps(&self) -> Stamps {
+        Stamps {
+            index: modified(&self.data.join("index").join(BUILD_INFO)),
+            vectors: modified(&self.data.join(crate::semantic::vectors::FILE)),
+            config: self.config_path.as_deref().and_then(modified),
+        }
+    }
 }
 
-fn build_stamp(data: &Path) -> Option<SystemTime> {
-    std::fs::metadata(data.join("index").join(BUILD_INFO)).and_then(|m| m.modified()).ok()
+fn open_engine(data: &Path) -> Result<Engine> {
+    let mut e = Engine::open(&data.join("index"))?;
+    let semantic = crate::config::current().semantic.enabled;
+    e.set_semantic(semantic.then(|| Semantic::load(data)).flatten());
+    e.set_boosts(Boosts::load(data)?);
+    Ok(e)
 }
 
 fn settings_version(data: &Path) -> i64 {
     Settings::open_existing(data).ok().flatten().and_then(|s| s.version().ok()).unwrap_or(0)
 }
 
-/// Controllo periodico di indice e pesi.
+/// Controllo periodico di indice, vettori, pesi e configurazione.
 pub fn spawn_watcher(state: Arc<AppState>) {
     tokio::spawn(async move {
-        let mut stamp = build_stamp(&state.data);
+        let mut stamps = state.stamps();
         loop {
             tokio::time::sleep(Duration::from_secs(5)).await;
             let st = state.clone();
-            match tokio::task::spawn_blocking(move || check(&st, stamp)).await {
-                Ok(Ok(s)) => stamp = s,
-                Ok(Err(e)) => warn!("controllo di indice e pesi: {e}"),
-                Err(e) => warn!("controllo di indice e pesi interrotto: {e}"),
+            match tokio::task::spawn_blocking(move || check(&st, stamps)).await {
+                Ok(Ok(s)) => stamps = s,
+                Ok(Err(e)) => warn!("controllo di indice e configurazione: {e}"),
+                Err(e) => warn!("controllo di indice e configurazione interrotto: {e}"),
             }
         }
     });
 }
 
-/// Ricarica ciò che è cambiato; restituisce il nuovo contrassegno dell'indice.
-fn check(state: &AppState, stamp: Option<SystemTime>) -> Result<Option<SystemTime>> {
-    let now = build_stamp(&state.data);
-    if now.is_some() && now != stamp {
-        let mut e = Engine::open(&state.data.join("index"))?;
-        e.set_semantic(state.semantic.then(|| Semantic::load(&state.data)).flatten());
-        e.set_boosts(Boosts::load(&state.data)?);
-        info!("indice ricostruito: caricati {} documenti", e.stats().docs);
+/// Applica il file di configurazione cambiato; i percorsi restano quelli dell'avvio.
+fn reload_config(state: &AppState) -> Result<bool> {
+    let Some(path) = &state.config_path else { return Ok(false) };
+    let mut cfg = crate::config::Config::load(path, true)?;
+    let old = crate::config::current();
+    cfg.data = old.data.clone();
+    cfg.crawl.seeds = old.crawl.seeds.clone();
+    let semantic_changed = cfg.semantic.enabled != old.semantic.enabled;
+    if cfg.server.addr != old.server.addr || cfg.server.tls_cert != old.server.tls_cert || cfg.server.tls_key != old.server.tls_key {
+        warn!("indirizzo o certificati del server cambiati: valgono dal prossimo riavvio");
+    }
+    crate::config::set_current(cfg);
+    info!("configurazione ricaricata");
+    Ok(semantic_changed)
+}
+
+/// Ricarica ciò che è cambiato; restituisce le nuove date dei file.
+fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
+    let now = state.stamps();
+    let mut reopen = false;
+    if now.config != old.config {
+        match reload_config(state) {
+            Ok(semantic_changed) => reopen |= semantic_changed,
+            Err(e) => warn!("configurazione non ricaricata, resta la precedente: {e:#}"),
+        }
+    }
+    reopen |= now.index.is_some() && now.index != old.index;
+    reopen |= now.vectors != old.vectors;
+    if reopen {
+        let e = open_engine(&state.data)?;
+        info!("motore riaperto: {} documenti", e.stats().docs);
         e.warm_up();
         state.replace(e);
         return Ok(now);
@@ -83,5 +130,5 @@ fn check(state: &AppState, stamp: Option<SystemTime>) -> Result<Option<SystemTim
         info!("pesi dei siti aggiornati (versione {})", b.version);
         engine.set_boosts(b);
     }
-    Ok(stamp)
+    Ok(now)
 }

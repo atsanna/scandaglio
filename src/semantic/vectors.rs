@@ -15,6 +15,8 @@ const MAGIC: &[u8; 4] = b"SCV1";
 pub struct Vector {
     pub simhash: u64,
     scale: f32,
+    /// Lunghezza del vettore ridotto (scala compresa), calcolata una volta sola.
+    norm: f32,
     q: Vec<i8>,
 }
 
@@ -22,14 +24,18 @@ impl Vector {
     pub fn from_f32(simhash: u64, v: &[f32]) -> Self {
         let max = v.iter().fold(0f32, |m, x| m.max(x.abs())).max(1e-9);
         let scale = max / 127.0;
-        Vector { simhash, scale, q: v.iter().map(|x| (x / scale).round().clamp(-127.0, 127.0) as i8).collect() }
+        Self::new(simhash, scale, v.iter().map(|x| (x / scale).round().clamp(-127.0, 127.0) as i8).collect())
+    }
+
+    fn new(simhash: u64, scale: f32, q: Vec<i8>) -> Self {
+        let norm = (q.iter().map(|a| (*a as f32).powi(2)).sum::<f32>()).sqrt() * scale;
+        Vector { simhash, scale, norm, q }
     }
 
     /// Somiglianza coseno con un vettore normalizzato.
     pub fn cosine(&self, other: &[f32]) -> f32 {
         let dot: f32 = self.q.iter().zip(other).map(|(a, b)| *a as f32 * b).sum::<f32>() * self.scale;
-        let norm: f32 = (self.q.iter().map(|a| (*a as f32).powi(2)).sum::<f32>()).sqrt() * self.scale;
-        if norm == 0.0 { 0.0 } else { dot / norm }
+        if self.norm == 0.0 { 0.0 } else { dot / self.norm }
     }
 }
 
@@ -47,7 +53,7 @@ pub fn load(data: &Path) -> Result<HashMap<u64, Vector>> {
         let simhash = u64::from_le_bytes(buf[8..16].try_into()?);
         let scale = f32::from_le_bytes(buf[16..20].try_into()?);
         let q = buf[20..].iter().map(|b| *b as i8).collect();
-        out.insert(id, Vector { simhash, scale, q });
+        out.insert(id, Vector::new(simhash, scale, q));
     }
     Ok(out)
 }

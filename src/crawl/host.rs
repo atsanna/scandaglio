@@ -19,6 +19,8 @@ pub(crate) struct HostState {
     pub(crate) next_at: Instant,
     pub(crate) delay: Duration,
     pub(crate) taken: usize,
+    /// Indirizzi registrati per questo sito (in coda o già visti).
+    pub(crate) known: usize,
     pub(crate) busy: bool,
     pub(crate) scheduled: bool,
     pub(crate) dead: bool,

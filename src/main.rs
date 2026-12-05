@@ -81,13 +81,15 @@ enum Cmd {
     Liste,
     /// Comprime il testo delle pagine già archiviate e recupera spazio
     Compatta,
-    /// Importa pagine da un file WET di Common Crawl (percorso, indirizzo o "ultimo")
+    /// Importa pagine da Common Crawl: percorso o indirizzo di un file WET, "ultimo" o "tutti"
     Importa {
         sorgente: String,
         /// Pagine massime in archivio (predefinito: crawl.max_pages)
         #[arg(long)]
         max_pages: Option<usize>,
     },
+    /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
+    Vettori,
     /// Scarica il modello per la ricerca semantica (multilingual-e5-small, circa 470 MB)
     Modello,
     /// Costruisce l'indice dall'archivio del crawler
@@ -149,6 +151,7 @@ async fn main() -> Result<()> {
         }
         tracing::info!("dati: {}", data.display());
     }
+    config::set_current(cfg.clone());
     match cli.cmd {
         Cmd::Init => unreachable!(),
         Cmd::Crawl { seeds, max_pages, max_per_host, concurrency, delay_ms, max_depth, max_lang_share, favor_langs, suggest } => {
@@ -163,30 +166,41 @@ async fn main() -> Result<()> {
             if let Some(v) = favor_langs { c.favor_langs = v; }
             c.suggest.extend(suggest);
             cfg.validate()?;
+            config::set_current(cfg.clone());
             crawl::run(crawl_config(&cfg, data, false)?).await
         }
         Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
         Cmd::Importa { sorgente, max_pages } => import::run(&data, &sorgente, max_pages.unwrap_or(cfg.crawl.max_pages)).await,
         Cmd::Compatta => {
-            let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.max_per_host * 3)?;
+            let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.queue_per_host)?;
             tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");
             Ok(())
         }
         Cmd::Modello => semantic::download::download(&data).await,
         Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
         Cmd::Index => {
-            let semantic = cfg.semantic.enabled;
-            tokio::task::spawn_blocking(move || index::build(&data, semantic)).await?
+            let semantic = cfg.semantic.enabled && semantic::download::is_present(&data);
+            tokio::task::spawn_blocking(move || index::build(&data)).await??;
+            if semantic {
+                tracing::info!("per la ricerca semantica: scandaglio vettori (calcola solo le pagine nuove o cambiate)");
+            }
+            Ok(())
+        }
+        Cmd::Vettori => {
+            anyhow::ensure!(cfg.semantic.enabled, "ricerca semantica spenta (semantic.enabled = false)");
+            let n = tokio::task::spawn_blocking(move || semantic::compute(&data)).await??;
+            tracing::info!("vettori calcolati: {n}");
+            Ok(())
         }
         Cmd::Serve { addr } => {
             let addr = addr.unwrap_or(cfg.server.addr);
-            let (semantic, ai) = (cfg.semantic.enabled, cfg.ai.clone());
-            let state = tokio::task::spawn_blocking(move || web::AppState::open(&data, semantic, ai)).await??;
+            let path = config_path.clone();
+            let state = tokio::task::spawn_blocking(move || web::AppState::open(&data, path)).await??;
             web::serve(state, &addr).await
         }
         Cmd::Admin { addr } => {
             let addr = addr.unwrap_or(cfg.admin.addr.clone());
-            let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone(), refresh: cfg.refresh.clone() };
+            let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone() };
             admin::serve(ctx, &addr, cfg.admin.allow_remote).await
         }
         Cmd::Search { query, page } => {

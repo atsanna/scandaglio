@@ -1,7 +1,7 @@
 //! Cosa fare con una pagina scaricata: duplicati, canonici, link, archivio.
 
 use super::host::RobotsState;
-use super::{Crawler, Fetched, Job, Outcome, MIN_BODY_CHARS};
+use super::{Crawler, Fetched, Job, Outcome};
 use crate::store::{DbMsg, PageRec, ST_DUPLICATE, ST_SKIPPED, ST_STORED};
 use crate::text;
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ impl Crawler {
                         h.queue.clear();
                     } else {
                         if let Some(d) = robot.as_ref().and_then(|r| r.delay) {
-                            h.delay = min_delay.max(Duration::from_secs_f32(d.clamp(0.0, 10.0)));
+                            h.delay = min_delay.max(Duration::from_secs_f32(d.clamp(0.0, crate::config::current().crawl.max_crawl_delay_secs as f32)));
                         }
                         h.robots = RobotsState::Ready(robot.map(Arc::new));
                     }
@@ -36,7 +36,7 @@ impl Crawler {
                 let found = sitemap.len();
                 let depth = self.cfg.max_depth.min(1);
                 for u in sitemap {
-                    self.add_url(u, depth, true, None);
+                    self.add_link(u, depth, None);
                 }
                 if found > 0 {
                     debug!("{host}: {found} pagine dalle sitemap");
@@ -108,7 +108,8 @@ impl Crawler {
                     continue;
                 }
                 let id = if follow {
-                    self.add_url(l.url, job.depth + 1, true, Some(&p.lang))
+                    let Some(id) = self.add_link(l.url, job.depth + 1, Some(&p.lang)) else { continue };
+                    id
                 } else if let Some(&id) = self.seen.get(l.url.as_str()) {
                     id
                 } else {
@@ -124,7 +125,7 @@ impl Crawler {
         }
         let links: Vec<(i64, String)> = links.into_iter().collect();
 
-        let indexable = !p.noindex && p.body.chars().count() >= MIN_BODY_CHARS;
+        let indexable = !p.noindex && p.body.chars().count() >= crate::config::current().crawl.min_text_chars;
         let suggested = self.hosts.get(host).is_some_and(|h| h.suggested);
         let refetch = self.refetch.remove(&job.id);
         // In aggiornamento le pagine nuove (dai feed) rispettano sempre il limite.

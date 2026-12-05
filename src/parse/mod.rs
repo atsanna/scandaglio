@@ -52,7 +52,6 @@ pub struct Parsed {
     pub filetype: Option<String>,
 }
 
-const MAX_LINKS: usize = 1500;
 
 macro_rules! sel {
     ($name:ident, $s:expr) => {
@@ -132,8 +131,9 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
     }
 
     let mut links = Vec::new();
+    let max_links = crate::config::current().crawl.max_links_per_page;
     for a in doc.select(&SEL_A) {
-        if links.len() >= MAX_LINKS {
+        if links.len() >= max_links {
             break;
         }
         let Some(u) = a.attr("href").and_then(|h| urlnorm::normalize(&base, h)) else {

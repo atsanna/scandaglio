@@ -62,7 +62,8 @@ pub async fn page(State(state): State<Arc<AdminState>>, Query(p): Query<PagePara
         (Some(c), true) => (watched_pages(c).unwrap_or_default(), watched_sites(c).unwrap_or_default(), removed(c).unwrap_or_default()),
         _ => (vec![], vec![], vec![]),
     };
-    let r = &state.ctx.refresh;
+    let cfg = crate::config::current();
+    let r = &cfg.refresh;
     let mut prow = String::new();
     for w in &pages {
         let next = w.last + r.failure_spacing_hours * 3600;

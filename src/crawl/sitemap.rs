@@ -8,8 +8,6 @@ use std::time::Duration;
 use url::Url;
 
 /// Indirizzi letti al massimo dalle sitemap di un sito.
-const MAX_URLS: usize = 500;
-const MAX_FILES: usize = 3;
 
 /// Valori dei tag <loc>…</loc>.
 pub fn locs(xml: &str) -> Vec<String> {
@@ -42,11 +40,13 @@ async fn get_text(client: &reqwest::Client, url: &str) -> Option<String> {
 
 /// Pagine del sito elencate nelle sitemap (solo dello stesso sito).
 pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str, pause: Duration) -> Vec<Url> {
-    let mut queue: Vec<String> = sitemaps.iter().take(MAX_FILES).cloned().collect();
+    let cfg = crate::config::current();
+    let (max_urls, max_files) = (cfg.crawl.sitemap_max_urls, cfg.crawl.sitemap_max_files);
+    let mut queue: Vec<String> = sitemaps.iter().take(max_files).cloned().collect();
     let mut out: Vec<Url> = Vec::new();
     let mut files = 0;
     while let Some(sm) = queue.pop() {
-        if files >= MAX_FILES || out.len() >= MAX_URLS {
+        if files >= max_files || out.len() >= max_urls {
             break;
         }
         files += 1;
@@ -54,13 +54,13 @@ pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str,
         let Some(xml) = get_text(client, &sm).await else { continue };
         let found = locs(&xml);
         if xml.contains("<sitemapindex") {
-            queue.extend(found.into_iter().take(MAX_FILES));
+            queue.extend(found.into_iter().take(max_files));
             continue;
         }
         for u in found {
             if let Some(url) = urlnorm::parse_abs(&u).filter(|x| urlnorm::host_key(x) == host) {
                 out.push(url);
-                if out.len() >= MAX_URLS {
+                if out.len() >= max_urls {
                     break;
                 }
             }

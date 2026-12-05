@@ -1,7 +1,7 @@
 //! Scelta del prossimo sito da visitare: code, quote per lingua, siti segnalati.
 
 use super::host::{HostState, Lane, ReadyHeap, RobotsState};
-use super::{Crawler, Job, LANG_QUOTA_WARMUP};
+use super::{Crawler, Job};
 use crate::store::DbMsg;
 use crate::urlnorm;
 use std::cmp::Reverse;
@@ -23,6 +23,7 @@ impl Crawler {
             dead: false,
             lang_guess: None,
             lang_counts: HashMap::new(),
+            known: 0,
             suggested: false,
         })
     }
@@ -49,7 +50,7 @@ impl Crawler {
 
     /// La lingua del sito ha già superato la sua quota?
     pub(crate) fn over_cap(&self, host: &str) -> bool {
-        if self.cfg.max_lang_share >= 1.0 || self.stored < LANG_QUOTA_WARMUP {
+        if self.cfg.max_lang_share >= 1.0 || self.stored < crate::config::current().crawl.lang_quota_warmup {
             return false;
         }
         let Some(h) = self.hosts.get(host) else { return false };
@@ -132,6 +133,7 @@ impl Crawler {
         self.seen.insert(url.as_str().to_string(), id);
         let _ = self.db.send(DbMsg::Url { id, url: url.as_str().to_string(), host: host.clone(), depth });
         let h = self.host_mut(&host);
+        h.known += 1;
         if h.lang_guess.is_none() {
             h.lang_guess = urlnorm::guess_lang(&url).or_else(|| src_lang.filter(|l| !l.is_empty()).map(String::from));
         }
@@ -141,8 +143,23 @@ impl Crawler {
         id
     }
 
+    /// Registra un URL trovato in un link o in una sitemap, se il sito non ne
+    /// conosce già abbastanza (crawl.queue_per_host oltre a max_per_host).
+    /// Restituisce l'id, o None se l'indirizzo è stato scartato.
+    pub(crate) fn add_link(&mut self, url: Url, depth: u32, src_lang: Option<&str>) -> Option<i64> {
+        if let Some(&id) = self.seen.get(url.as_str()) {
+            return Some(id);
+        }
+        let limit = self.cfg.max_per_host + crate::config::current().crawl.queue_per_host;
+        let host = urlnorm::host_key(&url);
+        if self.hosts.get(&host).is_some_and(|h| h.known >= limit || h.dead) {
+            return None;
+        }
+        Some(self.add_url(url, depth, true, src_lang))
+    }
+
     pub(crate) fn enqueue(&mut self, job: Job, host: &str) {
-        let cap = self.cfg.max_per_host * 3;
+        let cap = crate::config::current().crawl.queue_per_host;
         let max_per_host = self.cfg.max_per_host;
         let h = self.host_mut(host);
         if h.dead || h.taken >= max_per_host || h.queue.len() >= cap {

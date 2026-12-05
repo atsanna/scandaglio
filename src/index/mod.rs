@@ -1,6 +1,6 @@
 //! Costruzione dell'indice: dall'archivio del crawler all'indice tantivy.
-//! Passi: pagine (docs), grafo dei link e PageRank (graph), quasi-duplicati
-//! (dedup), scrittura (write). L'indice nuovo sostituisce il vecchio solo a
+//! Passi: catalogo leggero delle pagine (docs), grafo dei link e PageRank
+//! (graph), quasi-duplicati (dedup), scrittura a lotti (write). L'indice nuovo sostituisce il vecchio solo a
 //! costruzione finita.
 
 mod dedup;
@@ -36,21 +36,25 @@ pub struct BuildInfo {
 
 pub const BUILD_INFO: &str = "build.json";
 
-pub fn build(data: &Path, semantic: bool) -> Result<()> {
+pub fn build(data: &Path) -> Result<()> {
     let started = Instant::now();
+    let cfg = crate::config::current();
+    let ic = &cfg.index;
     let db = data.join("crawl.db");
     anyhow::ensure!(db.exists(), "archivio del crawler non trovato: lancia prima `crawl`");
     // store::open aggiorna anche gli archivi creati da versioni precedenti.
     let conn = crate::store::open(&db).context("apertura dell'archivio")?;
-    let (docs, id_to_idx) = docs::load_docs(&conn)?;
-    let n = docs.len();
-    info!("{n} pagine distinte nell'archivio");
+    let cat = docs::load_catalog(&conn)?;
+    let n = cat.len();
+    info!("{n} pagine distinte nell'archivio, {} siti", cat.hosts.len());
     anyhow::ensure!(n > 0, "nessuna pagina da indicizzare");
 
-    let graph = graph::link_graph(&conn, &docs, &id_to_idx)?;
-    info!("{} link fra pagine archiviate", graph.edges.len());
-    let pr = pagerank(n, &graph.edges, 40);
-    let dup = dedup::near_duplicates(&docs, &pr);
+    let edges = graph::edges(&conn, &cat)?;
+    let links = edges.len();
+    info!("{links} link fra pagine archiviate");
+    let pr = pagerank(n, &edges, ic.pagerank_iterations);
+    drop(edges);
+    let dup = if ic.near_duplicates { dedup::near_duplicates(&cat.metas, &pr) } else { vec![false; n] };
     let dups = dup.iter().filter(|x| **x).count();
     info!("{dups} quasi-duplicati scartati");
 
@@ -68,11 +72,33 @@ pub fn build(data: &Path, semantic: bool) -> Result<()> {
     };
     let index = Index::builder().schema(schema.clone()).settings(settings).create_in_dir(&dir_new)?;
     text::register_tokenizers(&index);
-    let mut w: IndexWriter = index.writer(300_000_000)?;
-    let hosts: std::collections::HashSet<String> = docs.iter().map(|d| d.host.clone()).collect();
+    let memory = ic.memory_mb * 1_048_576;
+    let mut w: IndexWriter = if ic.threads > 0 { index.writer_with_num_threads(ic.threads, memory)? } else { index.writer(memory)? };
+    let hosts: std::collections::HashSet<String> = cat.hosts.iter().cloned().collect();
     let extras = write::Extras { links: quality::link_stats(&conn)?, adult: safesearch::adult_hosts(data, &hosts) };
+    drop(hosts);
     info!("{} siti per adulti secondo la lista SafeSearch", extras.adult.len());
-    let langs = write::write_docs(&mut w, &schema, &docs, graph.anchors, &pr, &dup, &extras)?;
+
+    let writer = write::DocWriter::new(&schema);
+    let kept = n - dups;
+    let mut langs: std::collections::HashMap<String, usize> = Default::default();
+    let (mut after, mut written) = (0i64, 0usize);
+    loop {
+        let batch = docs::load_batch(&conn, after, ic.batch_pages)?;
+        let Some(last) = batch.last() else { break };
+        after = last.id;
+        for d in &batch {
+            let Some(&idx) = cat.id_to_idx.get(&d.id) else { continue };
+            if cat.metas[idx as usize].id != d.id || dup[idx as usize] {
+                continue;
+            }
+            let anchors = graph::anchors_for(&conn, &cat, idx)?;
+            writer.write(&w, d, anchors, pr[idx as usize] * n as f64, &extras)?;
+            *langs.entry(if d.lang.is_empty() { "?".into() } else { d.lang.clone() }).or_default() += 1;
+            written += 1;
+        }
+        info!("scritte {written} pagine su {kept}");
+    }
     w.commit()?;
     w.wait_merging_threads()?;
 
@@ -80,19 +106,10 @@ pub fn build(data: &Path, semantic: bool) -> Result<()> {
         built_at: chrono::Utc::now().timestamp(),
         seconds: started.elapsed().as_secs_f64(),
         archived: n,
-        indexed: n - dups,
+        indexed: written,
         duplicates: dups,
-        links: graph.edges.len(),
+        links,
     };
-    if semantic && crate::semantic::download::is_present(data) {
-        let kept: Vec<(u64, u64, &str, &str)> = docs
-            .iter()
-            .zip(&dup)
-            .filter(|(_, d)| !**d)
-            .map(|(d, _)| (d.id as u64, d.simhash, d.title.as_str(), d.body.as_str()))
-            .collect();
-        crate::semantic::index_vectors(data, &kept)?;
-    }
     std::fs::write(dir_new.join(BUILD_INFO), serde_json::to_string_pretty(&info)?)?;
     swap_in(data)?;
 

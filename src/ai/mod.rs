@@ -12,7 +12,7 @@ use serde::Deserialize;
 use std::time::Duration;
 
 #[derive(Deserialize, Debug, Clone)]
-#[serde(default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct AiConfig {
     pub enabled: bool,
     /// "anthropic" oppure "openai" (qualsiasi server compatibile).
@@ -27,22 +27,6 @@ pub struct AiConfig {
     pub timeout_secs: u64,
     /// Risposte al massimo al minuto, contro i costi imprevisti.
     pub max_per_minute: u32,
-}
-
-impl Default for AiConfig {
-    fn default() -> Self {
-        AiConfig {
-            enabled: false,
-            provider: "anthropic".into(),
-            model: "claude-opus-5-5".into(),
-            api_key_env: "ANTHROPIC_API_KEY".into(),
-            base_url: "https://api.anthropic.com".into(),
-            max_tokens: 8000,
-            effort: "low".into(),
-            timeout_secs: 60,
-            max_per_minute: 20,
-        }
-    }
 }
 
 /// Una fonte: titolo, indirizzo e testo di un risultato.

@@ -12,7 +12,7 @@ const UT1_ADULT: &str = "https://dsi.ut-capitole.fr/blacklists/download/adult.ta
 /// Scarica la lista, ne estrae l'elenco dei domini e lo salva in data/liste/adult.txt.
 pub async fn update_safesearch(data: &Path) -> Result<usize> {
     info!("scarico la lista SafeSearch da {UT1_ADULT}");
-    let client = reqwest::Client::builder().user_agent(crate::crawl::USER_AGENT).build()?;
+    let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
     let resp = client.get(UT1_ADULT).send().await?.error_for_status()?;
     let bytes = resp.bytes().await?;
     info!("scaricati {} MB, estraggo i domini", bytes.len() / (1024 * 1024));

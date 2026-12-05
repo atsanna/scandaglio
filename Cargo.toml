@@ -29,6 +29,8 @@ texting_robots = "0.2.2"
 tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
 tokio = { version = "1.54.1", features = ["full"] }
 toml = "1.2.3"
+toml_edit = "0.25.21"
+rayon = "1.12.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-segmentation = "1.13.3"

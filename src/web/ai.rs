@@ -55,7 +55,8 @@ fn render(text: &str, urls: &[String]) -> String {
 
 pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, Query(p): Query<AiParams>) -> Json<AiReply> {
     let fail = |m: &str| Json(AiReply { html: String::new(), error: Some(m.to_string()) });
-    let cfg = &app.ai;
+    let conf = crate::config::current();
+    let cfg = &conf.ai;
     let q = p.q.trim().chars().take(300).collect::<String>();
     if !cfg.enabled || q.is_empty() {
         return fail("risposta AI non attiva");
@@ -99,10 +100,13 @@ pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, Query(p): Query<
 
 /// Riquadro della risposta AI e script che la chiede; vuoto se l'AI è spenta.
 pub(crate) fn ai_box(app: &AppState, q: &str) -> String {
-    if !app.ai.enabled {
+    let _ = app;
+    let conf = crate::config::current();
+    let ai = &conf.ai;
+    if !ai.enabled {
         return String::new();
     }
-    let who = if app.ai.provider == "anthropic" { "Claude".to_string() } else { esc(&app.ai.model) };
+    let who = if ai.provider == "anthropic" { "Claude".to_string() } else { esc(&ai.model) };
     format!(
         r#"<section class="aibox" id="aibox" data-q="{}" aria-live="polite"><p class="ah">Risposta generata da IA ({who}) dai primi risultati: può contenere errori.</p><div class="ab">Sto preparando la risposta…</div></section>
 <script>{{const b=document.getElementById('aibox');fetch('/ai?q='+encodeURIComponent(b.dataset.q)).then(r=>r.json()).then(j=>{{const d=b.querySelector('.ab');if(j.error){{b.remove();return}}d.innerHTML=j.html}}).catch(()=>b.remove())}}</script>"#,

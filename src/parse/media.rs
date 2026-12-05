@@ -7,7 +7,6 @@ use std::sync::LazyLock;
 use url::Url;
 
 /// Immagini tenute per pagina, le più descritte.
-const MAX_IMAGES: usize = 8;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Image {
@@ -89,7 +88,7 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
             continue;
         }
         images.push(Image { url: u.into(), alt: alt.chars().take(200).collect(), width: w, height: h });
-        if images.len() >= MAX_IMAGES {
+        if images.len() >= crate::config::current().crawl.max_images_per_page {
             break;
         }
     }

@@ -8,13 +8,14 @@ use axum::response::{Html, IntoResponse, Response};
 const PUBLIC_CSS: &str = include_str!("../web/style.css");
 const ADMIN_CSS: &str = include_str!("admin.css");
 
-const NAV: [(&str, &str); 6] = [
+const NAV: [(&str, &str); 7] = [
     ("/", "Panoramica"),
     ("/siti", "Siti"),
     ("/pesi", "Pesi dei siti"),
     ("/segnalazioni", "Segnalazioni"),
     ("/pulizia", "Pulizia"),
     ("/lavori", "Crawl e indice"),
+    ("/configurazione", "Configurazione"),
 ];
 
 /// Pagina completa: barra laterale, titolo, contenuto. `refresh` ricarica ogni N secondi.

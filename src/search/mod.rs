@@ -32,8 +32,6 @@ use std::sync::{Arc, RwLock};
 use tantivy::schema::Field;
 use tantivy::{Index, IndexReader};
 
-const MAX_CANDIDATES: usize = 300;
-
 /// Parole vuote delle lingue più presenti: non servono come ricerche correlate.
 const STOPWORDS: &[&str] = &[
     // italiano
@@ -54,8 +52,6 @@ const STOPWORDS: &[&str] = &[
     // olandese
     "het", "een", "van", "voor", "met", "zijn", "niet", "ook", "naar",
 ];
-
-const MAX_PER_HOST: usize = 2;
 
 /// Opzioni della ricerca (da Strumenti e Impostazioni).
 #[derive(Clone, Debug)]
@@ -89,12 +85,9 @@ pub enum Vertical {
     Video,
 }
 
-/// Le notizie sono le pagine pubblicate in questi ultimi giorni.
-pub const NEWS_DAYS: i64 = 90;
-
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true, vertical: Vertical::All, semantic: true }
+        SearchOptions { page: 1, per_page: crate::config::current().search.results_per_page, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true, vertical: Vertical::All, semantic: true }
     }
 }
 
