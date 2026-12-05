@@ -2,13 +2,16 @@
 //! recenti, rimozione o conferma a mano. Le pagine tolte escono dai risultati
 //! alla prossima ricostruzione dell'indice.
 
-use super::layout::{check_post, flash, fmt_time, shell, token_field};
+use super::format::{int, time};
+use super::layout::{check_post, flash, shell, token_field};
+use super::ui::{self, redirect, Ui};
 use super::{data, AdminState};
-use crate::web::{esc, fmt_int};
+use crate::i18n::L;
+use crate::web::esc;
 use anyhow::Result;
 use axum::extract::{Form, Query, State};
 use axum::http::HeaderMap;
-use axum::response::{Html, IntoResponse, Redirect, Response};
+use axum::response::{Html, Response};
 use rusqlite::{params, Connection};
 use serde::Deserialize;
 use std::sync::Arc;
@@ -55,7 +58,26 @@ fn action(state: &AdminState, what: &str, key: &str, label: &str, class: &str) -
     )
 }
 
-pub async fn page(State(state): State<Arc<AdminState>>, Query(p): Query<PageParams>) -> Html<String> {
+/// Tabella con intestazioni, o il messaggio se non ci sono righe.
+fn table(l: L, rows: &str, heads: &[&str], empty: &str) -> String {
+    if rows.is_empty() {
+        return format!(r#"<p class="sub">{}</p>"#, l.t(&format!("admin.cleanup.{empty}")));
+    }
+    let head: String = heads
+        .iter()
+        .map(|h| match h.strip_suffix(":n") {
+            Some(k) => format!(r#"<th class="n">{}</th>"#, l.t(&format!("admin.cleanup.th_{k}"))),
+            None if h.is_empty() => "<th></th>".to_string(),
+            None => format!("<th>{}</th>", l.t(&format!("admin.cleanup.th_{h}"))),
+        })
+        .collect();
+    format!(r#"<div class="scroll"><table class="grid"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>"#)
+}
+
+pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<PageParams>) -> Html<String> {
+    let ui = Ui::from(&headers);
+    let l = ui.l;
+    let t = |k: &str| l.t(&format!("admin.cleanup.{k}"));
     let conn = data::open_ro(&state.crawl_db()).ok().flatten();
     let has_tables = conn.as_ref().is_some_and(|c| c.prepare("SELECT 1 FROM removed LIMIT 1").is_ok());
     let (pages, sites, gone) = match (&conn, has_tables) {
@@ -69,53 +91,60 @@ pub async fn page(State(state): State<Arc<AdminState>>, Query(p): Query<PagePara
         let next = w.last + r.failure_spacing_hours * 3600;
         prow.push_str(&format!(
             r#"<tr><td><a href="{}" rel="noopener noreferrer">{}</a></td><td class="n">{} / {}</td><td>{}</td><td>{}</td><td class="act">{}{}</td></tr>"#,
-            esc(&w.url), esc(&w.url), w.fails, r.failures_before_removal, fmt_time(w.last), fmt_time(next),
-            action(&state, "page_keep", &w.id.to_string(), "Tieni", ""),
-            action(&state, "page_remove", &w.id.to_string(), "Togli ora", "danger"),
+            esc(&w.url), esc(&w.url), w.fails, r.failures_before_removal, time(w.last, l), time(next, l),
+            action(&state, "page_keep", &w.id.to_string(), t("keep"), ""),
+            action(&state, "page_remove", &w.id.to_string(), t("remove_now"), "danger"),
         ));
     }
     let mut srow = String::new();
     for (host, fails, last, status) in &sites {
         let acts = if status == "osservato" {
-            action(&state, "site_keep", host, "Tieni", "") + &action(&state, "site_remove", host, "Togli ora", "danger")
+            action(&state, "site_keep", host, t("keep"), "") + &action(&state, "site_remove", host, t("remove_now"), "danger")
         } else {
             String::new()
         };
         srow.push_str(&format!(
             r#"<tr><td><a href="/sito?h={}">{}</a></td><td class="n">{} / {}</td><td>{}</td><td><span class="st st-{}">{}</span></td><td class="act">{acts}</td></tr>"#,
             url::form_urlencoded::byte_serialize(host.as_bytes()).collect::<String>(), esc(host), fails,
-            r.site_failures_before_removal, fmt_time(*last), if status == "osservato" { "in-attesa" } else { "esclusa" }, esc(status),
+            r.site_failures_before_removal, time(*last, l), if status == "osservato" { "in-attesa" } else { "esclusa" },
+            esc(&ui::stored(l, "host", status)),
         ));
     }
     let mut grow = String::new();
     for (u, reason, at) in &gone {
-        grow.push_str(&format!(r#"<tr><td>{}</td><td>{}</td><td>{}</td></tr>"#, esc(u), esc(reason), fmt_time(*at)));
+        grow.push_str(&format!(r#"<tr><td>{}</td><td>{}</td><td>{}</td></tr>"#, esc(u), esc(&ui::removal_reason(l, reason)), time(*at, l)));
     }
-    let table = |rows: &str, head: &str, empty: &str| {
-        if rows.is_empty() {
-            format!(r#"<p class="sub">{empty}</p>"#)
-        } else {
-            format!(r#"<div class="scroll"><table class="grid"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>"#)
-        }
-    };
+    let title = l.t("admin.nav.cleanup");
     let body = format!(
-        r#"<h1>Pulizia</h1>{}
-<p class="lead">L'aggiornamento ricontrolla le pagine scaricate da più di {} giorni. Una pagina che risponde 404 o 410 si toglie subito; una che non risponde si toglie dopo {} tentativi falliti distanziati di almeno {} ore; un sito intero irraggiungibile dopo {} tentativi. Le pagine tolte escono dai risultati alla prossima ricostruzione dell'indice.</p>
-<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="aggiorna"><input type="hidden" name="then_index" value="1"><button class="btn primary" type="submit">Avvia l'aggiornamento (poi ricostruisce l'indice)</button></form>
+        r#"<h1>{title}</h1>{}
+<p class="lead">{}</p>
+<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="aggiorna"><input type="hidden" name="then_index" value="1"><button class="btn primary" type="submit">{}</button></form>
 <div class="cards" style="margin-top:18px">
-<section class="card wide"><h2>Pagine in osservazione <small class="muted">{}</small></h2>{}</section>
-<section class="card wide"><h2>Siti in osservazione <small class="muted">{}</small></h2>{}</section>
-<section class="card wide"><h2>Rimosse di recente</h2>{}</section></div>"#,
-        flash(p.ok.as_deref(), p.err.as_deref()),
-        r.older_than_days, r.failures_before_removal, r.failure_spacing_hours, r.site_failures_before_removal,
+<section class="card wide"><h2>{} <small class="muted">{}</small></h2>{}</section>
+<section class="card wide"><h2>{} <small class="muted">{}</small></h2>{}</section>
+<section class="card wide"><h2>{}</h2>{}</section></div>"#,
+        flash(l, p.ok.as_deref(), p.err.as_deref()),
+        l.f(
+            "admin.cleanup.lead",
+            &[
+                ("days", &r.older_than_days),
+                ("fails", &r.failures_before_removal),
+                ("hours", &r.failure_spacing_hours),
+                ("site_fails", &r.site_failures_before_removal)
+            ]
+        ),
         token_field(&state),
-        fmt_int(pages.len() as u64),
-        table(&prow, "<th>Pagina</th><th class=\"n\">Tentativi</th><th>Ultimo fallimento</th><th>Prossimo tentativo utile</th><th></th>", "Nessuna pagina in osservazione."),
-        fmt_int(sites.len() as u64),
-        table(&srow, "<th>Sito</th><th class=\"n\">Tentativi</th><th>Ultimo fallimento</th><th>Stato</th><th></th>", "Nessun sito in osservazione."),
-        table(&grow, "<th>Indirizzo</th><th>Motivo</th><th>Quando</th>", "Nessuna pagina rimossa."),
+        t("start"),
+        t("pages_title"),
+        int(pages.len() as u64, l),
+        table(l, &prow, &["page", "attempts:n", "last_fail", "next", ""], "no_pages"),
+        t("sites_title"),
+        int(sites.len() as u64, l),
+        table(l, &srow, &["site", "attempts:n", "last_fail", "status", ""], "no_sites"),
+        t("removed_title"),
+        table(l, &grow, &["url", "reason", "when"], "no_removed"),
     );
-    shell("Pulizia", "/pulizia", &body, None)
+    shell(&ui, title, "/pulizia", &body, None)
 }
 
 #[derive(Deserialize)]
@@ -125,27 +154,28 @@ pub struct ActionForm {
     key: String,
 }
 
+/// Esegue l'azione; restituisce la chiave del messaggio di esito.
 fn apply(state: &AdminState, what: &str, key: &str) -> Result<&'static str> {
     let mut conn = crate::store::open(&state.crawl_db())?;
     let tx = conn.transaction()?;
     let msg = match what {
         "page_keep" => {
             tx.execute("UPDATE pages SET fail_count = 0, last_fail = 0 WHERE url_id = ?1", params![key.parse::<i64>()?])?;
-            "Pagina tenuta: i tentativi falliti ripartono da zero"
+            "cleanup_page_kept"
         }
         "page_remove" => {
             crate::cleanup::remove_page(&tx, key.parse()?, "tolta a mano")?;
-            "Pagina tolta: sparirà dai risultati alla prossima ricostruzione dell'indice"
+            "cleanup_page_removed"
         }
         "site_keep" => {
             tx.execute("DELETE FROM host_health WHERE host = ?1", params![key])?;
-            "Sito tenuto: i tentativi falliti ripartono da zero"
+            "cleanup_site_kept"
         }
         "site_remove" => {
             crate::cleanup::host_failed(&tx, key, 0, 0)?;
-            "Sito tolto con tutte le sue pagine"
+            "cleanup_site_removed"
         }
-        _ => anyhow::bail!("azione sconosciuta"),
+        _ => return Ok("cleanup_unknown"),
     };
     tx.commit()?;
     Ok(msg)
@@ -155,9 +185,9 @@ pub async fn act(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(
     if let Err(r) = check_post(&state, &headers, &f.t) {
         return r;
     }
-    let enc = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
     match apply(&state, &f.what, &f.key) {
-        Ok(m) => Redirect::to(&format!("/pulizia?ok={}", enc(m))).into_response(),
-        Err(e) => Redirect::to(&format!("/pulizia?err={}", enc(&e.to_string()))).into_response(),
+        Ok("cleanup_unknown") => redirect("/pulizia", "err", "cleanup_unknown"),
+        Ok(m) => redirect("/pulizia", "ok", m),
+        Err(e) => redirect("/pulizia", "err", &e.to_string()),
     }
 }

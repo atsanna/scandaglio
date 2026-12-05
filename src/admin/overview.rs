@@ -1,13 +1,17 @@
 //! Panoramica: indice, archivio del crawler, esecuzioni, lingue, pesi attivi.
 
 use super::data::{self, Counts};
-use super::layout::{bar_row, fmt_bytes, fmt_duration, fmt_time, shell};
+use super::format::{bytes, dec, duration, int, time};
+use super::layout::{bar_row, shell, task_error};
+use super::ui::{self, Ui};
 use super::{dir_size, AdminState};
+use crate::i18n::L;
 use crate::index::{BuildInfo, BUILD_INFO};
+use crate::search::Engine;
 use crate::settings::Settings;
-use crate::text::lang_name;
-use crate::web::{esc, fmt_int};
+use crate::web::esc;
 use axum::extract::State;
+use axum::http::HeaderMap;
 use axum::response::Html;
 use std::sync::Arc;
 
@@ -20,83 +24,92 @@ fn build_info(state: &AdminState) -> Option<BuildInfo> {
     serde_json::from_str(&text).ok()
 }
 
-fn archive_section(c: &Counts) -> String {
+fn archive_section(l: L, c: &Counts) -> String {
     let max = [c.stored, c.skipped, c.duplicate, c.queued].into_iter().max().unwrap_or(1).max(1) as u64;
+    let n = |v: i64| int(v as u64, l);
     format!(
-        r#"<section class="card"><h2>Archivio del crawler</h2>
-<p class="sub">{} URL scoperti su {} siti · {} link fra pagine · {} pagine con data di pubblicazione</p>
+        r#"<section class="card"><h2>{}</h2>
+<p class="sub">{}</p>
 <div class="bars">{}{}{}{}</div></section>"#,
-        fmt_int(c.discovered as u64),
-        fmt_int(c.hosts as u64),
-        fmt_int(c.links as u64),
-        fmt_int(c.dated as u64),
-        bar_row("archiviate", c.stored as u64, max, true),
-        bar_row("in coda", c.queued as u64, max, false),
-        bar_row("scartate o in errore", c.skipped as u64, max, false),
-        bar_row("duplicate", c.duplicate as u64, max, false),
+        l.t("admin.overview.archive_title"),
+        l.f(
+            "admin.overview.archive_sub",
+            &[("urls", &n(c.discovered)), ("hosts", &n(c.hosts)), ("links", &n(c.links)), ("dated", &n(c.dated))]
+        ),
+        bar_row(l, l.t("admin.overview.bar_stored"), c.stored as u64, max, true),
+        bar_row(l, l.t("admin.overview.bar_queued"), c.queued as u64, max, false),
+        bar_row(l, l.t("admin.overview.bar_skipped"), c.skipped as u64, max, false),
+        bar_row(l, l.t("admin.overview.bar_duplicate"), c.duplicate as u64, max, false),
     )
 }
 
-fn runs_section(runs: &[data::Run]) -> String {
+fn runs_section(l: L, runs: &[data::Run]) -> String {
+    let title = l.t("admin.overview.runs_title");
     if runs.is_empty() {
-        return r#"<section class="card"><h2>Esecuzioni del crawler</h2><p class="sub">Nessuna esecuzione registrata.</p></section>"#.into();
+        return format!(r#"<section class="card"><h2>{title}</h2><p class="sub">{}</p></section>"#, l.t("admin.overview.runs_none"));
     }
     let mut rows = String::new();
     for r in runs {
-        let dur = r.ended.map(|e| fmt_duration(e - r.started)).unwrap_or_else(|| "in corso".into());
+        let dur = r.ended.map(|e| duration(e - r.started)).unwrap_or_else(|| l.t("admin.overview.running").into());
         rows.push_str(&format!(
             r#"<tr><td>{}</td><td><span class="st st-{}">{}</span></td><td class="n">+{}</td><td class="n">{}</td><td class="n">{}</td><td>{}</td></tr>"#,
-            fmt_time(r.started),
+            time(r.started, l),
             esc(&r.status.replace(' ', "-")),
-            esc(&r.status),
-            fmt_int((r.pages_end - r.pages_start).max(0) as u64),
-            fmt_int(r.pages_end as u64),
-            fmt_int(r.errors as u64),
+            esc(&ui::stored(l, "run", &r.status)),
+            int((r.pages_end - r.pages_start).max(0) as u64, l),
+            int(r.pages_end as u64, l),
+            int(r.errors as u64, l),
             dur
         ));
     }
+    let th = |k: &str| l.t(&format!("admin.overview.th_{k}"));
     format!(
-        r#"<section class="card wide"><h2>Esecuzioni del crawler</h2><div class="scroll"><table class="grid">
-<thead><tr><th>Avvio</th><th>Stato</th><th class="n">Nuove</th><th class="n">Totale</th><th class="n">Errori</th><th>Durata</th></tr></thead>
-<tbody>{rows}</tbody></table></div></section>"#
+        r#"<section class="card wide"><h2>{title}</h2><div class="scroll"><table class="grid">
+<thead><tr><th>{}</th><th>{}</th><th class="n">{}</th><th class="n">{}</th><th class="n">{}</th><th>{}</th></tr></thead>
+<tbody>{rows}</tbody></table></div></section>"#,
+        th("start"),
+        th("status"),
+        th("new"),
+        th("total"),
+        th("errors"),
+        th("duration")
     )
 }
 
-fn days_section(days: &[(String, i64)]) -> String {
+fn days_section(l: L, days: &[(String, i64)]) -> String {
     let max = days.iter().map(|(_, n)| *n).max().unwrap_or(1) as u64;
-    let rows: String = days.iter().map(|(d, n)| bar_row(&esc(d), *n as u64, max, false)).collect();
-    format!(r#"<section class="card"><h2>Pagine archiviate per giorno</h2><div class="bars">{rows}</div></section>"#)
+    let rows: String = days.iter().map(|(d, n)| bar_row(l, &esc(d), *n as u64, max, false)).collect();
+    format!(r#"<section class="card"><h2>{}</h2><div class="bars">{rows}</div></section>"#, l.t("admin.overview.days_title"))
 }
 
-fn langs_section(langs: &[(String, u32)], total: u64) -> String {
+fn langs_section(l: L, langs: &[(String, u32)], total: u64) -> String {
     let max = langs.first().map(|(_, n)| *n).unwrap_or(1) as u64;
     let rows: String = langs
         .iter()
         .take(12)
         .enumerate()
-        .map(|(i, (l, n))| bar_row(&format!("{} <small>{}</small>", esc(lang_name(l)), esc(l)), *n as u64, max, i == 0))
+        .map(|(i, (c, n))| bar_row(l, &format!("{} <small>{}</small>", esc(&ui::lang_name(l, c)), esc(c)), *n as u64, max, i == 0))
         .collect();
     let others = langs.len().saturating_sub(12);
     format!(
-        r#"<section class="card"><h2>Lingue nell'indice</h2><p class="sub">{} lingue su {} pagine{}</p><div class="bars">{rows}</div></section>"#,
-        langs.len(),
-        fmt_int(total),
-        if others > 0 { format!(", altre {others} non mostrate") } else { String::new() }
+        r#"<section class="card"><h2>{}</h2><p class="sub">{}{}</p><div class="bars">{rows}</div></section>"#,
+        l.t("admin.overview.langs_title"),
+        l.f("admin.overview.langs_sub", &[("langs", &langs.len()), ("pages", &int(total, l))]),
+        if others > 0 { l.f("admin.overview.langs_others", &[("n", &others)]) } else { String::new() }
     )
 }
 
-pub async fn page(State(state): State<Arc<AdminState>>) -> Html<String> {
+pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Html<String> {
+    let ui = Ui::from(&headers);
+    let l = ui.l;
     let st = state.clone();
-    let body = tokio::task::spawn_blocking(move || render(&st)).await.unwrap_or_else(|e| format!("<p>Errore: {e}</p>"));
-    shell("Panoramica", "/", &body, None)
+    let body = tokio::task::spawn_blocking(move || render(&st, l)).await.unwrap_or_else(|e| task_error(l, e));
+    shell(&ui, l.t("admin.nav.overview"), "/", &body, None)
 }
 
-fn render(state: &AdminState) -> String {
-    let engine = state.engine();
-    let conn = data::open_ro(&state.crawl_db()).ok().flatten();
-    let counts = conn.as_ref().and_then(|c| data::counts(c).ok()).unwrap_or_default();
-    let runs = conn.as_ref().and_then(|c| data::runs(c, 8).ok()).unwrap_or_default();
-    let days = conn.as_ref().and_then(|c| data::pages_per_day(c, 14).ok()).unwrap_or_default();
+/// Cifre in testa e scheda dell'ultima indicizzazione.
+fn index_cards(state: &AdminState, l: L, e: &Engine, counts: &Counts) -> String {
+    let s = e.stats();
     let build = build_info(state).unwrap_or_default();
     let index_size = dir_size(&state.ctx.data.join("index"));
     let (boosted, excluded) = Settings::open_existing(&state.ctx.data)
@@ -105,51 +118,59 @@ fn render(state: &AdminState) -> String {
         .and_then(|s| s.boosts().ok())
         .map(|b| (b.iter().filter(|x| x.weight > 0.0).count(), b.iter().filter(|x| x.weight <= 0.0).count()))
         .unwrap_or((0, 0));
+    let t = |k: &str| l.t(&format!("admin.overview.{k}"));
+    let mut h = format!(
+        r#"<h1>{}</h1><div class="figs">{}{}{}{}{}{}</div>"#,
+        l.f("admin.overview.h1", &[("docs", &int(s.docs, l)), ("hosts", &int(s.hosts as u64, l)), ("langs", &s.langs.len())]),
+        figure(&int(s.docs, l), t("fig_docs")),
+        figure(&int(s.hosts as u64, l), t("fig_hosts")),
+        figure(&bytes(index_size, l), t("fig_size")),
+        figure(&int(s.vocabulary as u64, l), t("fig_vocab")),
+        figure(&int(counts.queued as u64, l), t("fig_queued")),
+        figure(&format!("{boosted} / {excluded}"), t("fig_boosts")),
+    );
+    h.push_str(r#"<div class="cards">"#);
+    let kv = [
+        ("built", time(build.built_at, l)),
+        ("duration", format!("{} s", dec(build.seconds, 1, l))),
+        ("archived", int(build.archived as u64, l)),
+        ("near_dups", int(build.duplicates as u64, l)),
+        ("links", int(build.links as u64, l)),
+        ("segments", e.segments().to_string()),
+        ("dated", int(s.dated, l)),
+        ("vectors", int(e.semantic_vectors() as u64, l)),
+    ];
+    let dl: String = kv.iter().map(|(k, v)| format!("<dt>{}</dt><dd>{v}</dd>", t(&format!("kv_{k}")))).collect();
+    h.push_str(&format!(r#"<section class="card"><h2>{}</h2><dl class="kv">{dl}</dl></section>"#, t("last_title")));
+    h.push_str(&archive_section(l, counts));
+    h.push_str(&langs_section(l, &s.langs, s.docs));
+    h
+}
+
+fn render(state: &AdminState, l: L) -> String {
+    let engine = state.engine();
+    let conn = data::open_ro(&state.crawl_db()).ok().flatten();
+    let counts = conn.as_ref().and_then(|c| data::counts(c).ok()).unwrap_or_default();
+    let runs = conn.as_ref().and_then(|c| data::runs(c, 8).ok()).unwrap_or_default();
+    let days = conn.as_ref().and_then(|c| data::pages_per_day(c, 14).ok()).unwrap_or_default();
 
     let mut h = String::new();
     if let Some(job) = state.jobs.lock().unwrap().running_label() {
-        h.push_str(&format!(r#"<p class="flash ok">In corso: {} · <a href="/lavori">segui il lavoro</a></p>"#, esc(&job)));
+        h.push_str(&format!(
+            r#"<p class="flash ok">{} · <a href="/lavori">{}</a></p>"#,
+            esc(&l.f("admin.overview.running_job", &[("job", &l.t(&format!("admin.job.{job}")))])),
+            l.t("admin.overview.follow")
+        ));
     }
     match &engine {
-        Some(e) => {
-            let s = e.stats();
-            h.push_str(&format!(
-                r#"<h1>{} pagine nell'indice, da {} siti in {} lingue</h1><div class="figs">{}{}{}{}{}{}</div>"#,
-                fmt_int(s.docs),
-                fmt_int(s.hosts as u64),
-                s.langs.len(),
-                figure(&fmt_int(s.docs), "pagine indicizzate"),
-                figure(&fmt_int(s.hosts as u64), "siti nell'indice"),
-                figure(&fmt_bytes(index_size), "indice su disco"),
-                figure(&fmt_int(s.vocabulary as u64), "parole nel vocabolario"),
-                figure(&fmt_int(counts.queued as u64), "URL in coda"),
-                figure(&format!("{boosted} / {excluded}"), "siti promossi / esclusi"),
-            ));
-            h.push_str(r#"<div class="cards">"#);
-            h.push_str(&format!(
-                r#"<section class="card"><h2>Ultima indicizzazione</h2><dl class="kv">
-<dt>Costruito</dt><dd>{}</dd><dt>Durata</dt><dd>{}</dd><dt>Pagine archiviate</dt><dd>{}</dd>
-<dt>Quasi-duplicati scartati</dt><dd>{}</dd><dt>Link per il PageRank</dt><dd>{}</dd><dt>Segmenti</dt><dd>{}</dd>
-<dt>Con data di pubblicazione</dt><dd>{}</dd><dt>Con vettore semantico</dt><dd>{}</dd></dl></section>"#,
-                fmt_time(build.built_at),
-                format!("{:.1} s", build.seconds).replace('.', ","),
-                fmt_int(build.archived as u64),
-                fmt_int(build.duplicates as u64),
-                fmt_int(build.links as u64),
-                e.segments(),
-                fmt_int(s.dated),
-                fmt_int(e.semantic_vectors() as u64),
-            ));
-            h.push_str(&archive_section(&counts));
-            h.push_str(&langs_section(&s.langs, s.docs));
-        }
+        Some(e) => h.push_str(&index_cards(state, l, e, &counts)),
         None => {
-            h.push_str(r#"<h1>Nessun indice</h1><div class="cards">"#);
-            h.push_str(&archive_section(&counts));
+            h.push_str(&format!(r#"<h1>{}</h1><div class="cards">"#, l.t("admin.overview.no_index")));
+            h.push_str(&archive_section(l, &counts));
         }
     }
-    h.push_str(&days_section(&days));
-    h.push_str(&runs_section(&runs));
+    h.push_str(&days_section(l, &days));
+    h.push_str(&runs_section(l, &runs));
     h.push_str("</div>");
     h
 }

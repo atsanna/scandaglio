@@ -4,12 +4,14 @@
 //! secondi, i lavori dal loro prossimo avvio.
 
 use super::layout::{check_post, flash, shell, token_field};
+use super::ui::{msg, redirect, Ui};
 use super::AdminState;
 use crate::config::form::{self, Kind};
+use crate::i18n::L;
 use crate::web::esc;
 use axum::extract::{Form, Query, State};
 use axum::http::HeaderMap;
-use axum::response::{Html, IntoResponse, Redirect, Response};
+use axum::response::{Html, Response};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -20,33 +22,40 @@ pub struct PageParams {
     err: Option<String>,
 }
 
+/// Nome della sezione nel catalogo: "general" per le opzioni in cima al file.
+fn section_key(name: &str) -> &str {
+    if name.is_empty() { "general" } else { name }
+}
+
 /// Titolo di ogni sezione e quando i suoi valori hanno effetto.
-fn section_info(name: &str) -> (&'static str, &'static str) {
-    match name {
-        "" => ("Generale", "al riavvio dei servizi"),
-        "crawl" => ("Crawler", "dal prossimo crawl"),
-        "refresh" => ("Aggiornamento e pulizia", "dal prossimo aggiornamento"),
-        "index" => ("Indice", "dalla prossima indicizzazione"),
-        "search" => ("Ricerca e ordinamento", "subito"),
-        "semantic" => ("Ricerca semantica", "subito per la ricerca, dal prossimo calcolo per i vettori"),
-        "import" => ("Import da Common Crawl", "dal prossimo import"),
-        "ai" => ("Risposta AI", "subito"),
-        "server" => ("Server pubblico", "subito; indirizzo e HTTPS al riavvio"),
-        "admin" => ("Amministrazione", "al riavvio dell'amministrazione"),
-        _ => ("Altre opzioni", "dal prossimo avvio"),
+fn section_info(l: L, name: &str) -> (&'static str, &'static str) {
+    let key = section_key(name);
+    match (l.try_t(&format!("admin.cfgsec.{key}.title")), l.try_t(&format!("admin.cfgsec.{key}.when"))) {
+        (Some(title), Some(when)) => (title, when),
+        _ => (l.t("admin.cfgsec.other.title"), l.t("admin.cfgsec.other.when")),
     }
 }
 
-fn input(f: &form::Field) -> String {
+/// Spiegazione di un'opzione: dal catalogo se c'è, altrimenti il commento del file di esempio.
+fn help(l: L, section: &str, f: &form::Field) -> String {
+    match l.try_t(&format!("admin.cfg.{}.{}", section_key(section), f.key)) {
+        Some(h) => h.to_string(),
+        None => f.help.clone(),
+    }
+}
+
+fn input(l: L, f: &form::Field) -> String {
     let name = esc(&f.name);
     let v = esc(&f.value);
     match f.kind {
         Kind::Bool => {
             let on = f.value == "true";
             format!(
-                r#"<select name="{name}" id="{name}"><option value="true"{}>sì</option><option value="false"{}>no</option></select>"#,
+                r#"<select name="{name}" id="{name}"><option value="true"{}>{}</option><option value="false"{}>{}</option></select>"#,
                 if on { " selected" } else { "" },
-                if on { "" } else { " selected" }
+                l.t("admin.config.yes"),
+                if on { "" } else { " selected" },
+                l.t("admin.config.no")
             )
         }
         Kind::Int => format!(r#"<input type="number" step="1" name="{name}" id="{name}" value="{v}">"#),
@@ -60,45 +69,55 @@ fn input(f: &form::Field) -> String {
     }
 }
 
-fn render(state: &AdminState, p: &PageParams) -> String {
+fn render(state: &AdminState, l: L, p: &PageParams) -> String {
     let path = state.config_file();
+    let shown = path.display().to_string();
+    let title = l.t("admin.nav.config");
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let sections = match form::describe(&text) {
         Ok(s) => s,
-        Err(e) => return format!(r#"<h1>Configurazione</h1><p class="flash err">{} non leggibile: {}</p>"#, esc(&path.display().to_string()), esc(&e.to_string())),
+        Err(e) => {
+            let m = l.f("admin.config.unreadable", &[("path", &shown), ("e", &e)]);
+            return format!(r#"<h1>{title}</h1><p class="flash err">{}</p>"#, esc(&m));
+        }
     };
     let mut h = format!(
-        r#"<h1>Configurazione</h1>{}<p class="lead">File: <code>{}</code>. Ogni opzione mostra il valore in uso; quelle mai cambiate hanno il valore predefinito.</p><form method="post" class="cfg">{}"#,
-        flash(p.ok.as_deref(), p.err.as_deref()),
-        esc(&path.display().to_string()),
+        r#"<h1>{title}</h1>{}<p class="lead">{}</p><form method="post" class="cfg">{}"#,
+        flash(l, p.ok.as_deref(), p.err.as_deref()),
+        l.f("admin.config.lead", &[("path", &format!("<code>{}</code>", esc(&shown)))]),
         token_field(state)
     );
     for s in &sections {
-        let (title, when) = section_info(&s.name);
+        let (stitle, when) = section_info(l, &s.name);
         let id = if s.name.is_empty() { "generale" } else { s.name.as_str() };
-        h.push_str(&format!(r#"<details class="cfgsec" id="{id}"><summary><span>{title}</span><small>{}</small><em>effetto: {when}</em></summary>"#, esc(&s.name)));
+        h.push_str(&format!(
+            r#"<details class="cfgsec" id="{id}"><summary><span>{stitle}</span><small>{}</small><em>{}</em></summary>"#,
+            esc(&s.name),
+            l.f("admin.config.effect", &[("when", &when)])
+        ));
         for f in &s.fields {
-            let changed = if f.value != f.default { r#" <span class="tag">modificato</span>"# } else { "" };
+            let changed = if f.value != f.default { format!(r#" <span class="tag">{}</span>"#, l.t("admin.config.changed")) } else { String::new() };
             h.push_str(&format!(
                 r#"<div class="cfgrow"><label for="{}"><code>{}</code>{changed}<span class="help">{}</span></label>{}</div>"#,
                 esc(&f.name),
                 esc(&f.key),
-                esc(&f.help),
-                input(f)
+                esc(&help(l, &s.name, f)),
+                input(l, f)
             ));
         }
         h.push_str("</details>");
     }
-    h.push_str(r#"<div class="cfgsave"><button type="submit">Salva la configurazione</button><span>I valori vengono controllati prima di salvare.</span></div></form>"#);
+    h.push_str(&format!(
+        r#"<div class="cfgsave"><button type="submit">{}</button><span>{}</span></div></form>"#,
+        l.t("admin.config.save"),
+        l.t("admin.config.save_note")
+    ));
     h
 }
 
-pub async fn page(State(state): State<Arc<AdminState>>, Query(p): Query<PageParams>) -> Html<String> {
-    shell("Configurazione", "/configurazione", &render(&state, &p), None)
-}
-
-fn enc(s: &str) -> String {
-    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<PageParams>) -> Html<String> {
+    let ui = Ui::from(&headers);
+    shell(&ui, ui.l.t("admin.nav.config"), "/configurazione", &render(&state, ui.l, &p), None)
 }
 
 pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(mut f): Form<HashMap<String, String>>) -> Response {
@@ -118,7 +137,28 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
         Ok(())
     })();
     match result {
-        Ok(()) => Redirect::to("/configurazione?ok=Configurazione+salvata").into_response(),
-        Err(e) => Redirect::to(&format!("/configurazione?err={}", enc(&format!("Non salvata: {e:#}")))).into_response(),
+        Ok(()) => redirect("/configurazione", "ok", "cfg_saved"),
+        Err(e) => redirect("/configurazione", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))])),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Gli aiuti italiani del catalogo devono restare uguali ai commenti del file di esempio.
+    #[test]
+    fn aiuti_allineati_al_file_di_esempio() {
+        let it = L::get("it");
+        for s in form::describe("").unwrap() {
+            assert!(it.try_t(&format!("admin.cfgsec.{}.title", section_key(&s.name))).is_some(), "sezione {} senza titolo", s.name);
+            for f in &s.fields {
+                let key = format!("admin.cfg.{}.{}", section_key(&s.name), f.key);
+                match it.try_t(&key) {
+                    Some(h) => assert_eq!(h, f.help, "{key} diverso dal commento di scandaglio.toml"),
+                    None => assert!(f.help.is_empty(), "{key} manca nel catalogo"),
+                }
+            }
+        }
     }
 }

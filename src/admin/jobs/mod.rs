@@ -9,6 +9,7 @@ mod page;
 pub use page::page;
 
 use super::layout::check_post;
+use super::ui::redirect;
 use super::{AdminState, Context};
 use anyhow::{Context as _, Result};
 use axum::extract::{Form, State};
@@ -33,8 +34,9 @@ enum Then {
     Vectors,
 }
 
+/// `label` è la chiave del nome del lavoro nel catalogo (admin.job.<label>).
 struct Running {
-    label: String,
+    label: &'static str,
     child: Child,
     started: i64,
     log: PathBuf,
@@ -42,7 +44,7 @@ struct Running {
 }
 
 pub struct Finished {
-    label: String,
+    label: &'static str,
     started: i64,
     ended: i64,
     ok: bool,
@@ -60,14 +62,28 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// Inizio del nome del file di registro (data/logs/<inizio>-<data>.log).
+fn log_stem(label: &str) -> &'static str {
+    match label {
+        "crawl" | "crawl_index" => "crawl",
+        "index" => "indice",
+        "vectors" => "vettori",
+        "lists" => "lista",
+        "import" | "import_index" => "import",
+        "refresh" | "refresh_index" => "aggiornamento",
+        _ => "lavoro",
+    }
+}
+
 /// I vettori si calcolano dopo l'indice se la semantica è accesa e il modello c'è.
 fn vectors_wanted(ctx: &Context) -> bool {
     crate::config::current().semantic.enabled && crate::semantic::download::is_present(&ctx.data)
 }
 
 impl Jobs {
-    pub fn running_label(&self) -> Option<String> {
-        self.main.as_ref().or(self.background.as_ref()).map(|r| r.label.clone())
+    /// Chiave del nome del lavoro in corso (admin.job.<chiave>).
+    pub fn running_label(&self) -> Option<&'static str> {
+        self.main.as_ref().or(self.background.as_ref()).map(|r| r.label)
     }
 
     fn slot(&mut self, lane: Lane) -> &mut Option<Running> {
@@ -77,12 +93,12 @@ impl Jobs {
         }
     }
 
-    fn spawn(&mut self, ctx: &Context, lane: Lane, label: &str, args: &[String], then: Then) -> Result<()> {
+    fn spawn(&mut self, ctx: &Context, lane: Lane, label: &'static str, args: &[String], then: Then) -> Result<()> {
         anyhow::ensure!(self.slot(lane).is_none(), "c'è già un lavoro in corso in questa corsia");
         let logs = ctx.data.join("logs");
         std::fs::create_dir_all(&logs)?;
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-        let log = logs.join(format!("{}-{stamp}.log", label.split_whitespace().next().unwrap_or("lavoro")));
+        let log = logs.join(format!("{}-{stamp}.log", log_stem(label)));
         let out = std::fs::File::create(&log)?;
         let exe = std::env::current_exe().context("eseguibile non trovato")?;
         let mut cmd = Command::new(exe);
@@ -91,7 +107,7 @@ impl Jobs {
         }
         cmd.arg("--data").arg(&ctx.data).args(args);
         let child = cmd.stdin(Stdio::null()).stdout(out.try_clone()?).stderr(out).spawn()?;
-        *self.slot(lane) = Some(Running { label: label.into(), child, started: now(), log, then });
+        *self.slot(lane) = Some(Running { label, child, started: now(), log, then });
         Ok(())
     }
 
@@ -108,9 +124,9 @@ impl Jobs {
                 continue;
             }
             let next = match r.then {
-                Then::Index => self.spawn(ctx, Lane::Main, "indice", &["index".into()], Then::Vectors),
+                Then::Index => self.spawn(ctx, Lane::Main, "index", &["index".into()], Then::Vectors),
                 Then::Vectors if vectors_wanted(ctx) && self.background.is_none() => {
-                    self.spawn(ctx, Lane::Background, "vettori semantici", &["vettori".into()], Then::Nothing)
+                    self.spawn(ctx, Lane::Background, "vectors", &["vettori".into()], Then::Nothing)
                 }
                 _ => Ok(()),
             };
@@ -139,6 +155,23 @@ pub struct StartForm {
     then_index: Option<String>,
 }
 
+/// Argomenti del crawl dal modulo; None se il numero di pagine non è valido.
+fn crawl_args(f: &StartForm) -> Option<Vec<String>> {
+    let mut args = vec!["crawl".to_string()];
+    if let Some(n) = f.max_pages.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        match n.parse::<usize>() {
+            Ok(n) if n > 0 => args.extend(["--max-pages".into(), n.to_string()]),
+            _ => return None,
+        }
+    }
+    let favor: Vec<String> = f.favor.clone().unwrap_or_default().split([',', ' ']).map(|s| s.trim().to_lowercase())
+        .filter(|s| s.len() >= 2 && s.len() <= 3 && s.chars().all(|c| c.is_ascii_lowercase())).collect();
+    if !favor.is_empty() {
+        args.extend(["--favor-langs".into(), favor.join(",")]);
+    }
+    Some(args)
+}
+
 pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(f): Form<StartForm>) -> Response {
     if let Err(r) = check_post(&state, &headers, &f.t) {
         return r;
@@ -146,40 +179,25 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
     let mut jobs = state.jobs.lock().unwrap();
     jobs.poll(&state.ctx);
     let then = if f.then_index.is_some() { Then::Index } else { Then::Nothing };
-    let ctx = &state.ctx;
-    let res = match f.kind.as_str() {
-        "index" => jobs.spawn(ctx, Lane::Main, "indice", &["index".into()], Then::Vectors),
-        "vettori" => jobs.spawn(ctx, Lane::Background, "vettori semantici", &["vettori".into()], Then::Nothing),
-        "liste" => jobs.spawn(ctx, Lane::Main, "lista SafeSearch", &["liste".into()], Then::Nothing),
-        "importa" => {
-            let label = if then == Then::Index { "import Common Crawl e indice" } else { "import Common Crawl" };
-            jobs.spawn(ctx, Lane::Main, label, &["importa".into(), "tutti".into()], then)
-        }
-        "aggiorna" => {
-            let label = if then == Then::Index { "aggiornamento e indice" } else { "aggiornamento" };
-            jobs.spawn(ctx, Lane::Main, label, &["aggiorna".into()], then)
-        }
-        "crawl" => {
-            let mut args = vec!["crawl".to_string()];
-            if let Some(n) = f.max_pages.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-                match n.parse::<usize>() {
-                    Ok(n) if n > 0 => args.extend(["--max-pages".into(), n.to_string()]),
-                    _ => return Redirect::to("/lavori?err=Numero+di+pagine+non+valido").into_response(),
-                }
-            }
-            let favor: Vec<String> = f.favor.unwrap_or_default().split([',', ' ']).map(|s| s.trim().to_lowercase())
-                .filter(|s| s.len() >= 2 && s.len() <= 3 && s.chars().all(|c| c.is_ascii_lowercase())).collect();
-            if !favor.is_empty() {
-                args.extend(["--favor-langs".into(), favor.join(",")]);
-            }
-            let label = if then == Then::Index { "crawl e indice" } else { "crawl" };
-            jobs.spawn(ctx, Lane::Main, label, &args, then)
-        }
-        _ => Err(anyhow::anyhow!("lavoro sconosciuto")),
+    let chain = |plain: &'static str, with_index: &'static str| if then == Then::Index { with_index } else { plain };
+    let (lane, label, args, next) = match f.kind.as_str() {
+        "index" => (Lane::Main, "index", vec!["index".into()], Then::Vectors),
+        "vettori" => (Lane::Background, "vectors", vec!["vettori".into()], Then::Nothing),
+        "liste" => (Lane::Main, "lists", vec!["liste".into()], Then::Nothing),
+        "importa" => (Lane::Main, chain("import", "import_index"), vec!["importa".into(), "tutti".into()], then),
+        "aggiorna" => (Lane::Main, chain("refresh", "refresh_index"), vec!["aggiorna".into()], then),
+        "crawl" => match crawl_args(&f) {
+            Some(args) => (Lane::Main, chain("crawl", "crawl_index"), args, then),
+            None => return redirect("/lavori", "err", "job_bad_pages"),
+        },
+        _ => return redirect("/lavori", "err", "job_unknown"),
     };
-    match res {
+    if jobs.slot(lane).is_some() {
+        return redirect("/lavori", "err", "job_busy");
+    }
+    match jobs.spawn(&state.ctx, lane, label, &args, next) {
         Ok(()) => Redirect::to("/lavori").into_response(),
-        Err(e) => Redirect::to(&format!("/lavori?err={}", url::form_urlencoded::byte_serialize(e.to_string().as_bytes()).collect::<String>())).into_response(),
+        Err(e) => redirect("/lavori", "err", &e.to_string()),
     }
 }
 
@@ -194,8 +212,12 @@ pub async fn stop(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
         return r;
     }
     let lane = if f.lane.as_deref() == Some("bg") { Lane::Background } else { Lane::Main };
-    match state.jobs.lock().unwrap().stop(lane) {
-        Ok(()) => Redirect::to("/lavori?ok=Arresto+richiesto:+il+lavoro+salva+lo+stato+e+si+chiude").into_response(),
-        Err(e) => Redirect::to(&format!("/lavori?err={}", url::form_urlencoded::byte_serialize(e.to_string().as_bytes()).collect::<String>())).into_response(),
+    let mut jobs = state.jobs.lock().unwrap();
+    if jobs.slot(lane).is_none() {
+        return redirect("/lavori", "err", "job_none");
+    }
+    match jobs.stop(lane) {
+        Ok(()) => redirect("/lavori", "ok", "job_stop_requested"),
+        Err(e) => redirect("/lavori", "err", &e.to_string()),
     }
 }

@@ -2,13 +2,16 @@
 //! Le approvate vengono visitate per prime al prossimo crawl, poi passano a
 //! «indicizzata».
 
-use super::layout::{check_post, flash, fmt_time, shell, token_field};
+use super::format::time;
+use super::layout::{check_post, flash, shell, token_field};
+use super::ui::{self, redirect, Ui};
 use super::AdminState;
+use crate::i18n::L;
 use crate::settings::{self, Settings};
 use crate::web::esc;
 use axum::extract::{Form, Query, State};
 use axum::http::HeaderMap;
-use axum::response::{Html, IntoResponse, Redirect, Response};
+use axum::response::{Html, Response};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -16,20 +19,6 @@ use std::sync::Arc;
 pub struct PageParams {
     ok: Option<String>,
     err: Option<String>,
-}
-
-fn enc(s: &str) -> String {
-    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
-}
-
-fn status_label(s: &str) -> &str {
-    match s {
-        settings::PENDING => "in attesa",
-        settings::APPROVED => "approvata",
-        settings::REJECTED => "rifiutata",
-        settings::INDEXED => "indicizzata",
-        other => other,
-    }
 }
 
 fn action(state: &AdminState, url: &str, status: &str, label: &str, class: &str) -> String {
@@ -40,48 +29,70 @@ fn action(state: &AdminState, url: &str, status: &str, label: &str, class: &str)
     )
 }
 
-pub async fn page(State(state): State<Arc<AdminState>>, Query(p): Query<PageParams>) -> Html<String> {
-    let list = Settings::open(&state.ctx.data).and_then(|s| s.suggestions()).unwrap_or_default();
-    let pending = list.iter().filter(|s| s.status == settings::PENDING).count();
+/// Tabella delle segnalazioni, con le azioni possibili per ciascuna.
+fn table(state: &AdminState, l: L, list: &[settings::Suggestion]) -> String {
+    let t = |k: &str| l.t(&format!("admin.sugg.{k}"));
+    if list.is_empty() {
+        return format!(r#"<p class="sub">{}</p>"#, t("none"));
+    }
     let mut rows = String::new();
-    for s in &list {
+    for s in list {
         let mut acts = String::new();
         if s.status != settings::APPROVED && s.status != settings::INDEXED {
-            acts.push_str(&action(&state, &s.url, settings::APPROVED, "Approva", "primary"));
+            acts.push_str(&action(state, &s.url, settings::APPROVED, t("approve"), "primary"));
         }
         if s.status == settings::PENDING || s.status == settings::APPROVED {
-            acts.push_str(&action(&state, &s.url, settings::REJECTED, "Rifiuta", ""));
+            acts.push_str(&action(state, &s.url, settings::REJECTED, t("reject"), ""));
         }
-        acts.push_str(&action(&state, &s.url, "elimina", "Elimina", "danger"));
+        acts.push_str(&action(state, &s.url, "elimina", t("delete"), "danger"));
         rows.push_str(&format!(
             r#"<tr><td><a href="{}" rel="noopener noreferrer">{}</a>{}</td><td>{}</td><td><span class="st st-{}">{}</span></td><td>{}</td><td class="act">{acts}</td></tr>"#,
             esc(&s.url),
             esc(&s.url),
             if s.note.is_empty() { String::new() } else { format!(r#"<div class="muted small">{}</div>"#, esc(&s.note)) },
-            esc(&s.source),
+            esc(&ui::stored(l, "source", &s.source)),
             esc(&s.status.replace('_', "-")),
-            status_label(&s.status),
-            fmt_time(s.added),
+            esc(&ui::stored(l, "sugg", &s.status)),
+            time(s.added, l),
         ));
     }
-    let table = if list.is_empty() {
-        r#"<p class="sub">Nessuna segnalazione.</p>"#.into()
-    } else {
-        format!(r#"<div class="scroll"><table class="grid"><thead><tr><th>Indirizzo</th><th>Fonte</th><th>Stato</th><th>Arrivata</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>"#)
-    };
+    format!(
+        r#"<div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>"#,
+        t("th_url"),
+        t("th_source"),
+        t("th_status"),
+        t("th_added")
+    )
+}
+
+pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<PageParams>) -> Html<String> {
+    let ui = Ui::from(&headers);
+    let l = ui.l;
+    let t = |k: &str| l.t(&format!("admin.sugg.{k}"));
+    let list = Settings::open(&state.ctx.data).and_then(|s| s.suggestions()).unwrap_or_default();
+    let pending = list.iter().filter(|s| s.status == settings::PENDING).count();
+    let title = l.t("admin.nav.suggestions");
     let body = format!(
-        r#"<h1>Segnalazioni{}</h1>{}
-<p class="lead">Chiunque può segnalare un sito dalla pagina pubblica «Segnala un sito»: la segnalazione resta in attesa finché non la approvi. Le approvate vengono visitate per prime al prossimo crawl, anche oltre il limite di pagine, e poi passano a «indicizzata». Quelle aggiunte qui sono approvate subito.</p>
-<div class="cards"><section class="card"><h2>Aggiungi</h2><form class="stack-form" method="post" action="/segnalazioni">{}
-<label for="url">Indirizzo</label><input id="url" name="url" type="url" placeholder="https://www.esempio.it/" required>
-<label for="note">Nota (facoltativa)</label><input id="note" name="note" type="text" maxlength="200">
-<button class="btn primary" type="submit">Aggiungi e approva</button></form></section>
-<section class="card wide"><h2>Elenco</h2>{table}</section></div>"#,
-        if pending > 0 { format!(" <small class=\"badge\">{pending} in attesa</small>") } else { String::new() },
-        flash(p.ok.as_deref(), p.err.as_deref()),
+        r#"<h1>{title}{}</h1>{}
+<p class="lead">{}</p>
+<div class="cards"><section class="card"><h2>{}</h2><form class="stack-form" method="post" action="/segnalazioni">{}
+<label for="url">{}</label><input id="url" name="url" type="url" placeholder="{}" required>
+<label for="note">{}</label><input id="note" name="note" type="text" maxlength="200">
+<button class="btn primary" type="submit">{}</button></form></section>
+<section class="card wide"><h2>{}</h2>{}</section></div>"#,
+        if pending > 0 { format!(" <small class=\"badge\">{}</small>", l.n("admin.sugg.badge", pending as u64)) } else { String::new() },
+        flash(l, p.ok.as_deref(), p.err.as_deref()),
+        t("lead"),
+        t("add"),
         token_field(&state),
+        t("url_label"),
+        t("url_placeholder"),
+        t("note_label"),
+        t("add_approve"),
+        t("list"),
+        table(&state, l, &list),
     );
-    shell("Segnalazioni", "/segnalazioni", &body, None)
+    shell(&ui, title, "/segnalazioni", &body, None)
 }
 
 #[derive(Deserialize)]
@@ -96,13 +107,13 @@ pub async fn add(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(
         return r;
     }
     let Some(u) = crate::urlnorm::parse_abs(&f.url) else {
-        return Redirect::to("/segnalazioni?err=Indirizzo+non+valido:+serve+http://+o+https://").into_response();
+        return redirect("/segnalazioni", "err", "sugg_invalid_url");
     };
     let note = f.note.unwrap_or_default();
     match Settings::open(&state.ctx.data).and_then(|s| s.add_suggestion(u.as_str(), note.trim(), "amministrazione", settings::APPROVED)) {
-        Ok(true) => Redirect::to("/segnalazioni?ok=Segnalazione+aggiunta+e+approvata").into_response(),
-        Ok(false) => Redirect::to("/segnalazioni?err=Questo+indirizzo+è+già+nell'elenco").into_response(),
-        Err(e) => Redirect::to(&format!("/segnalazioni?err={}", enc(&e.to_string()))).into_response(),
+        Ok(true) => redirect("/segnalazioni", "ok", "sugg_added"),
+        Ok(false) => redirect("/segnalazioni", "err", "sugg_exists"),
+        Err(e) => redirect("/segnalazioni", "err", &e.to_string()),
     }
 }
 
@@ -118,12 +129,13 @@ pub async fn set_status(State(state): State<Arc<AdminState>>, headers: HeaderMap
         return r;
     }
     let res = Settings::open(&state.ctx.data).and_then(|s| match f.status.as_str() {
-        "elimina" => s.delete_suggestion(&f.url),
-        st @ (settings::APPROVED | settings::REJECTED) => s.set_suggestion_status(&f.url, st),
-        _ => Err(anyhow::anyhow!("stato non valido")),
+        "elimina" => s.delete_suggestion(&f.url).map(|_| true),
+        st @ (settings::APPROVED | settings::REJECTED) => s.set_suggestion_status(&f.url, st).map(|_| true),
+        _ => Ok(false),
     });
     match res {
-        Ok(()) => Redirect::to("/segnalazioni?ok=Fatto").into_response(),
-        Err(e) => Redirect::to(&format!("/segnalazioni?err={}", enc(&e.to_string()))).into_response(),
+        Ok(true) => redirect("/segnalazioni", "ok", "done"),
+        Ok(false) => redirect("/segnalazioni", "err", "sugg_bad_status"),
+        Err(e) => redirect("/segnalazioni", "err", &e.to_string()),
     }
 }

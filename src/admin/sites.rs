@@ -1,12 +1,15 @@
 //! Siti: elenco con pagine archiviate e indicizzate, PageRank e peso; dettaglio di un sito.
 
 use super::data;
-use super::layout::{fmt_time, shell};
+use super::format::{dec, int, time};
+use super::layout::{shell, task_error};
+use super::ui::{self, Ui};
 use super::AdminState;
+use crate::i18n::L;
 use crate::search::Boosts;
-use crate::text::lang_name;
-use crate::web::{esc, fmt_int};
+use crate::web::esc;
 use axum::extract::{Query, State};
+use axum::http::HeaderMap;
 use axum::response::Html;
 use serde::Deserialize;
 use std::sync::Arc;
@@ -20,23 +23,24 @@ fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
-fn weight_cell(w: f32) -> String {
+fn weight_cell(l: L, w: f32) -> String {
     match w {
-        w if w <= 0.0 => r#"<span class="st st-esclusa">escluso</span>"#.into(),
+        w if w <= 0.0 => format!(r#"<span class="st st-esclusa">{}</span>"#, l.t("admin.common.excluded")),
         w if (w - 1.0).abs() < f32::EPSILON => r#"<span class="muted">1</span>"#.into(),
-        w => format!(r#"<span class="st st-promosso">× {}</span>"#, format!("{w}").replace('.', ",")),
+        w => format!(r#"<span class="st st-promosso">× {}</span>"#, format!("{w}").replace('.', l.t("num.decimal"))),
     }
 }
 
-pub async fn list(State(state): State<Arc<AdminState>>, Query(p): Query<ListParams>) -> Html<String> {
+pub async fn list(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<ListParams>) -> Html<String> {
+    let ui = Ui::from(&headers);
+    let l = ui.l;
     let q = p.q.unwrap_or_default();
     let st = state.clone();
-    let q2 = q.clone();
-    let body = tokio::task::spawn_blocking(move || render_list(&st, &q2)).await.unwrap_or_else(|e| e.to_string());
-    shell("Siti", "/siti", &body, None)
+    let body = tokio::task::spawn_blocking(move || render_list(&st, l, &q)).await.unwrap_or_else(|e| task_error(l, e));
+    shell(&ui, l.t("admin.nav.sites"), "/siti", &body, None)
 }
 
-fn render_list(state: &AdminState, q: &str) -> String {
+fn render_list(state: &AdminState, l: L, q: &str) -> String {
     let rows = data::open_ro(&state.crawl_db())
         .ok()
         .flatten()
@@ -44,30 +48,43 @@ fn render_list(state: &AdminState, q: &str) -> String {
         .unwrap_or_default();
     let stats = state.engine().and_then(|e| e.site_stats().ok()).unwrap_or_default();
     let boosts = Boosts::load(&state.ctx.data).unwrap_or_default();
-    let mut t = String::new();
+    let t = |k: &str| l.t(&format!("admin.sites.{k}"));
+    let mut rows_html = String::new();
     for r in &rows {
         let s = stats.get(&r.host).copied().unwrap_or_default();
-        t.push_str(&format!(
-            r#"<tr><td><a href="/sito?h={}">{}</a></td><td>{}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{:.2}</td><td>{}</td><td>{}</td><td><a class="btn small" href="/pesi?site={}">Peso</a></td></tr>"#,
+        rows_html.push_str(&format!(
+            r#"<tr><td><a href="/sito?h={}">{}</a></td><td>{}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{}</td><td>{}</td><td>{}</td><td><a class="btn small" href="/pesi?site={}">{}</a></td></tr>"#,
             enc(&r.host),
             esc(&r.host),
-            esc(lang_name(&r.lang)),
-            fmt_int(r.pages as u64),
-            fmt_int(s.docs),
-            s.avg_pagerank,
-            weight_cell(boosts.weight_for(&r.host)),
-            fmt_time(r.last_fetch),
+            esc(&ui::lang_name(l, &r.lang)),
+            int(r.pages as u64, l),
+            int(s.docs, l),
+            dec(s.avg_pagerank as f64, 2, l),
+            weight_cell(l, boosts.weight_for(&r.host)),
+            time(r.last_fetch, l),
             enc(r.host.trim_start_matches("www.")),
+            t("weight_btn"),
         ));
     }
     format!(
-        r#"<h1>Siti</h1>
-<form class="inline" method="get" action="/siti"><input type="search" name="q" value="{}" placeholder="Filtra per nome, per esempio wikipedia" aria-label="Filtra i siti"><button class="btn" type="submit">Filtra</button></form>
-<p class="sub">{} siti mostrati, ordinati per pagine archiviate. Il PageRank è normalizzato: 1 è la media dell'indice.</p>
-<div class="scroll"><table class="grid"><thead><tr><th>Sito</th><th>Lingua</th><th class="n">Archiviate</th><th class="n">Nell'indice</th><th class="n">PageRank medio</th><th>Peso</th><th>Ultimo scaricamento</th><th></th></tr></thead>
-<tbody>{t}</tbody></table></div>"#,
+        r#"<h1>{}</h1>
+<form class="inline" method="get" action="/siti"><input type="search" name="q" value="{}" placeholder="{}" aria-label="{}"><button class="btn" type="submit">{}</button></form>
+<p class="sub">{}</p>
+<div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th class="n">{}</th><th class="n">{}</th><th class="n">{}</th><th>{}</th><th>{}</th><th></th></tr></thead>
+<tbody>{rows_html}</tbody></table></div>"#,
+        l.t("admin.nav.sites"),
         esc(q),
-        rows.len()
+        t("filter_placeholder"),
+        t("filter_aria"),
+        t("filter"),
+        l.f("admin.sites.sub", &[("n", &rows.len())]),
+        t("th_site"),
+        t("th_lang"),
+        t("th_archived"),
+        t("th_indexed"),
+        t("th_pagerank"),
+        t("th_weight"),
+        t("th_last"),
     )
 }
 
@@ -76,49 +93,63 @@ pub struct DetailParams {
     h: String,
 }
 
-pub async fn detail(State(state): State<Arc<AdminState>>, Query(p): Query<DetailParams>) -> Html<String> {
+pub async fn detail(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<DetailParams>) -> Html<String> {
+    let ui = Ui::from(&headers);
+    let l = ui.l;
     let st = state.clone();
     let host = p.h.clone();
-    let body = tokio::task::spawn_blocking(move || render_detail(&st, &host)).await.unwrap_or_else(|e| e.to_string());
-    shell(&p.h, "/siti", &body, None)
+    let body = tokio::task::spawn_blocking(move || render_detail(&st, l, &host)).await.unwrap_or_else(|e| task_error(l, e));
+    shell(&ui, &p.h, "/siti", &body, None)
 }
 
-fn render_detail(state: &AdminState, host: &str) -> String {
+fn render_detail(state: &AdminState, l: L, host: &str) -> String {
+    let t = |k: &str| l.t(&format!("admin.sites.{k}"));
     let Some(c) = data::open_ro(&state.crawl_db()).ok().flatten() else {
-        return "<h1>Archivio non trovato</h1>".into();
+        return format!("<h1>{}</h1>", t("not_found"));
     };
     let pages = data::site_pages(&c, host, 500).unwrap_or_default();
     let (queued, skipped, dup) = data::site_status(&c, host).unwrap_or_default();
     let s = state.engine().and_then(|e| e.site_stats().ok()).and_then(|m| m.get(host).copied()).unwrap_or_default();
     let w = Boosts::load(&state.ctx.data).unwrap_or_default().weight_for(host);
     let public = &state.ctx.server_addr;
-    let mut t = String::new();
+    let mut rows = String::new();
     for p in &pages {
-        let date = if p.published > 0 { fmt_time(p.published) } else { "—".into() };
-        t.push_str(&format!(
-            r#"<tr><td><a href="{}" rel="noopener">{}</a><div class="muted small">{}</div></td><td>{}</td><td>{}</td><td>{}</td><td><a href="http://{}/cache?id={}">cache</a></td></tr>"#,
+        let date = if p.published > 0 { time(p.published, l) } else { "—".into() };
+        rows.push_str(&format!(
+            r#"<tr><td><a href="{}" rel="noopener">{}</a><div class="muted small">{}</div></td><td>{}</td><td>{}</td><td>{}</td><td><a href="http://{}/cache?id={}">{}</a></td></tr>"#,
             esc(&p.url),
             esc(if p.title.is_empty() { &p.url } else { &p.title }),
             esc(&p.url),
             esc(&p.lang),
             date,
-            fmt_time(p.fetched_at),
+            time(p.fetched_at, l),
             esc(public),
-            p.id
+            p.id,
+            t("cache"),
         ));
     }
+    let fig = |v: String, k: &str| format!("<div><b>{v}</b><span>{}</span></div>", t(k));
+    let figs = [
+        fig(int(pages.len() as u64, l), "fig_archived"),
+        fig(int(s.docs, l), "fig_indexed"),
+        fig(dec(s.avg_pagerank as f64, 2, l), "fig_pagerank"),
+        fig(int(queued as u64, l), "fig_queued"),
+        fig(int((skipped + dup) as u64, l), "fig_skipped"),
+        fig(weight_cell(l, w), "fig_weight"),
+    ]
+    .concat();
     format!(
-        r#"<p><a href="/siti">‹ Tutti i siti</a></p><h1>{}</h1>
-<div class="figs"><div><b>{}</b><span>archiviate</span></div><div><b>{}</b><span>nell'indice</span></div><div><b>{:.2}</b><span>PageRank medio</span></div><div><b>{}</b><span>in coda</span></div><div><b>{}</b><span>scartate / duplicate</span></div><div><b>{}</b><span>peso</span></div></div>
-<p><a class="btn" href="/pesi?site={}">Cambia il peso</a></p>
-<div class="scroll"><table class="grid"><thead><tr><th>Pagina</th><th>Lingua</th><th>Pubblicata</th><th>Scaricata</th><th></th></tr></thead><tbody>{t}</tbody></table></div>"#,
+        r#"<p><a href="/siti">{}</a></p><h1>{}</h1>
+<div class="figs">{figs}</div>
+<p><a class="btn" href="/pesi?site={}">{}</a></p>
+<div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>"#,
+        t("all_sites"),
         esc(host),
-        fmt_int(pages.len() as u64),
-        fmt_int(s.docs),
-        s.avg_pagerank,
-        fmt_int(queued as u64),
-        fmt_int((skipped + dup) as u64),
-        weight_cell(w),
         enc(host.trim_start_matches("www.")),
+        t("change_weight"),
+        t("th_page"),
+        t("th_lang"),
+        t("th_published"),
+        t("th_fetched"),
     )
 }
