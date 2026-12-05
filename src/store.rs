@@ -1,0 +1,161 @@
+//! Archivio SQLite del crawler: URL scoperti, pagine scaricate e link fra pagine.
+//! Le scritture passano da un unico thread, a transazioni raggruppate.
+
+use anyhow::Result;
+use rusqlite::{params, Connection};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// Stati di un URL nella tabella `urls`.
+pub const ST_QUEUED: i64 = 0;
+pub const ST_STORED: i64 = 1;
+pub const ST_SKIPPED: i64 = 2;
+pub const ST_DUPLICATE: i64 = 3;
+
+pub struct PageRec {
+    pub final_url: String,
+    pub title: String,
+    pub description: String,
+    pub headings: String,
+    pub body: String,
+    pub lang: String,
+    pub simhash: u64,
+    pub http_status: u16,
+}
+
+pub enum DbMsg {
+    Url { id: i64, url: String, host: String, depth: u32 },
+    Done { id: i64, status: i64, page: Option<PageRec>, links: Vec<(i64, String)> },
+}
+
+pub fn open(path: &Path) -> Result<Connection> {
+    let c = Connection::open(path)?;
+    c.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         PRAGMA synchronous=NORMAL;
+         CREATE TABLE IF NOT EXISTS urls(
+             id INTEGER PRIMARY KEY,
+             url TEXT UNIQUE NOT NULL,
+             host TEXT NOT NULL,
+             depth INTEGER NOT NULL,
+             status INTEGER NOT NULL DEFAULT 0);
+         CREATE TABLE IF NOT EXISTS pages(
+             url_id INTEGER PRIMARY KEY,
+             final_url TEXT NOT NULL,
+             title TEXT NOT NULL,
+             description TEXT NOT NULL,
+             headings TEXT NOT NULL,
+             body TEXT NOT NULL,
+             lang TEXT NOT NULL,
+             simhash INTEGER NOT NULL,
+             http_status INTEGER NOT NULL,
+             fetched_at INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS links(
+             src INTEGER NOT NULL,
+             dst INTEGER NOT NULL,
+             anchor TEXT NOT NULL);
+         CREATE INDEX IF NOT EXISTS links_src ON links(src);
+         CREATE INDEX IF NOT EXISTS links_dst ON links(dst);",
+    )?;
+    Ok(c)
+}
+
+pub struct UrlRow {
+    pub id: i64,
+    pub url: String,
+    pub depth: u32,
+    pub status: i64,
+}
+
+/// Stato salvato, per riprendere un crawl interrotto.
+pub fn load_state(c: &Connection) -> Result<(Vec<UrlRow>, usize)> {
+    let mut st = c.prepare("SELECT id, url, depth, status FROM urls ORDER BY id")?;
+    let rows = st
+        .query_map([], |r| {
+            Ok(UrlRow { id: r.get(0)?, url: r.get(1)?, depth: r.get(2)?, status: r.get(3)? })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let stored: i64 = c.query_row("SELECT count(*) FROM pages", [], |r| r.get(0))?;
+    Ok((rows, stored as usize))
+}
+
+pub fn spawn_writer(path: PathBuf) -> Result<(Sender<DbMsg>, JoinHandle<Result<()>>)> {
+    let mut conn = open(&path)?;
+    let (tx, rx) = mpsc::channel::<DbMsg>();
+    let h = std::thread::spawn(move || writer_loop(&mut conn, rx));
+    Ok((tx, h))
+}
+
+fn writer_loop(conn: &mut Connection, rx: Receiver<DbMsg>) -> Result<()> {
+    loop {
+        let first = match rx.recv() {
+            Ok(m) => m,
+            Err(_) => return Ok(()),
+        };
+        let tx = conn.transaction()?;
+        apply(&tx, first)?;
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let mut closed = false;
+        for _ in 0..5000 {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match rx.recv_timeout(left) {
+                Ok(m) => apply(&tx, m)?,
+                Err(RecvTimeoutError::Timeout) => break,
+                Err(RecvTimeoutError::Disconnected) => {
+                    closed = true;
+                    break;
+                }
+            }
+        }
+        tx.commit()?;
+        if closed {
+            return Ok(());
+        }
+    }
+}
+
+fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
+    match m {
+        DbMsg::Url { id, url, host, depth } => {
+            tx.prepare_cached(
+                "INSERT OR IGNORE INTO urls(id, url, host, depth, status) VALUES (?1, ?2, ?3, ?4, 0)",
+            )?
+            .execute(params![id, url, host, depth])?;
+        }
+        DbMsg::Done { id, status, page, links } => {
+            tx.prepare_cached("UPDATE urls SET status = ?1 WHERE id = ?2")?
+                .execute(params![status, id])?;
+            if let Some(p) = page {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs() as i64)
+                    .unwrap_or(0);
+                tx.prepare_cached(
+                    "INSERT OR REPLACE INTO pages(url_id, final_url, title, description, headings,
+                         body, lang, simhash, http_status, fetched_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                )?
+                .execute(params![
+                    id,
+                    p.final_url,
+                    p.title,
+                    p.description,
+                    p.headings,
+                    p.body,
+                    p.lang,
+                    p.simhash as i64,
+                    p.http_status,
+                    now
+                ])?;
+            }
+            tx.prepare_cached("DELETE FROM links WHERE src = ?1")?.execute(params![id])?;
+            let mut ins = tx.prepare_cached("INSERT INTO links(src, dst, anchor) VALUES (?1, ?2, ?3)")?;
+            for (dst, anchor) in links {
+                ins.execute(params![id, dst, anchor])?;
+            }
+        }
+    }
+    Ok(())
+}

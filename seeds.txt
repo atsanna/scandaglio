@@ -1,0 +1,48 @@
+# Semi del crawler: un URL per riga. Le righe che iniziano con # sono ignorate.
+# Mescolano lingue e generi diversi per un indice generalista.
+
+# Enciclopedie in molte lingue
+https://en.wikipedia.org/wiki/Main_Page
+https://it.wikipedia.org/wiki/Pagina_principale
+https://de.wikipedia.org/wiki/Wikipedia:Hauptseite
+https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal
+https://es.wikipedia.org/wiki/Wikipedia:Portada
+https://pt.wikipedia.org/wiki/Wikip%C3%A9dia:P%C3%A1gina_principal
+https://ru.wikipedia.org/wiki/%D0%97%D0%B0%D0%B3%D0%BB%D0%B0%D0%B2%D0%BD%D0%B0%D1%8F_%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D0%B0
+https://ja.wikipedia.org/wiki/%E3%83%A1%E3%82%A4%E3%83%B3%E3%83%9A%E3%83%BC%E3%82%B8
+https://zh.wikipedia.org/wiki/Wikipedia:%E9%A6%96%E9%A1%B5
+https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%81%D8%AD%D8%A9_%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3%D9%8A%D8%A9
+https://www.treccani.it/
+
+# Notizie
+https://www.bbc.com/news
+https://www.ansa.it/
+https://www.lemonde.fr/
+https://www.spiegel.de/
+https://elpais.com/
+https://news.ycombinator.com/
+
+# Scienza e istituzioni
+https://www.nasa.gov/
+https://www.who.int/
+https://europa.eu/
+https://www.un.org/
+https://www.nature.com/
+https://www.istat.it/
+https://www.governo.it/
+
+# Tecnologia e software libero
+https://www.rust-lang.org/
+https://www.python.org/
+https://developer.mozilla.org/en-US/
+https://www.gnu.org/
+https://www.debian.org/
+https://wiki.archlinux.org/
+https://www.apache.org/
+https://www.w3.org/
+https://www.kernel.org/
+https://www.mozilla.org/
+
+# Cultura
+https://www.gutenberg.org/
+https://www.openstreetmap.org/
