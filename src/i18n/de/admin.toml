@@ -10,6 +10,7 @@ rejected = "Anfrage abgelehnt: Seite neu laden und erneut versuchen"
 error = "Fehler: {e}"
 
 [admin.nav]
+bangs = "Kürzel"
 overview = "Übersicht"
 sites = "Websites"
 boosts = "Website-Gewichte"
@@ -257,6 +258,7 @@ save = "Konfiguration speichern"
 save_note = "Die Werte werden vor dem Speichern geprüft."
 
 [admin.msg]
+bang_saved = "Kürzel !{key} gespeichert"
 site_refetched = "{n} Seiten entfernt: Die Website wird neu abgerufen (neueste zuerst), danach aktualisiert sich der Index selbst"
 busy_writer = "Ein Auftrag, der ins Archiv schreibt, läuft: später erneut versuchen"
 sugg_crawl_started = "Meldung genehmigt: Crawl gestartet, danach aktualisiert sich der Index selbst"
@@ -391,6 +393,7 @@ weight_title = "Gewicht der Wörter, die in den einzelnen Teilen der Seite gefun
 pagerank_weight = "Wie stark der PageRank zählt (0 = gar nicht), Abzug pro Tiefenebene der Adresse, Bonus für die bevorzugte Sprache des Nutzers."
 news_freshness_boost = "Tab Nachrichten: Bonus für aktuelle Seiten und Tage, nach denen er sich etwa halbiert."
 collapse_translations = "Dieselbe Seite in mehreren Sprachen (/fr/seite, fr.seite.de, ?lang=fr) erscheint nur einmal, wenn möglich in der Sprache der suchenden Person."
+bangs = "„!bang“-Kürzel: „!w rom“ öffnet die Suche auf Wikipedia, „!gh rust“ auf GitHub. Die Liste wird in der Verwaltung bearbeitet (Kürzel)."
 
 [admin.cfg.semantic]
 enabled = "Semantische Suche mit dem Modell multilingual-e5-small, lokal. Benötigt das Modell (scandaglio modello, etwa 470 MB); ohne bleibt sie aus. Die Seitenvektoren werden bei jedem Neuaufbau des Index berechnet (die unveränderter Seiten werden wiederverwendet)."
@@ -599,3 +602,18 @@ effort_max = "maximal"
 [admin.cfg.mcp]
 allow_admin = "MCP-Server (scandaglio mcp) für Claude und andere Assistenten: der Client startet ihn, z. B. in Claude Code mit claude mcp add scandaglio -- /pfad/zu/dist/scandaglio mcp. Er bietet immer Suche, Lesen von Seiten und Statistiken. Mit allow_admin auch die Konfiguration: Website-Gewichte, Meldungen, Optionen und Start von Aufträgen."
 page_chars = "Höchstzahl der Zeichen, die für eine Seite zurückgegeben werden (get_page)."
+
+# Pagina Scorciatoie (!bang).
+[admin.bangs]
+title = "!bang-Kürzel"
+lead = "Eine Suche, die mit !kürzel beginnt oder endet, öffnet direkt die Suche auf einer anderen Website: „!w rom“ sucht „rom“ auf Wikipedia. Änderungen gelten sofort auf dem öffentlichen Server."
+add = "Hinzufügen oder ändern"
+key = "Kürzel (ohne !)"
+name = "Name"
+url = "Suchadresse"
+save = "Speichern"
+hint = "In der Adresse ist {q} die Suche und {lang} die Oberflächensprache der suchenden Person. Ein vorhandenes Kürzel mit demselben Schlüssel wird ersetzt."
+th_key = "Kürzel"
+th_name = "Name"
+th_url = "Adresse"
+delete = "Löschen"

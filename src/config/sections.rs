@@ -87,6 +87,7 @@ pub struct SearchSection {
     pub news_freshness_boost: f32,
     pub news_freshness_days: f32,
     pub collapse_translations: bool,
+    pub bangs: bool,
 }
 
 /// Ricerca semantica (serve il modello: scandaglio modello).

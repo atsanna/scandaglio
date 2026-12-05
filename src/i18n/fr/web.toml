@@ -232,6 +232,8 @@ r16.q = "chat after:2024-01-01"
 r16.d = "Publiées à partir de cette date ; after:2024 ou after:2024-06 fonctionnent aussi."
 r17.q = "chat before:2025"
 r17.d = "Publiées avant cette date."
+r18.q = "!w rome"
+r18.d = "Raccourci : ouvre la recherche directement sur un autre site (!w Wikipédia, !gh GitHub, !osm OpenStreetMap…)."
 tools = "Outils"
 tools_p1 = '''Sous le champ de recherche, sur la page des résultats : <b>date</b> (dernière heure, 24 heures, semaine, mois, année), <b>langue</b> et <b>mot à mot</b>, qui recherche les mots exactement tels que vous les écrivez, sans formes fléchies ni corrections. Le filtre par date ne prend en compte que les pages qui indiquent leur date de publication. Pour tout combiner dans un formulaire, utilisez la <a href="/avanzata">Recherche avancée</a>.'''
 tools_p2 = '''Le menu <b>⋮</b> à côté de chaque résultat propose la version <b>en cache</b> (le texte archivé, avec les mots recherchés surlignés), les <b>pages similaires</b> et les autres résultats du même site. <b>J'ai de la chance</b>, sur la page d'accueil, ouvre directement le premier résultat.'''

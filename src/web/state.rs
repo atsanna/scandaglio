@@ -26,6 +26,8 @@ pub struct AppState {
     pub(crate) cache: super::search_cache::SearchCache,
     /// Ricerche al minuto per indirizzo IP.
     pub(crate) limits: super::guard::RateLimit,
+    /// Scorciatoie «!bang», ricaricate con i pesi dei siti.
+    bangs: RwLock<Arc<std::collections::HashMap<String, crate::bangs::Bang>>>,
 }
 
 /// Date di modifica dei file da cui dipende il server.
@@ -44,12 +46,22 @@ impl AppState {
     pub fn open(data: &Path, config_path: Option<PathBuf>) -> Result<Arc<Self>> {
         let engine = open_engine(data)?;
         let http = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
-        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default(), cache: Default::default(), limits: Default::default() }))
+        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default(), cache: Default::default(), limits: Default::default(), bangs: RwLock::new(Arc::new(crate::bangs::map(data))) }))
     }
 
     /// Il motore in uso adesso.
     pub fn engine(&self) -> Arc<Engine> {
         self.engine.read().unwrap().clone()
+    }
+
+    /// Destinazione di una scorciatoia «!bang» nella ricerca, se ce n'è una nota.
+    pub(crate) fn bang_target(&self, q: &str, lang: &str) -> Option<String> {
+        if !crate::config::current().search.bangs {
+            return None;
+        }
+        let (key, rest) = crate::bangs::parse(q)?;
+        let bangs = self.bangs.read().unwrap().clone();
+        bangs.get(&key).map(|b| crate::bangs::target(b, &rest, lang))
     }
 
     fn replace(&self, e: Engine) {
@@ -133,8 +145,9 @@ fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
     let engine = state.engine();
     if settings_version(&state.data) != engine.boosts().version {
         let b = Boosts::load(&state.data)?;
-        info!("pesi dei siti aggiornati (versione {})", b.version);
+        info!("pesi dei siti e scorciatoie aggiornati (versione {})", b.version);
         engine.set_boosts(b);
+        *state.bangs.write().unwrap() = Arc::new(crate::bangs::map(&state.data));
         state.cache.clear();
     }
     Ok(now)

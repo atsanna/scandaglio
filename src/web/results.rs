@@ -154,6 +154,9 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     if q.trim().is_empty() {
         return Redirect::to("/").into_response();
     }
+    if let Some(to) = app.bang_target(&q, l.code()) {
+        return Redirect::to(&to).into_response();
+    }
     let opts = options(&p, &prefs);
     let res = match app.search(q.clone(), opts).await {
         Ok(r) => r,

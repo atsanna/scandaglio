@@ -10,6 +10,7 @@ rejected = "pedido recusado: recarregue a página e tente de novo"
 error = "Erro: {e}"
 
 [admin.nav]
+bangs = "Atalhos"
 overview = "Visão geral"
 sites = "Sites"
 boosts = "Pesos dos sites"
@@ -257,6 +258,7 @@ save = "Guardar a configuração"
 save_note = "Os valores são verificados antes de guardar."
 
 [admin.msg]
+bang_saved = "Atalho !{key} salvo"
 site_refetched = "{n} páginas removidas: o site está sendo baixado de novo (as mais recentes primeiro) e depois o índice se atualiza sozinho"
 busy_writer = "Há uma tarefa gravando no arquivo: tente de novo quando terminar"
 sugg_crawl_started = "Sugestão aprovada: crawl iniciado, depois o índice se atualiza sozinho"
@@ -391,6 +393,7 @@ weight_title = "Peso das palavras encontradas em cada parte da página."
 pagerank_weight = "Quanto conta o PageRank (0 = nada), penalização por cada nível de profundidade do endereço, impulso do idioma preferido do utilizador."
 news_freshness_boost = "Separador Notícias: impulso das páginas recentes e dias após os quais se reduz cerca de metade."
 collapse_translations = "A mesma página traduzida em vários idiomas (/fr/pagina, fr.site.pt, ?lang=fr) aparece só uma vez, no idioma de quem pesquisa, se existir."
+bangs = "Atalhos «!bang»: «!w roma» abre a pesquisa na Wikipédia, «!gh rust» no GitHub. A lista é alterada na administração (Atalhos)."
 
 [admin.cfg.semantic]
 enabled = "Pesquisa semântica com o modelo multilingual-e5-small, em local. Precisa do modelo (scandaglio modello, cerca de 470 MB); sem ele, fica desligada. Os vetores das páginas são calculados em cada reconstrução do índice (reutilizando os das páginas não alteradas)."
@@ -599,3 +602,18 @@ effort_max = "máximo"
 [admin.cfg.mcp]
 allow_admin = "Servidor MCP (scandaglio mcp) para Claude e outros assistentes: o cliente o inicia, por exemplo no Claude Code com claude mcp add scandaglio -- /caminho/para/dist/scandaglio mcp. Oferece sempre pesquisa, leitura de páginas e estatísticas. Com allow_admin também a configuração: pesos dos sites, sugestões, opções e início de tarefas."
 page_chars = "Máximo de caracteres devolvidos para uma página (get_page)."
+
+# Pagina Scorciatoie (!bang).
+[admin.bangs]
+title = "Atalhos !bang"
+lead = "Uma pesquisa que começa ou termina com !chave abre diretamente a pesquisa em outro site: «!w roma» procura «roma» na Wikipédia. As alterações valem na hora no servidor público."
+add = "Adicionar ou alterar"
+key = "Atalho (sem !)"
+name = "Nome"
+url = "Endereço de pesquisa"
+save = "Salvar"
+hint = "No endereço, {q} é a pesquisa e {lang} o idioma da interface de quem pesquisa. Um atalho existente com a mesma chave é substituído."
+th_key = "Atalho"
+th_name = "Nome"
+th_url = "Endereço"
+delete = "Excluir"

@@ -8,6 +8,7 @@
 mod admin;
 mod ai;
 mod answers;
+mod bangs;
 mod cleanup;
 mod config;
 mod crawl;

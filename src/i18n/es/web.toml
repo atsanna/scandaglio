@@ -232,6 +232,8 @@ r16.q = "gato after:2024-01-01"
 r16.d = "Publicadas desde esa fecha; también vale after:2024 o after:2024-06."
 r17.q = "gato before:2025"
 r17.d = "Publicadas antes de esa fecha."
+r18.q = "!w roma"
+r18.d = "Atajo: abre la búsqueda directamente en otro sitio (!w Wikipedia, !gh GitHub, !osm OpenStreetMap…)."
 tools = "Herramientas"
 tools_p1 = '''Debajo del cuadro de búsqueda, en la página de resultados: <b>fecha</b> (última hora, 24 horas, semana, mes, año), <b>idioma</b> y <b>al pie de la letra</b>, que busca las palabras exactamente como las escribes, sin formas flexionadas ni correcciones. El filtro por fecha solo tiene en cuenta las páginas que indican cuándo se publicaron. Para combinarlo todo en un formulario está la <a href="/avanzata">Búsqueda avanzada</a>.'''
 tools_p2 = '''El menú <b>⋮</b> junto a cada resultado ofrece la versión <b>en caché</b> (el texto archivado, con las palabras buscadas resaltadas), las <b>páginas similares</b> y más resultados del mismo sitio. <b>Voy a tener suerte</b>, en la página principal, abre directamente el primer resultado.'''

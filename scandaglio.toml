@@ -183,6 +183,10 @@ news_freshness_days = 7.0
 # compare una volta sola, nella lingua di chi cerca se c'è.
 collapse_translations = true
 
+# Scorciatoie «!bang»: «!w roma» apre la ricerca su Wikipedia, «!gh rust» su
+# GitHub. L'elenco si modifica dall'amministrazione (Scorciatoie).
+bangs = true
+
 [semantic]
 # Ricerca semantica con il modello multilingual-e5-small, in locale.
 # Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta.

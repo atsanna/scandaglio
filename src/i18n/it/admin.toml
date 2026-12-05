@@ -10,6 +10,7 @@ rejected = "richiesta rifiutata: ricarica la pagina e riprova"
 error = "Errore: {e}"
 
 [admin.nav]
+bangs = "Scorciatoie"
 overview = "Panoramica"
 sites = "Siti"
 boosts = "Pesi dei siti"
@@ -263,6 +264,7 @@ save_note = "I valori vengono controllati prima di salvare."
 
 # Messaggi di esito (?ok= e ?err=).
 [admin.msg]
+bang_saved = "Scorciatoia !{key} salvata"
 site_refetched = "{n} pagine tolte: il sito si riscarica (le più recenti per prime) e poi l'indice si aggiorna da solo"
 busy_writer = "C'è un lavoro in corso che scrive nell'archivio: riprova quando finisce"
 sugg_crawl_started = "Segnalazione approvata: crawl avviato, poi l'indice si aggiorna da solo"
@@ -400,6 +402,7 @@ weight_title = "Peso delle parole trovate in ciascuna parte della pagina."
 pagerank_weight = "Quanto conta il PageRank (0 = niente), penalità per ogni livello di profondità dell'indirizzo, spinta della lingua preferita dall'utente."
 news_freshness_boost = "Scheda Notizie: spinta delle pagine recenti e giorni in cui si dimezza circa."
 collapse_translations = "La stessa pagina tradotta in più lingue (/fr/pagina, fr.sito.it, ?lang=fr) compare una volta sola, nella lingua di chi cerca se c'è."
+bangs = "Scorciatoie «!bang»: «!w roma» apre la ricerca su Wikipedia, «!gh rust» su GitHub. L'elenco si modifica dall'amministrazione (Scorciatoie)."
 
 [admin.cfg.semantic]
 enabled = "Ricerca semantica con il modello multilingual-e5-small, in locale. Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta. I vettori delle pagine si calcolano a ogni ricostruzione dell'indice (riusando quelli delle pagine non cambiate)."
@@ -609,3 +612,18 @@ effort_max = "massima"
 [admin.cfg.mcp]
 allow_admin = "Server MCP (scandaglio mcp) per Claude e altri assistenti: si avvia dal client, per esempio in Claude Code con claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp Offre sempre ricerca, lettura delle pagine e statistiche. Con allow_admin anche la configurazione: pesi dei siti, segnalazioni, opzioni e avvio dei lavori."
 page_chars = "Caratteri al massimo restituiti per una pagina (get_page)."
+
+# Pagina Scorciatoie (!bang).
+[admin.bangs]
+title = "Scorciatoie !bang"
+lead = "Una ricerca che comincia o finisce con !chiave apre direttamente la ricerca su un altro sito: «!w roma» cerca «roma» su Wikipedia. Le modifiche valgono subito sul server pubblico."
+add = "Aggiungi o modifica"
+key = "Scorciatoia (senza !)"
+name = "Nome"
+url = "Indirizzo di ricerca"
+save = "Salva"
+hint = "Nell'indirizzo, {q} è la ricerca e {lang} la lingua dell'interfaccia di chi cerca. Una scorciatoia già esistente con la stessa chiave viene sostituita."
+th_key = "Scorciatoia"
+th_name = "Nome"
+th_url = "Indirizzo"
+delete = "Elimina"

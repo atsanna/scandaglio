@@ -57,7 +57,7 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
 }
 
 /// Righe della guida agli operatori: chiavi help.rN.q (la ricerca) e help.rN.d.
-const HELP_ROWS: usize = 17;
+const HELP_ROWS: usize = 18;
 
 /// Paragrafi della guida, in ordine: (chiave del titolo, o "" se continua il precedente; chiave del testo HTML).
 const HELP_PARAS: [(&str, &str); 5] = [

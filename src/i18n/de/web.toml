@@ -232,6 +232,8 @@ r16.q = "katze after:2024-01-01"
 r16.d = "Ab diesem Datum veröffentlicht; auch after:2024 oder after:2024-06 funktionieren."
 r17.q = "katze before:2025"
 r17.d = "Vor diesem Datum veröffentlicht."
+r18.q = "!w rom"
+r18.d = "Kürzel: öffnet die Suche direkt auf einer anderen Website (!w Wikipedia, !gh GitHub, !osm OpenStreetMap…)."
 tools = "Tools"
 tools_p1 = '''Unter dem Suchfeld auf der Ergebnisseite: <b>Datum</b> (letzte Stunde, 24 Stunden, Woche, Monat, Jahr), <b>Sprache</b> und <b>wortgetreu</b>, das die Wörter genau so sucht, wie Sie sie schreiben, ohne Wortformen oder Korrekturen. Der Datumsfilter berücksichtigt nur Seiten, die ihr Veröffentlichungsdatum angeben. Um alles in einem Formular zu kombinieren, gibt es die <a href="/avanzata">Erweiterte Suche</a>.'''
 tools_p2 = '''Das Menü <b>⋮</b> neben jedem Ergebnis bietet die <b>Cache-Version</b> (den gespeicherten Text, mit hervorgehobenen Suchwörtern), <b>ähnliche Seiten</b> und weitere Ergebnisse derselben Website. <b>Auf gut Glück!</b> auf der Startseite öffnet direkt das erste Ergebnis.'''
