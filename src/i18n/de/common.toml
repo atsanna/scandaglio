@@ -1,0 +1,16 @@
+# Testi comuni a ricerca pubblica e amministrazione.
+[lang]
+name = "Deutsch"
+
+[num]
+thousands = "."
+decimal = ","
+
+[date]
+months = "Jan.,Feb.,März,Apr.,Mai,Juni,Juli,Aug.,Sept.,Okt.,Nov.,Dez."
+months_long = "Januar,Februar,März,April,Mai,Juni,Juli,August,September,Oktober,November,Dezember"
+
+[test]
+hello = "Hallo, {who}"
+pages.one = "1 Seite"
+pages.other = "{n} Seiten"

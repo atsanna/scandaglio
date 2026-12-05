@@ -22,6 +22,11 @@ pub(crate) fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
+/// Numero intero con il separatore delle migliaia della lingua.
+pub(crate) fn fmt_int_l(n: u64, l: crate::i18n::L) -> String {
+    fmt_int(n).replace('.', l.t("num.thousands"))
+}
+
 pub(crate) fn fmt_int(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();

@@ -126,6 +126,14 @@ pub struct ServerSection {
     pub thumbs_cache_mb: u64,
 }
 
+/// Lingua delle interfacce.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct UiSection {
+    pub lang: String,
+    pub follow_browser: bool,
+}
+
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct AdminSection {
@@ -153,6 +161,7 @@ from_template!(
     SemanticSection => semantic,
     ImportSection => import,
     ServerSection => server,
+    UiSection => ui,
     AdminSection => admin,
     crate::ai::AiConfig => ai,
 );

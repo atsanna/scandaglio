@@ -61,6 +61,8 @@ pub(crate) struct SaveSettings {
     pub(crate) lang: Option<String>,
     pub(crate) ac: Option<String>,
     pub(crate) safe: Option<String>,
+    /// Lingua dell'interfaccia (vuota = automatica).
+    pub(crate) ui: Option<String>,
 }
 
 pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
@@ -73,6 +75,8 @@ pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
         lang: s.lang.filter(|l| !l.is_empty() && l.len() <= 8 && l.chars().all(|c| c.is_ascii_alphabetic())),
         autocomplete: s.ac.as_deref() == Some("1"),
         safe: s.safe.as_deref() == Some("1"),
+        ui: s.ui.filter(|l| !l.is_empty() && l.len() <= 8 && l.chars().all(|c| c.is_ascii_alphabetic() || c == '-')),
+        ..Default::default()
     };
     ([(header::SET_COOKIE, prefs.to_cookie())], Redirect::to("/impostazioni?salvate=1")).into_response()
 }

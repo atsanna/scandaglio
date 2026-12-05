@@ -27,6 +27,7 @@ pub struct Config {
     pub search: SearchSection,
     pub semantic: SemanticSection,
     pub import: ImportSection,
+    pub ui: UiSection,
     pub ai: crate::ai::AiConfig,
 }
 

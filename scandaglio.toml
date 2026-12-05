@@ -260,6 +260,19 @@ reports_per_hour = 30
 image_max_kb = 4096
 thumbs_cache_mb = 500
 
+[ui]
+# Lingua predefinita delle interfacce (ricerca e amministrazione): it, en, fr,
+# de, es, pt, o un'altra di cui esiste il catalogo.
+lang = "it"
+
+# Usa la lingua del browser del visitatore, se c'è il suo catalogo. Chi cerca
+# può comunque sceglierne un'altra nelle impostazioni.
+follow_browser = true
+
+# Per correggere una traduzione o aggiungere una lingua: un file lang/<codice>.toml
+# accanto a questo file, con le stesse chiavi dei cataloghi inclusi (scandaglio
+# lingue li copia in lang/ come punto di partenza). Serve il riavvio.
+
 [admin]
 # Servizio di amministrazione (scandaglio admin): dati dell'indice, statistiche,
 # pesi dei siti, segnalazioni, avvio di crawl e indicizzazione. È un servizio a

@@ -11,6 +11,7 @@ mod answers;
 mod cleanup;
 mod config;
 mod crawl;
+mod i18n;
 mod import;
 mod index;
 mod lists;
@@ -88,6 +89,8 @@ enum Cmd {
         #[arg(long)]
         max_pages: Option<usize>,
     },
+    /// Copia i cataloghi delle lingue in lang/, accanto alla configurazione, per tradurli o correggerli
+    Lingue,
     /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
     Vettori,
     /// Scarica il modello per la ricerca semantica (multilingual-e5-small, circa 470 MB)
@@ -140,6 +143,7 @@ async fn main() -> Result<()> {
         .or_else(config::exe_dir)
         .unwrap_or_else(|| PathBuf::from("."));
     cfg.resolve_paths(&base);
+    i18n::set_override_dir(Some(base.join("lang")));
     if let Some(d) = cli.data.clone() {
         cfg.data = d;
     }
@@ -184,6 +188,13 @@ async fn main() -> Result<()> {
             if semantic {
                 tracing::info!("per la ricerca semantica: scandaglio vettori (calcola solo le pagine nuove o cambiate)");
             }
+            Ok(())
+        }
+        Cmd::Lingue => {
+            for p in i18n::export(&base.join("lang"))? {
+                println!("creato: {}", p.display());
+            }
+            println!("lingue disponibili: {}", i18n::available().iter().map(|(c, n)| format!("{c} ({n})")).collect::<Vec<_>>().join(", "));
             Ok(())
         }
         Cmd::Vettori => {

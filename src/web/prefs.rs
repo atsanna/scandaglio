@@ -14,16 +14,27 @@ pub(crate) struct Prefs {
     pub(crate) autocomplete: bool,
     /// SafeSearch: nasconde i siti per adulti.
     pub(crate) safe: bool,
+    /// Lingua dell'interfaccia scelta nelle impostazioni (None = automatica).
+    pub(crate) ui: Option<String>,
+    /// Lingua dell'interfaccia in uso: la scelta, o quella del browser, o la predefinita.
+    pub(crate) l: crate::i18n::L,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true }
+        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true, ui: None, l: crate::i18n::L::default_lang() }
     }
 }
 
 impl Prefs {
     pub(crate) fn from_headers(h: &HeaderMap) -> Self {
+        let mut p = Self::from_cookie(h);
+        let accept = h.get(header::ACCEPT_LANGUAGE).and_then(|v| v.to_str().ok());
+        p.l = crate::i18n::L::choose(p.ui.as_deref(), accept);
+        p
+    }
+
+    fn from_cookie(h: &HeaderMap) -> Self {
         let mut p = Prefs::default();
         let Some(raw) = h.get(header::COOKIE).and_then(|v| v.to_str().ok()) else { return p };
         let Some(val) = raw.split(';').find_map(|c| c.trim().strip_prefix(&format!("{COOKIE}="))) else {
@@ -36,6 +47,7 @@ impl Prefs {
                 "lang" if !v.is_empty() && v.len() <= 8 => p.lang = Some(v.to_lowercase()),
                 "ac" => p.autocomplete = v != "0",
                 "safe" => p.safe = v != "0",
+                "ui" if !v.is_empty() && v.len() <= 8 => p.ui = Some(v.to_lowercase()),
                 _ => {}
             }
         }
@@ -53,6 +65,7 @@ impl Prefs {
         s.append_pair("lang", self.lang.as_deref().unwrap_or(""));
         s.append_pair("ac", if self.autocomplete { "1" } else { "0" });
         s.append_pair("safe", if self.safe { "1" } else { "0" });
+        s.append_pair("ui", self.ui.as_deref().unwrap_or(""));
         format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", s.finish())
     }
 }
@@ -63,12 +76,13 @@ mod tests {
 
     #[test]
     fn preferenze() {
-        let p = Prefs { per_page: 30, new_tab: true, lang: Some("it".into()), autocomplete: false, safe: false };
+        let p = Prefs { per_page: 30, new_tab: true, lang: Some("it".into()), autocomplete: false, safe: false, ui: Some("fr".into()), ..Default::default() };
         let cookie = p.to_cookie();
         let value = cookie.split(';').next().unwrap();
         let mut h = HeaderMap::new();
         h.insert(header::COOKIE, format!("altro=1; {value}").parse().unwrap());
         let back = Prefs::from_headers(&h);
         assert_eq!((back.per_page, back.new_tab, back.lang.as_deref(), back.autocomplete, back.safe), (30, true, Some("it"), false, false));
+        assert_eq!((back.ui.as_deref(), back.l.code()), (Some("fr"), "fr"));
     }
 }

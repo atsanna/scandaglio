@@ -1,0 +1,16 @@
+# Testi comuni a ricerca pubblica e amministrazione.
+[lang]
+name = "Français"
+
+[num]
+thousands = " "
+decimal = ","
+
+[date]
+months = "janv.,févr.,mars,avr.,mai,juin,juil.,août,sept.,oct.,nov.,déc."
+months_long = "janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre"
+
+[test]
+hello = "Bonjour, {who}"
+pages.one = "1 page"
+pages.other = "{n} pages"
