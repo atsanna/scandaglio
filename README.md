@@ -120,6 +120,18 @@ Operatori, come su Google:
 | `gatto site:wikipedia.org` | solo un sito, sottodomini compresi |
 | `gatto lang:it` | solo una lingua |
 | `gatto after:2024-01-01`, `before:2025` | per data di pubblicazione (anno, mese o giorno) |
+| `gatto -site:esempio.it` | esclude un sito |
+| `"il * di roma"` | frase con una parola qualsiasi al posto di `*` |
+| `olimpiadi 2020..2024` | uno qualsiasi dei numeri dell'intervallo |
+| `define:entropia` | la frase che definisce la parola |
+| `relazione filetype:pdf` | solo un tipo di documento |
+
+Le parole trovano anche i loro sinonimi più comuni (auto/automobile,
+UE/Unione europea…), salvo in modalità *alla lettera*. Le pagine scadenti
+(quasi vuote, fatte solo di link, piene di parole ripetute, pagine di errore)
+scendono nella classifica. **SafeSearch**, attivo di default e disattivabile
+nelle Impostazioni, nasconde i siti della lista UT1 dei siti per adulti:
+`scandaglio liste` la scarica (o la aggiorna dall'amministrazione).
 
 Nella pagina dei risultati:
 

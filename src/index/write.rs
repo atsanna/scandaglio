@@ -5,7 +5,7 @@ use super::graph::anchor_text;
 use crate::text::{self, STEM_LANGS};
 use crate::urlnorm;
 use anyhow::Result;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tantivy::schema::{Field, Schema};
 use tantivy::{IndexWriter, TantivyDocument};
 
@@ -32,6 +32,9 @@ struct Fields {
     og_image: Field,
     images: Field,
     img_alt: Field,
+    filetype: Field,
+    adult: Field,
+    quality: Field,
     stems: HashMap<&'static str, Field>,
 }
 
@@ -60,8 +63,29 @@ impl Fields {
             og_image: f("og_image"),
             images: f("images"),
             img_alt: f("img_alt"),
+            filetype: f("filetype"),
+            adult: f("adult"),
+            quality: f("quality"),
             stems: STEM_LANGS.iter().map(|(c, _)| (*c, f(&text::stem_field_name(c)))).collect(),
         }
+    }
+}
+
+/// Dati calcolati a parte per ogni pagina.
+pub(crate) struct Extras {
+    /// id dell'archivio → (link in uscita, caratteri del loro testo).
+    pub links: HashMap<i64, (u32, u64)>,
+    /// Siti per adulti secondo la lista SafeSearch.
+    pub adult: HashSet<String>,
+}
+
+/// "…/guida.pdf" → "pdf"; le pagine web sono "html".
+fn filetype(url: &str) -> String {
+    let path = url.split(['?', '#']).next().unwrap_or(url).to_ascii_lowercase();
+    let ext = path.rsplit('/').next().and_then(|last| last.rsplit_once('.')).map(|(_, e)| e.to_string());
+    match ext.as_deref() {
+        Some(e @ ("pdf" | "doc" | "docx" | "odt" | "txt" | "rtf" | "xls" | "xlsx" | "ppt" | "pptx")) => e.to_string(),
+        _ => "html".into(),
     }
 }
 
@@ -73,6 +97,7 @@ pub(crate) fn write_docs(
     mut anchors: Vec<Vec<(bool, String)>>,
     pr: &[f64],
     dup: &[bool],
+    extras: &Extras,
 ) -> Result<HashMap<String, usize>> {
     let f = Fields::new(schema);
     let n = docs.len() as f64;
@@ -108,6 +133,9 @@ pub(crate) fn write_docs(
         doc.add_u64(f.lang_code, text::lang_code(&d.lang));
         doc.add_i64(f.fetched, d.fetched_at);
         doc.add_text(f.rich, &d.rich);
+        doc.add_text(f.filetype, filetype(&d.url));
+        doc.add_u64(f.adult, extras.adult.contains(&d.host) as u64);
+        doc.add_f64(f.quality, super::quality::quality(d, extras.links.get(&d.id)));
         doc.add_text(f.og_image, &d.og_image);
         if !d.images.is_empty() {
             doc.add_text(f.images, &d.images);

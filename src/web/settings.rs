@@ -40,6 +40,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
 <label for="lang">Lingua da favorire</label><select id="lang" name="lang">{}</select><span class="hint">Le pagine in questa lingua salgono nell'ordinamento; le altre restano.</span>
 <h2>Ricerca</h2>
 <span><b>Suggerimenti</b></span><div class="choices">{}</div><span class="hint">Completa le parole mentre scrivi.</span>
+<span><b>SafeSearch</b></span><div class="choices">{}</div><span class="hint">Esclude i siti dell'elenco pubblico dei siti per adulti (UT1, Università di Tolosa).</span>
 <div class="actions"><button class="btn primary" type="submit">Salva</button><a class="btn" href="/">Annulla</a></div>
 </form>
 <p class="hint">Le impostazioni restano solo in un cookie di questo browser: il server non le registra.</p></div>{}"#,
@@ -47,6 +48,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
         check("tab", prefs.new_tab, "Apri in una nuova scheda"),
         lang_options(&e, prefs.lang.as_deref(), "Nessuna preferenza"),
         check("ac", prefs.autocomplete, "Mostra suggerimenti durante la digitazione"),
+        check("safe", prefs.safe, "Nascondi i siti per adulti"),
         footer()
     );
     page("Impostazioni · Scandaglio", &prefs, &body, "")
@@ -58,6 +60,7 @@ pub(crate) struct SaveSettings {
     pub(crate) tab: Option<String>,
     pub(crate) lang: Option<String>,
     pub(crate) ac: Option<String>,
+    pub(crate) safe: Option<String>,
 }
 
 pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
@@ -69,6 +72,7 @@ pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
         new_tab: s.tab.as_deref() == Some("1"),
         lang: s.lang.filter(|l| !l.is_empty() && l.len() <= 8 && l.chars().all(|c| c.is_ascii_alphabetic())),
         autocomplete: s.ac.as_deref() == Some("1"),
+        safe: s.safe.as_deref() == Some("1"),
     };
     ([(header::SET_COOKIE, prefs.to_cookie())], Redirect::to("/impostazioni?salvate=1")).into_response()
 }

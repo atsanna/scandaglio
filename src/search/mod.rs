@@ -13,6 +13,7 @@ mod query;
 mod run;
 mod sites;
 mod spell;
+mod synonyms;
 
 pub use boosts::Boosts;
 pub use extras::{Question, Sitelink};
@@ -67,11 +68,13 @@ pub struct SearchOptions {
     pub pref_lang: Option<String>,
     /// Applica i pesi dei siti (falso solo per l'anteprima dell'amministrazione).
     pub use_boosts: bool,
+    /// SafeSearch: esclude i siti per adulti.
+    pub safe: bool,
 }
 
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true }
+        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true }
     }
 }
 
@@ -160,6 +163,8 @@ struct Fields {
     published: Field,
     fetched: Field,
     rich: Field,
+    filetype: Field,
+    adult: Field,
     // Campi della scheda Immagini e delle Notizie, usati nella fase 8.
     #[allow(dead_code)]
     images: Field,

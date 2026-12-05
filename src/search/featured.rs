@@ -23,12 +23,12 @@ const STARTERS: &[&str] = &[
 ];
 
 /// Parole della domanda che non aiutano a trovare la risposta.
-const IGNORED: &[&str] = &["is", "are", "does", "do", "è", "e", "sono", "significa", "significato", "porque", "quel", "quelle"];
+const IGNORED: &[&str] = &["define", "is", "are", "does", "do", "è", "e", "sono", "significa", "significato", "porque", "quel", "quelle"];
 
 pub fn is_question(q: &str) -> bool {
     let first = q.split_whitespace().next().unwrap_or("").to_lowercase();
     let first = first.split(['\'', '’']).next().unwrap_or("");
-    q.trim_end().ends_with('?') || STARTERS.contains(&first)
+    q.trim_end().ends_with('?') || STARTERS.contains(&first) || first.starts_with("define:")
 }
 
 /// Le parole che contano della domanda, in forma corta per tollerare le flessioni.
@@ -111,5 +111,6 @@ mod tests {
         assert!(is_question("how does photosynthesis work"));
         assert!(is_question("rust è veloce?"));
         assert!(!is_question("storia di roma"));
+        assert!(is_question("define:entropia"));
     }
 }

@@ -70,5 +70,6 @@ pub(crate) fn options(p: &Params, prefs: &Prefs) -> SearchOptions {
         verbatim: p.verbatim(),
         pref_lang: prefs.lang.clone(),
         use_boosts: true,
+        safe: prefs.safe,
     }
 }

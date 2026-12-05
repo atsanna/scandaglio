@@ -10,6 +10,7 @@ mod answers;
 mod config;
 mod crawl;
 mod index;
+mod lists;
 mod parse;
 mod search;
 mod settings;
@@ -70,6 +71,8 @@ enum Cmd {
     },
     /// Crea scandaglio.toml e seeds.txt accanto all'eseguibile, se mancano
     Init,
+    /// Scarica o aggiorna la lista dei siti per adulti usata da SafeSearch (UT1)
+    Liste,
     /// Costruisce l'indice dall'archivio del crawler
     Index,
     /// Avvia il server di ricerca
@@ -165,6 +168,7 @@ async fn main() -> Result<()> {
             })
             .await
         }
+        Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
         Cmd::Index => tokio::task::spawn_blocking(move || index::build(&data)).await?,
         Cmd::Serve { addr } => {
             let addr = addr.unwrap_or(cfg.server.addr);

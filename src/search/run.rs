@@ -38,6 +38,7 @@ impl Engine {
             let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
             let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
             let lang = seg.fast_fields().u64("lang_code").unwrap().first_or_default_col(0);
+            let quality = seg.fast_fields().f64("quality").ok().map(|c| c.first_or_default_col(1.0));
             let site_weight = boosts.as_ref().and_then(|b| site_weights(seg, b));
             move |doc: DocId, score: Score| {
                 let p = pr.get_val(doc);
@@ -47,7 +48,8 @@ impl Engine {
                     Some((ords, w)) => ords.first(doc).map_or(1.0, |o| w[o as usize]),
                     None => 1.0,
                 };
-                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost * site
+                let q = quality.as_ref().map_or(1.0, |c| c.get_val(doc)) as f32;
+                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost * site * q
             }
         });
         Ok(searcher.search(query, &(collector, Count))?)

@@ -27,12 +27,32 @@ pub struct ParsedQuery {
     /// Inizio (incluso) e fine (esclusa) dell'intervallo di date, secondi Unix.
     pub after: Option<i64>,
     pub before: Option<i64>,
+    /// Siti esclusi con -site:.
+    pub exclude_sites: Vec<String>,
+    /// Tipo di file (filetype: o ext:): html, pdf…
+    pub filetype: Option<String>,
+    /// define: — la risposta è una definizione.
+    pub define: bool,
 }
 
 pub(crate) const OPERATORS: &[&str] = &[
     "site", "lang", "before", "after", "intitle", "inurl", "intext", "allintitle", "allinurl",
-    "allintext",
+    "allintext", "filetype", "ext", "define",
 ];
+
+/// Intervallo numerico "2020..2024" → i numeri, se non sono troppi.
+fn number_range(t: &str) -> Option<Vec<String>> {
+    let (a, b) = t.split_once("..")?;
+    let (a, b): (i64, i64) = (a.trim().parse().ok()?, b.trim().parse().ok()?);
+    (b >= a && b - a <= 60).then(|| (a..=b).map(|n| n.to_string()).collect())
+}
+
+/// "esempio.it", "https://esempio.it/x" → "esempio.it".
+fn site_of(v: &str) -> Option<String> {
+    let r = v.split("://").last().unwrap_or(v);
+    let r = r.split('/').next().unwrap_or(r).to_lowercase();
+    (!r.is_empty()).then_some(r)
+}
 
 /// "2024", "2024-03", "2024-03-05" (anche con /) → inizio del periodo.
 pub fn parse_day(s: &str) -> Option<i64> {
@@ -108,11 +128,12 @@ impl ParsedQuery {
                 _ => Scope::Text,
             };
             match op.as_str() {
-                "site" => {
-                    let r = val.split("://").last().unwrap_or(&val);
-                    let r = r.split('/').next().unwrap_or(r).to_lowercase();
-                    if !r.is_empty() {
-                        pq.site = Some(r);
+                "site" => pq.site = site_of(&val).or(pq.site.take()),
+                "filetype" | "ext" if !val.is_empty() => pq.filetype = Some(val.trim_start_matches('.').to_lowercase()),
+                "define" => {
+                    pq.define = true;
+                    if !val.is_empty() {
+                        push_word(&mut pq, Word { text: val, scope: all_scope }, &mut join_next);
                     }
                 }
                 "lang" if !val.is_empty() => pq.lang = Some(val.to_lowercase()),
@@ -132,7 +153,13 @@ impl ParsedQuery {
                     }
                 }
                 _ => {
-                    if t.chars().count() > 1 && t.starts_with('-') {
+                    if let Some(site) = lower.strip_prefix("-site:").and_then(site_of) {
+                        pq.exclude_sites.push(site);
+                    } else if let Some(nums) = number_range(&t) {
+                        let alts: Vec<Word> = nums.into_iter().map(|n| Word { text: n, scope: all_scope }).collect();
+                        pq.groups.push(alts);
+                        join_next = false;
+                    } else if t.chars().count() > 1 && t.starts_with('-') {
                         pq.excluded.push(t[1..].to_string());
                     } else {
                         push_word(&mut pq, Word { text: t, scope: all_scope }, &mut join_next);
@@ -183,5 +210,11 @@ mod tests {
         assert_eq!(pq.groups, vec![vec![w("rust", Scope::Title)], vec![w("linguaggio", Scope::Title)]]);
         assert_eq!(pq.phrases, vec![("sistema solare".to_string(), Scope::Title)]);
         assert_eq!(parse_day("2024-02-30"), None);
+        let pq = ParsedQuery::parse("olimpiadi 2020..2024 -site:esempio.it filetype:PDF define:entropia");
+        assert_eq!(pq.groups[1].len(), 5);
+        assert_eq!(pq.exclude_sites, vec!["esempio.it"]);
+        assert_eq!(pq.filetype.as_deref(), Some("pdf"));
+        assert!(pq.define);
+        assert_eq!(pq.groups[2], vec![w("entropia", Scope::Any)]);
     }
 }

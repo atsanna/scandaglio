@@ -61,6 +61,14 @@ impl Engine {
                         should.push((Occur::Should, Self::term_q(*field, &st[0], 0.6)));
                     }
                 }
+                // Sinonimi: "auto" trova anche "automobile", con peso più basso.
+                for syn in super::synonyms::synonyms(&toks[0]) {
+                    let st = self.analyze(WORDS, syn);
+                    for (field, boost) in [(self.f.title, 1.5), (self.f.anchor, 1.0), (self.f.body, 0.5)] {
+                        let q = if st.len() == 1 { Self::term_q(field, &st[0], boost) } else { Self::phrase_q(field, &st, boost) };
+                        should.push((Occur::Should, q));
+                    }
+                }
             }
         } else {
             // Più token da una sola parola (ideogrammi, parole con trattino): frase.
@@ -72,16 +80,32 @@ impl Engine {
     }
 
     pub(crate) fn phrase_clause(&self, phrase: &str, scope: Scope, verbatim: bool) -> Option<Box<dyn Query>> {
-        let toks = self.analyze(WORDS, phrase);
+        // Token con la loro posizione; ogni * lascia un posto libero ("il * di Roma").
+        let mut toks: Vec<(usize, String)> = Vec::new();
+        let mut pos = 0;
+        for piece in phrase.split_whitespace() {
+            if piece == "*" {
+                pos += 1;
+                continue;
+            }
+            for t in self.analyze(WORDS, piece) {
+                toks.push((pos, t));
+                pos += 1;
+            }
+        }
         match toks.len() {
             0 => None,
-            1 => self.word_clause(&Word { text: phrase.to_string(), scope }, verbatim),
+            1 => self.word_clause(&Word { text: phrase.replace('*', " ").trim().to_string(), scope }, verbatim),
             _ => {
                 let should = self
                     .scope_fields(scope)
                     .into_iter()
                     .filter(|(field, _)| *field != self.f.description)
-                    .map(|(field, b)| (Occur::Should, Self::phrase_q(field, &toks, b)))
+                    .map(|(field, b)| {
+                        let terms = toks.iter().map(|(p, t)| (*p, Term::from_field_text(field, t))).collect();
+                        let q: Box<dyn Query> = Box::new(BoostQuery::new(Box::new(PhraseQuery::new_with_offset(terms)), b));
+                        (Occur::Should, q)
+                    })
                     .collect();
                 Some(Box::new(BooleanQuery::new(should)))
             }
@@ -116,6 +140,17 @@ impl Engine {
         if let Some(site) = &pq.site {
             clauses.push((Occur::Must, basic(self.f.host_suffix, site)));
             filtered = true;
+        }
+        if let Some(ft) = &pq.filetype {
+            clauses.push((Occur::Must, basic(self.f.filetype, ft)));
+            filtered = true;
+        }
+        for site in &pq.exclude_sites {
+            clauses.push((Occur::MustNot, basic(self.f.host_suffix, site)));
+        }
+        if o.safe {
+            let adult = Term::from_field_u64(self.f.adult, 1);
+            clauses.push((Occur::MustNot, Box::new(TermQuery::new(adult, IndexRecordOption::Basic))));
         }
         if let Some(lang) = pq.lang.as_ref().or(o.lang.as_ref()) {
             clauses.push((Occur::Must, basic(self.f.lang, lang)));

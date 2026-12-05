@@ -43,6 +43,11 @@ pub(crate) fn schema() -> Schema {
     sb.add_i64_field("fetched", STORED);
     // Dati strutturati (JSON), immagine di anteprima, immagini (JSON) e loro testi.
     sb.add_text_field("rich", STORED);
+    // Tipo di file (html, pdf…), sito per adulti secondo la lista SafeSearch (1/0),
+    // qualità della pagina (1 normale, meno per pagine scadenti).
+    sb.add_text_field("filetype", STRING | STORED);
+    sb.add_u64_field("adult", INDEXED | FAST);
+    sb.add_f64_field("quality", FAST | STORED);
     sb.add_text_field("og_image", STORED);
     sb.add_text_field("images", STORED);
     sb.add_text_field("img_alt", TextOptions::default().set_indexing_options(

@@ -29,6 +29,8 @@ impl Engine {
             date: g("date")?,
             published: g("published")?,
             rich: g("rich")?,
+            filetype: g("filetype")?,
+            adult: g("adult")?,
             images: g("images")?,
             img_alt: g("img_alt")?,
             og_image: g("og_image")?,

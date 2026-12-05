@@ -10,6 +10,7 @@ mod run;
 mod scheduler;
 mod setup;
 
+pub use fetch::USER_AGENT;
 pub use run::run;
 
 use crate::parse::Parsed;

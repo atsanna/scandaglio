@@ -88,6 +88,15 @@ impl Jobs {
     }
 }
 
+/// "12.345 domini, aggiornata il …" oppure "Lista non ancora scaricata".
+fn safesearch_status(data: &std::path::Path) -> String {
+    let path = data.join(crate::index::safesearch::LIST);
+    let Ok(meta) = std::fs::metadata(&path) else { return "Lista non ancora scaricata".into() };
+    let lines = std::fs::read_to_string(&path).map(|t| t.lines().count()).unwrap_or(0);
+    let when = meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+    format!("{} domini, aggiornata il {}", crate::web::fmt_int(lines as u64), fmt_time(when))
+}
+
 /// Ultime righe di un registro.
 fn tail(path: &PathBuf, lines: usize) -> String {
     let text = std::fs::read(path).map(|b| String::from_utf8_lossy(&b[b.len().saturating_sub(64 * 1024)..]).into_owned());
@@ -130,8 +139,11 @@ pub async fn page(State(state): State<Arc<AdminState>>, Query(p): Query<PagePara
 <button class="btn primary" type="submit">Avvia il crawl</button></form>
 <p class="sub">Il crawl riprende da dove era rimasto. Le segnalazioni approvate vengono visitate per prime.</p></section>
 <section class="card"><h2>Ricostruisci l'indice</h2><p class="sub">Rilegge l'archivio e ricostruisce l'indice da zero. Il server pubblico carica il nuovo indice da solo, entro 5 secondi dalla fine.</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="index"><button class="btn primary" type="submit">Ricostruisci l'indice</button></form></section></div>"#,
-            tok = token_field(&state)
+<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="index"><button class="btn primary" type="submit">Ricostruisci l'indice</button></form></section>
+<section class="card"><h2>Lista SafeSearch</h2><p class="sub">{safe}. Scarica la lista UT1 dei siti per adulti (Università di Tolosa); vale dalla prossima ricostruzione dell'indice.</p>
+<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="liste"><button class="btn" type="submit">Aggiorna la lista</button></form></section></div>"#,
+            tok = token_field(&state),
+            safe = safesearch_status(&state.ctx.data)
         ));
     }
     if !jobs.history.is_empty() {
@@ -174,6 +186,7 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
     jobs.poll(&state.ctx);
     let res = match f.kind.as_str() {
         "index" => jobs.spawn(&state.ctx, "indice", &["index".into()], false),
+        "liste" => jobs.spawn(&state.ctx, "lista SafeSearch", &["liste".into()], false),
         "crawl" => {
             let mut args = vec!["crawl".to_string()];
             if let Some(n) = f.max_pages.as_deref().map(str::trim).filter(|s| !s.is_empty()) {

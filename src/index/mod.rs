@@ -6,6 +6,8 @@
 mod dedup;
 mod docs;
 mod graph;
+mod quality;
+pub mod safesearch;
 mod schema;
 mod write;
 
@@ -60,7 +62,10 @@ pub fn build(data: &Path) -> Result<()> {
     let index = Index::create_in_dir(&dir_new, schema.clone())?;
     text::register_tokenizers(&index);
     let mut w: IndexWriter = index.writer(300_000_000)?;
-    let langs = write::write_docs(&mut w, &schema, &docs, graph.anchors, &pr, &dup)?;
+    let hosts: std::collections::HashSet<String> = docs.iter().map(|d| d.host.clone()).collect();
+    let extras = write::Extras { links: quality::link_stats(&conn)?, adult: safesearch::adult_hosts(data, &hosts) };
+    info!("{} siti per adulti secondo la lista SafeSearch", extras.adult.len());
+    let langs = write::write_docs(&mut w, &schema, &docs, graph.anchors, &pr, &dup, &extras)?;
     w.commit()?;
     w.wait_merging_threads()?;
 
