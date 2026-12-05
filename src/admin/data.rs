@@ -157,3 +157,16 @@ pub fn site_status(c: &Connection, host: &str) -> Result<(i64, i64, i64)> {
     };
     Ok((q(ST_QUEUED)?, q(ST_SKIPPED)?, q(ST_DUPLICATE)?))
 }
+
+/// Stato di un indirizzo nell'archivio del crawler e, se non è stato archiviato,
+/// il motivo annotato (codice della tabella skips). None se l'indirizzo non c'è.
+pub fn crawl_state(c: &Connection, url: &str) -> Option<(i64, Option<String>)> {
+    let u = crate::urlnorm::parse_abs(url)?;
+    let has_skips = c.prepare("SELECT 1 FROM skips LIMIT 1").is_ok();
+    let sql = if has_skips {
+        "SELECT u.status, s.reason FROM urls u LEFT JOIN skips s ON s.url_id = u.id WHERE u.url = ?1"
+    } else {
+        "SELECT status, NULL FROM urls WHERE url = ?1"
+    };
+    c.query_row(sql, params![u.as_str()], |r| Ok((r.get(0)?, r.get(1)?))).ok()
+}

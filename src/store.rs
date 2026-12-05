@@ -52,6 +52,8 @@ pub enum DbMsg {
     HostFail { host: String, spacing: i64, threshold: i64 },
     /// Sito di nuovo raggiungibile.
     HostOk { host: String },
+    /// Perché un indirizzo non è stato archiviato (codice[:dettaglio], vedi crawl::reasons).
+    Reason { id: i64, reason: String },
 }
 
 /// Testo compresso con zstd, per l'archivio.
@@ -166,7 +168,8 @@ pub fn open(path: &Path) -> Result<Connection> {
          CREATE INDEX IF NOT EXISTS urls_host ON urls(host, status);
          CREATE INDEX IF NOT EXISTS pages_published ON pages(published) WHERE published > 0;
          CREATE INDEX IF NOT EXISTS pages_fetched ON pages(fetched_at);
-         CREATE INDEX IF NOT EXISTS pages_lang ON pages(url_id, lang, fetched_at);",
+         CREATE INDEX IF NOT EXISTS pages_lang ON pages(url_id, lang, fetched_at);
+         CREATE TABLE IF NOT EXISTS skips(url_id INTEGER PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL);",
     )?;
     Ok(c)
 }
@@ -267,9 +270,16 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
             )?
             .execute(params![id, url, host, depth])?;
         }
+        DbMsg::Reason { id, reason } => {
+            tx.prepare_cached("INSERT OR REPLACE INTO skips(url_id, reason, at) VALUES (?1, ?2, strftime('%s','now'))")?
+                .execute(params![id, reason])?;
+        }
         DbMsg::Done { id, status, page, links } => {
             tx.prepare_cached("UPDATE urls SET status = ?1 WHERE id = ?2")?
                 .execute(params![status, id])?;
+            if status == ST_STORED {
+                tx.prepare_cached("DELETE FROM skips WHERE url_id = ?1")?.execute(params![id])?;
+            }
             if let Some(p) = page {
                 let now = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)

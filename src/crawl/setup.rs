@@ -87,33 +87,9 @@ pub(crate) fn prepare(
             warn!("sito segnalato non valido: {s}");
             continue;
         };
-        let host = urlnorm::host_key(&u);
-        c.host_mut(&host).suggested = true;
         suggested_ok += 1;
-        match c.seen.get(u.as_str()).copied() {
-            None => {
-                c.add_url(u, 0, true, None);
-            }
-            Some(id) => {
-                let status = row_status.get(&id).copied().unwrap_or(ST_QUEUED);
-                if status == ST_QUEUED {
-                    // Già in coda: la coda del sito segnalato passa comunque in testa.
-                    c.schedule(&host);
-                    continue;
-                }
-                if status == ST_STORED {
-                    c.refetch.insert(id);
-                }
-                c.fetched_final.remove(u.as_str());
-                let max_per_host = c.cfg.max_per_host;
-                let h = c.host_mut(&host);
-                // Un posto libero c'è sempre per la pagina segnalata, anche a sito pieno.
-                h.taken = h.taken.min(max_per_host.saturating_sub(1));
-                h.queue.push_front(Job { id, url: u, depth: 0, refresh: None });
-                c.queued += 1;
-                c.schedule(&host);
-            }
-        }
+        let status = c.seen.get(u.as_str()).map(|id| row_status.get(id).copied().unwrap_or(ST_QUEUED));
+        c.push_suggested(u, status);
     }
     if resumed {
         info!("ripresa: {} pagine già archiviate, {} URL in coda", c.stored, c.queued);
@@ -132,4 +108,35 @@ pub(crate) fn prepare(
         info!("lingue favorite: {}", c.cfg.favor_langs.join(", "));
     }
     c
+}
+
+impl Crawler {
+    /// Una pagina segnalata: il sito passa in testa e la pagina si scarica (o si
+    /// riscarica se è già in archivio). `status`: stato nell'archivio, se c'è.
+    pub(crate) fn push_suggested(&mut self, u: Url, status: Option<i64>) {
+        let host = urlnorm::host_key(&u);
+        self.host_mut(&host).suggested = true;
+        let Some(&id) = self.seen.get(u.as_str()) else {
+            self.add_url(u, 0, true, None);
+            return;
+        };
+        let status = status.unwrap_or(ST_QUEUED);
+        if status == ST_QUEUED && !self.fetched_final.contains(u.as_str()) {
+            // Già in coda: la coda del sito segnalato passa comunque in testa.
+            self.schedule(&host);
+            return;
+        }
+        if status == ST_STORED {
+            self.refetch.insert(id);
+        }
+        self.fetched_final.remove(u.as_str());
+        let max_per_host = self.cfg.max_per_host;
+        let h = self.host_mut(&host);
+        // Un posto libero c'è sempre per la pagina segnalata, anche a sito pieno.
+        h.taken = h.taken.min(max_per_host.saturating_sub(1));
+        h.dead = false;
+        h.queue.push_front(Job { id, url: u, depth: 0, refresh: None });
+        self.queued += 1;
+        self.schedule(&host);
+    }
 }

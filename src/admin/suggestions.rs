@@ -30,8 +30,32 @@ fn action(state: &AdminState, url: &str, status: &str, label: &str, class: &str)
 }
 
 /// Tabella delle segnalazioni, con le azioni possibili per ciascuna.
+/// Perché una segnalazione approvata non è ancora indicizzata, dall'archivio del crawler.
+fn why(conn: Option<&rusqlite::Connection>, l: L, s: &settings::Suggestion) -> String {
+    if s.status != settings::APPROVED {
+        return String::new();
+    }
+    let state = conn.and_then(|c| super::data::crawl_state(c, &s.url));
+    let text = match state {
+        None => l.t("admin.why.not_seen").to_string(),
+        Some((status, reason)) => match reason.as_deref() {
+            Some(r) => {
+                let (code, detail) = r.split_once(':').unwrap_or((r, ""));
+                let key = if code == "network" { format!("admin.why.network_{detail}") } else { format!("admin.why.{code}") };
+                let text = l.try_t(&key).map(|t| t.replace("{code}", detail)).unwrap_or_else(|| r.to_string());
+                if status == crate::store::ST_QUEUED { l.f("admin.why.queued_after", &[("why", &text)]) } else { text }
+            }
+            None if status == crate::store::ST_QUEUED => l.t("admin.why.queued").to_string(),
+            None if status == crate::store::ST_STORED => l.t("admin.why.stored").to_string(),
+            None => l.t("admin.why.unknown").to_string(),
+        },
+    };
+    format!(r#"<div class="why small">{}</div>"#, esc(&text))
+}
+
 fn table(state: &AdminState, l: L, list: &[settings::Suggestion]) -> String {
     let t = |k: &str| l.t(&format!("admin.sugg.{k}"));
+    let conn = super::data::open_ro(&state.crawl_db()).ok().flatten();
     if list.is_empty() {
         return format!(r#"<p class="sub">{}</p>"#, t("none"));
     }
@@ -46,10 +70,11 @@ fn table(state: &AdminState, l: L, list: &[settings::Suggestion]) -> String {
         }
         acts.push_str(&action(state, &s.url, "elimina", t("delete"), "danger"));
         rows.push_str(&format!(
-            r#"<tr><td><a href="{}" rel="noopener noreferrer">{}</a>{}</td><td>{}</td><td><span class="st st-{}">{}</span></td><td>{}</td><td class="act">{acts}</td></tr>"#,
+            r#"<tr><td><a href="{}" rel="noopener noreferrer">{}</a>{}{}</td><td>{}</td><td><span class="st st-{}">{}</span></td><td>{}</td><td class="act">{acts}</td></tr>"#,
             esc(&s.url),
             esc(&s.url),
             if s.note.is_empty() { String::new() } else { format!(r#"<div class="muted small">{}</div>"#, esc(&s.note)) },
+            why(conn.as_ref(), l, s),
             esc(&ui::stored(l, "source", &s.source)),
             esc(&s.status.replace('_', "-")),
             esc(&ui::stored(l, "sugg", &s.status)),

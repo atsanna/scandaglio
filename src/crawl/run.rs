@@ -21,7 +21,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
     let client = build_client()?;
 
     // Segnalazioni approvate dall'amministrazione, oltre a quelle della configurazione.
-    let approved = if cfg.refresh.is_none() { registry::approved_suggestions(&cfg.data) } else { vec![] };
+    let mut approved = if cfg.refresh.is_none() { registry::approved_suggestions(&cfg.data) } else { vec![] };
     let (stale, feed_urls) = match &cfg.refresh {
         Some(r) => {
             let conn = store::open(&db_path)?;
@@ -59,6 +59,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
     let started = Instant::now();
     let start_stored = c.stored;
     let mut last_log = Instant::now();
+    let mut last_suggest = Instant::now();
 
     loop {
         if !stopping {
@@ -109,6 +110,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                                 c.refetch.remove(&job.id);
                                 let _ = c.db.send(DbMsg::Gone { id: job.id, reason: "vietata da robots.txt".into() });
                             } else {
+                                let _ = c.db.send(DbMsg::Reason { id: job.id, reason: super::reasons::ROBOTS.into() });
                                 let _ = c.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
                             }
                         }
@@ -171,6 +173,23 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
             );
             info!("lingue: {}", lang_shares(&c.stored_by_lang, c.stored));
             registry::progress(&c.db, run_id, c.stored, c.errors, false, stopping);
+        }
+        // Ogni minuto: segnalazioni approvate nel frattempo dall'amministrazione,
+        // subito in testa alla coda; quelle già archiviate passano a «indicizzata».
+        if c.cfg.refresh.is_none() && !stopping && last_suggest.elapsed() >= Duration::from_secs(60) {
+            last_suggest = Instant::now();
+            let data = c.cfg.data.clone();
+            for s in registry::approved_suggestions(&data) {
+                if approved.contains(&s) {
+                    continue;
+                }
+                if let Some(u) = crate::urlnorm::parse_abs(&s) {
+                    info!("nuova segnalazione approvata: {s}");
+                    c.push_suggested(u, None);
+                }
+                approved.push(s);
+            }
+            registry::mark_indexed(&data, &approved);
         }
     }
 

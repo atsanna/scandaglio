@@ -7,6 +7,7 @@ mod fetch;
 mod handle;
 mod host;
 mod registry;
+pub(crate) mod reasons;
 mod refresh;
 mod run;
 mod scheduler;

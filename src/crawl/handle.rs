@@ -1,7 +1,7 @@
 //! Cosa fare con una pagina scaricata: duplicati, canonici, link, archivio.
 
 use super::host::RobotsState;
-use super::{Crawler, Fetched, Job, Outcome};
+use super::{reasons, Crawler, Fetched, Job, Outcome};
 use crate::store::{DbMsg, PageRec, ST_DUPLICATE, ST_SKIPPED, ST_STORED};
 use crate::text;
 use std::collections::HashMap;
@@ -15,11 +15,13 @@ impl Crawler {
             Outcome::Robots { host, robot, reachable, sitemap } => {
                 let min_delay = self.cfg.delay;
                 let mut dropped = 0;
+                let mut dropped_ids = Vec::new();
                 {
                     let h = self.host_mut(&host);
                     if !reachable {
                         h.dead = true;
                         dropped = h.queue.len();
+                        dropped_ids = h.queue.iter().map(|j| j.id).collect();
                         h.queue.clear();
                     } else {
                         if let Some(d) = robot.as_ref().and_then(|r| r.delay) {
@@ -31,6 +33,10 @@ impl Crawler {
                 if !reachable {
                     self.queued -= dropped;
                     debug!("host irraggiungibile: {host}");
+                    // Restano in coda per il prossimo crawl; si annota solo il perché.
+                    for id in dropped_ids {
+                        self.why(id, reasons::UNREACHABLE);
+                    }
                 }
                 self.refresh_host(&host, reachable);
                 let found = sitemap.len();
@@ -59,6 +65,7 @@ impl Crawler {
             Err(e) => {
                 self.errors += 1;
                 debug!("errore {}: {e}", job.url);
+                self.why(job.id, reasons::network(&e));
                 let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
                 return;
             }
@@ -66,10 +73,14 @@ impl Crawler {
         let skip = |s: &mut Self| {
             let _ = s.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
         };
-        let Some(p) = f.parsed else { return skip(self) };
+        let Some(p) = f.parsed else {
+            self.why(job.id, if f.status != 200 { reasons::http(f.status) } else { reasons::NOT_HTML.to_string() });
+            return skip(self);
+        };
 
         // Stessa pagina raggiunta per un'altra strada (redirect).
         if !self.fetched_final.insert(f.final_url.as_str().to_string()) {
+            self.why(job.id, reasons::DUPLICATE);
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
             return;
         }
@@ -78,6 +89,7 @@ impl Crawler {
         if let Some(r) = &p.refresh {
             if r != &f.final_url && !self.fetched_final.contains(r.as_str()) {
                 self.add_url(r.clone(), job.depth, true, Some(&p.lang));
+                self.why(job.id, reasons::REFRESH);
                 let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
                 return;
             }
@@ -95,6 +107,7 @@ impl Crawler {
                 && !self.seen.contains_key(c.as_str())
             {
                 self.add_url(c.clone(), job.depth, true, Some(&p.lang));
+                self.why(job.id, reasons::CANONICAL);
                 let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
                 return;
             }
@@ -155,6 +168,7 @@ impl Crawler {
             };
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_STORED, page: Some(rec), links });
         } else {
+            self.why(job.id, if p.noindex { reasons::NOINDEX } else if !indexable { reasons::SHORT } else { reasons::LIMIT });
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links });
         }
     }
