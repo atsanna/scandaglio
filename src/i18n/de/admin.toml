@@ -68,6 +68,8 @@ langs_sub = "{langs} Sprachen auf {pages} Seiten"
 langs_others = ", {n} weitere nicht angezeigt"
 
 [admin.sites]
+similar_title = "Ähnliche Websites"
+similar_none = "Für diese Website wurden keine ähnlichen Websites berechnet."
 refetch = "Website neu abrufen"
 refetch_help = "Entfernt die Seiten und die Warteschlange dieser Website aus dem Archiv und ruft sie von vorn ab, neueste Seiten zuerst; danach aktualisiert sich der Index selbst."
 refetch_confirm = "Alle archivierten Seiten dieser Website entfernen und sie von vorn abrufen?"
@@ -402,6 +404,7 @@ threads = "Threads für die Vektorberechnung; 0 = automatisch."
 low_priority = "Vektoren mit niedriger Priorität berechnen, um den Rest des Computers nicht zu bremsen."
 recall_min = "Mindestähnlichkeit (0 bis 1), um eine Seite vorzuschlagen, die die gesuchten Wörter nicht enthält, und wie viele höchstens."
 fusion_k = "Konstante für die Verschmelzung von Wort- und Bedeutungsranking: Je höher, desto gleichmäßiger zählen beide Rankings."
+similar_min_pages = "Ähnliche Websites: werden für Websites mit mindestens so vielen indexierten Seiten berechnet."
 
 [admin.cfg.import]
 collection = 'Import aus Common Crawl (scandaglio importa): WET-Dateien mit dem Text der Seiten. Zu verwendende Sammlung, z. B. "CC-MAIN-2026-47"; leer = die neueste.'

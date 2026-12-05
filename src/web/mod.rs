@@ -18,6 +18,7 @@ mod report;
 mod results;
 mod search_cache;
 mod settings;
+mod similar_sites;
 mod state;
 mod thumbs;
 mod tools;
@@ -56,6 +57,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/img", get(thumbs::image))
         .route("/ai", get(ai::ai_answer).post(ai::ai_follow))
         .route("/ai/voto", axum::routing::post(ai::ai_vote))
+        .route("/siti-simili", get(similar_sites::similar_sites))
         .route("/segnala", get(report::report_page).post(report::report_submit))
         .layer(axum::middleware::from_fn_with_state(state.clone(), guard::rate_limit))
         .layer(axum::middleware::from_fn(guard::security_headers))

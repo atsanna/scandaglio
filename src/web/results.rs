@@ -39,12 +39,14 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
         let cache = if q.trim().is_empty() { format!("/cache?id={}", h.id) } else { format!("/cache?id={}&q={}", h.id, enc(&q)) };
         let host = h.host.trim_start_matches("www.");
         let menu = format!(
-            r#"<details class="dd more"><summary aria-label="{}">⋮</summary><div class="menu"><a href="{}">{}</a><a href="/search?simili={}">{}</a><a href="{}">{}</a></div></details>"#,
+            r#"<details class="dd more"><summary aria-label="{}">⋮</summary><div class="menu"><a href="{}">{}</a><a href="/search?simili={}">{}</a><a href="/siti-simili?h={}">{}</a><a href="{}">{}</a></div></details>"#,
             esc(l.t("results.more_options")),
             esc(&cache),
             l.t("results.cached"),
             h.id,
             l.t("results.similar"),
+            enc(&h.host),
+            l.t("results.similar_sites"),
             esc(&p.same(&site_q)),
             l.f("results.more_from", &[("host", &esc(host))])
         );

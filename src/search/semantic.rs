@@ -13,6 +13,8 @@ use tantivy::{DocAddress, Searcher};
 pub struct Semantic {
     vectors: HashMap<u64, Vector>,
     data: PathBuf,
+    /// Vettori medi dei siti, per i siti simili (data/sites.bin), se calcolati.
+    sites: Option<crate::semantic::sites::SiteVectors>,
 }
 
 /// Il modello si carica una volta sola per processo, anche se i vettori si ricaricano.
@@ -25,7 +27,7 @@ impl Semantic {
             return None;
         }
         let vectors = vectors::load(data).ok().filter(|v| !v.is_empty())?;
-        Some(Semantic { vectors, data: data.to_path_buf() })
+        Some(Semantic { vectors, data: data.to_path_buf(), sites: crate::semantic::sites::SiteVectors::load(data) })
     }
 
     pub fn vectors_len(&self) -> usize {
@@ -41,6 +43,16 @@ impl Semantic {
 impl Engine {
     pub fn set_semantic(&mut self, s: Option<Semantic>) {
         self.semantic = s;
+    }
+
+    /// I siti più simili a `host`, con la somiglianza (vuoto se non calcolati).
+    pub fn similar_sites(&self, host: &str, n: usize) -> Vec<(String, f32)> {
+        self.semantic.as_ref().and_then(|s| s.sites.as_ref()).map(|s| s.similar(host, n)).unwrap_or_default()
+    }
+
+    /// Siti con il vettore medio (0 se i siti simili non sono stati calcolati).
+    pub fn site_vectors(&self) -> usize {
+        self.semantic.as_ref().and_then(|s| s.sites.as_ref()).map_or(0, |s| s.len())
     }
 
     /// Carica il modello in anticipo, così la prima ricerca non lo aspetta.

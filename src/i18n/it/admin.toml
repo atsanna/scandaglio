@@ -69,6 +69,8 @@ langs_sub = "{langs} lingue su {pages} pagine"
 langs_others = ", altre {n} non mostrate"
 
 [admin.sites]
+similar_title = "Siti simili"
+similar_none = "Nessun sito simile calcolato per questo sito."
 refetch = "Riscarica il sito"
 refetch_help = "Toglie dall'archivio le pagine e la coda di questo sito e lo riscarica da capo, le pagine più recenti per prime; poi l'indice si aggiorna da solo."
 refetch_confirm = "Togliere tutte le pagine archiviate di questo sito e riscaricarlo da capo?"
@@ -411,6 +413,7 @@ threads = "Thread per il calcolo dei vettori; 0 = automatico."
 low_priority = "Calcolo dei vettori a bassa priorità, per non rallentare il resto del computer."
 recall_min = "Somiglianza minima (da 0 a 1) per proporre una pagina che non contiene le parole cercate, e quante al massimo."
 fusion_k = "Costante della fusione fra ordinamento per parole e per significato: più è alta, più i due ordinamenti contano allo stesso modo."
+similar_min_pages = "Siti simili: si calcolano per i siti con almeno queste pagine indicizzate."
 
 [admin.cfg.import]
 collection = 'Import da Common Crawl (scandaglio importa): file WET col testo delle pagine. Raccolta da usare, per esempio "CC-MAIN-2026-47"; vuoto = la più recente.'

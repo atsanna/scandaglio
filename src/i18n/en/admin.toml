@@ -68,6 +68,8 @@ langs_sub = "{langs} languages across {pages} pages"
 langs_others = ", {n} more not shown"
 
 [admin.sites]
+similar_title = "Similar sites"
+similar_none = "No similar sites computed for this site."
 refetch = "Refetch the site"
 refetch_help = "Removes this site's pages and queue from the archive and fetches it again from scratch, newest pages first; then the index updates itself."
 refetch_confirm = "Remove all archived pages of this site and fetch it again from scratch?"
@@ -402,6 +404,7 @@ threads = "Threads for computing vectors; 0 = automatic."
 low_priority = "Compute vectors at low priority, so as not to slow down the rest of the computer."
 recall_min = "Minimum similarity (0 to 1) to propose a page that does not contain the searched words, and how many at most."
 fusion_k = "Constant for fusing word-based and meaning-based rankings: the higher it is, the more equally the two rankings count."
+similar_min_pages = "Similar sites: computed for sites with at least this many indexed pages."
 
 [admin.cfg.import]
 collection = 'Import from Common Crawl (scandaglio importa): WET files with page text. Collection to use, e.g. "CC-MAIN-2026-47"; empty = the latest.'

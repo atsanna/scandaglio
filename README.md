@@ -114,6 +114,7 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
 | Pulizia | pagine e siti in osservazione, rimozioni |
+| Scorciatoie | scorciatoie `!bang`: chiave, nome e indirizzo di ricerca (`{q}` la ricerca, `{lang}` la lingua) |
 | Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
 | Configurazione | tutte le opzioni |
 
@@ -150,6 +151,7 @@ claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp
 | `search` | ricerca con gli operatori della pagina web; titolo, indirizzo, estratto, lingua, data |
 | `get_page` | testo di una pagina dell'indice (fino a `mcp.page_chars` caratteri) |
 | `index_stats` | pagine, siti, lingue, vettori, ultima costruzione |
+| `similar_sites` | siti dal tema più vicino a quello indicato |
 | `list_weights`, `set_weight`, `delete_weight` | pesi dei siti |
 | `list_suggestions`, `add_suggestion` | segnalazioni (aggiunte già approvate) |
 | `get_config`, `set_config` | opzioni di `scandaglio.toml`, controllate come nella pagina Configurazione; le chiavi non si mostrano |
@@ -194,7 +196,7 @@ Nella pagina dei risultati: Strumenti (periodo, lingua, alla lettera), Affina
 correlate, «Forse cercavi», completamento, sinonimi, SafeSearch, sitelink,
 «Le persone hanno chiesto anche», scheda informativa, risultati arricchiti
 schema.org, risposte immediate (calcoli, conversioni, ora nelle città), schede
-Immagini, Notizie e Video. La stessa pagina tradotta in più lingue compare una
+Immagini, Notizie e Video, **siti simili** (menu ⋮: siti dal tema più vicino, dai vettori semantici medi delle loro pagine) e **scorciatoie `!bang`** (`!w roma` apre la ricerca su Wikipedia, `!gh rust` su GitHub; elenco nella pagina Scorciatoie dell'amministrazione). La stessa pagina tradotta in più lingue compare una
 volta sola, nella lingua di chi cerca (`search.collapse_translations`).
 
 **Panoramica AI** (sezione `[ai]`, spenta di default): in cima ai risultati,

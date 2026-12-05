@@ -102,6 +102,7 @@ pub struct SemanticSection {
     pub recall_min: f32,
     pub recall_max: usize,
     pub fusion_k: f32,
+    pub similar_min_pages: usize,
 }
 
 /// Import da Common Crawl (scandaglio importa).

@@ -64,6 +64,7 @@ lang_word = "música"
 lang_only = "só páginas em um idioma ({lang})"
 
 [results]
+similar_sites = "Sites semelhantes"
 more_options = "Mais opções para este resultado"
 cached = "Em cache"
 similar = "Páginas semelhantes"
@@ -444,3 +445,10 @@ lmo = "lombardo"
 pms = "piemontês"
 fur = "friulano"
 lij = "lígure"
+
+# Pagina Siti simili.
+[similar_sites]
+title = "Sites semelhantes a {host}"
+none = "Nenhum site semelhante: são necessários os vetores semânticos do site (pelo menos 3 páginas indexadas) e o seu cálculo concluído."
+match = "{pct}% de semelhança"
+search_in = "Pesquisar no site"

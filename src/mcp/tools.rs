@@ -31,6 +31,12 @@ pub fn list() -> Vec<Value> {
             &["url"],
         ),
         tool("index_stats", "Statistiche dell'indice: pagine, siti, lingue, vettori semantici.", json!({}), &[]),
+        tool(
+            "similar_sites",
+            "Siti dal tema più vicino a quello indicato (secondo i vettori semantici medi delle loro pagine), con la somiglianza da 0 a 1.",
+            json!({ "site": { "type": "string", "description": "Nome del sito, per esempio www.esempio.it" }, "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
+            &["site"],
+        ),
     ];
     if crate::config::current().mcp.allow_admin {
         v.extend(admin_tools::list());
@@ -105,7 +111,7 @@ fn index_stats(ctx: &Ctx) -> Result<String> {
     let s = e.stats();
     let langs: Vec<Value> = s.langs.iter().take(15).map(|(l, n)| json!({ "lang": l, "pages": n })).collect();
     let build = std::fs::read_to_string(ctx.data.join("index").join(crate::index::BUILD_INFO)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
-    Ok(serde_json::to_string_pretty(&json!({ "pages": s.docs, "sites": s.hosts, "languages": langs, "semantic_vectors": e.semantic_vectors(), "build": build }))?)
+    Ok(serde_json::to_string_pretty(&json!({ "pages": s.docs, "sites": s.hosts, "languages": langs, "semantic_vectors": e.semantic_vectors(), "sites_with_vectors": e.site_vectors(), "build": build }))?)
 }
 
 pub fn call(ctx: &mut Ctx, name: &str, a: &Value) -> Result<String> {
@@ -113,6 +119,12 @@ pub fn call(ctx: &mut Ctx, name: &str, a: &Value) -> Result<String> {
         "search" => search(ctx, a),
         "get_page" => get_page(ctx, a),
         "index_stats" => index_stats(ctx),
+        "similar_sites" => {
+            let site = a["site"].as_str().context("manca site")?.trim().trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/');
+            let n = a["limit"].as_u64().unwrap_or(10).clamp(1, 50) as usize;
+            let list: Vec<Value> = engine(ctx)?.similar_sites(site, n).into_iter().map(|(h, s)| json!({ "site": h, "similarity": (s * 1000.0).round() / 1000.0 })).collect();
+            Ok(serde_json::to_string_pretty(&list)?)
+        }
         other if crate::config::current().mcp.allow_admin => admin_tools::call(ctx, other, a),
         other => Err(anyhow!("strumento sconosciuto o non consentito: {other} (gli strumenti di configurazione richiedono mcp.allow_admin)")),
     }

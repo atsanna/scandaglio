@@ -16,10 +16,10 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
    tracciamento di terze parti di ogni pagina (lista di domini nota, scaricata
    come la lista SafeSearch); l'ordinamento abbassa le pagine che ne hanno, con
    un peso configurabile. *Lavoro: medio.*
-3. **Siti simili.** Per ogni sito un vettore medio delle sue pagine (dai vettori
+3. ✅ **Siti simili** (fatto). Per ogni sito un vettore medio delle sue pagine (dai vettori
    semantici già calcolati); «siti simili a questo» nel menu ⋮ dei risultati e
    nell'amministrazione. *Lavoro: piccolo.*
-4. **Scorciatoie `!bang`.** `!w roma` apre Wikipedia, `!gh scandaglio` GitHub e
+4. ✅ **Scorciatoie `!bang`** (fatto). `!w roma` apre Wikipedia, `!gh scandaglio` GitHub e
    così via; elenco modificabile dall'amministrazione. *Lavoro: piccolo.*
 5. **Reranker multilingue.** Un modello cross-encoder rilegge domanda e pagina
    insieme per i primi 20–50 risultati; sulla scheda grafica costa poco e migliora

@@ -6,6 +6,7 @@
 
 pub mod download;
 pub mod embed;
+pub mod sites;
 pub mod vectors;
 
 use anyhow::{Context, Result};
@@ -82,6 +83,11 @@ pub fn compute(data: &Path) -> Result<usize> {
     info!("vettori: {} riusati, {} da calcolare", out.len(), todo.len());
     if todo.is_empty() {
         vectors::save(data, &out)?;
+        drop(out);
+        match sites::build(data, sc.similar_min_pages) {
+            Ok(n) => info!("siti simili: vettori medi di {n} siti"),
+            Err(e) => tracing::warn!("siti simili non calcolati: {e:#}"),
+        }
         return Ok(0);
     }
     // Scheda grafica se configurata e disponibile (variante CUDA), altrimenti processore.
@@ -127,5 +133,10 @@ pub fn compute(data: &Path) -> Result<usize> {
         }
     }
     vectors::save(data, &out)?;
+    drop(out);
+    match sites::build(data, sc.similar_min_pages) {
+        Ok(n) => info!("siti simili: vettori medi di {n} siti"),
+        Err(e) => tracing::warn!("siti simili non calcolati: {e:#}"),
+    }
     Ok(todo.len())
 }

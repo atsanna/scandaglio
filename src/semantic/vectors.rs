@@ -32,6 +32,25 @@ impl Vector {
         Vector { simhash, scale, norm, q }
     }
 
+    /// Il vettore in numeri reali (scala compresa).
+    pub fn to_f32(&self) -> Vec<f32> {
+        self.q.iter().map(|x| *x as f32 * self.scale).collect()
+    }
+
+    /// Scala e componenti, come in vectors.bin (senza id e impronta).
+    pub fn write_quantized(&self, w: &mut impl Write) -> Result<()> {
+        w.write_all(&self.scale.to_le_bytes())?;
+        w.write_all(&self.q.iter().map(|x| *x as u8).collect::<Vec<u8>>())?;
+        Ok(())
+    }
+
+    pub fn read_quantized(r: &mut impl Read) -> Result<Self> {
+        let mut buf = vec![0u8; 4 + DIM];
+        r.read_exact(&mut buf)?;
+        let scale = f32::from_le_bytes(buf[0..4].try_into()?);
+        Ok(Self::new(0, scale, buf[4..].iter().map(|b| *b as i8).collect()))
+    }
+
     /// Somiglianza coseno con un vettore normalizzato.
     pub fn cosine(&self, other: &[f32]) -> f32 {
         let dot: f32 = self.q.iter().zip(other).map(|(a, b)| *a as f32 * b).sum::<f32>() * self.scale;

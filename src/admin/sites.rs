@@ -88,6 +88,21 @@ fn render_list(state: &AdminState, l: L, q: &str) -> String {
     )
 }
 
+/// Riquadro «Siti simili» della scheda del sito.
+fn similar(state: &AdminState, l: L, host: &str) -> String {
+    let list = state.engine().map(|e| e.similar_sites(host, 10)).unwrap_or_default();
+    let items: String = if list.is_empty() {
+        format!(r#"<p class="sub">{}</p>"#, l.t("admin.sites.similar_none"))
+    } else {
+        let li: String = list
+            .iter()
+            .map(|(h, s)| format!(r#"<li><a href="/sito?h={}">{}</a> <span class="muted small">{}%</span></li>"#, enc(h), esc(h), (s.clamp(0.0, 1.0) * 100.0).round()))
+            .collect();
+        format!("<ul class=\"similar\">{li}</ul>")
+    };
+    format!(r#"<section class="card wide"><h2>{}</h2>{items}</section>"#, l.t("admin.sites.similar_title"))
+}
+
 #[derive(Deserialize)]
 pub struct DetailParams {
     h: String,
@@ -145,12 +160,14 @@ fn render_detail(state: &AdminState, l: L, host: &str) -> String {
         r#"<p><a href="/siti">{}</a></p><h1>{}</h1>
 <div class="figs">{figs}</div>
 <p class="acts"><a class="btn" href="/pesi?site={}">{}</a> {}</p>
+{}
 <div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>"#,
         t("all_sites"),
         esc(host),
         enc(host.trim_start_matches("www.")),
         t("change_weight"),
         super::refetch::button(state, l, host),
+        similar(state, l, host),
         t("th_page"),
         t("th_lang"),
         t("th_published"),
