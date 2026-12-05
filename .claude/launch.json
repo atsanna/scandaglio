@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "scandaglio",
-      "runtimeExecutable": "./target/release/scandaglio",
-      "runtimeArgs": ["serve", "--addr", "127.0.0.1:8077"],
+      "runtimeExecutable": "./dist/scandaglio",
+      "runtimeArgs": ["serve"],
       "port": 8077
     }
   ]

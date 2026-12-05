@@ -174,8 +174,28 @@ pub fn lang_name(code: &str) -> &str {
         "cs" => "ceco", "ro" => "rumeno", "hu" => "ungherese", "fi" => "finlandese",
         "da" => "danese", "no" => "norvegese", "id" => "indonesiano", "vi" => "vietnamita",
         "th" => "thailandese", "ca" => "catalano", "la" => "latino", "eo" => "esperanto",
+        "tl" => "tagalog", "jv" => "giavanese", "my" => "birmano", "zu" => "zulu", "am" => "amarico",
+        "ak" => "akan", "hr" => "croato", "sl" => "sloveno", "sr" => "serbo", "sn" => "shona",
+        "bn" => "bengalese", "bg" => "bulgaro", "be" => "bielorusso", "et" => "estone",
+        "lt" => "lituano", "lv" => "lettone", "sk" => "slovacco", "hy" => "armeno", "ka" => "georgiano",
+        "az" => "azero", "kk" => "kazako", "uz" => "uzbeco", "ms" => "malese", "ta" => "tamil",
+        "te" => "telugu", "mr" => "marathi", "ur" => "urdu", "ne" => "nepalese", "si" => "singalese",
+        "km" => "khmer", "gl" => "galiziano", "eu" => "basco", "cy" => "gallese", "ga" => "irlandese",
+        "mk" => "macedone", "sq" => "albanese", "is" => "islandese", "af" => "afrikaans",
+        "sw" => "swahili", "yo" => "yoruba", "ha" => "hausa", "so" => "somalo", "ml" => "malayalam",
+        "kn" => "kannada", "gu" => "gujarati", "pa" => "punjabi", "or" => "oriya", "sc" => "sardo",
+        "lb" => "lussemburghese", "fy" => "frisone", "br" => "bretone", "oc" => "occitano",
+        "bs" => "bosniaco", "mn" => "mongolo", "ky" => "kirghiso", "tg" => "tagico", "ps" => "pashto",
+        "ku" => "curdo", "yi" => "yiddish", "mt" => "maltese", "gd" => "gaelico scozzese",
+        "ast" => "asturiano", "nap" => "napoletano", "scn" => "siciliano", "vec" => "veneto",
+        "lmo" => "lombardo", "pms" => "piemontese", "fur" => "friulano", "lij" => "ligure",
         other => other,
     }
+}
+
+/// Codice lingua impacchettato in un intero, per confronti veloci nel ranking.
+pub fn lang_code(s: &str) -> u64 {
+    s.bytes().take(8).fold(0u64, |acc, b| (acc << 8) | b as u64)
 }
 
 pub fn fnv64(s: &str) -> u64 {

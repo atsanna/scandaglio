@@ -5,6 +5,7 @@
 //!   scandaglio serve    avvia il server di ricerca
 //!   scandaglio search   cerca dalla riga di comando
 
+mod config;
 mod crawl;
 mod index;
 mod parse;
@@ -16,49 +17,63 @@ mod web;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Parser)]
 #[command(name = "scandaglio", about = "Motore di ricerca generalista in Rust")]
 struct Cli {
+    /// File di configurazione
+    #[arg(long, global = true)]
+    config: Option<PathBuf>,
     /// Cartella dei dati (archivio del crawler e indice)
-    #[arg(long, default_value = "data", global = true)]
-    data: PathBuf,
+    #[arg(long, global = true)]
+    data: Option<PathBuf>,
     #[command(subcommand)]
     cmd: Cmd,
 }
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Scandaglia il web partendo dai semi
+    /// Scandaglia il web partendo dai semi (opzioni predefinite in scandaglio.toml)
     Crawl {
         /// File con un URL di partenza per riga
-        #[arg(long, default_value = "seeds.txt")]
-        seeds: PathBuf,
+        #[arg(long)]
+        seeds: Option<PathBuf>,
         /// Numero massimo di pagine da archiviare
-        #[arg(long, default_value_t = 10_000)]
-        max_pages: usize,
+        #[arg(long)]
+        max_pages: Option<usize>,
         /// Numero massimo di pagine per sito
-        #[arg(long, default_value_t = 200)]
-        max_per_host: usize,
+        #[arg(long)]
+        max_per_host: Option<usize>,
         /// Siti scaricati in parallelo
-        #[arg(long, default_value_t = 48)]
-        concurrency: usize,
+        #[arg(long)]
+        concurrency: Option<usize>,
         /// Pausa minima fra due richieste allo stesso sito (millisecondi)
-        #[arg(long, default_value_t = 1000)]
-        delay_ms: u64,
+        #[arg(long)]
+        delay_ms: Option<u64>,
         /// Distanza massima in link dai semi
-        #[arg(long, default_value_t = 6)]
-        max_depth: u32,
+        #[arg(long)]
+        max_depth: Option<u32>,
+        /// Quota massima di una lingua sulle pagine archiviate (0-1, 1 = nessuna)
+        #[arg(long)]
+        max_lang_share: Option<f64>,
+        /// Lingue da visitare per prime, separate da virgole (it,fr)
+        #[arg(long, value_delimiter = ',')]
+        favor_langs: Option<Vec<String>>,
+        /// Siti o pagine da segnalare, in aggiunta a quelli del file (ripetibile)
+        #[arg(long)]
+        suggest: Vec<String>,
     },
+    /// Crea scandaglio.toml e seeds.txt accanto all'eseguibile, se mancano
+    Init,
     /// Costruisce l'indice dall'archivio del crawler
     Index,
     /// Avvia il server di ricerca
     Serve {
-        #[arg(long, default_value = "127.0.0.1:8077")]
-        addr: String,
+        #[arg(long)]
+        addr: Option<String>,
     },
     /// Cerca dalla riga di comando
     Search {
@@ -79,43 +94,107 @@ async fn main() -> Result<()> {
         .with_target(false)
         .init();
     let cli = Cli::parse();
+    if let Cmd::Init = cli.cmd {
+        return init();
+    }
+    // Configurazione: quella indicata, altrimenti accanto all'eseguibile, poi qui.
+    let config_path = cli.config.clone().or_else(config::find);
+    let mut cfg = match &config_path {
+        Some(p) => config::Config::load(p, cli.config.is_some())?,
+        None => config::Config::default(),
+    };
+    let base = config_path
+        .as_ref()
+        .and_then(|p| p.canonicalize().ok())
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+        .or_else(config::exe_dir)
+        .unwrap_or_else(|| PathBuf::from("."));
+    cfg.resolve_paths(&base);
+    if let Some(d) = cli.data.clone() {
+        cfg.data = d;
+    }
+    let data = cfg.data.clone();
+    if !matches!(cli.cmd, Cmd::Search { .. }) {
+        match &config_path {
+            Some(p) => tracing::info!("configurazione: {}", p.display()),
+            None => tracing::info!("nessun {}: valori predefiniti", config::FILE_NAME),
+        }
+        tracing::info!("dati: {}", data.display());
+    }
     match cli.cmd {
-        Cmd::Crawl { seeds, max_pages, max_per_host, concurrency, delay_ms, max_depth } => {
-            let seeds = std::fs::read_to_string(&seeds)
-                .with_context(|| format!("lettura di {}", seeds.display()))?
+        Cmd::Init => unreachable!(),
+        Cmd::Crawl { seeds, max_pages, max_per_host, concurrency, delay_ms, max_depth, max_lang_share, favor_langs, suggest } => {
+            let c = &mut cfg.crawl;
+            if let Some(v) = seeds { c.seeds = v; }
+            if let Some(v) = max_pages { c.max_pages = v; }
+            if let Some(v) = max_per_host { c.max_per_host = v; }
+            if let Some(v) = concurrency { c.concurrency = v; }
+            if let Some(v) = delay_ms { c.delay_ms = v; }
+            if let Some(v) = max_depth { c.max_depth = v; }
+            if let Some(v) = max_lang_share { c.max_lang_share = v; }
+            if let Some(v) = favor_langs { c.favor_langs = v; }
+            c.suggest.extend(suggest);
+            cfg.validate()?;
+            let c = cfg.crawl;
+            let seeds = std::fs::read_to_string(&c.seeds)
+                .with_context(|| format!("lettura di {}", c.seeds.display()))?
                 .lines()
                 .map(str::trim)
                 .filter(|l| !l.is_empty() && !l.starts_with('#'))
                 .map(String::from)
                 .collect();
             crawl::run(crawl::CrawlConfig {
-                data: cli.data,
+                data,
                 seeds,
-                max_pages,
-                max_per_host,
-                concurrency,
-                delay: Duration::from_millis(delay_ms),
-                max_depth,
+                max_pages: c.max_pages,
+                max_per_host: c.max_per_host,
+                concurrency: c.concurrency,
+                delay: Duration::from_millis(c.delay_ms),
+                max_depth: c.max_depth,
+                max_lang_share: c.max_lang_share,
+                favor_langs: c.favor_langs.iter().map(|l| l.trim().to_lowercase()).filter(|l| !l.is_empty()).collect(),
+                suggest: c.suggest,
             })
             .await
         }
-        Cmd::Index => tokio::task::spawn_blocking(move || index::build(&cli.data)).await?,
+        Cmd::Index => tokio::task::spawn_blocking(move || index::build(&data)).await?,
         Cmd::Serve { addr } => {
-            let dir = cli.data.join("index");
+            let addr = addr.unwrap_or(cfg.server.addr);
+            let dir = data.join("index");
             let engine = tokio::task::spawn_blocking(move || search::Engine::open(&dir)).await??;
             web::serve(Arc::new(engine), &addr).await
         }
         Cmd::Search { query, page } => {
-            let engine = search::Engine::open(&cli.data.join("index"))?;
-            let r = engine.search(&query.join(" "), page)?;
+            let engine = search::Engine::open(&data.join("index"))?;
+            let opts = search::SearchOptions { page, ..Default::default() };
+            let r = engine.search(&query.join(" "), &opts)?;
             println!("{} risultati in {:.1} ms", r.total, r.took_ms);
             if let Some(s) = &r.suggestion {
                 println!("Forse cercavi: {s}");
             }
             for (i, h) in r.hits.iter().enumerate() {
-                println!("{:>2}. {}\n    {}  [{}] pr={:.2} score={:.2}", i + 1 + (page - 1) * search::PER_PAGE, h.title, h.url, h.lang, h.pagerank, h.score);
+                println!("{:>2}. {}\n    {}  [{}] pr={:.2} punteggio={:.2}", i + 1 + (page - 1) * r.per_page, h.title, h.url, h.lang, h.pagerank, h.score);
+            }
+            if !r.related.is_empty() {
+                println!("Ricerche correlate: {}", r.related.join(" · "));
             }
             Ok(())
         }
     }
+}
+
+/// Crea configurazione e semi accanto all'eseguibile, senza toccare quelli esistenti.
+fn init() -> Result<()> {
+    let dir = config::exe_dir().context("cartella dell'eseguibile non trovata")?;
+    for (name, text) in [(config::FILE_NAME, config::TEMPLATE), ("seeds.txt", config::SEEDS_TEMPLATE)] {
+        let path = dir.join(name);
+        if path.exists() {
+            println!("esiste già, lasciato com'è: {}", path.display());
+        } else {
+            std::fs::write(&path, text).with_context(|| format!("scrittura di {}", path.display()))?;
+            println!("creato: {}", path.display());
+        }
+    }
+    println!("i dati andranno in: {}", dir.join("data").display());
+    Ok(())
 }

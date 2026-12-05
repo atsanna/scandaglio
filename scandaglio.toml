@@ -1,0 +1,61 @@
+# Configurazione di Scandaglio.
+#
+# Scandaglio cerca questo file accanto al proprio eseguibile, poi nella cartella
+# corrente. I percorsi relativi scritti qui (data, seeds) valgono rispetto alla
+# cartella che contiene questo file.
+#
+# Ogni valore si può sovrascrivere dalla riga di comando, per esempio
+#   scandaglio crawl --max-pages 2000 --favor-langs it,fr
+# Un valore tolto da questo file torna al suo predefinito (quello scritto qui).
+# Per usare un altro file:  scandaglio --config altro.toml crawl
+
+# Cartella dei dati: archivio del crawler (crawl.db) e indice (index/).
+data = "data"
+
+[crawl]
+# File con i siti di partenza, un URL per riga.
+seeds = "seeds.txt"
+
+# Pagine da archiviare in tutto. Raggiunto il numero, il crawl si ferma.
+max_pages = 10000
+
+# Pagine massime per sito: tiene vario l'indice.
+max_per_host = 200
+
+# Siti scaricati in parallelo (ogni sito riceve una sola richiesta alla volta).
+concurrency = 48
+
+# Pausa minima fra due richieste allo stesso sito, in millisecondi.
+# Se il robots.txt del sito chiede di più (Crawl-delay), vale il suo valore, fino a 10 s.
+delay_ms = 1000
+
+# Distanza massima, in numero di link, dai siti di partenza.
+max_depth = 6
+
+# Quota massima di una sola lingua sulle pagine archiviate (da 0 a 1).
+# Con 0.35 nessuna lingua supera il 35%: i siti di quella lingua aspettano
+# finché ci sono siti in altre lingue da visitare. 1 = nessuna quota.
+# La quota scatta dopo le prime 300 pagine.
+max_lang_share = 0.35
+
+# Lingue da visitare per prime, con il codice a due lettere: ["it"], ["it", "fr"].
+# Restano soggette alla quota qui sopra.
+favor_langs = []
+
+# Siti o pagine segnalati per l'indicizzazione, come in una richiesta di
+# indicizzazione. A ogni avvio del crawl:
+#   - la pagina segnalata viene scaricata, o riscaricata se è già in archivio;
+#   - il sito passa davanti a tutti e se ne seguono i link interni
+#     (fino a max_per_host pagine);
+#   - non vale la quota per lingua, e il crawl continua sui siti segnalati
+#     anche quando max_pages è raggiunto.
+# Esempio:
+#   suggest = [
+#     "https://www.esempio.it/",
+#     "https://www.altro-sito.org/pagina-nuova",
+#   ]
+suggest = []
+
+[server]
+# Indirizzo e porta del server di ricerca.
+addr = "127.0.0.1:8077"

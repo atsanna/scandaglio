@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use tantivy::schema::{
-    Field, IndexRecordOption, Schema, TextFieldIndexing, TextOptions, FAST, STORED, STRING,
+    Field, IndexRecordOption, Schema, TextFieldIndexing, TextOptions, FAST, INDEXED, STORED, STRING,
 };
 use tantivy::{Index, IndexWriter, TantivyDocument};
 use tracing::info;
@@ -22,7 +22,7 @@ pub fn schema() -> Schema {
             .set_tokenizer(WORDS)
             .set_index_option(IndexRecordOption::WithFreqsAndPositions),
     );
-    sb.add_u64_field("id", STORED | FAST);
+    sb.add_u64_field("id", INDEXED | STORED | FAST);
     sb.add_text_field("url", STORED);
     sb.add_text_field("url_words", words.clone());
     sb.add_text_field("host", STRING | STORED);
@@ -44,6 +44,13 @@ pub fn schema() -> Schema {
     }
     sb.add_f64_field("pagerank", STORED | FAST);
     sb.add_u64_field("depth", FAST);
+    // Data per il filtro temporale: solo pagine che dichiarano quando sono state
+    // pubblicate (le altre restano fuori dai filtri per data).
+    sb.add_i64_field("date", INDEXED | FAST | STORED);
+    // Data di pubblicazione dichiarata dalla pagina (0 = sconosciuta), da mostrare.
+    sb.add_i64_field("published", STORED | FAST);
+    sb.add_u64_field("lang_code", FAST);
+    sb.add_i64_field("fetched", STORED);
     sb.build()
 }
 
@@ -57,6 +64,9 @@ struct Doc {
     body: String,
     lang: String,
     simhash: u64,
+    published: i64,
+    /// Quando è stata scaricata: data mostrata nella copia cache.
+    fetched_at: i64,
 }
 
 /// Testi dei link che non dicono nulla della pagina di destinazione.
@@ -107,7 +117,8 @@ pub fn build(data: &Path) -> Result<()> {
     let mut by_final: HashMap<String, usize> = HashMap::new();
     {
         let mut st = conn.prepare(
-            "SELECT url_id, final_url, title, description, headings, body, lang, simhash
+            "SELECT url_id, final_url, title, description, headings, body, lang, simhash,
+                    published, fetched_at
              FROM pages ORDER BY url_id",
         )?;
         let mut rows = st.query([])?;
@@ -133,6 +144,8 @@ pub fn build(data: &Path) -> Result<()> {
                 body: r.get(5)?,
                 lang: r.get(6)?,
                 simhash: simhash as u64,
+                published: r.get(8)?,
+                fetched_at: r.get(9)?,
             });
         }
     }
@@ -216,6 +229,8 @@ pub fn build(data: &Path) -> Result<()> {
     let (f_title, f_desc, f_head, f_body, f_anchor) =
         (f("title"), f("description"), f("headings"), f("body"), f("anchor"));
     let (f_pr, f_depth) = (f("pagerank"), f("depth"));
+    let (f_date, f_published, f_lang_code) = (f("date"), f("published"), f("lang_code"));
+    let f_fetched = f("fetched");
     let stem_fields: HashMap<&str, Field> =
         STEM_LANGS.iter().map(|(c, _)| (*c, f(&text::stem_field_name(c)))).collect();
 
@@ -263,6 +278,12 @@ pub fn build(data: &Path) -> Result<()> {
         }
         doc.add_f64(f_pr, pr[i] * n as f64);
         doc.add_u64(f_depth, path_depth(&d.url));
+        if d.published > 0 {
+            doc.add_i64(f_date, d.published);
+        }
+        doc.add_i64(f_published, d.published);
+        doc.add_u64(f_lang_code, text::lang_code(&d.lang));
+        doc.add_i64(f_fetched, d.fetched_at);
         w.add_document(doc)?;
         *langs.entry(if d.lang.is_empty() { "?".into() } else { d.lang.clone() }).or_default() += 1;
     }

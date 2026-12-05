@@ -100,6 +100,72 @@ pub fn host_suffixes(host: &str) -> Vec<String> {
     (0..labels.len() - 1).map(|i| labels[i..].join(".")).collect()
 }
 
+/// Codici di lingua che compaiono come sottodominio o primo pezzo del percorso.
+/// Esclusi quelli che sono anche parole comuni (my, am, me, is, so, be…).
+const LANG_CODES: &[&str] = &[
+    "en", "it", "de", "fr", "es", "pt", "ru", "ja", "zh", "ar", "nl", "pl", "sv", "uk", "ko", "tr",
+    "el", "he", "hi", "fa", "cs", "ro", "hu", "fi", "da", "nb", "id", "vi", "th", "ca", "bg", "hr",
+    "sr", "sl", "sk", "lt", "lv", "et", "eu", "gl", "ms", "bn", "ta", "te", "ur", "sw", "af", "sq",
+    "hy", "ka", "az", "kk", "uz", "mk", "ga", "cy", "eo", "la",
+];
+
+/// Stima la lingua di un sito dal suo indirizzo, prima di visitarlo.
+pub fn guess_lang(u: &Url) -> Option<String> {
+    let host = u.host_str()?.to_ascii_lowercase();
+    let labels: Vec<&str> = host.split('.').collect();
+    // it.wikipedia.org, fr.africanews.com
+    if labels.len() >= 3 && LANG_CODES.contains(&labels[0]) {
+        return Some(labels[0].to_string());
+    }
+    // esempio.com/de/..., esempio.com/pt-br/...
+    if let Some(seg) = u.path_segments().and_then(|mut s| s.next()) {
+        let seg = seg.to_ascii_lowercase();
+        let code = seg.split(['-', '_']).next().unwrap_or("");
+        if (seg.len() == 2 || seg.len() == 5) && LANG_CODES.contains(&code) {
+            return Some(if code == "nb" { "no".into() } else { code.to_string() });
+        }
+    }
+    let code = match *labels.last()? {
+        "it" | "sm" => "it",
+        "de" | "at" => "de",
+        "fr" => "fr",
+        "es" | "mx" | "ar" | "cl" | "co" | "pe" => "es",
+        "pt" | "br" => "pt",
+        "ru" | "by" => "ru",
+        "jp" => "ja",
+        "cn" | "tw" | "hk" => "zh",
+        "kr" => "ko",
+        "pl" => "pl",
+        "nl" => "nl",
+        "se" => "sv",
+        "dk" => "da",
+        "no" => "no",
+        "fi" => "fi",
+        "cz" => "cs",
+        "gr" => "el",
+        "tr" => "tr",
+        "ro" => "ro",
+        "hu" => "hu",
+        "ua" => "uk",
+        "il" => "he",
+        "ir" => "fa",
+        "vn" => "vi",
+        "th" => "th",
+        "id" => "id",
+        "sk" => "sk",
+        "bg" => "bg",
+        "hr" => "hr",
+        "si" => "sl",
+        "rs" => "sr",
+        "lt" => "lt",
+        "lv" => "lv",
+        "ee" => "et",
+        "uk" | "us" | "au" | "nz" | "ie" | "gov" | "edu" => "en",
+        _ => return None,
+    };
+    Some(code.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,6 +183,17 @@ mod tests {
         );
         assert!(normalize(&base, "foto.JPG").is_none());
         assert!(normalize(&base, "mailto:a@b.c").is_none());
+    }
+
+    #[test]
+    fn lingua_dall_indirizzo() {
+        let g = |s: &str| guess_lang(&Url::parse(s).unwrap());
+        assert_eq!(g("https://it.wikipedia.org/wiki/Roma").as_deref(), Some("it"));
+        assert_eq!(g("https://www.esempio.com/de-de/seite").as_deref(), Some("de"));
+        assert_eq!(g("https://www.ansa.it/").as_deref(), Some("it"));
+        assert_eq!(g("https://www.nhk.or.jp/").as_deref(), Some("ja"));
+        assert_eq!(g("https://my.example.com/").as_deref(), None);
+        assert_eq!(g("https://example.com/").as_deref(), None);
     }
 
     #[test]

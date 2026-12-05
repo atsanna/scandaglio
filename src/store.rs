@@ -23,6 +23,7 @@ pub struct PageRec {
     pub lang: String,
     pub simhash: u64,
     pub http_status: u16,
+    pub published: Option<i64>,
 }
 
 pub enum DbMsg {
@@ -59,6 +60,13 @@ pub fn open(path: &Path) -> Result<Connection> {
          CREATE INDEX IF NOT EXISTS links_src ON links(src);
          CREATE INDEX IF NOT EXISTS links_dst ON links(dst);",
     )?;
+    // Migrazione: archivi creati prima che esistesse la data di pubblicazione.
+    let has_published: bool = c
+        .prepare("SELECT 1 FROM pragma_table_info('pages') WHERE name = 'published'")?
+        .exists([])?;
+    if !has_published {
+        c.execute_batch("ALTER TABLE pages ADD COLUMN published INTEGER NOT NULL DEFAULT 0;")?;
+    }
     Ok(c)
 }
 
@@ -79,6 +87,17 @@ pub fn load_state(c: &Connection) -> Result<(Vec<UrlRow>, usize)> {
         .collect::<Result<Vec<_>, _>>()?;
     let stored: i64 = c.query_row("SELECT count(*) FROM pages", [], |r| r.get(0))?;
     Ok((rows, stored as usize))
+}
+
+/// Pagine archiviate per sito e lingua, per riprendere le quote per lingua.
+pub fn load_lang_stats(c: &Connection) -> Result<Vec<(String, String, i64)>> {
+    let mut st = c.prepare(
+        "SELECT u.host, p.lang, count(*) FROM pages p JOIN urls u ON u.id = p.url_id GROUP BY u.host, p.lang",
+    )?;
+    let rows = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
 }
 
 pub fn spawn_writer(path: PathBuf) -> Result<(Sender<DbMsg>, JoinHandle<Result<()>>)> {
@@ -134,8 +153,8 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     .unwrap_or(0);
                 tx.prepare_cached(
                     "INSERT OR REPLACE INTO pages(url_id, final_url, title, description, headings,
-                         body, lang, simhash, http_status, fetched_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                         body, lang, simhash, http_status, fetched_at, published)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 )?
                 .execute(params![
                     id,
@@ -147,7 +166,8 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     p.lang,
                     p.simhash as i64,
                     p.http_status,
-                    now
+                    now,
+                    p.published.unwrap_or(0)
                 ])?;
             }
             tx.prepare_cached("DELETE FROM links WHERE src = ?1")?.execute(params![id])?;

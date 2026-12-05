@@ -24,6 +24,8 @@ pub struct Parsed {
     pub noindex: bool,
     pub nofollow: bool,
     pub canonical: Option<Url>,
+    /// Data di pubblicazione (secondi Unix), se la pagina la dichiara.
+    pub published: Option<i64>,
 }
 
 const MAX_BODY_CHARS: usize = 100_000;
@@ -64,6 +66,9 @@ sel!(SEL_IMG, "img[alt]");
 sel!(SEL_H, "h1, h2, h3");
 sel!(SEL_H1, "h1");
 sel!(SEL_BODY, "body");
+sel!(SEL_LDJSON, r#"script[type="application/ld+json"]"#);
+sel!(SEL_ITEMPROP_DATE, r#"[itemprop="datePublished"], [itemprop="dateCreated"]"#);
+sel!(SEL_TIME, "article time[datetime], main time[datetime]");
 
 pub fn collapse(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -166,6 +171,7 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
         .unwrap_or_default();
 
     let (mut description, mut og_title, mut og_desc) = (String::new(), String::new(), String::new());
+    let (mut published, mut modified): (Option<i64>, Option<i64>) = (None, None);
     let (mut noindex, mut nofollow) = (false, false);
     for m in doc.select(&SEL_META) {
         let name = m.attr("name").or(m.attr("property")).unwrap_or("").to_ascii_lowercase();
@@ -174,6 +180,13 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
             "description" => description = content,
             "og:description" => og_desc = content,
             "og:title" => og_title = content,
+            "article:published_time" | "date" | "pubdate" | "publishdate" | "publish-date"
+            | "dc.date.issued" | "dcterms.created" | "dc.date" | "sailthru.date" => {
+                published = published.or(parse_date(&content));
+            }
+            "article:modified_time" | "og:updated_time" | "last-modified" | "dcterms.modified" => {
+                modified = modified.or(parse_date(&content));
+            }
             "robots" | "scandagliobot" => {
                 let (ni, nf) = robots_flags(&content);
                 noindex |= ni;
@@ -251,6 +264,23 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
         title = title.chars().take(200).collect();
     }
 
+    if published.is_none() {
+        published = doc
+            .select(&SEL_ITEMPROP_DATE)
+            .find_map(|e| e.attr("content").or(e.attr("datetime")).and_then(parse_date));
+    }
+    if published.is_none() || modified.is_none() {
+        for s in doc.select(&SEL_LDJSON).take(5) {
+            let txt: String = s.text().collect();
+            published = published.or_else(|| json_date(&txt, "\"datePublished\""));
+            modified = modified.or_else(|| json_date(&txt, "\"dateModified\""));
+        }
+    }
+    if published.is_none() {
+        published = doc.select(&SEL_TIME).find_map(|e| e.attr("datetime").and_then(parse_date));
+    }
+    let published = published.or(modified);
+
     let root: ElementRef = doc.root_element();
     let html_lang = root
         .attr("lang")
@@ -267,7 +297,41 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
             .unwrap_or_default(),
     };
 
-    Parsed { title, description, headings, body, lang, links, noindex, nofollow, canonical }
+    Parsed { title, description, headings, body, lang, links, noindex, nofollow, canonical, published }
+}
+
+/// Legge una data in formato ISO 8601 / RFC 3339 o RFC 2822; scarta le date
+/// impossibili (prima del 1995 o nel futuro).
+pub fn parse_date(s: &str) -> Option<i64> {
+    use chrono::{DateTime, NaiveDate, NaiveDateTime};
+    let s = s.trim();
+    if s.len() < 8 {
+        return None;
+    }
+    let ts = DateTime::parse_from_rfc3339(s)
+        .map(|d| d.timestamp())
+        .or_else(|_| DateTime::parse_from_rfc2822(s).map(|d| d.timestamp()))
+        .or_else(|_| DateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%z").map(|d| d.timestamp()))
+        .or_else(|_| DateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f%z").map(|d| d.timestamp()))
+        .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S").map(|d| d.and_utc().timestamp()))
+        .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").map(|d| d.and_utc().timestamp()))
+        .or_else(|_| {
+            NaiveDate::parse_from_str(s.get(..10).unwrap_or(s), "%Y-%m-%d")
+                .map(|d| d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp())
+        })
+        .ok()?;
+    let now = chrono::Utc::now().timestamp();
+    (ts > 788_918_400 && ts < now + 86_400).then_some(ts)
+}
+
+/// Cerca `"chiave": "valore"` in un blocco JSON-LD senza interpretarlo tutto
+/// (molti siti pubblicano JSON-LD non valido).
+fn json_date(txt: &str, key: &str) -> Option<i64> {
+    let i = txt.find(key)?;
+    let rest = &txt[i + key.len()..];
+    let rest = rest.trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+    let end = rest.find('"')?;
+    parse_date(&rest[..end])
 }
 
 /// Decodifica i byte della pagina: charset dell'header, poi `<meta charset>`, poi UTF-8.
@@ -314,6 +378,18 @@ mod tests {
         assert!(!p.body.contains("var x"));
         assert_eq!(p.lang, "it");
         assert!(p.links.iter().any(|l| l.url.as_str() == "https://altro.it/x" && l.anchor == "questo articolo"));
+    }
+
+    #[test]
+    fn date() {
+        assert_eq!(parse_date("2024-03-05T10:00:00Z"), Some(1709632800));
+        assert_eq!(parse_date("2024-03-05T11:00:00+01:00"), Some(1709632800));
+        assert_eq!(parse_date("2024-03-05"), Some(1709596800));
+        assert_eq!(parse_date("Tue, 05 Mar 2024 10:00:00 GMT"), Some(1709632800));
+        assert_eq!(parse_date("1970-01-01"), None);
+        let html = r#"<html><head><script type="application/ld+json">{"@type":"NewsArticle","datePublished": "2024-03-05T10:00:00Z"}</script></head><body><p>testo</p></body></html>"#;
+        let p = parse(html, &Url::parse("https://a.it/").unwrap());
+        assert_eq!(p.published, Some(1709632800));
     }
 
     #[test]

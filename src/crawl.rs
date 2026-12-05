@@ -33,7 +33,17 @@ pub struct CrawlConfig {
     pub concurrency: usize,
     pub delay: Duration,
     pub max_depth: u32,
+    /// Quota massima di una lingua sulle pagine archiviate (0–1; 1 = nessuna quota).
+    pub max_lang_share: f64,
+    /// Lingue da visitare per prime.
+    pub favor_langs: Vec<String>,
+    /// Siti o pagine segnalati: visitati per primi a ogni avvio, oltre il limite
+    /// di pagine e fuori dalla quota per lingua; la pagina segnalata è sempre riscaricata.
+    pub suggest: Vec<String>,
 }
+
+/// Sotto questo numero di pagine archiviate la quota per lingua non scatta.
+const LANG_QUOTA_WARMUP: usize = 300;
 
 struct Job {
     id: i64,
@@ -56,7 +66,35 @@ struct HostState {
     busy: bool,
     scheduled: bool,
     dead: bool,
+    /// Lingua stimata dall'indirizzo o dalla pagina che ha portato qui.
+    lang_guess: Option<String>,
+    /// Lingue delle pagine già archiviate di questo sito.
+    lang_counts: HashMap<String, u32>,
+    /// Sito segnalato nella configurazione.
+    suggested: bool,
 }
+
+impl HostState {
+    /// Lingua del sito: quella più frequente fra le pagine viste, altrimenti la stima.
+    fn lang(&self) -> Option<&str> {
+        self.lang_counts
+            .iter()
+            .max_by_key(|(l, n)| (**n, std::cmp::Reverse((*l).clone())))
+            .map(|(l, _)| l.as_str())
+            .or(self.lang_guess.as_deref())
+    }
+}
+
+/// Code dei siti pronti: segnalati, lingue favorite, normali, lingue oltre la quota.
+#[derive(Clone, Copy)]
+enum Lane {
+    Suggested,
+    Favored,
+    Normal,
+    Capped,
+}
+
+type ReadyHeap = BinaryHeap<Reverse<(Instant, u64, String)>>;
 
 struct Fetched {
     final_url: Url,
@@ -75,10 +113,16 @@ struct Crawler {
     seen: HashMap<String, i64>,
     fetched_final: HashSet<String>,
     hosts: HashMap<String, HostState>,
-    heap: BinaryHeap<Reverse<(Instant, u64, String)>>,
+    suggested: ReadyHeap,
+    favored: ReadyHeap,
+    normal: ReadyHeap,
+    capped: ReadyHeap,
     seq: u64,
     next_id: i64,
     stored: usize,
+    stored_by_lang: HashMap<String, usize>,
+    /// Pagine segnalate già in archivio: riscaricarle non aumenta il conteggio.
+    refetch: HashSet<i64>,
     queued: usize,
     errors: usize,
 }
@@ -95,7 +139,83 @@ impl Crawler {
             busy: false,
             scheduled: false,
             dead: false,
+            lang_guess: None,
+            lang_counts: HashMap::new(),
+            suggested: false,
         })
+    }
+
+    fn heap_mut(&mut self, lane: Lane) -> &mut ReadyHeap {
+        match lane {
+            Lane::Suggested => &mut self.suggested,
+            Lane::Favored => &mut self.favored,
+            Lane::Normal => &mut self.normal,
+            Lane::Capped => &mut self.capped,
+        }
+    }
+
+    fn heaps_empty(&self) -> bool {
+        self.suggested.is_empty() && self.favored.is_empty() && self.normal.is_empty() && self.capped.is_empty()
+    }
+
+    fn next_ready_at(&self) -> Option<Instant> {
+        [&self.suggested, &self.favored, &self.normal, &self.capped]
+            .iter()
+            .filter_map(|h| h.peek().map(|Reverse((at, _, _))| *at))
+            .min()
+    }
+
+    /// La lingua del sito ha già superato la sua quota?
+    fn over_cap(&self, host: &str) -> bool {
+        if self.cfg.max_lang_share >= 1.0 || self.stored < LANG_QUOTA_WARMUP {
+            return false;
+        }
+        let Some(h) = self.hosts.get(host) else { return false };
+        if h.suggested {
+            return false;
+        }
+        let Some(lang) = h.lang() else { return false };
+        let n = self.stored_by_lang.get(lang).copied().unwrap_or(0) as f64;
+        n >= self.cfg.max_lang_share * self.stored as f64
+    }
+
+    /// Prossimo sito da visitare fra quelli pronti, rispettando quote e preferenze.
+    /// Con `only_suggested` (limite di pagine raggiunto) solo i siti segnalati.
+    fn pick(&mut self, now: Instant, only_suggested: bool) -> Option<String> {
+        let ready = |h: &ReadyHeap| h.peek().is_some_and(|Reverse((at, _, _))| *at <= now);
+        if ready(&self.suggested) {
+            return self.suggested.pop().map(|Reverse((_, _, h))| h);
+        }
+        if only_suggested {
+            return None;
+        }
+        // Un sito messo da parte per quota, la cui lingua è tornata sotto la soglia.
+        if ready(&self.capped) {
+            let host = self.capped.peek().map(|Reverse((_, _, h))| h.clone()).unwrap();
+            if !self.over_cap(&host) {
+                self.capped.pop();
+                return Some(host);
+            }
+        }
+        for lane in [Lane::Favored, Lane::Normal] {
+            while ready(self.heap_mut(lane)) {
+                let Reverse((at, seq, host)) = self.heap_mut(lane).pop().unwrap();
+                if self.over_cap(&host) {
+                    self.heap_mut(Lane::Capped).push(Reverse((at, seq, host)));
+                    continue;
+                }
+                return Some(host);
+            }
+        }
+        // Lingue oltre la quota: solo se nient'altro sarà pronto a breve.
+        let soon = now + Duration::from_millis(500);
+        let other_soon = [&self.favored, &self.normal]
+            .iter()
+            .any(|h| h.peek().is_some_and(|Reverse((at, _, _))| *at <= soon));
+        if ready(&self.capped) && !other_soon {
+            return self.capped.pop().map(|Reverse((_, _, h))| h);
+        }
+        None
     }
 
     /// Mette l'host nella coda dei pronti, se ha lavoro da fare.
@@ -106,12 +226,21 @@ impl Crawler {
             return;
         }
         h.scheduled = true;
+        let at = h.next_at;
+        let lane = if h.suggested {
+            Lane::Suggested
+        } else if h.lang().is_some_and(|l| self.cfg.favor_langs.iter().any(|f| f == l)) {
+            Lane::Favored
+        } else {
+            Lane::Normal
+        };
         self.seq += 1;
-        self.heap.push(Reverse((h.next_at, self.seq, host.to_string())));
+        let entry = Reverse((at, self.seq, host.to_string()));
+        self.heap_mut(lane).push(entry);
     }
 
     /// Registra un URL; lo mette in coda se c'è posto. Restituisce il suo id.
-    fn add_url(&mut self, url: Url, depth: u32, enqueue: bool) -> i64 {
+    fn add_url(&mut self, url: Url, depth: u32, enqueue: bool, src_lang: Option<&str>) -> i64 {
         if let Some(&id) = self.seen.get(url.as_str()) {
             return id;
         }
@@ -120,6 +249,10 @@ impl Crawler {
         let host = urlnorm::host_key(&url);
         self.seen.insert(url.as_str().to_string(), id);
         let _ = self.db.send(DbMsg::Url { id, url: url.as_str().to_string(), host: host.clone(), depth });
+        let h = self.host_mut(&host);
+        if h.lang_guess.is_none() {
+            h.lang_guess = urlnorm::guess_lang(&url).or_else(|| src_lang.filter(|l| !l.is_empty()).map(String::from));
+        }
         if enqueue {
             self.enqueue(Job { id, url, depth }, &host);
         }
@@ -171,13 +304,13 @@ impl Crawler {
                 self.finish_host(&host);
             }
             Outcome::Page { host, job, result } => {
-                self.handle_page(job, result);
+                self.handle_page(&host, job, result);
                 self.finish_host(&host);
             }
         }
     }
 
-    fn handle_page(&mut self, job: Job, result: Result<Fetched, String>) {
+    fn handle_page(&mut self, host: &str, job: Job, result: Result<Fetched, String>) {
         let f = match result {
             Ok(f) => f,
             Err(e) => {
@@ -206,7 +339,7 @@ impl Crawler {
                 && !self.fetched_final.contains(c.as_str())
                 && !self.seen.contains_key(c.as_str())
             {
-                self.add_url(c.clone(), job.depth, true);
+                self.add_url(c.clone(), job.depth, true, Some(&p.lang));
                 let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
                 return;
             }
@@ -220,7 +353,7 @@ impl Crawler {
                     continue;
                 }
                 let id = if follow {
-                    self.add_url(l.url, job.depth + 1, true)
+                    self.add_url(l.url, job.depth + 1, true, Some(&p.lang))
                 } else if let Some(&id) = self.seen.get(l.url.as_str()) {
                     id
                 } else {
@@ -237,8 +370,16 @@ impl Crawler {
         let links: Vec<(i64, String)> = links.into_iter().collect();
 
         let indexable = !p.noindex && p.body.chars().count() >= MIN_BODY_CHARS;
-        if indexable && self.stored < self.cfg.max_pages {
-            self.stored += 1;
+        let suggested = self.hosts.get(host).is_some_and(|h| h.suggested);
+        let refetch = self.refetch.remove(&job.id);
+        if indexable && (self.stored < self.cfg.max_pages || suggested) {
+            if !refetch {
+                self.stored += 1;
+            }
+            if !p.lang.is_empty() && !refetch {
+                *self.stored_by_lang.entry(p.lang.clone()).or_default() += 1;
+                *self.host_mut(host).lang_counts.entry(p.lang.clone()).or_default() += 1;
+            }
             let rec = PageRec {
                 final_url: f.final_url.as_str().to_string(),
                 simhash: text::simhash(&p.body),
@@ -248,6 +389,7 @@ impl Crawler {
                 body: p.body,
                 lang: p.lang,
                 http_status: f.status,
+                published: p.published,
             };
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_STORED, page: Some(rec), links });
         } else {
@@ -334,6 +476,7 @@ pub async fn run(cfg: CrawlConfig) -> Result<()> {
     let db_path = cfg.data.join("crawl.db");
     let conn = store::open(&db_path).context("apertura archivio")?;
     let (rows, stored) = store::load_state(&conn)?;
+    let lang_stats = store::load_lang_stats(&conn)?;
     drop(conn);
     let (db, writer) = store::spawn_writer(db_path)?;
     let client = build_client()?;
@@ -344,20 +487,42 @@ pub async fn run(cfg: CrawlConfig) -> Result<()> {
         seen: HashMap::new(),
         fetched_final: HashSet::new(),
         hosts: HashMap::new(),
-        heap: BinaryHeap::new(),
+        suggested: BinaryHeap::new(),
+        favored: BinaryHeap::new(),
+        normal: BinaryHeap::new(),
+        capped: BinaryHeap::new(),
         seq: 0,
         next_id,
         stored,
+        stored_by_lang: HashMap::new(),
+        refetch: HashSet::new(),
         queued: 0,
         errors: 0,
         cfg,
     };
 
+    let suggested_hosts: Vec<String> =
+        c.cfg.suggest.iter().filter_map(|s| urlnorm::parse_abs(s)).map(|u| urlnorm::host_key(&u)).collect();
+    for h in suggested_hosts {
+        c.host_mut(&h).suggested = true;
+    }
+    for (host, lang, n) in lang_stats {
+        if lang.is_empty() {
+            continue;
+        }
+        *c.stored_by_lang.entry(lang.clone()).or_default() += n as usize;
+        *c.host_mut(&host).lang_counts.entry(lang).or_default() += n as u32;
+    }
     let resumed = !rows.is_empty();
+    let mut row_status: HashMap<i64, i64> = HashMap::new();
     for r in rows {
+        row_status.insert(r.id, r.status);
         c.seen.insert(r.url.clone(), r.id);
         let Ok(url) = Url::parse(&r.url) else { continue };
         let host = urlnorm::host_key(&url);
+        if c.host_mut(&host).lang_guess.is_none() {
+            c.host_mut(&host).lang_guess = urlnorm::guess_lang(&url);
+        }
         if r.status == ST_QUEUED {
             c.enqueue(Job { id: r.id, url, depth: r.depth }, &host);
         } else {
@@ -369,18 +534,63 @@ pub async fn run(cfg: CrawlConfig) -> Result<()> {
     for s in &seeds {
         match urlnorm::parse_abs(s) {
             Some(u) => {
-                c.add_url(u, 0, true);
+                c.add_url(u, 0, true, None);
             }
             None => warn!("seme non valido: {s}"),
+        }
+    }
+    // Siti segnalati: il sito passa in testa, la pagina segnalata si riscarica.
+    let suggest = std::mem::take(&mut c.cfg.suggest);
+    let mut suggested_ok = 0;
+    for s in &suggest {
+        let Some(u) = urlnorm::parse_abs(s) else {
+            warn!("sito segnalato non valido: {s}");
+            continue;
+        };
+        let host = urlnorm::host_key(&u);
+        c.host_mut(&host).suggested = true;
+        suggested_ok += 1;
+        match c.seen.get(u.as_str()).copied() {
+            None => {
+                c.add_url(u, 0, true, None);
+            }
+            Some(id) => {
+                let status = row_status.get(&id).copied().unwrap_or(ST_QUEUED);
+                if status == ST_QUEUED {
+                    // Già in coda: la coda del sito segnalato passa comunque in testa.
+                    c.schedule(&host);
+                    continue;
+                }
+                if status == ST_STORED {
+                    c.refetch.insert(id);
+                }
+                c.fetched_final.remove(u.as_str());
+                let max_per_host = c.cfg.max_per_host;
+                let h = c.host_mut(&host);
+                // Un posto libero c'è sempre per la pagina segnalata, anche a sito pieno.
+                h.taken = h.taken.min(max_per_host.saturating_sub(1));
+                h.queue.push_front(Job { id, url: u, depth: 0 });
+                c.queued += 1;
+                c.schedule(&host);
+            }
         }
     }
     if resumed {
         info!("ripresa: {} pagine già archiviate, {} URL in coda", c.stored, c.queued);
     }
+    if suggested_ok > 0 {
+        info!("siti segnalati: {suggested_ok}, visitati per primi");
+    }
     info!(
         "avvio: obiettivo {} pagine, massimo {} per host, {} richieste in parallelo",
         c.cfg.max_pages, c.cfg.max_per_host, c.cfg.concurrency
     );
+    if c.cfg.max_lang_share < 1.0 {
+        info!("quota per lingua: al massimo il {:.0}% delle pagine", c.cfg.max_lang_share * 100.0);
+    }
+    if !c.cfg.favor_langs.is_empty() {
+        info!("lingue favorite: {}", c.cfg.favor_langs.join(", "));
+    }
 
     let (otx, mut orx) = mpsc::unbounded_channel::<Outcome>();
     let mut inflight = 0usize;
@@ -395,12 +605,9 @@ pub async fn run(cfg: CrawlConfig) -> Result<()> {
     loop {
         if !stopping {
             let now = Instant::now();
-            while inflight < c.cfg.concurrency && c.stored + inflight_pages < c.cfg.max_pages {
-                let Some(Reverse((at, _, _))) = c.heap.peek() else { break };
-                if *at > now {
-                    break;
-                }
-                let Reverse((_, _, host)) = c.heap.pop().unwrap();
+            while inflight < c.cfg.concurrency {
+                let limit_reached = c.stored + inflight_pages >= c.cfg.max_pages;
+                let Some(host) = c.pick(now, limit_reached) else { break };
                 let max_per_host = c.cfg.max_per_host;
                 let h = c.hosts.get_mut(&host).unwrap();
                 h.scheduled = false;
@@ -453,17 +660,15 @@ pub async fn run(cfg: CrawlConfig) -> Result<()> {
             }
         }
 
-        let done = c.stored >= c.cfg.max_pages || c.heap.is_empty() || stopping;
+        let done = (c.stored >= c.cfg.max_pages && c.suggested.is_empty()) || c.heaps_empty() || stopping;
         if inflight == 0 && done {
             break;
         }
 
         let wake = c
-            .heap
-            .peek()
-            .map(|Reverse((at, _, _))| *at)
+            .next_ready_at()
             .unwrap_or_else(|| Instant::now() + Duration::from_secs(1))
-            .min(Instant::now() + Duration::from_secs(1));
+            .clamp(Instant::now() + Duration::from_millis(20), Instant::now() + Duration::from_secs(1));
         tokio::select! {
             Some(o) = orx.recv() => {
                 inflight -= 1;
@@ -492,9 +697,11 @@ pub async fn run(cfg: CrawlConfig) -> Result<()> {
                 c.hosts.len(),
                 c.errors
             );
+            info!("lingue: {}", lang_shares(&c.stored_by_lang, c.stored));
         }
     }
 
+    info!("lingue: {}", lang_shares(&c.stored_by_lang, c.stored));
     let Crawler { db, stored, hosts, errors, .. } = c;
     drop(db);
     writer.join().map_err(|_| anyhow::anyhow!("thread di scrittura terminato male"))??;
@@ -504,4 +711,15 @@ pub async fn run(cfg: CrawlConfig) -> Result<()> {
         started.elapsed().as_secs_f64()
     );
     Ok(())
+}
+
+/// "en 35% · de 9% · it 8% …" per il registro.
+fn lang_shares(by_lang: &HashMap<String, usize>, total: usize) -> String {
+    let mut v: Vec<(&String, &usize)> = by_lang.iter().collect();
+    v.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    v.iter()
+        .take(8)
+        .map(|(l, n)| format!("{l} {:.0}%", **n as f64 * 100.0 / total.max(1) as f64))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
