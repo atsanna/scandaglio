@@ -57,6 +57,7 @@ impl Crawler {
     }
 
     pub(crate) fn handle_page(&mut self, host: &str, job: Job, result: Result<Fetched, String>) {
+        self.frontier = self.frontier.saturating_sub(1);
         if job.refresh.is_some() && self.refresh_outcome(&job, &result) {
             return;
         }

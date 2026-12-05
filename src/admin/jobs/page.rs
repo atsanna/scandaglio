@@ -46,6 +46,7 @@ fn running_card(state: &AdminState, l: L, r: &Running, lane: &str) -> String {
     let then = match r.then {
         Then::Index => format!(" · {}", l.t("admin.jobs.then_index")),
         Then::Vectors => format!(" · {}", l.t("admin.jobs.then_vectors")),
+        Then::IndexAdd => format!(" · {}", l.t("admin.jobs.then_index_add")),
         Then::Nothing => String::new(),
     };
     let sub = l.f(

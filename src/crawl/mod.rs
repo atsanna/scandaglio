@@ -82,5 +82,7 @@ pub(crate) struct Crawler {
     /// Pagine segnalate già in archivio: riscaricarle non aumenta il conteggio.
     pub(crate) refetch: HashSet<i64>,
     pub(crate) queued: usize,
+    /// Indirizzi registrati e non ancora visitati (in memoria e nell'archivio).
+    pub(crate) frontier: usize,
     pub(crate) errors: usize,
 }

@@ -31,6 +31,7 @@ pub struct CrawlSection {
     pub sitemap_max_urls: usize,
     pub sitemap_max_files: usize,
     pub queue_per_host: usize,
+    pub max_frontier: usize,
 }
 
 impl CrawlSection {
@@ -141,6 +142,7 @@ pub struct AdminSection {
     pub addr: String,
     /// Permette un indirizzo non locale (sconsigliato: l'amministrazione non ha password).
     pub allow_remote: bool,
+    pub auto_crawl_suggestions: bool,
 }
 
 /// `Default` di ogni sezione: quella del file di esempio.

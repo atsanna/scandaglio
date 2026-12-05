@@ -26,6 +26,7 @@ bytes = "B,KB,MB,GB"
 excluded = "excluded"
 
 [admin.overview]
+snapshot = "Archive counts updated at {time} (every 2 minutes)."
 running_job = "Running: {job}"
 follow = "follow the job"
 h1 = "{docs} pages in the index, from {hosts} sites in {langs} languages"
@@ -190,6 +191,8 @@ pubblico = "public"
 amministrazione = "admin"
 
 [admin.job]
+crawl_suggest = "crawl of suggestions"
+index_add = "index update"
 crawl = "crawl"
 crawl_index = "crawl and index"
 index = "index"
@@ -201,6 +204,7 @@ refresh = "refresh"
 refresh_index = "refresh and index"
 
 [admin.jobs]
+then_index_add = "then updates the index with the new pages"
 running_title = "Running: {job}"
 running_sub = "Started {when} · for {dur} · process {pid}"
 then_index = "then rebuilds the index"
@@ -250,6 +254,9 @@ save = "Save configuration"
 save_note = "Values are checked before saving."
 
 [admin.msg]
+sugg_crawl_started = "Suggestion approved: crawl started, then the index updates itself"
+sugg_crawl_running = "Suggestion approved: the running crawl picks it up within a minute"
+sugg_crawl_queued = "Suggestion approved: the crawl starts as soon as the current job ends"
 done = "Done"
 boost_invalid_site = "Invalid site"
 boost_range = "The weight goes from 0 to 10"
@@ -343,6 +350,7 @@ max_links_per_page = "Maximum links and images read from each page."
 lang_quota_warmup = "The language quota starts after this number of archived pages."
 sitemap_max_urls = "Maximum addresses read from a site's sitemaps, and sitemap files per site."
 queue_per_host = "Addresses kept in reserve per site beyond max_per_host: when a site knows max_per_host + queue_per_host of them, its new links are dropped. Keeps memory and archive bounded with millions of pages."
+max_frontier = "Maximum queued addresses overall (all sites): beyond it new links are dropped, except those of suggested sites. Without this limit, with hundreds of thousands of sites the queue grows to tens of millions of addresses."
 
 [admin.cfg.refresh]
 older_than_days = "Refresh and cleanup: scandaglio aggiorna (also from the admin). Rechecks pages fetched more than this many days ago."
@@ -409,6 +417,7 @@ follow_browser = "Use the visitor's browser language, if there is a catalog for 
 [admin.cfg.admin]
 addr = "Admin service (scandaglio admin): index data, statistics, site weights, suggestions, starting crawls and indexing. It is a separate service with no password: keep it on a local address. To use it from another computer, an SSH tunnel or a VPN is better than exposing it."
 allow_remote = "Allows a non-local address. Leave it false unless you know you need it."
+auto_crawl_suggestions = "Approving a suggestion starts a crawl by itself (or hands it to the running one) and then updates the index with only the new pages, without rebuilding it."
 
 [admin.langname]
 it = "Italian"

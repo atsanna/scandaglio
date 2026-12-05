@@ -132,6 +132,7 @@ impl Crawler {
         let host = urlnorm::host_key(&url);
         self.seen.insert(url.as_str().to_string(), id);
         let _ = self.db.send(DbMsg::Url { id, url: url.as_str().to_string(), host: host.clone(), depth });
+        self.frontier += 1;
         let h = self.host_mut(&host);
         h.known += 1;
         if h.lang_guess.is_none() {
@@ -150,9 +151,15 @@ impl Crawler {
         if let Some(&id) = self.seen.get(url.as_str()) {
             return Some(id);
         }
-        let limit = self.cfg.max_per_host + crate::config::current().crawl.queue_per_host;
+        let cfg = crate::config::current();
+        let limit = self.cfg.max_per_host + cfg.crawl.queue_per_host;
         let host = urlnorm::host_key(&url);
-        if self.hosts.get(&host).is_some_and(|h| h.known >= limit || h.dead) {
+        let h = self.hosts.get(&host);
+        if h.is_some_and(|h| h.known >= limit || h.dead) {
+            return None;
+        }
+        // Limite totale della coda (crawl.max_frontier), salvo i siti segnalati.
+        if self.frontier >= cfg.crawl.max_frontier && !h.is_some_and(|h| h.suggested) {
             return None;
         }
         Some(self.add_url(url, depth, true, src_lang))

@@ -12,6 +12,7 @@ mod jobs;
 mod layout;
 mod overview;
 mod sites;
+mod stats_cache;
 mod suggestions;
 mod ui;
 
@@ -39,6 +40,8 @@ pub struct AdminState {
     pub token: String,
     engine: Mutex<Option<(Option<SystemTime>, Arc<Engine>)>>,
     pub jobs: Mutex<jobs::Jobs>,
+    /// Conteggi dell'archivio rifatti in background.
+    pub stats: stats_cache::StatsCache,
 }
 
 impl AdminState {
@@ -118,6 +121,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         token: make_token(),
         engine: Mutex::new(None),
         jobs: Mutex::new(jobs::Jobs::default()),
+        stats: Default::default(),
     });
     let app = Router::new()
         .route("/", get(overview::page))
@@ -135,6 +139,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lingua", get(ui::set_lang))
         .with_state(state.clone());
     // Controlla i lavori ogni 2 secondi: fine, esito, indice dopo il crawl.
+    stats_cache::spawn(state.clone());
     let poll = state.clone();
     tokio::spawn(async move {
         loop {

@@ -3,6 +3,7 @@
 //! (graph), quasi-duplicati (dedup), scrittura a lotti (write). L'indice nuovo sostituisce il vecchio solo a
 //! costruzione finita.
 
+mod add;
 mod dedup;
 mod docs;
 mod graph;
@@ -11,6 +12,7 @@ pub mod safesearch;
 mod schema;
 mod write;
 
+pub use add::add_new;
 use graph::pagerank;
 use schema::schema;
 
@@ -32,9 +34,15 @@ pub struct BuildInfo {
     pub indexed: usize,
     pub duplicates: usize,
     pub links: usize,
+    /// Ultimo aggiornamento senza ricostruzione (index --nuove), 0 se mai.
+    #[serde(default)]
+    pub updated_at: i64,
 }
 
 pub const BUILD_INFO: &str = "build.json";
+/// Pagine scartate come quasi-duplicati dall'ultima ricostruzione (id, uno per riga):
+/// l'aggiornamento incrementale non le rimette nell'indice.
+pub const DUPLICATES: &str = "duplicati.txt";
 
 pub fn build(data: &Path) -> Result<()> {
     let started = Instant::now();
@@ -109,7 +117,10 @@ pub fn build(data: &Path) -> Result<()> {
         indexed: written,
         duplicates: dups,
         links,
+        updated_at: 0,
     };
+    let dup_ids: Vec<String> = cat.metas.iter().zip(&dup).filter(|(_, d)| **d).map(|(m, _)| m.id.to_string()).collect();
+    std::fs::write(dir_new.join(DUPLICATES), dup_ids.join("\n"))?;
     std::fs::write(dir_new.join(BUILD_INFO), serde_json::to_string_pretty(&info)?)?;
     swap_in(data)?;
 

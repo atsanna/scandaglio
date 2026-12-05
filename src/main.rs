@@ -96,7 +96,11 @@ enum Cmd {
     /// Scarica il modello per la ricerca semantica (multilingual-e5-small, circa 470 MB)
     Modello,
     /// Costruisce l'indice dall'archivio del crawler
-    Index,
+    Index {
+        /// Solo le pagine nuove o riscaricate, senza ricostruire tutto
+        #[arg(long)]
+        nuove: bool,
+    },
     /// Avvia il server di ricerca
     Serve {
         #[arg(long)]
@@ -177,15 +181,19 @@ async fn main() -> Result<()> {
         Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
         Cmd::Importa { sorgente, max_pages } => import::run(&data, &sorgente, max_pages.unwrap_or(cfg.crawl.max_pages)).await,
         Cmd::Compatta => {
-            let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.queue_per_host)?;
+            let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.queue_per_host, cfg.crawl.max_frontier)?;
             tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");
             Ok(())
         }
         Cmd::Modello => semantic::download::download(&data).await,
         Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
-        Cmd::Index => {
+        Cmd::Index { nuove } => {
             let semantic = cfg.semantic.enabled && semantic::download::is_present(&data);
-            tokio::task::spawn_blocking(move || index::build(&data)).await??;
+            if nuove {
+                tokio::task::spawn_blocking(move || index::add_new(&data)).await??;
+            } else {
+                tokio::task::spawn_blocking(move || index::build(&data)).await??;
+            }
             if semantic {
                 tracing::info!("per la ricerca semantica: scandaglio vettori (calcola solo le pagine nuove o cambiate)");
             }

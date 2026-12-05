@@ -11,6 +11,12 @@ use tracing::warn;
 
 pub(crate) fn start_run(db_path: &Path, stored: usize) -> Result<i64> {
     let conn = Connection::open(db_path)?;
+    // Un crawl alla volta: un'esecuzione rimasta «in corso» è stata interrotta
+    // senza potersi chiudere (processo terminato).
+    conn.execute(
+        "UPDATE runs SET status = 'interrotto', ended = coalesce(ended, started) WHERE status = 'in corso'",
+        [],
+    )?;
     conn.execute(
         "INSERT INTO runs(started, status, pages_start, pages_end, errors) VALUES (?1, 'in corso', ?2, ?2, 0)",
         params![chrono::Utc::now().timestamp(), stored as i64],

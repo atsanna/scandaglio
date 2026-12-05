@@ -136,7 +136,14 @@ pub async fn add(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(
     };
     let note = f.note.unwrap_or_default();
     match Settings::open(&state.ctx.data).and_then(|s| s.add_suggestion(u.as_str(), note.trim(), "amministrazione", settings::APPROVED)) {
-        Ok(true) => redirect("/segnalazioni", "ok", "sugg_added"),
+        Ok(true) => {
+            let outcome = state.jobs.lock().unwrap().suggestion_approved(&state.ctx);
+            let key = match outcome {
+                super::jobs::SuggestOutcome::Manual => "sugg_added",
+                o => super::jobs::approved_message(o),
+            };
+            redirect("/segnalazioni", "ok", key)
+        }
         Ok(false) => redirect("/segnalazioni", "err", "sugg_exists"),
         Err(e) => redirect("/segnalazioni", "err", &e.to_string()),
     }
@@ -159,6 +166,10 @@ pub async fn set_status(State(state): State<Arc<AdminState>>, headers: HeaderMap
         _ => Ok(false),
     });
     match res {
+        Ok(true) if f.status == settings::APPROVED => {
+            let outcome = state.jobs.lock().unwrap().suggestion_approved(&state.ctx);
+            redirect("/segnalazioni", "ok", super::jobs::approved_message(outcome))
+        }
         Ok(true) => redirect("/segnalazioni", "ok", "done"),
         Ok(false) => redirect("/segnalazioni", "err", "sugg_bad_status"),
         Err(e) => redirect("/segnalazioni", "err", &e.to_string()),

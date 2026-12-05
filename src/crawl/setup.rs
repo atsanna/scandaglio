@@ -32,6 +32,7 @@ pub(crate) fn prepare(
         stored_by_lang: HashMap::new(),
         refetch: HashSet::new(),
         queued: 0,
+        frontier: 0,
         errors: 0,
         cfg,
     };
@@ -60,6 +61,7 @@ pub(crate) fn prepare(
             c.host_mut(&host).lang_guess = urlnorm::guess_lang(&url);
         }
         if r.status == ST_QUEUED {
+            c.frontier += 1;
             // In aggiornamento la frontiera resta ferma: solo ricontrolli e feed.
             if c.cfg.refresh.is_some() {
                 continue;

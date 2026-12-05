@@ -26,6 +26,7 @@ bytes = "o,Ko,Mo,Go"
 excluded = "exclu"
 
 [admin.overview]
+snapshot = "Compteurs de l'archive mis à jour le {time} (toutes les 2 minutes)."
 running_job = "En cours : {job}"
 follow = "suivre la tâche"
 h1 = "{docs} pages dans l'index, de {hosts} sites en {langs} langues"
@@ -190,6 +191,8 @@ pubblico = "public"
 amministrazione = "administration"
 
 [admin.job]
+crawl_suggest = "crawl des signalements"
+index_add = "mise à jour de l'index"
 crawl = "crawl"
 crawl_index = "crawl et index"
 index = "index"
@@ -201,6 +204,7 @@ refresh = "mise à jour"
 refresh_index = "mise à jour et index"
 
 [admin.jobs]
+then_index_add = "puis met à jour l'index avec les nouvelles pages"
 running_title = "En cours : {job}"
 running_sub = "Lancé {when} · depuis {dur} · processus {pid}"
 then_index = "puis reconstruit l'index"
@@ -250,6 +254,9 @@ save = "Enregistrer la configuration"
 save_note = "Les valeurs sont vérifiées avant l'enregistrement."
 
 [admin.msg]
+sugg_crawl_started = "Signalement approuvé : crawl lancé, puis l'index se met à jour tout seul"
+sugg_crawl_running = "Signalement approuvé : le crawl en cours le prend en charge d'ici une minute"
+sugg_crawl_queued = "Signalement approuvé : le crawl démarre dès la fin de la tâche en cours"
 done = "Fait"
 boost_invalid_site = "Site non valide"
 boost_range = "Le poids va de 0 à 10"
@@ -343,6 +350,7 @@ max_links_per_page = "Liens et images lus au maximum sur chaque page."
 lang_quota_warmup = "Le quota par langue s'applique après ce nombre de pages archivées."
 sitemap_max_urls = "Adresses lues au maximum dans les sitemaps d'un site, et fichiers sitemap par site."
 queue_per_host = "Adresses gardées en réserve par site au-delà de max_per_host : quand un site en connaît max_per_host + queue_per_host, ses nouveaux liens sont écartés. Limite la mémoire et l'archive quand les pages se comptent en millions."
+max_frontier = "Nombre maximal d'adresses en file d'attente au total (tous les sites) : au-delà, les nouveaux liens sont écartés, sauf ceux des sites signalés. Sans cette limite, avec des centaines de milliers de sites, la file atteint des dizaines de millions d'adresses."
 
 [admin.cfg.refresh]
 older_than_days = "Mise à jour et nettoyage : scandaglio aggiorna (aussi depuis l'administration). Revérifie les pages téléchargées il y a plus de ce nombre de jours."
@@ -409,6 +417,7 @@ follow_browser = "Utiliser la langue du navigateur du visiteur, si son catalogue
 [admin.cfg.admin]
 addr = "Service d'administration (scandaglio admin) : données de l'index, statistiques, poids des sites, suggestions, lancement des crawls et de l'indexation. C'est un service à part, sans mot de passe : gardez-le sur une adresse locale. Pour l'utiliser depuis un autre ordinateur, mieux vaut un tunnel SSH ou un VPN que de l'exposer."
 allow_remote = "Autorise une adresse non locale. Laissez false si vous ne savez pas en avoir besoin."
+auto_crawl_suggestions = "Approuver un signalement lance un crawl tout seul (ou le confie à celui en cours), puis met à jour l'index avec les seules nouvelles pages, sans le reconstruire."
 
 [admin.langname]
 it = "italien"

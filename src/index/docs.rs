@@ -96,12 +96,28 @@ pub(crate) fn load_catalog(conn: &Connection) -> Result<Catalog> {
 
 /// Pagine complete con id maggiore di `after`, al massimo `limit`, in ordine di id.
 pub(crate) fn load_batch(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Doc>> {
-    let mut st = conn.prepare_cached(
-        "SELECT url_id, final_url, title, description, headings, body, lang, 0,
-                published, fetched_at, rich, images, og_image, filetype, body_z
-         FROM pages WHERE url_id > ?1 ORDER BY url_id LIMIT ?2",
-    )?;
-    let rows = st.query_map(rusqlite::params![after, limit as i64], |r| {
+    let mut st = conn.prepare_cached(&format!("{SELECT_DOC} WHERE url_id > ?1 ORDER BY url_id LIMIT ?2"))?;
+    let rows = st.query_map(rusqlite::params![after, limit as i64], doc_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Pagine complete con questi id.
+pub(crate) fn load_ids(conn: &Connection, ids: &[i64]) -> Result<Vec<Doc>> {
+    let mut st = conn.prepare_cached(&format!("{SELECT_DOC} WHERE url_id = ?1"))?;
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        if let Ok(d) = st.query_row(rusqlite::params![id], doc_row) {
+            out.push(d);
+        }
+    }
+    Ok(out)
+}
+
+const SELECT_DOC: &str = "SELECT url_id, final_url, title, description, headings, body, lang, 0,
+        published, fetched_at, rich, images, og_image, filetype, body_z FROM pages";
+
+fn doc_row(r: &rusqlite::Row) -> rusqlite::Result<Doc> {
+    {
         let url: String = r.get(1)?;
         Ok(Doc {
             id: r.get(0)?,
@@ -119,8 +135,7 @@ pub(crate) fn load_batch(conn: &Connection, after: i64, limit: usize) -> Result<
             og_image: r.get(12)?,
             filetype: r.get(13)?,
         })
-    })?;
-    Ok(rows.collect::<Result<_, _>>()?)
+    }
 }
 
 /// Numero di pezzi del percorso: /a/b/c → 3.

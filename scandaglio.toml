@@ -93,6 +93,11 @@ sitemap_max_files = 3
 # limitati memoria e archivio quando le pagine sono milioni.
 queue_per_host = 600
 
+# Indirizzi in coda al massimo in tutto (tutti i siti): oltre, i link nuovi si
+# scartano, salvo quelli dei siti segnalati. Senza questo limite, con centinaia
+# di migliaia di siti la coda arriva a decine di milioni di indirizzi.
+max_frontier = 2000000
+
 [refresh]
 # Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione).
 # Ricontrolla le pagine scaricate da più di questi giorni.
@@ -292,3 +297,7 @@ addr = "127.0.0.1:8078"
 
 # Permette un indirizzo non locale. Lascialo a false se non sai di averne bisogno.
 allow_remote = false
+
+# Approvare una segnalazione avvia da sé un crawl (o la passa a quello in corso)
+# e poi aggiorna l'indice con le sole pagine nuove, senza ricostruirlo.
+auto_crawl_suggestions = true

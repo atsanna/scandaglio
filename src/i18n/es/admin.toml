@@ -26,6 +26,7 @@ bytes = "B,KB,MB,GB"
 excluded = "excluido"
 
 [admin.overview]
+snapshot = "Recuentos del archivo actualizados: {time} (cada 2 minutos)."
 running_job = "En curso: {job}"
 follow = "seguir la tarea"
 h1 = "{docs} páginas en el índice, de {hosts} sitios en {langs} idiomas"
@@ -190,6 +191,8 @@ pubblico = "público"
 amministrazione = "administración"
 
 [admin.job]
+crawl_suggest = "rastreo de sugerencias"
+index_add = "actualización del índice"
 crawl = "rastreo"
 crawl_index = "rastreo e índice"
 index = "índice"
@@ -201,6 +204,7 @@ refresh = "actualización"
 refresh_index = "actualización e índice"
 
 [admin.jobs]
+then_index_add = "luego actualiza el índice con las páginas nuevas"
 running_title = "En curso: {job}"
 running_sub = "Iniciado {when} · desde hace {dur} · proceso {pid}"
 then_index = "luego reconstruye el índice"
@@ -250,6 +254,9 @@ save = "Guardar la configuración"
 save_note = "Los valores se comprueban antes de guardar."
 
 [admin.msg]
+sugg_crawl_started = "Sugerencia aprobada: rastreo iniciado, después el índice se actualiza solo"
+sugg_crawl_running = "Sugerencia aprobada: el rastreo en curso la recoge en un minuto"
+sugg_crawl_queued = "Sugerencia aprobada: el rastreo empieza en cuanto termine la tarea en curso"
 done = "Hecho"
 boost_invalid_site = "Sitio no válido"
 boost_range = "El peso va de 0 a 10"
@@ -343,6 +350,7 @@ max_links_per_page = "Enlaces e imágenes leídos como máximo de cada página."
 lang_quota_warmup = "La cuota por idioma se aplica tras este número de páginas archivadas."
 sitemap_max_urls = "Direcciones leídas como máximo de los sitemaps de un sitio, y archivos sitemap por sitio."
 queue_per_host = "Direcciones que se guardan en reserva por sitio además de max_per_host: cuando un sitio conoce max_per_host + queue_per_host, sus enlaces nuevos se descartan. Limita memoria y archivo cuando las páginas son millones."
+max_frontier = "Máximo de direcciones en cola en total (todos los sitios): por encima, los enlaces nuevos se descartan, salvo los de sitios sugeridos. Sin este límite, con cientos de miles de sitios la cola llega a decenas de millones de direcciones."
 
 [admin.cfg.refresh]
 older_than_days = "Actualización y limpieza: scandaglio aggiorna (también desde la administración). Vuelve a comprobar las páginas descargadas hace más de estos días."
@@ -409,6 +417,7 @@ follow_browser = "Usar el idioma del navegador del visitante, si existe su catá
 [admin.cfg.admin]
 addr = "Servicio de administración (scandaglio admin): datos del índice, estadísticas, pesos de los sitios, sugerencias, inicio de rastreos e indexación. Es un servicio aparte, sin contraseña: hay que mantenerlo en una dirección local. Para usarlo desde otro ordenador, mejor un túnel SSH o una VPN que exponerlo."
 allow_remote = "Permite una dirección no local. Déjalo en false si no sabes que lo necesitas."
+auto_crawl_suggestions = "Aprobar una sugerencia inicia por sí solo un rastreo (o la pasa al que está en curso) y luego actualiza el índice solo con las páginas nuevas, sin reconstruirlo."
 
 [admin.langname]
 it = "italiano"

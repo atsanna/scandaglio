@@ -23,12 +23,13 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `crawl` | scandaglia il web da `seeds.txt` e dai siti segnalati; Ctrl-C lo ferma, al lancio successivo riprende |
 | `importa tutti` | importa pagine da Common Crawl (file WET): fino a `import.max_files` file della raccolta, saltando quelli già importati. Anche `importa ultimo`, un percorso o un indirizzo |
 | `index` | ricostruisce l'indice dall'archivio, a blocchi (memoria costante) |
+| `index --nuove` | aggiorna l'indice senza ricostruirlo: aggiunge le pagine nuove o riscaricate, toglie quelle uscite dall'archivio (secondi invece di minuti; PageRank e duplicati restano quelli dell'ultima ricostruzione) |
 | `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità |
 | `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
 | `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) |
 | `liste` | scarica la lista UT1 dei siti per adulti per SafeSearch |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
-| `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi, VACUUM |
+| `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
 | `search …` | ricerca dalla riga di comando |
 | `init` | crea configurazione e semi accanto all'eseguibile se mancano |
 
@@ -90,6 +91,8 @@ vuoti, il server parla HTTP (per esempio dietro nginx o Caddy, con
 Servizio a parte che non va esposto: ascolta solo su indirizzi locali (salvo
 `admin.allow_remote = true`); da un altro computer meglio un tunnel SSH o una
 VPN. Comunica col server pubblico solo attraverso i file della cartella dati.
+I conteggi dell'archivio (milioni di righe) si rifanno in background ogni 2
+minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata fatta.
 
 | Pagina | Cosa fa |
 |---|---|
@@ -98,12 +101,16 @@ VPN. Comunica col server pubblico solo attraverso i file della cartella dati.
 | Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
 | Pulizia | pagine e siti in osservazione, rimozioni |
-| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/` |
+| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé: un riavvio dell'amministrazione non li interrompe |
 | Configurazione | tutte le opzioni |
 
-**Quando vengono prese in carico le segnalazioni.** Una segnalazione approvata
-entra nel crawl in corso entro un minuto (il crawler controlla ogni minuto) e
-passa in testa alla coda; se nessun crawl è in corso, al prossimo avvio. La
+**Quando vengono prese in carico le segnalazioni.** Approvare una segnalazione
+(o aggiungerne una) avvia da sé un crawl, che poi aggiorna l'indice con le sole
+pagine nuove (`index --nuove`) e calcola i loro vettori: in pochi minuti il sito
+è cercabile. Se un crawl è già in corso, la prende entro un minuto (il crawler
+controlla ogni minuto) e la mette in testa alla coda; se gira un altro lavoro,
+il crawl parte appena quello finisce. Si spegne con
+`admin.auto_crawl_suggestions = false`. La
 pagina segnalata si scarica (o si riscarica), il sito si visita per primo fino a
 `max_per_host` pagine, anche oltre `max_pages`. Diventa «indicizzata» quando
 la pagina è archiviata; compare nei risultati dopo la successiva indicizzazione.

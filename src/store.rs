@@ -72,7 +72,7 @@ pub fn unpack(plain: String, packed: Option<Vec<u8>>) -> String {
 /// Comprime il testo delle pagine archiviate in chiaro, sfoltisce la frontiera
 /// (al più `keep_queued` indirizzi in coda per sito, i più vicini ai semi) e
 /// recupera lo spazio (VACUUM). Restituisce (pagine compresse, indirizzi tolti).
-pub fn compact(path: &Path, keep_queued: usize) -> Result<(usize, usize)> {
+pub fn compact(path: &Path, keep_queued: usize, max_frontier: usize) -> Result<(usize, usize)> {
     let mut c = open(path)?;
     let tx = c.transaction()?;
     let rows: Vec<(i64, String)> = tx
@@ -88,7 +88,12 @@ pub fn compact(path: &Path, keep_queued: usize) -> Result<(usize, usize)> {
                              FROM urls WHERE status = 0)
              WHERE rn > ?1)",
         params![keep_queued as i64],
+    )? + tx.execute(
+        "DELETE FROM urls WHERE id IN (
+             SELECT id FROM urls WHERE status = 0 ORDER BY depth, id LIMIT -1 OFFSET ?1)",
+        params![max_frontier as i64],
     )?;
+    tx.execute("DELETE FROM skips WHERE url_id NOT IN (SELECT id FROM urls)", []).ok();
     tx.execute("DELETE FROM links WHERE dst NOT IN (SELECT id FROM urls)", [])?;
     tx.commit()?;
     c.execute_batch("VACUUM;")?;
@@ -169,7 +174,8 @@ pub fn open(path: &Path) -> Result<Connection> {
          CREATE INDEX IF NOT EXISTS pages_published ON pages(published) WHERE published > 0;
          CREATE INDEX IF NOT EXISTS pages_fetched ON pages(fetched_at);
          CREATE INDEX IF NOT EXISTS pages_lang ON pages(url_id, lang, fetched_at);
-         CREATE TABLE IF NOT EXISTS skips(url_id INTEGER PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL);",
+         CREATE TABLE IF NOT EXISTS skips(url_id INTEGER PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL);
+         CREATE INDEX IF NOT EXISTS pages_failing ON pages(fail_count) WHERE fail_count > 0;",
     )?;
     Ok(c)
 }

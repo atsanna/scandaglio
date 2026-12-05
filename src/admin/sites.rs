@@ -41,11 +41,11 @@ pub async fn list(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
 }
 
 fn render_list(state: &AdminState, l: L, q: &str) -> String {
-    let rows = data::open_ro(&state.crawl_db())
-        .ok()
-        .flatten()
-        .and_then(|c| data::sites(&c, q.trim(), 300).ok())
-        .unwrap_or_default();
+    // Senza filtro, l'elenco dall'ultima fotografia (stats_cache).
+    let cached = state.stats.get().filter(|_| q.trim().is_empty()).map(|s| s.sites.clone());
+    let rows = cached.unwrap_or_else(|| {
+        data::open_ro(&state.crawl_db()).ok().flatten().and_then(|c| data::sites(&c, q.trim(), 300).ok()).unwrap_or_default()
+    });
     let stats = state.engine().and_then(|e| e.site_stats().ok()).unwrap_or_default();
     let boosts = Boosts::load(&state.ctx.data).unwrap_or_default();
     let t = |k: &str| l.t(&format!("admin.sites.{k}"));

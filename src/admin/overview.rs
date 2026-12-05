@@ -150,11 +150,22 @@ fn index_cards(state: &AdminState, l: L, e: &Engine, counts: &Counts) -> String 
 fn render(state: &AdminState, l: L) -> String {
     let engine = state.engine();
     let conn = data::open_ro(&state.crawl_db()).ok().flatten();
-    let counts = conn.as_ref().and_then(|c| data::counts(c).ok()).unwrap_or_default();
+    // Conteggi dall'ultima fotografia (stats_cache); la prima volta si calcolano qui.
+    let snap = state.stats.get();
+    let counts = match &snap {
+        Some(s) => s.counts.clone(),
+        None => conn.as_ref().and_then(|c| data::counts(c).ok()).unwrap_or_default(),
+    };
     let runs = conn.as_ref().and_then(|c| data::runs(c, 8).ok()).unwrap_or_default();
-    let days = conn.as_ref().and_then(|c| data::pages_per_day(c, 14).ok()).unwrap_or_default();
+    let days = match &snap {
+        Some(s) => s.per_day.clone(),
+        None => conn.as_ref().and_then(|c| data::pages_per_day(c, 14).ok()).unwrap_or_default(),
+    };
 
     let mut h = String::new();
+    if let Some(s) = &snap {
+        h.push_str(&format!(r#"<p class="sub">{}</p>"#, l.f("admin.overview.snapshot", &[("time", &time(s.at, l))])));
+    }
     if let Some(job) = state.jobs.lock().unwrap().running_label() {
         h.push_str(&format!(
             r#"<p class="flash ok">{} · <a href="/lavori">{}</a></p>"#,

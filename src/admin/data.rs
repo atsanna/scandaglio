@@ -15,7 +15,7 @@ pub fn open_ro(path: &Path) -> Result<Option<Connection>> {
     Ok(Some(c))
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Counts {
     pub discovered: i64,
     pub queued: i64,
@@ -90,6 +90,7 @@ pub fn pages_per_day(c: &Connection, days: usize) -> Result<Vec<(String, i64)>> 
     Ok(v)
 }
 
+#[derive(Clone)]
 pub struct SiteRow {
     pub host: String,
     pub pages: i64,

@@ -26,6 +26,7 @@ bytes = "B,KB,MB,GB"
 excluded = "ausgeschlossen"
 
 [admin.overview]
+snapshot = "Archivzahlen aktualisiert: {time} (alle 2 Minuten)."
 running_job = "Läuft: {job}"
 follow = "Auftrag verfolgen"
 h1 = "{docs} Seiten im Index, von {hosts} Websites in {langs} Sprachen"
@@ -190,6 +191,8 @@ pubblico = "öffentlich"
 amministrazione = "Verwaltung"
 
 [admin.job]
+crawl_suggest = "Crawl der Meldungen"
+index_add = "Index-Aktualisierung"
 crawl = "Crawl"
 crawl_index = "Crawl und Index"
 index = "Index"
@@ -201,6 +204,7 @@ refresh = "Aktualisierung"
 refresh_index = "Aktualisierung und Index"
 
 [admin.jobs]
+then_index_add = "aktualisiert danach den Index mit den neuen Seiten"
 running_title = "Läuft: {job}"
 running_sub = "Gestartet {when} · seit {dur} · Prozess {pid}"
 then_index = "danach wird der Index neu aufgebaut"
@@ -250,6 +254,9 @@ save = "Konfiguration speichern"
 save_note = "Die Werte werden vor dem Speichern geprüft."
 
 [admin.msg]
+sugg_crawl_started = "Meldung genehmigt: Crawl gestartet, danach aktualisiert sich der Index selbst"
+sugg_crawl_running = "Meldung genehmigt: Der laufende Crawl übernimmt sie innerhalb einer Minute"
+sugg_crawl_queued = "Meldung genehmigt: Der Crawl startet, sobald der laufende Auftrag endet"
 done = "Erledigt"
 boost_invalid_site = "Ungültige Website"
 boost_range = "Das Gewicht reicht von 0 bis 10"
@@ -343,6 +350,7 @@ max_links_per_page = "Höchstzahl der Links und Bilder, die aus jeder Seite gele
 lang_quota_warmup = "Die Sprachquote greift nach dieser Zahl archivierter Seiten."
 sitemap_max_urls = "Höchstzahl der Adressen aus den Sitemaps einer Website und Sitemap-Dateien pro Website."
 queue_per_host = "Adressen, die pro Website über max_per_host hinaus vorgehalten werden: Kennt eine Website max_per_host + queue_per_host davon, werden ihre neuen Links verworfen. Begrenzt Speicher und Archiv bei Millionen von Seiten."
+max_frontier = "Höchstzahl der Adressen in der Warteschlange insgesamt (alle Websites): darüber werden neue Links verworfen, außer denen gemeldeter Websites. Ohne diese Grenze wächst die Warteschlange bei Hunderttausenden Websites auf zig Millionen Adressen."
 
 [admin.cfg.refresh]
 older_than_days = "Aktualisierung und Bereinigung: scandaglio aggiorna (auch aus der Verwaltung). Prüft Seiten erneut, die vor mehr als so vielen Tagen abgerufen wurden."
@@ -409,6 +417,7 @@ follow_browser = "Die Browsersprache des Besuchers verwenden, wenn es dafür ein
 [admin.cfg.admin]
 addr = "Verwaltungsdienst (scandaglio admin): Indexdaten, Statistiken, Website-Gewichte, Vorschläge, Start von Crawl und Indexierung. Ein eigener Dienst ohne Passwort: auf einer lokalen Adresse belassen. Für den Zugriff von einem anderen Computer besser einen SSH-Tunnel oder ein VPN nutzen, statt ihn offenzulegen."
 allow_remote = "Erlaubt eine nicht lokale Adresse. Auf false lassen, wenn Sie es nicht sicher brauchen."
+auto_crawl_suggestions = "Das Genehmigen einer Meldung startet selbst einen Crawl (oder übergibt sie dem laufenden) und aktualisiert danach den Index nur mit den neuen Seiten, ohne ihn neu aufzubauen."
 
 [admin.langname]
 it = "Italienisch"

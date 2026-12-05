@@ -31,6 +31,8 @@ pub enum Lane {
 enum Then {
     Nothing,
     Index,
+    /// Aggiornamento dell'indice con le sole pagine nuove (index --nuove).
+    IndexAdd,
     Vectors,
 }
 
@@ -56,6 +58,29 @@ pub struct Jobs {
     main: Option<Running>,
     background: Option<Running>,
     history: Vec<Finished>,
+    /// Segnalazione approvata mentre girava un altro lavoro: crawl appena possibile.
+    pending_suggest: bool,
+}
+
+/// Che cosa è successo dopo l'approvazione di una segnalazione (chiave di admin.msg).
+pub fn approved_message(outcome: SuggestOutcome) -> &'static str {
+    match outcome {
+        SuggestOutcome::Started => "sugg_crawl_started",
+        SuggestOutcome::Running => "sugg_crawl_running",
+        SuggestOutcome::Queued => "sugg_crawl_queued",
+        SuggestOutcome::Manual => "done",
+    }
+}
+
+pub enum SuggestOutcome {
+    /// Avviato ora un crawl.
+    Started,
+    /// Un crawl è già in corso: la prende entro un minuto.
+    Running,
+    /// Gira un altro lavoro: il crawl parte appena finisce.
+    Queued,
+    /// Avvio automatico spento (admin.auto_crawl_suggestions).
+    Manual,
 }
 
 fn now() -> i64 {
@@ -65,8 +90,8 @@ fn now() -> i64 {
 /// Inizio del nome del file di registro (data/logs/<inizio>-<data>.log).
 fn log_stem(label: &str) -> &'static str {
     match label {
-        "crawl" | "crawl_index" => "crawl",
-        "index" => "indice",
+        "crawl" | "crawl_index" | "crawl_suggest" => "crawl",
+        "index" | "index_add" => "indice",
         "vectors" => "vettori",
         "lists" => "lista",
         "import" | "import_index" => "import",
@@ -109,6 +134,12 @@ impl Jobs {
             cmd.arg("--config").arg(c);
         }
         cmd.arg("--data").arg(&ctx.data).args(args);
+        // Gruppo di processi proprio: un riavvio dell'amministrazione non interrompe il lavoro.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
         let child = cmd.stdin(Stdio::null()).stdout(out.try_clone()?).stderr(out).spawn()?;
         *self.slot(lane) = Some(Running { label, child, started: now(), log, then });
         Ok(())
@@ -128,6 +159,7 @@ impl Jobs {
             }
             let next = match r.then {
                 Then::Index => self.spawn(ctx, Lane::Main, "index", &["index".into()], Then::Vectors),
+                Then::IndexAdd => self.spawn(ctx, Lane::Main, "index_add", &["index".into(), "--nuove".into()], Then::Vectors),
                 Then::Vectors if vectors_wanted(ctx) && self.background.is_none() => {
                     self.spawn(ctx, Lane::Background, "vectors", &["vettori".into()], Then::Nothing)
                 }
@@ -136,6 +168,39 @@ impl Jobs {
             if let Err(e) = next {
                 tracing::warn!("lavoro in catena non avviato: {e}");
             }
+        }
+        if self.pending_suggest && self.main.is_none() {
+            self.pending_suggest = false;
+            if let Err(e) = self.start_suggest_crawl(ctx) {
+                tracing::warn!("crawl delle segnalazioni non avviato: {e}");
+            }
+        }
+    }
+
+    fn start_suggest_crawl(&mut self, ctx: &Context) -> Result<()> {
+        self.spawn(ctx, Lane::Main, "crawl_suggest", &["crawl".into()], Then::IndexAdd)
+    }
+
+    /// Una segnalazione è stata approvata: un crawl la prende in carico subito,
+    /// entro un minuto se ne gira già uno, o appena finisce il lavoro in corso.
+    pub fn suggestion_approved(&mut self, ctx: &Context) -> SuggestOutcome {
+        if !crate::config::current().admin.auto_crawl_suggestions {
+            return SuggestOutcome::Manual;
+        }
+        self.poll(ctx);
+        match &self.main {
+            Some(r) if r.label.starts_with("crawl") => SuggestOutcome::Running,
+            Some(_) => {
+                self.pending_suggest = true;
+                SuggestOutcome::Queued
+            }
+            None => match self.start_suggest_crawl(ctx) {
+                Ok(()) => SuggestOutcome::Started,
+                Err(e) => {
+                    tracing::warn!("crawl delle segnalazioni non avviato: {e}");
+                    SuggestOutcome::Manual
+                }
+            },
         }
     }
 
