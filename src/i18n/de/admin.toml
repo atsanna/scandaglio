@@ -238,6 +238,8 @@ failed = "fehlgeschlagen"
 log_title = "Letzte Zeilen des Protokolls: {job}"
 
 [admin.config]
+secret_set = "•••••••• gespeichert: leer lassen, um ihn zu behalten"
+secret_unset = "nicht festgelegt"
 lead = "Datei: {path}. Jede Option zeigt den aktuellen Wert; nie geänderte haben den Standardwert."
 unreadable = "{path} nicht lesbar: {e}"
 effect = "wirksam: {when}"
@@ -384,7 +386,8 @@ keep_files = "WET-Dateien nach dem Import behalten (je etwa 60 MB); false = lös
 [admin.cfg.ai]
 enabled = "KI-generierte Antwort über den Ergebnissen, aus den ersten fünf Ergebnissen. Standardmäßig aus: Wenn aktiv, werden die Anfrage und die Texte der ersten Ergebnisse an den gewählten Anbieter gesendet."
 provider = '"anthropic" für Claude oder "openai" für jeden kompatiblen Server: Ollama (base_url = "http://localhost:11434/v1"), llama.cpp, LM Studio, vLLM…'
-api_key_env = "Umgebungsvariable mit dem Schlüssel; leer für lokale Modelle ohne Schlüssel."
+api_key = "Der API-Schlüssel, hier eingetragen (die Datei wird nur für ihren Besitzer lesbar gespeichert). Leer = aus der Umgebungsvariable unten lesen."
+api_key_env = "Name der Umgebungsvariable mit dem Schlüssel, falls api_key leer ist; eine Zeile NAME=Schlüssel in der Datei .env neben dieser Datei funktioniert auch. Leer für lokale Modelle ohne Schlüssel."
 effort = 'Nur für Claude: low, medium, high, xhigh, max. "low" reicht zum Zusammenfassen.'
 max_per_minute = "Höchstzahl der Antworten pro Minute, gegen unerwartete Kosten."
 

@@ -25,7 +25,7 @@ mod verticals;
 
 pub use state::{spawn_watcher, AppState};
 pub use util::esc;
-pub(crate) use util::{fmt_int, fmt_int_l, fmt_signed};
+pub(crate) use util::{fmt_int_l, fmt_signed};
 
 use anyhow::{Context, Result};
 use axum::routing::get;
