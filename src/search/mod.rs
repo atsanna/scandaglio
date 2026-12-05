@@ -3,17 +3,21 @@
 //! assemble (pagina dei risultati), spell (correzioni e completamento), open.
 
 mod assemble;
+mod boosts;
 mod build;
 mod open;
 mod query;
 mod run;
+mod sites;
 mod spell;
 
+pub use boosts::Boosts;
 pub use query::ParsedQuery;
 
 use crate::text::{self, WORDS};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::{Arc, RwLock};
 use tantivy::schema::Field;
 use tantivy::{Index, IndexReader};
 
@@ -55,11 +59,13 @@ pub struct SearchOptions {
     pub verbatim: bool,
     /// Lingua da favorire nell'ordinamento.
     pub pref_lang: Option<String>,
+    /// Applica i pesi dei siti (falso solo per l'anteprima dell'amministrazione).
+    pub use_boosts: bool,
 }
 
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None }
+        SearchOptions { page: 1, per_page: 10, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true }
     }
 }
 
@@ -145,9 +151,19 @@ pub struct Engine {
     vocab_by_len: HashMap<usize, Vec<(String, u32)>>,
     vocab_sorted: Vec<(String, u32)>,
     stats: Stats,
+    /// Pesi dei siti, sostituibili mentre il server gira.
+    boosts: RwLock<Arc<Boosts>>,
 }
 
 impl Engine {
+    pub fn boosts(&self) -> Arc<Boosts> {
+        self.boosts.read().unwrap().clone()
+    }
+
+    pub fn set_boosts(&self, b: Boosts) {
+        *self.boosts.write().unwrap() = Arc::new(b);
+    }
+
     pub fn stats(&self) -> &Stats {
         &self.stats
     }

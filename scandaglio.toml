@@ -57,5 +57,15 @@ favor_langs = []
 suggest = []
 
 [server]
-# Indirizzo e porta del server di ricerca.
+# Indirizzo e porta del server di ricerca pubblico.
 addr = "127.0.0.1:8077"
+
+[admin]
+# Servizio di amministrazione (scandaglio admin): dati dell'indice, statistiche,
+# pesi dei siti, segnalazioni, avvio di crawl e indicizzazione. È un servizio a
+# parte, senza password: va tenuto su un indirizzo locale. Per usarlo da un altro
+# computer meglio un tunnel SSH o una VPN che esporlo.
+addr = "127.0.0.1:8078"
+
+# Permette un indirizzo non locale. Lascialo a false se non sai di averne bisogno.
+allow_remote = false

@@ -50,7 +50,7 @@ pub(crate) fn search_form(p: &Params, autofocus: bool, extra: &str) -> String {
 }
 
 pub(crate) fn footer() -> String {
-    r#"<footer><div class="wrap"><a href="/">Scandaglio</a><a href="/aiuto">Come cercare</a><a href="/avanzata">Ricerca avanzata</a><a href="/impostazioni">Impostazioni</a><a href="/stats">Statistiche dell'indice</a><a href="/api/search?q=esempio">API JSON</a><span>Nessun tracciamento, nessuna risorsa esterna</span></div></footer>"#.to_string()
+    r#"<footer><div class="wrap"><a href="/">Scandaglio</a><a href="/aiuto">Come cercare</a><a href="/avanzata">Ricerca avanzata</a><a href="/impostazioni">Impostazioni</a><a href="/stats">Statistiche dell'indice</a><a href="/segnala">Segnala un sito</a><a href="/api/search?q=esempio">API JSON</a><span>Nessun tracciamento, nessuna risorsa esterna</span></div></footer>"#.to_string()
 }
 
 pub(crate) fn header(p: &Params, tools: &str) -> String {

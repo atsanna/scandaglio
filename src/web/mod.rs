@@ -9,20 +9,24 @@ mod info;
 mod layout;
 mod params;
 mod prefs;
+mod report;
 mod results;
 mod settings;
+mod state;
 mod tools;
 mod util;
 
+pub use state::{spawn_watcher, AppState};
 pub use util::esc;
+pub(crate) use util::fmt_int;
 
-use crate::search::Engine;
 use anyhow::Result;
 use axum::routing::get;
 use axum::Router;
 use std::sync::Arc;
 
-pub async fn serve(engine: Arc<Engine>, addr: &str) -> Result<()> {
+pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
+    spawn_watcher(state.clone());
     let app = Router::new()
         .route("/", get(home::home))
         .route("/search", get(results::search))
@@ -36,7 +40,8 @@ pub async fn serve(engine: Arc<Engine>, addr: &str) -> Result<()> {
         .route("/api/search", get(api::api))
         .route("/stats", get(info::stats))
         .route("/aiuto", get(info::help))
-        .with_state(engine);
+        .route("/segnala", get(report::report_page).post(report::report_submit))
+        .with_state(state);
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("Scandaglio in ascolto su http://{addr}");
     axum::serve(listener, app).await?;

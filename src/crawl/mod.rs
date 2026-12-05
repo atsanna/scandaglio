@@ -5,8 +5,10 @@
 mod fetch;
 mod handle;
 mod host;
+mod registry;
 mod run;
 mod scheduler;
+mod setup;
 
 pub use run::run;
 

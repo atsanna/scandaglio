@@ -3,7 +3,7 @@
 use super::layout::{footer, page, simple_header};
 use super::prefs::Prefs;
 use super::util::{capitalize, enc, esc, fmt_int, lang_label};
-use crate::search::Engine;
+use super::state::AppState;
 use crate::text::lang_name;
 use axum::extract::State;
 use axum::http::HeaderMap;
@@ -12,7 +12,8 @@ use std::sync::Arc;
 
 // ---------------------------------------------------------------- statistiche e guida
 
-pub(crate) async fn stats(State(e): State<Arc<Engine>>, headers: HeaderMap) -> Html<String> {
+pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let s = e.stats();
     let max = s.langs.first().map(|(_, n)| *n).unwrap_or(1).max(1) as f64;

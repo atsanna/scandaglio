@@ -5,11 +5,13 @@
 //!   scandaglio serve    avvia il server di ricerca
 //!   scandaglio search   cerca dalla riga di comando
 
+mod admin;
 mod config;
 mod crawl;
 mod index;
 mod parse;
 mod search;
+mod settings;
 mod store;
 mod text;
 mod urlnorm;
@@ -18,7 +20,6 @@ mod web;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Parser)]
@@ -75,6 +76,11 @@ enum Cmd {
         #[arg(long)]
         addr: Option<String>,
     },
+    /// Avvia il servizio di amministrazione (solo indirizzi locali)
+    Admin {
+        #[arg(long)]
+        addr: Option<String>,
+    },
     /// Cerca dalla riga di comando
     Search {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -92,6 +98,7 @@ async fn main() -> Result<()> {
                 .unwrap_or_else(|_| "info,html5ever=error,selectors=error,tantivy=warn,rustls=off,rustls_platform_verifier=off".into()),
         )
         .with_target(false)
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout()))
         .init();
     let cli = Cli::parse();
     if let Cmd::Init = cli.cmd {
@@ -160,9 +167,13 @@ async fn main() -> Result<()> {
         Cmd::Index => tokio::task::spawn_blocking(move || index::build(&data)).await?,
         Cmd::Serve { addr } => {
             let addr = addr.unwrap_or(cfg.server.addr);
-            let dir = data.join("index");
-            let engine = tokio::task::spawn_blocking(move || search::Engine::open(&dir)).await??;
-            web::serve(Arc::new(engine), &addr).await
+            let state = tokio::task::spawn_blocking(move || web::AppState::open(&data)).await??;
+            web::serve(state, &addr).await
+        }
+        Cmd::Admin { addr } => {
+            let addr = addr.unwrap_or(cfg.admin.addr.clone());
+            let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone() };
+            admin::serve(ctx, &addr, cfg.admin.allow_remote).await
         }
         Cmd::Search { query, page } => {
             let engine = search::Engine::open(&data.join("index"))?;

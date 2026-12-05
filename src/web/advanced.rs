@@ -4,7 +4,7 @@ use super::layout::{footer, page, simple_header};
 use super::params::{Params, PERIODS};
 use super::prefs::Prefs;
 use super::util::{fmt_int, lang_options};
-use crate::search::Engine;
+use super::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{Html, Redirect};
@@ -25,7 +25,8 @@ pub(crate) struct Advanced {
     pub(crate) t: Option<String>,
 }
 
-pub(crate) async fn advanced(State(e): State<Arc<Engine>>, headers: HeaderMap) -> Html<String> {
+pub(crate) async fn advanced(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let mut periods = String::from(r#"<option value="">In qualsiasi momento</option>"#);
     for (k, l, _) in PERIODS {

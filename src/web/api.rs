@@ -2,14 +2,15 @@
 
 use super::params::{options, Params};
 use super::prefs::Prefs;
-use crate::search::Engine;
+use super::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Json, Redirect, Response};
 use serde::Deserialize;
 use std::sync::Arc;
 
-pub(crate) async fn lucky(State(e): State<Arc<Engine>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
+pub(crate) async fn lucky(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let q = p.q();
     if q.trim().is_empty() {
@@ -28,7 +29,8 @@ pub(crate) struct SuggestParams {
     pub(crate) q: Option<String>,
 }
 
-pub(crate) async fn suggest(State(e): State<Arc<Engine>>, Query(s): Query<SuggestParams>) -> Json<Vec<String>> {
+pub(crate) async fn suggest(State(app): State<Arc<AppState>>, Query(s): Query<SuggestParams>) -> Json<Vec<String>> {
+    let e = app.engine();
     let q = s.q.unwrap_or_default();
     if q.len() > 200 {
         return Json(vec![]);
@@ -36,7 +38,8 @@ pub(crate) async fn suggest(State(e): State<Arc<Engine>>, Query(s): Query<Sugges
     Json(e.complete(&q))
 }
 
-pub(crate) async fn api(State(e): State<Arc<Engine>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
+pub(crate) async fn api(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let opts = options(&p, &prefs);
     let q = p.q();

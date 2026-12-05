@@ -12,6 +12,7 @@ pub struct Config {
     pub data: PathBuf,
     pub crawl: CrawlSection,
     pub server: ServerSection,
+    pub admin: AdminSection,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -34,9 +35,23 @@ pub struct ServerSection {
     pub addr: String,
 }
 
+#[derive(Deserialize, Debug, Clone)]
+#[serde(default, deny_unknown_fields)]
+pub struct AdminSection {
+    pub addr: String,
+    /// Permette un indirizzo non locale (sconsigliato: l'amministrazione non ha password).
+    pub allow_remote: bool,
+}
+
+impl Default for AdminSection {
+    fn default() -> Self {
+        AdminSection { addr: "127.0.0.1:8078".into(), allow_remote: false }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
-        Config { data: "data".into(), crawl: CrawlSection::default(), server: ServerSection::default() }
+        Config { data: "data".into(), crawl: CrawlSection::default(), server: ServerSection::default(), admin: AdminSection::default() }
     }
 }
 

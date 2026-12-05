@@ -137,6 +137,12 @@ impl Engine {
             }
             clauses.push((Occur::Must, Box::new(AllQuery)));
         }
+        // Siti esclusi dall'amministrazione (peso 0).
+        if o.use_boosts {
+            for site in self.boosts().excluded() {
+                clauses.push((Occur::MustNot, basic(self.f.host_suffix, site)));
+            }
+        }
         for e in &pq.excluded {
             for tok in self.analyze(WORDS, e) {
                 for field in [self.f.title, self.f.body] {

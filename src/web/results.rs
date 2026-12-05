@@ -1,5 +1,6 @@
 //! Pagina dei risultati e pagine simili.
 
+use super::state::AppState;
 use super::layout::{error_page, header, page, simple_header, footer, SEARCH_ICON};
 use super::params::{options, Params};
 use super::prefs::Prefs;
@@ -83,7 +84,8 @@ pub(crate) fn meta_line(res: &Results) -> String {
     format!(r#"<p class="meta">Circa {} {label} in {secs} secondi{pg}</p>"#, fmt_int(res.total as u64))
 }
 
-pub(crate) async fn search(State(e): State<Arc<Engine>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
+pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     if let Some(id) = p.simili {
         return similar_page(e, prefs, p, id).await;

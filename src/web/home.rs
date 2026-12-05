@@ -4,7 +4,7 @@ use super::layout::{page, search_form, footer, BRAND_SVG};
 use super::params::Params;
 use super::prefs::Prefs;
 use super::util::{enc, esc, fmt_int};
-use crate::search::Engine;
+use super::state::AppState;
 use crate::text::lang_name;
 use axum::extract::State;
 use axum::http::HeaderMap;
@@ -14,7 +14,8 @@ use std::sync::Arc;
 /// Disegno della carta nautica (web/home.js): isobate, fondali, scandagli, sagola.
 const HOME_SCRIPT: &str = concat!("<script>{", include_str!("home.js"), "}</script>");
 
-pub(crate) async fn home(State(e): State<Arc<Engine>>, headers: HeaderMap) -> Html<String> {
+pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let s = e.stats();
     let label = format!("{} pagine di profondità", fmt_int(s.docs));

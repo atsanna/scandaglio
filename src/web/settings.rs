@@ -3,7 +3,7 @@
 use super::layout::{footer, page, simple_header};
 use super::prefs::Prefs;
 use super::util::lang_options;
-use crate::search::Engine;
+use super::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::{header, HeaderMap};
 use axum::response::{Html, IntoResponse, Redirect, Response};
@@ -17,7 +17,8 @@ pub(crate) struct SettingsQuery {
     pub(crate) salvate: Option<String>,
 }
 
-pub(crate) async fn settings(State(e): State<Arc<Engine>>, headers: HeaderMap, Query(sq): Query<SettingsQuery>) -> Html<String> {
+pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(sq): Query<SettingsQuery>) -> Html<String> {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let mut per_page = String::new();
     for n in [10, 20, 30, 50] {

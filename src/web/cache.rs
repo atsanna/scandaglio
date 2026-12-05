@@ -1,5 +1,6 @@
 //! Copia cache: il testo archiviato di una pagina, con le parole cercate evidenziate.
 
+use super::state::AppState;
 use super::layout::{error_page, footer, page, simple_header};
 use super::prefs::Prefs;
 use super::util::{esc, fmt_date};
@@ -34,7 +35,8 @@ pub(crate) fn highlight(e: &Engine, text: &str, terms: &[String]) -> String {
     out
 }
 
-pub(crate) async fn cache(State(e): State<Arc<Engine>>, headers: HeaderMap, Query(c): Query<CacheParams>) -> Response {
+pub(crate) async fn cache(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(c): Query<CacheParams>) -> Response {
+    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let e2 = e.clone();
     let doc = match tokio::task::spawn_blocking(move || e2.cached(c.id)).await {

@@ -1,0 +1,143 @@
+//! Servizio di amministrazione, separato dal server pubblico: dati dell'indice,
+//! statistiche del crawler, pesi dei siti, segnalazioni, avvio dei lavori.
+//! Ascolta solo su indirizzi locali (salvo `admin.allow_remote`) e comunica col
+//! server pubblico solo attraverso i file nella cartella dei dati.
+
+mod boosts;
+mod data;
+mod jobs;
+mod layout;
+mod overview;
+mod sites;
+mod suggestions;
+
+use crate::index::BUILD_INFO;
+use crate::search::{Boosts, Engine};
+use anyhow::{Context as _, Result};
+use axum::routing::{get, post};
+use axum::Router;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
+
+/// Dati che l'amministrazione riceve all'avvio.
+pub struct Context {
+    pub data: PathBuf,
+    pub config: Option<PathBuf>,
+    /// Indirizzo del server pubblico, per i link alle pagine.
+    pub server_addr: String,
+}
+
+pub struct AdminState {
+    pub ctx: Context,
+    /// Gettone contro le richieste falsificate da altri siti aperti nel browser.
+    pub token: String,
+    engine: Mutex<Option<(Option<SystemTime>, Arc<Engine>)>>,
+    pub jobs: Mutex<jobs::Jobs>,
+}
+
+impl AdminState {
+    /// Il motore sull'indice attuale, riaperto se l'indice è stato ricostruito.
+    pub fn engine(&self) -> Option<Arc<Engine>> {
+        let dir = self.ctx.data.join("index");
+        let stamp = std::fs::metadata(dir.join(BUILD_INFO)).and_then(|m| m.modified()).ok();
+        let mut slot = self.engine.lock().unwrap();
+        if let Some((s, e)) = slot.as_ref() {
+            if *s == stamp {
+                e.set_boosts(Boosts::load(&self.ctx.data).unwrap_or_default());
+                return Some(e.clone());
+            }
+        }
+        let e = Arc::new(Engine::open(&dir).ok()?);
+        e.set_boosts(Boosts::load(&self.ctx.data).unwrap_or_default());
+        *slot = Some((stamp, e.clone()));
+        Some(e)
+    }
+
+    pub fn crawl_db(&self) -> PathBuf {
+        self.ctx.data.join("crawl.db")
+    }
+}
+
+/// Gettone casuale da /dev/urandom (con un ripiego se non è disponibile).
+fn make_token() -> String {
+    use std::io::Read;
+    let mut buf = [0u8; 16];
+    let ok = std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut buf)).is_ok();
+    if !ok {
+        let seed = format!("{:?}{}", SystemTime::now(), std::process::id());
+        buf[..8].copy_from_slice(&crate::text::fnv64(&seed).to_le_bytes());
+    }
+    buf.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn check_local(addr: &str, allow_remote: bool) -> Result<()> {
+    let sock: SocketAddr = addr.parse().context("admin.addr deve essere IP:porta, per esempio 127.0.0.1:8078")?;
+    if !sock.ip().is_loopback() && !allow_remote {
+        anyhow::bail!(
+            "l'amministrazione non ha password e non va esposta: {addr} non è un indirizzo locale. \
+             Usa 127.0.0.1, oppure imposta admin.allow_remote = true se sai cosa fai"
+        );
+    }
+    if !sock.ip().is_loopback() {
+        tracing::warn!("amministrazione su un indirizzo non locale ({addr}): chiunque la raggiunga può modificarla");
+    }
+    Ok(())
+}
+
+pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
+    check_local(addr, allow_remote)?;
+    std::fs::create_dir_all(&ctx.data)?;
+    let state: Arc<AdminState> = Arc::new(AdminState {
+        ctx,
+        token: make_token(),
+        engine: Mutex::new(None),
+        jobs: Mutex::new(jobs::Jobs::default()),
+    });
+    let app = Router::new()
+        .route("/", get(overview::page))
+        .route("/siti", get(sites::list))
+        .route("/sito", get(sites::detail))
+        .route("/pesi", get(boosts::page).post(boosts::save))
+        .route("/pesi/elimina", post(boosts::delete))
+        .route("/segnalazioni", get(suggestions::page).post(suggestions::add))
+        .route("/segnalazioni/stato", post(suggestions::set_status))
+        .route("/lavori", get(jobs::page))
+        .route("/lavori/avvia", post(jobs::start))
+        .route("/lavori/ferma", post(jobs::stop))
+        .with_state(state.clone());
+    // Controlla i lavori ogni 2 secondi: fine, esito, indice dopo il crawl.
+    let poll = state.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            poll.jobs.lock().unwrap().poll(&poll.ctx);
+        }
+    });
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    tracing::info!("amministrazione in ascolto su http://{addr} (non esporla all'esterno)");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+/// Somma delle dimensioni dei file di una cartella.
+pub fn dir_size(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .map(|it| it.flatten().filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum())
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn solo_indirizzi_locali() {
+        assert!(check_local("127.0.0.1:8078", false).is_ok());
+        assert!(check_local("[::1]:8078", false).is_ok());
+        assert!(check_local("0.0.0.0:8078", false).is_err());
+        assert!(check_local("192.168.1.5:8078", false).is_err());
+        assert!(check_local("192.168.1.5:8078", true).is_ok());
+    }
+}

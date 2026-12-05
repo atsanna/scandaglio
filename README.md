@@ -59,6 +59,31 @@ crawl la pagina segnalata viene scaricata o riscaricata, il sito passa davanti
 a tutti e se ne seguono i link interni fino a `max_per_host` pagine, senza
 quota per lingua e anche a limite di pagine raggiunto.
 
+## Amministrazione
+
+Un servizio a parte, che non va esposto all'esterno:
+
+```bash
+./scandaglio admin        # http://127.0.0.1:8078
+```
+
+Ascolta solo su indirizzi locali (per un indirizzo diverso serve
+`admin.allow_remote = true`); per usarla da un altro computer meglio un tunnel
+SSH o una VPN. Il server pubblico non ha nessuna pagina di amministrazione: i
+due servizi si parlano solo attraverso i file nella cartella dei dati.
+
+| Pagina | Cosa fa |
+|---|---|
+| Panoramica | pagine, siti, lingue, dimensione dell'indice, ultima costruzione, stato dell'archivio, esecuzioni del crawler |
+| Siti | pagine archiviate e indicizzate, PageRank medio e peso di ogni sito; dettaglio con le pagine |
+| Pesi dei siti | promuove (peso > 1), retrocede (< 1) o esclude (0) un sito e i suoi sottodomini; anteprima della stessa ricerca senza e con i pesi |
+| Segnalazioni | approva o rifiuta i siti segnalati dal pubblico («Segnala un sito») o ne aggiunge |
+| Crawl e indice | avvia un crawl (anche seguito dall'indice) o la sola indicizzazione, lo ferma, ne mostra il registro |
+
+Il server pubblico applica pesi nuovi e carica un indice ricostruito da solo,
+entro 5 secondi, senza riavvio. Pesi e segnalazioni stanno in
+`data/settings.db`, i registri dei lavori in `data/logs/`.
+
 ## Come funziona
 
 ```
@@ -76,7 +101,8 @@ seeds.txt ─► crawl ─► data/crawl.db ─► index ─► data/index ─�
 | `search/` | motore: `query` operatori, `build` query tantivy, `run` ricerca, `assemble` pagina dei risultati, `spell` correzioni e completamento, `open` apertura |
 | `web/` | server pubblico: una pagina per file, `style.css` e gli script `.js` inclusi nell'eseguibile |
 | `text/` | tokenizzatore Unicode, stemming in 18 lingue, nomi delle lingue, simhash |
-| `config.rs`, `store.rs`, `urlnorm.rs` | configurazione, archivio SQLite, normalizzazione degli URL |
+| `admin/` | servizio di amministrazione: una pagina per file, `admin.css` |
+| `config.rs`, `store.rs`, `settings.rs`, `urlnorm.rs` | configurazione, archivio SQLite del crawler, pesi e segnalazioni, normalizzazione degli URL |
 
 ## Ricerca
 

@@ -1,14 +1,29 @@
 //! Esecuzione: ranking, ricerca, pagine simili, copia cache.
 
 use super::query::ParsedQuery;
-use super::{Cached, Engine, Results, SearchOptions, MAX_CANDIDATES};
+use super::{Boosts, Cached, Engine, Results, SearchOptions, MAX_CANDIDATES};
 use crate::text;
 use anyhow::Result;
 use std::time::Instant;
 use tantivy::collector::{Count, TopDocs};
 use tantivy::query::{BooleanQuery, MoreLikeThisQuery, Occur, Query, TermQuery};
 use tantivy::schema::{Field, IndexRecordOption, Value};
+use tantivy::columnar::Column;
 use tantivy::{DocAddress, DocId, Score, Searcher, SegmentReader, TantivyDocument, Term};
+
+/// Per un segmento dell'indice: colonna dei siti e peso di ciascun sito.
+fn site_weights(seg: &SegmentReader, boosts: &Boosts) -> Option<(Column<u64>, Vec<f32>)> {
+    let col = seg.fast_fields().str("host").ok()??;
+    let mut name = String::new();
+    let weights = (0..col.num_terms() as u64)
+        .map(|ord| {
+            name.clear();
+            let _ = col.ord_to_str(ord, &mut name);
+            boosts.weight_for(&name)
+        })
+        .collect();
+    Some((col.ords().clone(), weights))
+}
 
 impl Engine {
     pub(crate) fn run(
@@ -18,15 +33,21 @@ impl Engine {
         o: &SearchOptions,
     ) -> Result<(Vec<(f32, DocAddress)>, usize)> {
         let pref = o.pref_lang.as_deref().map(text::lang_code).unwrap_or(0);
+        let boosts = Some(self.boosts()).filter(|b| o.use_boosts && !b.is_empty());
         let collector = TopDocs::with_limit(MAX_CANDIDATES).tweak_score(move |seg: &SegmentReader| {
             let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
             let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
             let lang = seg.fast_fields().u64("lang_code").unwrap().first_or_default_col(0);
+            let site_weight = boosts.as_ref().and_then(|b| site_weights(seg, b));
             move |doc: DocId, score: Score| {
                 let p = pr.get_val(doc);
                 let d = depth.get_val(doc);
                 let lang_boost = if pref != 0 && lang.get_val(doc) == pref { 1.35 } else { 1.0 };
-                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost
+                let site = match &site_weight {
+                    Some((ords, w)) => ords.first(doc).map_or(1.0, |o| w[o as usize]),
+                    None => 1.0,
+                };
+                score * (1.0 + 0.35 * (1.0 + p).ln() as f32) / (1.0 + 0.04 * d as f32) * lang_boost * site
             }
         });
         Ok(searcher.search(query, &(collector, Count))?)

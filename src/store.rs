@@ -29,6 +29,8 @@ pub struct PageRec {
 pub enum DbMsg {
     Url { id: i64, url: String, host: String, depth: u32 },
     Done { id: i64, status: i64, page: Option<PageRec>, links: Vec<(i64, String)> },
+    /// Avanzamento o chiusura di un'esecuzione del crawler.
+    Run { id: i64, pages: i64, errors: i64, ended: bool, status: String },
 }
 
 pub fn open(path: &Path) -> Result<Connection> {
@@ -58,7 +60,15 @@ pub fn open(path: &Path) -> Result<Connection> {
              dst INTEGER NOT NULL,
              anchor TEXT NOT NULL);
          CREATE INDEX IF NOT EXISTS links_src ON links(src);
-         CREATE INDEX IF NOT EXISTS links_dst ON links(dst);",
+         CREATE INDEX IF NOT EXISTS links_dst ON links(dst);
+         CREATE TABLE IF NOT EXISTS runs(
+             id INTEGER PRIMARY KEY,
+             started INTEGER NOT NULL,
+             ended INTEGER,
+             status TEXT NOT NULL,
+             pages_start INTEGER NOT NULL,
+             pages_end INTEGER NOT NULL,
+             errors INTEGER NOT NULL);",
     )?;
     // Migrazione: archivi creati prima che esistesse la data di pubblicazione.
     let has_published: bool = c
@@ -137,6 +147,11 @@ fn writer_loop(conn: &mut Connection, rx: Receiver<DbMsg>) -> Result<()> {
 
 fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
     match m {
+        DbMsg::Run { id, pages, errors, ended, status } => {
+            let ended = ended.then(|| chrono::Utc::now().timestamp());
+            tx.prepare_cached("UPDATE runs SET pages_end = ?1, errors = ?2, status = ?3, ended = ?4 WHERE id = ?5")?
+                .execute(params![pages, errors, status, ended, id])?;
+        }
         DbMsg::Url { id, url, host, depth } => {
             tx.prepare_cached(
                 "INSERT OR IGNORE INTO urls(id, url, host, depth, status) VALUES (?1, ?2, ?3, ?4, 0)",

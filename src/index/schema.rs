@@ -15,7 +15,7 @@ pub(crate) fn schema() -> Schema {
     sb.add_u64_field("id", INDEXED | STORED | FAST);
     sb.add_text_field("url", STORED);
     sb.add_text_field("url_words", words.clone());
-    sb.add_text_field("host", STRING | STORED);
+    sb.add_text_field("host", STRING | STORED | FAST);
     sb.add_text_field("host_suffix", STRING);
     sb.add_text_field("lang", STRING | STORED);
     sb.add_text_field("title", words.clone().set_stored());

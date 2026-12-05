@@ -85,6 +85,6 @@ impl Engine {
         }
         let stats = Stats { docs: searcher.num_docs(), hosts: hosts.len(), langs, vocabulary: vocab.len(), dated };
 
-        Ok(Engine { index, reader, f, stems, vocab, vocab_by_len, vocab_sorted, stats })
+        Ok(Engine { index, reader, f, stems, vocab, vocab_by_len, vocab_sorted, stats, boosts: Default::default() })
     }
 }
