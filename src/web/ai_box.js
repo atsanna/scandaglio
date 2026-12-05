@@ -1,0 +1,97 @@
+(() => {
+  // Panoramica AI: legge gli eventi in streaming (sources, html, done, error)
+  // e li mostra; l'HTML arriva già controllato dal server.
+  const b = document.getElementById('aibox');
+  if (!b) return;
+  const T = JSON.parse(b.dataset.t);
+  // La colonna laterale viene dopo nella pagina: si cerca al momento dell'uso.
+  const sideBox = () => document.getElementById('aisrc');
+  const first = b.querySelector('.aio-text');
+  const more = b.querySelector('.aio-more');
+  const hist = [];
+
+  const drop = () => { b.remove(); const s = sideBox(); if (s) s.remove(); };
+
+  function sse(url, opts, on) {
+    return fetch(url, opts).then(r => {
+      if (!r.ok || !r.body) throw new Error('ai');
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      const pump = () => rd.read().then(({ done, value }) => {
+        if (done) return;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const blk = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          let ev = 'message';
+          const d = [];
+          for (const l of blk.split('\n')) {
+            if (l.startsWith('event:')) ev = l.slice(6).trim();
+            else if (l.startsWith('data:')) d.push(l.slice(5).replace(/^ /, ''));
+          }
+          on(ev, d.join('\n'));
+        }
+        return pump();
+      });
+      return pump();
+    });
+  }
+
+  function fit() {
+    if (first.classList.contains('clip') && first.scrollHeight > first.clientHeight + 8) more.hidden = false;
+  }
+
+  function turn(txt, inline, q, url, opts, isFirst) {
+    return sse(url, opts, (ev, d) => {
+      if (ev === 'sources') {
+        inline.innerHTML = d;
+        const s = sideBox();
+        if (isFirst && s && d.includes('class="src')) { s.querySelector('.aio-src').innerHTML = d; s.hidden = false; }
+      } else if (ev === 'html') {
+        txt.innerHTML = d;
+        if (isFirst) fit();
+      } else if (ev === 'done') {
+        hist.push({ q, a: JSON.parse(d).text });
+        b.classList.add('ready');
+      } else if (ev === 'error') {
+        if (isFirst) drop(); else txt.textContent = d;
+      }
+    }).catch(() => { if (isFirst) drop(); });
+  }
+
+  more.onclick = () => { first.classList.remove('clip'); more.hidden = true; };
+  turn(first, b.querySelector('.aio-src-inline'), b.dataset.q, '/ai?q=' + encodeURIComponent(b.dataset.q), {}, true);
+
+  b.querySelector('.aio-ask').onsubmit = e => {
+    e.preventDefault();
+    const inp = e.target.q;
+    const q = inp.value.trim();
+    if (!q) return;
+    inp.value = '';
+    first.classList.remove('clip');
+    more.hidden = true;
+    const t = document.createElement('div');
+    t.className = 'aio-fu';
+    t.innerHTML = '<p class="aio-q"></p><div class="aio-text"><div class="aio-load"><i></i><i></i><i></i></div></div><div class="aio-src-inline"></div>';
+    t.querySelector('.aio-q').textContent = q;
+    b.querySelector('.aio-thread').appendChild(t);
+    t.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const body = JSON.stringify({ q, history: hist.slice(-6) });
+    turn(t.querySelector('.aio-text'), t.querySelector('.aio-src-inline'), q, '/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body }, false);
+  };
+
+  b.querySelector('.aio-acts').onclick = e => {
+    const a = e.target.closest('button');
+    if (!a) return;
+    if (a.dataset.a === 'copy') {
+      const text = hist.map(h => h.a).join('\n\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { a.classList.add('on'); a.title = T.copied; });
+      return;
+    }
+    b.querySelectorAll('[data-a=up],[data-a=down]').forEach(x => x.classList.remove('on'));
+    a.classList.add('on');
+    b.querySelector('.aio-thanks').hidden = false;
+    fetch('/ai/voto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: b.dataset.q, up: a.dataset.a === 'up' }) });
+  };
+})();

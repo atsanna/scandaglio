@@ -59,6 +59,13 @@ impl Engine {
         (url.starts_with("http://") || url.starts_with("https://")).then_some(url)
     }
 
+    /// Miniatura della pagina con questo id, se ha un'immagine (per le fonti della panoramica AI).
+    pub fn thumb_of(&self, id: u64) -> Option<String> {
+        let searcher = self.reader.searcher();
+        let (_, d) = self.find(&searcher, id).ok()??;
+        self.thumb_path(&d, id)
+    }
+
     /// Percorso della miniatura per i risultati di notizie e video, se c'è un'immagine.
     pub(crate) fn thumb_path(&self, d: &TantivyDocument, id: u64) -> Option<String> {
         if self.rich_of(d).is_some_and(|r| r.video_thumb.is_some()) {

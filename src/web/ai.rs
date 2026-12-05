@@ -1,37 +1,33 @@
-//! Risposta AI in cima ai risultati, chiesta dalla pagina dopo il caricamento
-//! (la ricerca non aspetta il modello). Limite al minuto e piccola cache.
+//! Panoramica AI in cima ai risultati, in streaming: la pagina la chiede dopo
+//! il caricamento (la ricerca non aspetta il modello) e il testo compare man
+//! mano. Le domande successive ("Chiedi qualsiasi cosa") continuano la
+//! conversazione con fonti cercate di nuovo. Limite al minuto e piccola cache.
 
+use super::ai_box::{source_cards, Card};
 use super::prefs::Prefs;
 use super::state::AppState;
-use super::util::esc;
+use crate::ai::markdown::{self, Cite};
+use crate::ai::prompt::Turn;
 use crate::ai::{self, Source};
 use crate::i18n::L;
 use crate::search::SearchOptions;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
-use axum::response::Json;
-use serde::{Deserialize, Serialize};
+use axum::response::sse::{Event, Sse};
+use axum::Json;
+use serde::Deserialize;
 use std::collections::HashMap;
+use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use tokio::sync::mpsc;
 
 #[derive(Default)]
 pub struct AiState {
     /// Inizio del minuto corrente e risposte date in quel minuto.
     window: Mutex<(Option<Instant>, u32)>,
-    cache: Mutex<HashMap<String, AiReply>>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct AiParams {
-    q: String,
-}
-
-#[derive(Serialize, Clone)]
-pub(crate) struct AiReply {
-    /// HTML sicuro: testo escapato, citazioni [n] come link alle fonti.
-    html: String,
-    error: Option<String>,
+    /// Prima risposta per (lingua, domanda): fonti, HTML e testo.
+    cache: Mutex<HashMap<String, (String, String, String)>>,
 }
 
 impl AiState {
@@ -46,91 +42,155 @@ impl AiState {
     }
 }
 
-/// Testo del modello → HTML: tutto escapato, poi [n] diventa un link alla fonte n.
-fn render(text: &str, urls: &[String]) -> String {
-    let mut out = esc(text).replace('\n', "<br>");
-    for (i, u) in urls.iter().enumerate().rev() {
-        let mark = format!("[{}]", i + 1);
-        out = out.replace(&mark, &format!(r#"<a href="{}" class="cite">{mark}</a>"#, esc(u)));
-    }
-    out
+#[derive(Deserialize)]
+pub(crate) struct AiParams {
+    q: String,
 }
 
-pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<AiParams>) -> Json<AiReply> {
-    let fail = |m: &str| Json(AiReply { html: String::new(), error: Some(m.to_string()) });
-    let l = Prefs::from_headers(&headers).l;
+/// Domanda successiva: il testo nuovo e i turni precedenti.
+#[derive(Deserialize)]
+pub(crate) struct FollowUp {
+    q: String,
+    #[serde(default)]
+    history: Vec<Turn>,
+}
+
+type Stream = Sse<futures_util::stream::BoxStream<'static, Result<Event, Infallible>>>;
+
+fn to_sse(rx: mpsc::UnboundedReceiver<Event>) -> Stream {
+    let s = futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|e| (Ok(e), rx)) });
+    Sse::new(Box::pin(s) as futures_util::stream::BoxStream<'static, _>)
+}
+
+/// Le fonti: i primi risultati della domanda. Per una domanda successiva, prima
+/// quelli della prima domanda insieme a questa (il contesto), poi quelli della
+/// domanda da sola, senza ripetizioni.
+fn find_sources(app: &AppState, q: &str, first: Option<&str>) -> (Vec<Source>, Vec<Card>) {
+    let e = app.engine();
+    let opts = SearchOptions::default();
+    let hits = |query: &str| e.search(query, &opts).map(|r| r.hits).unwrap_or_default();
+    let mut list = match first {
+        Some(f) => {
+            let mut v: Vec<_> = hits(&format!("{f} {q}")).into_iter().take(3).collect();
+            for h in hits(q) {
+                if v.len() < 5 && !v.iter().any(|x| x.id == h.id) {
+                    v.push(h);
+                }
+            }
+            v
+        }
+        None => hits(q),
+    };
+    list.truncate(5);
+    let (mut sources, mut cards) = (Vec::new(), Vec::new());
+    for h in &list {
+        let Ok(Some(c)) = e.cached(h.id) else { continue };
+        let snippet: String = c.body.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(170).collect();
+        cards.push(Card { title: c.title.clone(), url: c.url.clone(), site: h.host.trim_start_matches("www.").to_string(), snippet, thumb: e.thumb_of(h.id) });
+        sources.push(Source { title: c.title, url: c.url, text: c.body });
+    }
+    (sources, cards)
+}
+
+/// Genera la risposta mandando gli eventi: sources (HTML), html (testo finora), done (testo), error.
+async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, tx: mpsc::UnboundedSender<Event>) {
     let conf = crate::config::current();
     let cfg = &conf.ai;
-    let q = p.q.trim().chars().take(300).collect::<String>();
-    if !cfg.enabled || q.is_empty() {
-        return fail(l.t("ai.off"));
-    }
-    // La stessa domanda ha una risposta per ogni lingua dell'interfaccia.
+    let send = |ev: &str, data: String| tx.send(Event::default().event(ev).data(data)).is_ok();
     let key = format!("{}\u{1}{q}", l.code());
-    if let Some(r) = app.ai_state.cache.lock().unwrap().get(&key) {
-        return Json(r.clone());
+    if history.is_empty() {
+        let hit = app.ai_state.cache.lock().unwrap().get(&key).cloned();
+        if let Some((src, html, text)) = hit {
+            send("sources", src);
+            send("html", html);
+            send("done", serde_json::json!({ "text": text }).to_string());
+            return;
+        }
     }
     if !app.ai_state.allow(cfg.max_per_minute) {
-        return fail(l.t("ai.busy"));
+        send("error", l.t("ai.busy").into());
+        return;
     }
-    let e = app.engine();
-    let q2 = q.clone();
-    let sources = tokio::task::spawn_blocking(move || -> Vec<Source> {
-        let Ok(res) = e.search(&q2, &SearchOptions::default()) else { return vec![] };
-        res.hits
-            .iter()
-            .take(5)
-            .filter_map(|h| e.cached(h.id).ok().flatten())
-            .map(|c| Source { title: c.title, url: c.url, text: c.body })
-            .collect()
-    })
-    .await
-    .unwrap_or_default();
-    let urls: Vec<String> = sources.iter().map(|s| s.url.clone()).collect();
+    let first = history.first().map(|t| t.q.clone());
+    let (a2, q2) = (app.clone(), q.clone());
+    let (sources, cards) = tokio::task::spawn_blocking(move || find_sources(&a2, &q2, first.as_deref())).await.unwrap_or_default();
+    let src_html = source_cards(&cards, l);
+    send("sources", src_html.clone());
+    let cites: Vec<(String, String)> = cards.iter().map(|c| (c.url.clone(), c.site.clone())).collect();
+    let (ttx, mut trx) = mpsc::unbounded_channel::<String>();
     let lang = format!("{} ({})", l.name(), l.code());
-    match ai::answer(cfg, &q, &lang, &sources).await {
-        Ok(text) => {
-            let reply = AiReply { html: render(&text, &urls), error: None };
-            let mut cache = app.ai_state.cache.lock().unwrap();
-            if cache.len() > 200 {
-                cache.clear();
+    let (cfg2, q3) = (cfg.clone(), q.clone());
+    let task = tokio::spawn(async move { ai::stream(&cfg2, &history, &q3, &lang, &sources, &ttx).await });
+    let mut text = String::new();
+    let render = |t: &str| {
+        let c: Vec<Cite> = cites.iter().map(|(u, s)| Cite { url: u, site: s }).collect();
+        markdown::render(t, &c)
+    };
+    while let Some(piece) = trx.recv().await {
+        text.push_str(&piece);
+        if !send("html", render(&text)) {
+            task.abort();
+            return;
+        }
+    }
+    match task.await {
+        Ok(Ok(full)) => {
+            let html = render(&full);
+            send("html", html.clone());
+            send("done", serde_json::json!({ "text": full }).to_string());
+            if key.len() < 400 {
+                let mut cache = app.ai_state.cache.lock().unwrap();
+                if cache.len() > 200 {
+                    cache.clear();
+                }
+                cache.insert(key, (src_html, html, full));
             }
-            cache.insert(key, reply.clone());
-            Json(reply)
         }
-        Err(err) => {
-            tracing::warn!("risposta AI: {err}");
-            fail(l.t("ai.unavailable"))
+        Ok(Err(err)) => {
+            tracing::warn!("risposta AI: {err:#}");
+            send("error", l.t("ai.unavailable").into());
         }
+        Err(_) => {}
     }
 }
 
-/// Riquadro della risposta AI e script che la chiede; vuoto se l'AI è spenta.
-pub(crate) fn ai_box(app: &AppState, q: &str, l: L) -> String {
-    let _ = app;
-    let conf = crate::config::current();
-    let ai = &conf.ai;
-    if !ai.enabled {
-        return String::new();
+fn start(app: Arc<AppState>, l: L, q: &str, history: Vec<Turn>) -> Stream {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let q: String = q.trim().chars().take(300).collect();
+    if !crate::config::current().ai.enabled || q.is_empty() {
+        let _ = tx.send(Event::default().event("error").data(l.t("ai.off")));
+    } else {
+        tokio::spawn(produce(app, l, q, history, tx));
     }
-    let who = if ai.provider == "anthropic" { "Claude".to_string() } else { esc(&ai.model) };
-    format!(
-        r#"<section class="aibox" id="aibox" data-q="{}" aria-live="polite"><p class="ah">{}</p><div class="ab">{}</div></section>
-<script>{{const b=document.getElementById('aibox');fetch('/ai?q='+encodeURIComponent(b.dataset.q)).then(r=>r.json()).then(j=>{{const d=b.querySelector('.ab');if(j.error){{b.remove();return}}d.innerHTML=j.html}}).catch(()=>b.remove())}}</script>"#,
-        esc(q),
-        l.f("ai.disclaimer", &[("who", &who)]),
-        l.t("ai.preparing")
-    )
+    to_sse(rx)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// Prima risposta, per la domanda della pagina.
+pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<AiParams>) -> Stream {
+    let l = Prefs::from_headers(&headers).l;
+    start(app, l, &p.q, vec![])
+}
 
-    #[test]
-    fn citazioni_e_escape() {
-        let h = render("Roma è la capitale [1] <b>vero</b> [2]", &["https://a.it".into(), "https://b.it".into()]);
-        assert!(h.contains(r#"<a href="https://a.it" class="cite">[1]</a>"#));
-        assert!(h.contains("&lt;b&gt;vero&lt;/b&gt;"));
-    }
+/// Domanda successiva nella conversazione.
+pub(crate) async fn ai_follow(State(app): State<Arc<AppState>>, headers: HeaderMap, Json(f): Json<FollowUp>) -> Stream {
+    let l = Prefs::from_headers(&headers).l;
+    start(app, l, &f.q, f.history.into_iter().take(6).collect())
+}
+
+/// Voto alla risposta (utile o no), annotato in data/ai-voti.jsonl.
+#[derive(Deserialize)]
+pub(crate) struct Vote {
+    q: String,
+    up: bool,
+}
+
+pub(crate) async fn ai_vote(State(app): State<Arc<AppState>>, Json(v): Json<Vote>) -> &'static str {
+    let line = serde_json::json!({ "at": chrono::Utc::now().timestamp(), "q": v.q.chars().take(300).collect::<String>(), "up": v.up }).to_string();
+    let path = app.data.join("ai-voti.jsonl");
+    let _ = tokio::task::spawn_blocking(move || {
+        use std::io::Write;
+        std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| writeln!(f, "{line}"))
+    })
+    .await;
+    "ok"
 }

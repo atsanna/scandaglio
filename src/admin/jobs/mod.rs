@@ -100,7 +100,10 @@ impl Jobs {
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
         let log = logs.join(format!("{}-{stamp}.log", log_stem(label)));
         let out = std::fs::File::create(&log)?;
+        // Se l'eseguibile è stato sostituito mentre l'amministrazione gira (dist.sh),
+        // Linux aggiunge " (deleted)" al percorso: si usa quello nuovo allo stesso posto.
         let exe = std::env::current_exe().context("eseguibile non trovato")?;
+        let exe = std::path::PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)").to_string());
         let mut cmd = Command::new(exe);
         if let Some(c) = &ctx.config {
             cmd.arg("--config").arg(c);

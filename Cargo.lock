@@ -3079,6 +3079,7 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "futures",
+ "futures-util",
  "pdf-extract",
  "rayon",
  "reqwest",

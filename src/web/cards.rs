@@ -54,7 +54,8 @@ fn knowledge_panel(res: &Results, l: L) -> String {
 }
 
 /// Colonna a destra: scheda informativa e pannello Affina.
-pub(crate) fn aside(p: &Params, res: &Results, l: L) -> String {
-    let inner = knowledge_panel(res, l) + &facets_panel(p, res, l);
+/// Colonna laterale con un riquadro in testa (le fonti della panoramica AI).
+pub(crate) fn aside_with(top: &str, p: &Params, res: &Results, l: L) -> String {
+    let inner = top.to_string() + &knowledge_panel(res, l) + &facets_panel(p, res, l);
     if inner.is_empty() { String::new() } else { format!("<aside>{inner}</aside>") }
 }

@@ -4,8 +4,8 @@ use super::state::AppState;
 use super::layout::{error_page, header, page, simple_header, footer, SEARCH_ICON};
 use super::params::{options, Params};
 use super::prefs::Prefs;
-use super::ai::ai_box;
-use super::cards::{answer_card, aside, featured_card};
+use super::ai_box::{ai_box, sources_slot};
+use super::cards::{answer_card, aside_with, featured_card};
 use super::verticals::{image_grid, tabs};
 use crate::search::Vertical;
 use super::enrich::{questions_block, rich_line, sitelinks_block};
@@ -163,8 +163,9 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     let mut r = meta_line(&res, l);
     r.push_str(&notes(&p, &res, l));
     r.push_str(&answer_card(&res, l));
-    if res.page == 1 && res.answer.is_none() && p.vertical() == Vertical::All && !res.hits.is_empty() {
-        r.push_str(&ai_box(&app, &q, l));
+    let show_ai = res.page == 1 && res.answer.is_none() && p.vertical() == Vertical::All && !res.hits.is_empty();
+    if show_ai {
+        r.push_str(&ai_box(&q, l));
     }
     r.push_str(&featured_card(&res, l));
     if res.hits.is_empty() && res.answer.is_none() {
@@ -183,7 +184,7 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main>{}</div>{}"#,
         header(&p, &(tabs(&p, l) + &tools_bar(&p, &e, Some(&res), l)), l),
-        aside(&p, &res, l),
+        aside_with(&if show_ai { sources_slot(l) } else { String::new() }, &p, &res, l),
         footer(l)
     );
     page(&format!("{q} · Scandaglio"), &prefs, &body, "").into_response()

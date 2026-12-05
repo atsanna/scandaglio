@@ -6,11 +6,13 @@
 mod anthropic;
 pub mod markdown;
 mod openai;
-mod prompt;
+pub mod prompt;
+mod sse;
 
 use anyhow::{bail, Result};
 use serde::Deserialize;
 use std::time::Duration;
+use tokio::sync::mpsc::UnboundedSender;
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -63,22 +65,42 @@ pub struct Source {
     pub text: String,
 }
 
-/// Chiede la risposta al modello configurato, scritta nella lingua `lang` ("English (en)").
-pub async fn answer(cfg: &AiConfig, query: &str, lang: &str, sources: &[Source]) -> Result<String> {
+/// Chiede la risposta al modello configurato, scritta nella lingua `lang`
+/// ("English (en)"), dopo i turni `history`. I pezzi di testo arrivano su `tx`
+/// man mano; il risultato è il testo intero.
+pub async fn stream(cfg: &AiConfig, history: &[prompt::Turn], query: &str, lang: &str, sources: &[Source], tx: &UnboundedSender<String>) -> Result<String> {
     if sources.is_empty() {
         bail!("nessuna fonte");
     }
     let key = cfg.key();
     let client = reqwest::Client::builder().timeout(Duration::from_secs(cfg.timeout_secs)).build()?;
+    let messages = prompt::messages(history, query, lang, sources);
+    // Un errore di rete prima che arrivi il primo pezzo (DNS, connessione) si riprova una volta.
+    match call(cfg, &client, &key, &messages, tx).await {
+        Err(e) if is_connect(&e) => {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            call(cfg, &client, &key, &messages, tx).await
+        }
+        other => other,
+    }
+}
+
+fn is_connect(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<reqwest::Error>().is_some_and(|r| r.is_connect() || r.is_timeout() && r.is_request())
+}
+
+async fn call(cfg: &AiConfig, client: &reqwest::Client, key: &str, messages: &[prompt::Message], tx: &UnboundedSender<String>) -> Result<String> {
+    let key = key.to_string();
+    let client = client.clone();
     match cfg.provider.as_str() {
         "anthropic" => {
             if key.is_empty() {
                 // Mai il valore nel messaggio: potrebbe essere una chiave incollata nel campo sbagliato.
                 bail!("manca la chiave: impostala in ai.api_key (amministrazione, Configurazione) o in una variabile d'ambiente indicata da ai.api_key_env");
             }
-            anthropic::answer(&client, cfg, &key, query, lang, sources).await
+            anthropic::stream(&client, cfg, &key, messages, tx).await
         }
-        "openai" => openai::answer(&client, cfg, &key, query, lang, sources).await,
+        "openai" => openai::stream(&client, cfg, &key, messages, tx).await,
         other => bail!("fornitore AI sconosciuto: {other}"),
     }
 }
