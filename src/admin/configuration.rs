@@ -52,6 +52,10 @@ fn input(f: &form::Field) -> String {
         Kind::Int => format!(r#"<input type="number" step="1" name="{name}" id="{name}" value="{v}">"#),
         Kind::Float => format!(r#"<input type="number" step="any" name="{name}" id="{name}" value="{v}">"#),
         Kind::Text => format!(r#"<input type="text" name="{name}" id="{name}" value="{v}" spellcheck="false">"#),
+        Kind::Secret => {
+            let ph = if f.secret_set { "•••••••• salvata: lascia vuoto per non cambiarla" } else { "non impostata" };
+            format!(r#"<input type="password" name="{name}" id="{name}" value="" placeholder="{ph}" autocomplete="off" spellcheck="false">"#)
+        }
         Kind::List => format!(r#"<textarea name="{name}" id="{name}" rows="{}" spellcheck="false">{v}</textarea>"#, f.value.lines().count().clamp(2, 8)),
     }
 }
@@ -109,9 +113,7 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
         if new == old {
             return Ok(());
         }
-        let tmp = path.with_extension("toml.tmp");
-        std::fs::write(&tmp, &new)?;
-        std::fs::rename(&tmp, &path)?;
+        form::write(&path, &new)?;
         state.reload_config();
         Ok(())
     })();

@@ -219,7 +219,13 @@ enabled = false
 provider = "anthropic"
 model = "claude-opus-5-5"
 
-# Variabile d'ambiente con la chiave; vuota per i modelli locali senza chiave.
+# La chiave dell'API, scritta qui (il file viene salvato leggibile solo dal suo
+# proprietario). Vuota = si legge dalla variabile d'ambiente qui sotto.
+api_key = ""
+
+# Nome della variabile d'ambiente con la chiave, se api_key è vuota; vale anche
+# una riga NOME=chiave nel file .env accanto a questo file. Vuoto per i modelli
+# locali senza chiave.
 api_key_env = "ANTHROPIC_API_KEY"
 base_url = "https://api.anthropic.com"
 

@@ -144,6 +144,7 @@ async fn main() -> Result<()> {
         .unwrap_or_else(|| PathBuf::from("."));
     cfg.resolve_paths(&base);
     i18n::set_override_dir(Some(base.join("lang")));
+    config::set_base_dir(base.clone());
     if let Some(d) = cli.data.clone() {
         cfg.data = d;
     }

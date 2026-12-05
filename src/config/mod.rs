@@ -39,6 +39,22 @@ impl Default for Config {
 }
 
 static CURRENT: RwLock<Option<Arc<Config>>> = RwLock::new(None);
+static BASE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Cartella della configurazione (per .env e lang/); da impostare all'avvio.
+pub fn set_base_dir(dir: PathBuf) {
+    let _ = BASE_DIR.set(dir);
+}
+
+/// Valore di una variabile dal file .env accanto alla configurazione (righe NOME=valore).
+pub fn dotenv(name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(BASE_DIR.get()?.join(".env")).ok()?;
+    text.lines().find_map(|l| {
+        let l = l.trim().strip_prefix("export ").unwrap_or(l.trim());
+        let (k, v) = l.split_once('=')?;
+        (k.trim() == name).then(|| v.trim().trim_matches(|c| c == '"' || c == '\'').to_string())
+    })
+}
 
 /// La configurazione in uso (quella predefinita finché non se ne imposta una).
 pub fn current() -> Arc<Config> {

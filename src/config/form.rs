@@ -16,6 +16,13 @@ pub enum Kind {
     Float,
     Text,
     List,
+    /// Chiavi e segreti: il valore non si mostra mai; un campo vuoto lascia quello salvato.
+    Secret,
+}
+
+/// Le opzioni segrete, riconosciute dal nome.
+fn is_secret(key: &str) -> bool {
+    key == "api_key" || key.ends_with("_secret") || key.ends_with("_password")
 }
 
 pub struct Field {
@@ -27,6 +34,8 @@ pub struct Field {
     /// Valore in uso (dal file, o il predefinito), come testo; le liste una voce per riga.
     pub value: String,
     pub default: String,
+    /// Per i segreti: se un valore è salvato (il valore stesso non si mostra).
+    pub secret_set: bool,
     /// Commento del file di esempio così com'è, da copiare quando l'opzione entra nel file.
     raw_comment: String,
 }
@@ -93,9 +102,13 @@ pub fn describe(user_text: &str) -> Result<Vec<Section>> {
             let help = comment(Some(raw));
             let para = raw.trim_end().rsplit("\n\n").next().unwrap_or("").trim_start_matches('\n');
             let raw_comment = if para.is_empty() { String::new() } else { format!("\n{para}\n") };
-            let value = user_value(&user, &name, key).map(show).unwrap_or_else(|| show(def));
+            let mut value = user_value(&user, &name, key).map(show).unwrap_or_else(|| show(def));
             let field_name = if name.is_empty() { key.to_string() } else { format!("{name}.{key}") };
-            fields.push(Field { name: field_name, key: key.to_string(), help, kind: kind_of(def), value, default: show(def), raw_comment });
+            let (kind, secret_set) = if is_secret(key) { (Kind::Secret, !value.trim().is_empty()) } else { (kind_of(def), false) };
+            if kind == Kind::Secret {
+                value.clear();
+            }
+            fields.push(Field { name: field_name, key: key.to_string(), help, kind, value, default: show(def), secret_set, raw_comment });
         }
         if !fields.is_empty() {
             out.push(Section { name, fields });
@@ -115,7 +128,7 @@ fn parse_field(kind: Kind, name: &str, s: &str) -> Result<Value> {
         },
         Kind::Int => s.parse::<i64>().map_err(|_| anyhow!("{name}: numero intero non valido: «{s}»"))?.into(),
         Kind::Float => s.replace(',', ".").parse::<f64>().map_err(|_| anyhow!("{name}: numero non valido: «{s}»"))?.into(),
-        Kind::Text => s.into(),
+        Kind::Text | Kind::Secret => s.into(),
         Kind::List => {
             let mut a = Array::new();
             for l in s.lines().map(str::trim).filter(|l| !l.is_empty()) {
@@ -130,9 +143,20 @@ fn parse_field(kind: Kind, name: &str, s: &str) -> Result<Value> {
 /// Cambia solo i valori diversi da quelli in uso.
 pub fn apply(user_text: &str, form: &HashMap<String, String>) -> Result<String> {
     let mut user: DocumentMut = user_text.parse().map_err(|e| anyhow!("{e}"))?;
+    // Una chiave incollata nel campo del nome della variabile va nel campo della chiave.
+    let mut form = form.clone();
+    if let Some(env) = form.get("ai.api_key_env").map(|s| s.trim().to_string()) {
+        if !env.is_empty() && !crate::ai::is_env_name(&env) {
+            form.insert("ai.api_key".into(), env);
+            form.insert("ai.api_key_env".into(), "ANTHROPIC_API_KEY".into());
+        }
+    }
     for section in describe(user_text)? {
         for f in section.fields {
             let Some(raw) = form.get(&f.name) else { continue };
+            if f.kind == Kind::Secret && raw.trim().is_empty() {
+                continue;
+            }
             let new = parse_field(f.kind, &f.name, raw)?;
             if show(&new) == show(&parse_field(f.kind, &f.name, &f.value)?) {
                 continue;
@@ -158,6 +182,20 @@ pub fn apply(user_text: &str, form: &HashMap<String, String>) -> Result<String> 
     let text = user.to_string();
     super::parse(&text)?;
     Ok(text)
+}
+
+/// Scrive il file di configurazione in modo atomico, leggibile solo dal proprietario
+/// (può contenere chiavi).
+pub fn write(path: &std::path::Path, text: &str) -> Result<()> {
+    let tmp = path.with_extension("toml.tmp");
+    std::fs::write(&tmp, text)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+    }
+    std::fs::rename(&tmp, path)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -191,6 +229,16 @@ mod tests {
         assert_eq!(cfg.crawl.favor_langs, vec!["it", "fr"]);
         assert_eq!(cfg.search.weight_title, 4.5);
         assert!(apply(user, &HashMap::from([("crawl.delay_ms".to_string(), "10".to_string())])).is_err());
+        // Chiave nel campo sbagliato: finisce in ai.api_key e non si mostra.
+        let k = "not-a-real-key-for-tests";
+        let out = apply("", &HashMap::from([("ai.api_key_env".to_string(), k.to_string())])).unwrap();
+        let cfg = super::super::parse(&out).unwrap();
+        assert_eq!((cfg.ai.api_key.as_str(), cfg.ai.api_key_env.as_str()), (k, "ANTHROPIC_API_KEY"));
+        let f = describe(&out).unwrap().into_iter().flat_map(|s| s.fields).find(|f| f.name == "ai.api_key").unwrap();
+        assert!(f.kind == Kind::Secret && f.secret_set && f.value.is_empty());
+        // Campo vuoto: la chiave salvata resta.
+        let again = apply(&out, &HashMap::from([("ai.api_key".to_string(), String::new())])).unwrap();
+        assert_eq!(super::super::parse(&again).unwrap().ai.api_key, k);
         assert!(apply(user, &HashMap::from([("crawl.max_pages".to_string(), "molte".to_string())])).is_err());
     }
 }

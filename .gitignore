@@ -2,3 +2,5 @@
 /data
 /dist
 *.log
+.env
+/.claude/worktrees/
