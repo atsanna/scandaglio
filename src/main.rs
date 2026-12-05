@@ -15,6 +15,7 @@ mod i18n;
 mod gpu;
 mod import;
 mod lock;
+mod mcp;
 mod index;
 mod lists;
 mod parse;
@@ -91,6 +92,8 @@ enum Cmd {
         #[arg(long)]
         max_pages: Option<usize>,
     },
+    /// Server MCP su stdin/stdout, per Claude e altri assistenti (ricerca e configurazione)
+    Mcp,
     /// Copia i cataloghi delle lingue in lang/, accanto alla configurazione, per tradurli o correggerli
     Lingue,
     /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
@@ -130,7 +133,9 @@ async fn main() -> Result<()> {
                 .unwrap_or_else(|_| "info,html5ever=error,selectors=error,tantivy=warn,rustls=off,rustls_platform_verifier=off".into()),
         )
         .with_target(false)
-        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout()))
+        // I registri vanno su stderr: stdout serve al server MCP per i messaggi.
+        .with_writer(std::io::stderr)
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
         .init();
     let cli = Cli::parse();
     if let Cmd::Init = cli.cmd {
@@ -207,6 +212,10 @@ async fn main() -> Result<()> {
                 tracing::info!("per la ricerca semantica: scandaglio vettori (calcola solo le pagine nuove o cambiate)");
             }
             Ok(())
+        }
+        Cmd::Mcp => {
+            let path = config_path.clone();
+            tokio::task::spawn_blocking(move || mcp::serve(&data, path)).await?
         }
         Cmd::Lingue => {
             for p in i18n::export(&base.join("lang"))? {

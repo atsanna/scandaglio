@@ -29,6 +29,7 @@ pub struct Config {
     pub import: ImportSection,
     pub ui: UiSection,
     pub gpu: GpuSection,
+    pub mcp: McpSection,
     pub ai: crate::ai::AiConfig,
 }
 

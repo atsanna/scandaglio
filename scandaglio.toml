@@ -297,6 +297,17 @@ reports_per_hour = 30
 image_max_kb = 4096
 thumbs_cache_mb = 500
 
+[mcp]
+# Server MCP (scandaglio mcp) per Claude e altri assistenti: si avvia dal client,
+# per esempio in Claude Code con
+#   claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp
+# Offre sempre ricerca, lettura delle pagine e statistiche. Con allow_admin anche
+# la configurazione: pesi dei siti, segnalazioni, opzioni e avvio dei lavori.
+allow_admin = true
+
+# Caratteri al massimo restituiti per una pagina (get_page).
+page_chars = 8000
+
 [ui]
 # Lingua predefinita delle interfacce (ricerca e amministrazione): it, en, fr,
 # de, es, pt, o un'altra di cui esiste il catalogo.

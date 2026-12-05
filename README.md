@@ -29,6 +29,7 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) |
 | `liste` | scarica la lista UT1 dei siti per adulti per SafeSearch |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
+| `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
 | `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
 | `search …` | ricerca dalla riga di comando |
 | `init` | crea configurazione e semi accanto all'eseguibile se mancano |
@@ -73,6 +74,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
 | `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
 | `[gpu]` | scheda grafica per i vettori: auto/gpu/cpu, numero della scheda, memoria minima | dal prossimo calcolo dei vettori |
+| `[mcp]` | strumenti di configurazione nel server MCP, caratteri per pagina | al prossimo avvio del server MCP |
 | `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser | subito |
 | `[admin]` | indirizzo dell'amministrazione | al riavvio |
 
@@ -132,6 +134,28 @@ può aggiungere fino a `max_per_host` pagine oltre il limite.
 Se non viene archiviata, sotto la segnalazione compare il motivo: la pagina
 chiede `noindex`, il sito non risponde, risposta HTTP diversa da 200, errore
 DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
+
+## Server MCP
+
+`scandaglio mcp` è un server MCP (Model Context Protocol) su stdin/stdout:
+Claude Code, Claude Desktop e gli altri client MCP lo avviano e lo usano come
+strumento. In Claude Code:
+
+```bash
+claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp
+```
+
+| Strumento | Cosa fa |
+|---|---|
+| `search` | ricerca con gli operatori della pagina web; titolo, indirizzo, estratto, lingua, data |
+| `get_page` | testo di una pagina dell'indice (fino a `mcp.page_chars` caratteri) |
+| `index_stats` | pagine, siti, lingue, vettori, ultima costruzione |
+| `list_weights`, `set_weight`, `delete_weight` | pesi dei siti |
+| `list_suggestions`, `add_suggestion` | segnalazioni (aggiunte già approvate) |
+| `get_config`, `set_config` | opzioni di `scandaglio.toml`, controllate come nella pagina Configurazione; le chiavi non si mostrano |
+| `start_job`, `job_status` | avvio dei lavori (crawl, aggiornamento, indice, solo pagine nuove, vettori, import) e loro stato |
+
+Gli strumenti di configurazione ci sono solo con `mcp.allow_admin = true`.
 
 ## Interfacce multilingua
 

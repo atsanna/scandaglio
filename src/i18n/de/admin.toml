@@ -287,6 +287,10 @@ when = "beim Neustart der Dienste"
 title = "Grafikkarte"
 when = "ab der nächsten Vektorberechnung"
 
+[admin.cfgsec.mcp]
+title = "MCP-Server"
+when = "ab dem nächsten Start des MCP-Servers"
+
 [admin.cfgsec.crawl]
 title = "Crawler"
 when = "ab dem nächsten Crawl"
@@ -586,3 +590,7 @@ effort_medium = "mittel"
 effort_high = "hoch"
 effort_xhigh = "sehr hoch"
 effort_max = "maximal"
+
+[admin.cfg.mcp]
+allow_admin = "MCP-Server (scandaglio mcp) für Claude und andere Assistenten: der Client startet ihn, z. B. in Claude Code mit claude mcp add scandaglio -- /pfad/zu/dist/scandaglio mcp. Er bietet immer Suche, Lesen von Seiten und Statistiken. Mit allow_admin auch die Konfiguration: Website-Gewichte, Meldungen, Optionen und Start von Aufträgen."
+page_chars = "Höchstzahl der Zeichen, die für eine Seite zurückgegeben werden (get_page)."

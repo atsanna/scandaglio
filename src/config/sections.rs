@@ -140,6 +140,14 @@ pub struct GpuSection {
     pub min_free_mb: u64,
 }
 
+/// Server MCP (scandaglio mcp).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct McpSection {
+    pub allow_admin: bool,
+    pub page_chars: usize,
+}
+
 /// Lingua delle interfacce.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -178,6 +186,7 @@ from_template!(
     ServerSection => server,
     UiSection => ui,
     GpuSection => gpu,
+    McpSection => mcp,
     AdminSection => admin,
     crate::ai::AiConfig => ai,
 );
