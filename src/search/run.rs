@@ -8,21 +8,23 @@ use std::time::Instant;
 use tantivy::collector::{Count, TopDocs};
 use tantivy::query::{BooleanQuery, MoreLikeThisQuery, Occur, Query, TermQuery};
 use tantivy::schema::{Field, IndexRecordOption, Value};
-use tantivy::columnar::Column;
 use tantivy::{DocAddress, DocId, Score, Searcher, SegmentReader, TantivyDocument, Term};
 
-/// Per un segmento dell'indice: colonna dei siti e peso di ciascun sito.
-fn site_weights(seg: &SegmentReader, boosts: &Boosts) -> Option<(Column<u64>, Vec<f32>)> {
-    let col = seg.fast_fields().str("host").ok()??;
+/// Pesi dei siti applicati ai candidati già trovati: si guarda il sito solo
+/// delle pagine candidate (al massimo search.max_candidates), poi si riordina.
+/// I siti esclusi sono già tolti dalla query (build.rs).
+fn apply_site_weights(searcher: &Searcher, boosts: &Boosts, top: &mut Vec<(f32, DocAddress)>) {
     let mut name = String::new();
-    let weights = (0..col.num_terms() as u64)
-        .map(|ord| {
-            name.clear();
-            let _ = col.ord_to_str(ord, &mut name);
-            boosts.weight_for(&name)
-        })
-        .collect();
-    Some((col.ords().clone(), weights))
+    for (score, a) in top.iter_mut() {
+        let Ok(Some(col)) = searcher.segment_reader(a.segment_ord).fast_fields().str("host") else { continue };
+        let Some(ord) = col.ords().first(a.doc_id) else { continue };
+        name.clear();
+        if col.ord_to_str(ord, &mut name).is_ok() {
+            *score *= boosts.weight_for(&name);
+        }
+    }
+    top.retain(|(s, _)| *s > 0.0);
+    top.sort_by(|a, b| b.0.total_cmp(&a.0));
 }
 
 impl Engine {
@@ -45,25 +47,24 @@ impl Engine {
             let quality = seg.fast_fields().f64("quality").ok().map(|c| c.first_or_default_col(1.0));
             // Notizie: più è recente, più conta (search.news_freshness_*).
             let dates = news.then(|| seg.fast_fields().i64("date").ok().map(|c| c.first_or_default_col(0))).flatten();
-            let site_weight = boosts.as_ref().and_then(|b| site_weights(seg, b));
             let s = s.clone();
             move |doc: DocId, score: Score| {
                 let p = pr.get_val(doc);
                 let d = depth.get_val(doc);
                 let lang_boost = if pref != 0 && lang.get_val(doc) == pref { s.pref_lang_boost } else { 1.0 };
-                let site = match &site_weight {
-                    Some((ords, w)) => ords.first(doc).map_or(1.0, |o| w[o as usize]),
-                    None => 1.0,
-                };
                 let q = quality.as_ref().map_or(1.0, |c| c.get_val(doc)) as f32;
                 let fresh = dates.as_ref().map_or(1.0, |c| {
                     let age_days = ((now - c.get_val(doc)).max(0) as f32) / 86_400.0;
                     1.0 + s.news_freshness_boost * (-age_days / s.news_freshness_days.max(0.1)).exp()
                 });
-                score * (1.0 + s.pagerank_weight * (1.0 + p).ln() as f32) / (1.0 + s.depth_penalty * d as f32) * lang_boost * site * q * fresh
+                score * (1.0 + s.pagerank_weight * (1.0 + p).ln() as f32) / (1.0 + s.depth_penalty * d as f32) * lang_boost * q * fresh
             }
         });
-        Ok(searcher.search(query, &(collector, Count))?)
+        let (mut top, count) = searcher.search(query, &(collector, Count))?;
+        if let Some(b) = &boosts {
+            apply_site_weights(searcher, b, &mut top);
+        }
+        Ok((top, count))
     }
 
     pub fn search(&self, q: &str, o: &SearchOptions) -> Result<Results> {

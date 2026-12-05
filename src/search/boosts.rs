@@ -2,7 +2,6 @@
 //! pagine di quel sito (e dei suoi sottodomini). Peso 0 = sito escluso.
 
 use crate::settings::Settings;
-use crate::urlnorm;
 use anyhow::Result;
 use std::collections::HashMap;
 use std::path::Path;
@@ -34,12 +33,18 @@ impl Boosts {
         if self.weights.is_empty() {
             return 1.0;
         }
-        let host = host.split(':').next().unwrap_or(host);
-        urlnorm::host_suffixes(host)
-            .iter()
-            .find_map(|s| self.weights.get(s.as_str()))
-            .copied()
-            .unwrap_or(1.0)
+        // Dal sito intero ai domini superiori, senza allocare: si chiama per
+        // centinaia di migliaia di siti quando si preparano i pesi di un segmento.
+        let mut s = host.split(':').next().unwrap_or(host);
+        loop {
+            if let Some(w) = self.weights.get(s) {
+                return *w;
+            }
+            match s.find('.') {
+                Some(i) if s[i + 1..].contains('.') => s = &s[i + 1..],
+                _ => return 1.0,
+            }
+        }
     }
 
     /// Siti esclusi dai risultati (peso 0).

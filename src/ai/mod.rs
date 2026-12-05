@@ -4,6 +4,7 @@
 //! inviati al fornitore scelto.
 
 mod anthropic;
+pub mod markdown;
 mod openai;
 mod prompt;
 
