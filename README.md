@@ -107,6 +107,10 @@ passa in testa alla coda; se nessun crawl è in corso, al prossimo avvio. La
 pagina segnalata si scarica (o si riscarica), il sito si visita per primo fino a
 `max_per_host` pagine, anche oltre `max_pages`. Diventa «indicizzata» quando
 la pagina è archiviata; compare nei risultati dopo la successiva indicizzazione.
+Raggiunto `max_pages`, un crawl visita solo i siti segnalati e si ferma quando
+non ne restano: le segnalazioni approvate dopo aspettano il prossimo crawl
+avviato (dall'amministrazione o con `scandaglio crawl`), e ogni sito segnalato
+può aggiungere fino a `max_per_host` pagine oltre il limite.
 Se non viene archiviata, sotto la segnalazione compare il motivo: la pagina
 chiede `noindex`, il sito non risponde, risposta HTTP diversa da 200, errore
 DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
