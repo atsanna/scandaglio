@@ -1,22 +1,26 @@
 //! Pagina dei lavori: quelli in corso, i pulsanti per avviarne, la cronologia.
 
-use super::{now, Running, Then};
-use crate::admin::layout::{flash, fmt_duration, fmt_time, shell, token_field};
+use super::{now, Finished, Running, Then};
+use crate::admin::format::{duration, int, time};
+use crate::admin::layout::{flash, shell, token_field};
+use crate::admin::ui::Ui;
 use crate::admin::AdminState;
+use crate::i18n::L;
 use crate::web::esc;
 use axum::extract::{Query, State};
+use axum::http::HeaderMap;
 use axum::response::Html;
 use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 /// "12.345 domini, aggiornata il …" oppure "Lista non ancora scaricata".
-fn safesearch_status(data: &std::path::Path) -> String {
+fn safesearch_status(l: L, data: &std::path::Path) -> String {
     let path = data.join(crate::index::safesearch::LIST);
-    let Ok(meta) = std::fs::metadata(&path) else { return "Lista non ancora scaricata".into() };
+    let Ok(meta) = std::fs::metadata(&path) else { return l.t("admin.jobs.safe_none").into() };
     let lines = std::fs::read_to_string(&path).map(|t| t.lines().count()).unwrap_or(0);
     let when = meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
-    format!("{} domini, aggiornata il {}", crate::web::fmt_int(lines as u64), fmt_time(when))
+    l.f("admin.jobs.safe_status", &[("n", &int(lines as u64, l)), ("when", &time(when, l))])
 }
 
 /// Ultime righe di un registro.
@@ -33,102 +37,139 @@ pub struct PageParams {
     err: Option<String>,
 }
 
+fn job_name(l: L, label: &str) -> &'static str {
+    l.t(&format!("admin.job.{label}"))
+}
+
 /// Riquadro di un lavoro in corso, con il registro e il pulsante per fermarlo.
-fn running_card(state: &AdminState, r: &Running, lane: &str) -> String {
+fn running_card(state: &AdminState, l: L, r: &Running, lane: &str) -> String {
+    let then = match r.then {
+        Then::Index => format!(" · {}", l.t("admin.jobs.then_index")),
+        Then::Vectors => format!(" · {}", l.t("admin.jobs.then_vectors")),
+        Then::Nothing => String::new(),
+    };
+    let sub = l.f(
+        "admin.jobs.running_sub",
+        &[("when", &time(r.started, l)), ("dur", &duration(now() - r.started)), ("pid", &r.child.id())],
+    );
     format!(
-        r#"<section class="card wide"><h2>In corso: {}</h2><p class="sub">Avviato {} · da {} · processo {}{}</p>
-<form method="post" action="/lavori/ferma">{}<input type="hidden" name="lane" value="{lane}"><button class="btn danger" type="submit">Ferma</button></form>
+        r#"<section class="card wide"><h2>{}</h2><p class="sub">{sub}{then}</p>
+<form method="post" action="/lavori/ferma">{}<input type="hidden" name="lane" value="{lane}"><button class="btn danger" type="submit">{}</button></form>
 <pre class="log">{}</pre></section>"#,
-        esc(&r.label),
-        fmt_time(r.started),
-        fmt_duration(now() - r.started),
-        r.child.id(),
-        match r.then {
-            Then::Index => " · poi ricostruisce l'indice",
-            Then::Vectors => " · poi calcola i vettori semantici",
-            Then::Nothing => "",
-        },
+        esc(&l.f("admin.jobs.running_title", &[("job", &job_name(l, r.label))])),
         token_field(state),
+        l.t("admin.jobs.stop"),
         esc(&tail(&r.log, 40))
     )
 }
 
 /// Pulsanti per avviare i lavori della corsia principale.
-fn start_cards(state: &AdminState) -> String {
+fn start_cards(state: &AdminState, l: L) -> String {
     let cfg = crate::config::current();
+    let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
+    let max = int(cfg.crawl.max_pages as u64, l);
+    let coll = if cfg.import.collection.is_empty() { t("coll_latest").to_string() } else { esc(&cfg.import.collection) };
     format!(
-        r#"<div class="cards"><section class="card"><h2>Avvia un crawl</h2>
+        r#"<div class="cards"><section class="card"><h2>{}</h2>
 <form class="stack-form" method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="crawl">
-<label for="max_pages">Pagine da archiviare in tutto (vuoto = {max}, come in configurazione)</label><input id="max_pages" name="max_pages" type="number" min="1" max="100000000" placeholder="{max}">
-<label for="favor">Lingue da favorire (vuoto = come in configurazione)</label><input id="favor" name="favor" type="text" placeholder="it, fr">
-<label class="check"><input type="checkbox" name="then_index" value="1" checked> Poi ricostruisci l'indice</label>
-<button class="btn primary" type="submit">Avvia il crawl</button></form>
-<p class="sub">Il crawl riprende da dove era rimasto. Le segnalazioni approvate vengono visitate per prime.</p></section>
-<section class="card"><h2>Importa da Common Crawl</h2><p class="sub">Fino a {files} file WET della raccolta {coll} (circa 18.000 pagine e 60 MB l'uno), saltando quelli già importati, nel limite di {max} pagine e con la quota per lingua. Opzioni nella sezione Import della configurazione.</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="importa"><label class="check"><input type="checkbox" name="then_index" value="1" checked> Poi ricostruisci l'indice</label><button class="btn primary" type="submit">Avvia l'import</button></form></section>
-<section class="card"><h2>Ricostruisci l'indice</h2><p class="sub">Rilegge l'archivio a blocchi e ricostruisce l'indice da zero; poi calcola i vettori semantici delle pagine nuove. Il server pubblico carica il nuovo indice da solo, entro 5 secondi dalla fine.</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="index"><button class="btn primary" type="submit">Ricostruisci l'indice</button></form></section>
-<section class="card"><h2>Lista SafeSearch</h2><p class="sub">{safe}. Scarica la lista UT1 dei siti per adulti (Università di Tolosa); vale dalla prossima ricostruzione dell'indice.</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="liste"><button class="btn" type="submit">Aggiorna la lista</button></form></section></div>"#,
+<label for="max_pages">{}</label><input id="max_pages" name="max_pages" type="number" min="1" max="100000000" placeholder="{max}">
+<label for="favor">{}</label><input id="favor" name="favor" type="text" placeholder="it, fr">
+<label class="check"><input type="checkbox" name="then_index" value="1" checked> {then}</label>
+<button class="btn primary" type="submit">{}</button></form>
+<p class="sub">{}</p></section>
+<section class="card"><h2>{}</h2><p class="sub">{}</p>
+<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="importa"><label class="check"><input type="checkbox" name="then_index" value="1" checked> {then}</label><button class="btn primary" type="submit">{}</button></form></section>
+<section class="card"><h2>{}</h2><p class="sub">{}</p>
+<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="index"><button class="btn primary" type="submit">{}</button></form></section>
+<section class="card"><h2>{}</h2><p class="sub">{}</p>
+<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="liste"><button class="btn" type="submit">{}</button></form></section></div>"#,
+        t("crawl_title"),
+        l.f("admin.jobs.max_pages_label", &[("max", &max)]),
+        t("favor_label"),
+        t("crawl_start"),
+        t("crawl_sub"),
+        t("import_title"),
+        l.f("admin.jobs.import_sub", &[("files", &cfg.import.max_files), ("coll", &coll), ("max", &max)]),
+        t("import_start"),
+        t("index_title"),
+        t("index_sub"),
+        t("index_start"),
+        t("lists_title"),
+        l.f("admin.jobs.lists_sub", &[("status", &safesearch_status(l, &state.ctx.data))]),
+        t("lists_start"),
         tok = token_field(state),
-        max = crate::web::fmt_int(cfg.crawl.max_pages as u64),
-        files = cfg.import.max_files,
-        coll = if cfg.import.collection.is_empty() { "più recente".to_string() } else { esc(&cfg.import.collection) },
-        safe = safesearch_status(&state.ctx.data)
+        then = t("then_index_check"),
     )
 }
 
 /// Corsia in background: stato dei vettori semantici.
-fn vectors_card(state: &AdminState) -> String {
+fn vectors_card(state: &AdminState, l: L) -> String {
     let path = state.ctx.data.join(crate::semantic::vectors::FILE);
     let have = std::fs::metadata(&path).map(|m| m.len().saturating_sub(8) / (20 + crate::semantic::embed::DIM as u64)).unwrap_or(0);
     let docs = state.engine().map(|e| e.stats().docs).unwrap_or(0);
     let model = crate::semantic::download::is_present(&state.ctx.data);
     let action = if !model {
-        "Modello non scaricato: da riga di comando <code>scandaglio modello</code>.".to_string()
+        l.t("admin.jobs.vectors_no_model").to_string()
     } else {
-        format!(r#"<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="vettori"><button class="btn" type="submit">Calcola i vettori mancanti</button></form>"#, token_field(state))
+        format!(
+            r#"<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="vettori"><button class="btn" type="submit">{}</button></form>"#,
+            token_field(state),
+            l.t("admin.jobs.vectors_start")
+        )
     };
     format!(
-        r#"<section class="card wide"><h2>Vettori semantici</h2><p class="sub">{} vettori per {} pagine indicizzate. Si calcolano in background, a bassa priorità, dopo ogni indicizzazione: solo le pagine nuove o cambiate. I progressi si salvano ogni 20 minuti e il server li usa subito.</p>{action}</section>"#,
-        crate::web::fmt_int(have),
-        crate::web::fmt_int(docs as u64)
+        r#"<section class="card wide"><h2>{}</h2><p class="sub">{}</p>{action}</section>"#,
+        l.t("admin.jobs.vectors_title"),
+        l.f("admin.jobs.vectors_sub", &[("have", &int(have, l)), ("docs", &int(docs as u64, l))])
     )
 }
 
-pub async fn page(State(state): State<Arc<AdminState>>, Query(p): Query<PageParams>) -> Html<String> {
-    let mut jobs = state.jobs.lock().unwrap();
-    jobs.poll(&state.ctx);
-    let mut h = format!("<h1>Crawl e indice</h1>{}", flash(p.ok.as_deref(), p.err.as_deref()));
-    let refresh = (jobs.main.is_some() || jobs.background.is_some()).then_some(5);
-    match &jobs.main {
-        Some(r) => h.push_str(&running_card(&state, r, "main")),
-        None => h.push_str(&start_cards(&state)),
-    }
-    match &jobs.background {
-        Some(r) => h.push_str(&running_card(&state, r, "bg")),
-        None => h.push_str(&vectors_card(&state)),
-    }
-    if !jobs.history.is_empty() {
-        let mut rows = String::new();
-        for f in &jobs.history {
-            rows.push_str(&format!(
-                r#"<tr><td>{}</td><td>{}</td><td>{}</td><td><span class="st st-{}">{}</span></td></tr>"#,
-                esc(&f.label),
-                fmt_time(f.started),
-                fmt_duration(f.ended - f.started),
-                if f.ok { "finito" } else { "errore" },
-                if f.ok { "riuscito" } else { "non riuscito" }
-            ));
-        }
-        let last = &jobs.history[0];
-        h.push_str(&format!(
-            r#"<section class="card wide"><h2>Lavori di questa sessione</h2><div class="scroll"><table class="grid"><thead><tr><th>Lavoro</th><th>Avvio</th><th>Durata</th><th>Esito</th></tr></thead><tbody>{rows}</tbody></table></div>
-<h3>Ultime righe del registro: {}</h3><pre class="log">{}</pre></section>"#,
-            esc(&last.label),
-            esc(&tail(&last.log, 25))
+/// Cronologia dei lavori di questa sessione, con le ultime righe dell'ultimo registro.
+fn history_card(l: L, history: &[Finished]) -> String {
+    let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
+    let mut rows = String::new();
+    for f in history {
+        rows.push_str(&format!(
+            r#"<tr><td>{}</td><td>{}</td><td>{}</td><td><span class="st st-{}">{}</span></td></tr>"#,
+            esc(job_name(l, f.label)),
+            time(f.started, l),
+            duration(f.ended - f.started),
+            if f.ok { "finito" } else { "errore" },
+            if f.ok { t("ok") } else { t("failed") }
         ));
     }
-    shell("Crawl e indice", "/lavori", &h, refresh)
+    let last = &history[0];
+    format!(
+        r#"<section class="card wide"><h2>{}</h2><div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr></thead><tbody>{rows}</tbody></table></div>
+<h3>{}</h3><pre class="log">{}</pre></section>"#,
+        t("history_title"),
+        t("th_job"),
+        t("th_start"),
+        t("th_duration"),
+        t("th_result"),
+        esc(&l.f("admin.jobs.log_title", &[("job", &job_name(l, last.label))])),
+        esc(&tail(&last.log, 25))
+    )
 }
 
+pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<PageParams>) -> Html<String> {
+    let ui = Ui::from(&headers);
+    let l = ui.l;
+    let mut jobs = state.jobs.lock().unwrap();
+    jobs.poll(&state.ctx);
+    let title = l.t("admin.nav.jobs");
+    let mut h = format!("<h1>{title}</h1>{}", flash(l, p.ok.as_deref(), p.err.as_deref()));
+    let refresh = (jobs.main.is_some() || jobs.background.is_some()).then_some(5);
+    match &jobs.main {
+        Some(r) => h.push_str(&running_card(&state, l, r, "main")),
+        None => h.push_str(&start_cards(&state, l)),
+    }
+    match &jobs.background {
+        Some(r) => h.push_str(&running_card(&state, l, r, "bg")),
+        None => h.push_str(&vectors_card(&state, l)),
+    }
+    if !jobs.history.is_empty() {
+        h.push_str(&history_card(l, &jobs.history));
+    }
+    shell(&ui, title, "/lavori", &h, refresh)
+}

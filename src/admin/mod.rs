@@ -7,11 +7,13 @@ mod boosts;
 mod cleanup;
 mod configuration;
 mod data;
+mod format;
 mod jobs;
 mod layout;
 mod overview;
 mod sites;
 mod suggestions;
+mod ui;
 
 use crate::index::BUILD_INFO;
 use crate::search::{Boosts, Engine, Semantic};
@@ -130,6 +132,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori", get(jobs::page))
         .route("/lavori/avvia", post(jobs::start))
         .route("/lavori/ferma", post(jobs::stop))
+        .route("/lingua", get(ui::set_lang))
         .with_state(state.clone());
     // Controlla i lavori ogni 2 secondi: fine, esito, indice dopo il crawl.
     let poll = state.clone();

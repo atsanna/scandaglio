@@ -1,6 +1,8 @@
 //! Struttura delle pagine di amministrazione e controlli sulle richieste di modifica.
 
+use super::ui::{self, Ui};
 use super::AdminState;
+use crate::i18n::L;
 use crate::web::esc;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
@@ -8,32 +10,39 @@ use axum::response::{Html, IntoResponse, Response};
 const PUBLIC_CSS: &str = include_str!("../web/style.css");
 const ADMIN_CSS: &str = include_str!("admin.css");
 
+/// Voci della barra laterale: indirizzo e chiave del titolo.
 const NAV: [(&str, &str); 7] = [
-    ("/", "Panoramica"),
-    ("/siti", "Siti"),
-    ("/pesi", "Pesi dei siti"),
-    ("/segnalazioni", "Segnalazioni"),
-    ("/pulizia", "Pulizia"),
-    ("/lavori", "Crawl e indice"),
-    ("/configurazione", "Configurazione"),
+    ("/", "admin.nav.overview"),
+    ("/siti", "admin.nav.sites"),
+    ("/pesi", "admin.nav.boosts"),
+    ("/segnalazioni", "admin.nav.suggestions"),
+    ("/pulizia", "admin.nav.cleanup"),
+    ("/lavori", "admin.nav.jobs"),
+    ("/configurazione", "admin.nav.config"),
 ];
 
 /// Pagina completa: barra laterale, titolo, contenuto. `refresh` ricarica ogni N secondi.
-pub fn shell(title: &str, active: &str, body: &str, refresh: Option<u32>) -> Html<String> {
+pub fn shell(ui: &Ui, title: &str, active: &str, body: &str, refresh: Option<u32>) -> Html<String> {
+    let l = ui.l;
     let mut nav = String::new();
-    for (href, label) in NAV {
+    for (href, key) in NAV {
         let cls = if href == active { r#" class="on" aria-current="page""# } else { "" };
-        nav.push_str(&format!(r#"<a href="{href}"{cls}>{label}</a>"#));
+        nav.push_str(&format!(r#"<a href="{href}"{cls}>{}</a>"#, l.t(key)));
     }
     let meta = refresh.map(|s| format!(r#"<meta http-equiv="refresh" content="{s}">"#)).unwrap_or_default();
     Html(format!(
-        r#"<!DOCTYPE html><html lang="it"><head><meta charset="utf-8">
+        r#"<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">{meta}
-<title>{} · Amministrazione Scandaglio</title><style>{PUBLIC_CSS}{ADMIN_CSS}</style></head>
-<body class="admin"><aside class="side"><div class="brandline">Scandaglio<span>amministrazione</span></div><nav>{nav}</nav>
-<p class="local">Servizio locale, non esposto.</p></aside><main class="main">{body}</main></body></html>"#,
-        esc(title)
+<title>{} · {}</title><style>{PUBLIC_CSS}{ADMIN_CSS}</style></head>
+<body class="admin"><aside class="side"><div class="brandline">Scandaglio<span>{}</span></div><nav>{nav}</nav>
+<div class="foot">{}<p class="local">{}</p></div></aside><main class="main">{body}</main></body></html>"#,
+        esc(title),
+        l.t("admin.shell.title"),
+        l.t("admin.shell.brand"),
+        ui::selector(ui),
+        l.t("admin.shell.local"),
+        lang = l.code(),
     ))
 }
 
@@ -52,67 +61,33 @@ pub fn check_post(state: &AdminState, headers: &HeaderMap, token: &str) -> Resul
         .unwrap_or("");
     let same_origin = origin.split("://").nth(1).and_then(|r| r.split('/').next()) == Some(host);
     if token != state.token || !same_origin {
-        return Err((StatusCode::FORBIDDEN, "richiesta rifiutata: ricarica la pagina e riprova").into_response());
+        let l = Ui::from(headers).l;
+        return Err((StatusCode::FORBIDDEN, l.t("admin.shell.rejected")).into_response());
     }
     Ok(())
 }
 
 /// Messaggio di esito in cima alla pagina (?ok=… o ?err=…).
-pub fn flash(ok: Option<&str>, err: Option<&str>) -> String {
+pub fn flash(l: L, ok: Option<&str>, err: Option<&str>) -> String {
     match (ok, err) {
-        (_, Some(e)) => format!(r#"<p class="flash err" role="alert">{}</p>"#, esc(e)),
-        (Some(o), _) => format!(r#"<p class="flash ok" role="status">{}</p>"#, esc(o)),
+        (_, Some(e)) => format!(r#"<p class="flash err" role="alert">{}</p>"#, esc(&ui::message_text(l, e))),
+        (Some(o), _) => format!(r#"<p class="flash ok" role="status">{}</p>"#, esc(&ui::message_text(l, o))),
         _ => String::new(),
     }
 }
 
 /// Barra orizzontale con valore, per i grafici a righe.
-pub fn bar_row(label: &str, value: u64, max: u64, lead: bool) -> String {
+pub fn bar_row(l: L, label: &str, value: u64, max: u64, lead: bool) -> String {
     let pct = if max == 0 { 0.0 } else { (value as f64 / max as f64 * 100.0).max(0.5) };
     format!(
         r#"<div class="bl">{}</div><div class="bt"><div class="bar{}" style="width:{pct:.1}%"></div></div><div class="bn">{}</div>"#,
         label,
         if lead { " lead" } else { "" },
-        crate::web::fmt_int(value)
+        super::format::int(value, l)
     )
 }
 
-pub fn fmt_bytes(n: u64) -> String {
-    let (v, u) = match n {
-        n if n >= 1 << 30 => (n as f64 / (1u64 << 30) as f64, "GB"),
-        n if n >= 1 << 20 => (n as f64 / (1u64 << 20) as f64, "MB"),
-        n if n >= 1 << 10 => (n as f64 / 1024.0, "KB"),
-        n => (n as f64, "B"),
-    };
-    format!("{v:.1} {u}").replace('.', ",")
-}
-
-/// Data e ora brevi: "5 dic 2026, 17:40".
-pub fn fmt_time(ts: i64) -> String {
-    use chrono::{Datelike, Timelike};
-    const M: [&str; 12] = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
-    match chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&chrono::Local)) {
-        Some(d) => format!("{} {} {}, {:02}:{:02}", d.day(), M[d.month0() as usize], d.year(), d.hour(), d.minute()),
-        None => "—".into(),
-    }
-}
-
-pub fn fmt_duration(secs: i64) -> String {
-    match secs {
-        s if s < 60 => format!("{s} s"),
-        s if s < 3600 => format!("{} min {} s", s / 60, s % 60),
-        s => format!("{} h {} min", s / 3600, (s % 3600) / 60),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn formati() {
-        assert_eq!(fmt_bytes(1536), "1,5 KB");
-        assert_eq!(fmt_bytes(83 * 1024 * 1024), "83,0 MB");
-        assert_eq!(fmt_duration(316), "5 min 16 s");
-    }
+/// Errore di un lavoro in background, mostrato al posto della pagina.
+pub fn task_error(l: L, e: impl std::fmt::Display) -> String {
+    format!("<p>{}</p>", esc(&l.f("admin.shell.error", &[("e", &e)])))
 }
