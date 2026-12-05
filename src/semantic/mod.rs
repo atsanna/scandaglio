@@ -37,6 +37,26 @@ fn lower_priority() {
     }
 }
 
+/// Un solo calcolo dei vettori alla volta: data/vectors.lock col numero del processo.
+struct Lock(std::path::PathBuf);
+
+impl Lock {
+    fn take(data: &Path) -> Result<Lock> {
+        let path = data.join("vectors.lock");
+        if let Some(pid) = std::fs::read_to_string(&path).ok().and_then(|s| s.trim().parse::<u32>().ok()) {
+            anyhow::ensure!(!Path::new(&format!("/proc/{pid}")).exists(), "calcolo dei vettori già in corso (processo {pid})");
+        }
+        std::fs::write(&path, std::process::id().to_string())?;
+        Ok(Lock(path))
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 /// Testo (titolo, corpo) di un documento dell'indice.
 fn doc_text(searcher: &tantivy::Searcher, f: &(tantivy::schema::Field, tantivy::schema::Field, tantivy::schema::Field), a: DocAddress) -> Result<(u64, String, String)> {
     let d: TantivyDocument = searcher.doc(a)?;
@@ -50,6 +70,7 @@ pub fn compute(data: &Path) -> Result<usize> {
     let cfg = crate::config::current();
     let sc = &cfg.semantic;
     anyhow::ensure!(download::is_present(data), "modello semantico assente: lancia prima `scandaglio modello`");
+    let _lock = Lock::take(data)?;
     if sc.low_priority {
         lower_priority();
     }
