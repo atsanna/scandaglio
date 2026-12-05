@@ -58,6 +58,9 @@ impl Engine {
         let pq = ParsedQuery::parse(q);
         let searcher = self.reader.searcher();
         let mut res = Results { query: q.to_string(), page: o.page.max(1), per_page: o.per_page, ..Default::default() };
+        if res.page == 1 {
+            res.answer = crate::answers::answer(q);
+        }
         let Some(mut query) = self.build_query(&pq, o, true) else {
             return Ok(res);
         };
@@ -73,11 +76,14 @@ impl Engine {
                 }
             }
         }
-        if total < 5 && !o.verbatim {
+        if total < 5 && !o.verbatim && res.answer.is_none() {
             res.suggestion = self.suggest(q, &pq);
         }
         let words: Vec<String> = pq.words().iter().map(|w| w.to_lowercase()).collect();
         self.assemble(&searcher, top, total, Some(&*query), &words, o, &mut res)?;
+        if res.page == 1 {
+            res.panel = self.panel(q, o.pref_lang.as_deref());
+        }
         res.took_ms = start.elapsed().as_secs_f64() * 1000.0;
         Ok(res)
     }

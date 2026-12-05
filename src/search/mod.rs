@@ -5,13 +5,17 @@
 mod assemble;
 mod boosts;
 mod build;
+mod featured;
 mod open;
+mod panel;
 mod query;
 mod run;
 mod sites;
 mod spell;
 
 pub use boosts::Boosts;
+pub use featured::Featured;
+pub use panel::Panel;
 pub use query::ParsedQuery;
 
 use crate::text::{self, WORDS};
@@ -101,6 +105,12 @@ pub struct Results {
     pub facet_langs: Vec<(String, usize)>,
     pub facet_sites: Vec<(String, usize)>,
     pub related: Vec<String>,
+    /// Risposta immediata (calcolo, conversione, ora).
+    pub answer: Option<crate::answers::Answer>,
+    /// Scheda informativa da Wikipedia.
+    pub panel: Option<Panel>,
+    /// Frase che risponde alla domanda.
+    pub featured: Option<Featured>,
 }
 
 pub struct Cached {

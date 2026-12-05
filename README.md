@@ -131,6 +131,16 @@ Nella pagina dei risultati:
   simili, altri risultati dallo stesso sito.
 - **Ricerche correlate**, **Forse cercavi**, completamento mentre si scrive.
 
+In cima ai risultati, quando serve:
+
+- **Risposte immediate**: calcoli (`2+2*3`, `15% di 80`, `sqrt(16)`),
+  conversioni (`10 km in miglia`, `100 °F in °C`, `5 GB in MB`), ora nelle
+  città (`che ore sono a Tokyo`). Tutto in locale.
+- **Snippet in evidenza**: per le domande, la frase dei primi risultati che
+  risponde meglio.
+- **Scheda informativa** a lato: il riassunto della voce di Wikipedia con lo
+  stesso titolo della ricerca, se è nell'indice, nella lingua preferita.
+
 Altre pagine: **Mi sento fortunato** (apre il primo risultato),
 **Ricerca avanzata** (`/avanzata`), **Impostazioni** (`/impostazioni`:
 risultati per pagina, apertura in una nuova scheda, lingua da favorire,

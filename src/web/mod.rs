@@ -4,6 +4,7 @@
 mod advanced;
 mod api;
 mod cache;
+mod cards;
 mod home;
 mod info;
 mod layout;
@@ -18,7 +19,7 @@ mod util;
 
 pub use state::{spawn_watcher, AppState};
 pub use util::esc;
-pub(crate) use util::fmt_int;
+pub(crate) use util::{fmt_int, fmt_signed};
 
 use anyhow::Result;
 use axum::routing::get;

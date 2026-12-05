@@ -4,7 +4,8 @@ use super::state::AppState;
 use super::layout::{error_page, header, page, simple_header, footer, SEARCH_ICON};
 use super::params::{options, Params};
 use super::prefs::Prefs;
-use super::tools::{facets_panel, tools_bar, with_operator};
+use super::cards::{answer_card, aside, featured_card};
+use super::tools::{tools_bar, with_operator};
 use super::util::{capitalize, enc, esc, fmt_date, fmt_int, monogram};
 use crate::search::{Engine, Results};
 use crate::text::lang_name;
@@ -109,7 +110,9 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     if res.partial {
         r.push_str(r#"<p class="note warn">Nessuna pagina contiene tutte le parole cercate. Ecco quelle che ne contengono alcune.</p>"#);
     }
-    if res.hits.is_empty() {
+    r.push_str(&answer_card(&res));
+    r.push_str(&featured_card(&res));
+    if res.hits.is_empty() && res.answer.is_none() {
         let mut tips = String::from("<li>Controlla l'ortografia.</li><li>Prova parole diverse o più generiche.</li><li>Usa meno parole.</li>");
         if p.t().is_some() || p.lr().is_some() || p.verbatim() {
             tips.push_str(&format!(r#"<li><a href="{}">Togli i filtri degli Strumenti</a>.</li>"#, esc(&p.url(&q, None, None, false))));
@@ -136,7 +139,7 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main>{}</div>{}"#,
         header(&p, &tools_bar(&p, &e, Some(&res))),
-        facets_panel(&p, &res),
+        aside(&p, &res),
         footer()
     );
     page(&format!("{q} · Scandaglio"), &prefs, &body, "").into_response()

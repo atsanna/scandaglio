@@ -118,6 +118,22 @@ footer a{color:var(--muted)}
 .related a span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .related a b{font-weight:700}
 .related svg{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:2;flex:none}
+/* risposte e schede */
+.answer{border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin:4px 0 26px;background:var(--sea3)}
+.answer .aq{margin:0;color:var(--muted);font-size:15px}
+.answer .ar{margin:2px 0 0;font-size:clamp(30px,4vw,42px);font-weight:650;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.answer .ad{margin:6px 0 0;color:var(--muted);font-size:14px}
+.featured{border:1px solid var(--line);border-left:4px solid var(--mag);border-radius:10px;padding:14px 18px;margin:4px 0 28px}
+.featured .ft{margin:0 0 10px;font-size:17px;line-height:1.5}
+.featured .ft b{font-weight:650}
+.featured .fs{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.featured .fs .host{color:var(--muted)}
+.featured .fs .ftitle{font-size:16px}
+.kpanel{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:16px 18px 12px}
+.kpanel h2{font-size:22px;letter-spacing:-.015em;margin:0 0 8px}
+.kpanel p{margin:0 0 10px;font-size:14.5px;line-height:1.55}
+.kpanel .ksrc{font-size:13px}
+.kpanel .kl{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px}
 aside .panel{position:sticky;top:16px;margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 aside h2{font-size:16px;margin:0 0 6px}
 aside h3{font-size:14px;color:var(--muted);font-weight:600;margin:14px 0 4px}

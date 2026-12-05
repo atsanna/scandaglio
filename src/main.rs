@@ -6,6 +6,7 @@
 //!   scandaglio search   cerca dalla riga di comando
 
 mod admin;
+mod answers;
 mod config;
 mod crawl;
 mod index;

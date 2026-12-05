@@ -96,6 +96,17 @@ impl Engine {
         res.facet_langs = top_n(lang_count, 8);
         res.facet_sites = top_n(per_host, 8);
 
+        // Snippet in evidenza: solo per le domande, dai primi tre risultati.
+        if page == 1 && !query_words.is_empty() && super::featured::is_question(&res.query) {
+            let text = |a: &DocAddress, f: Field| docs[a].get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let top: Vec<(String, String, String, String)> = first
+                .iter()
+                .take(3)
+                .map(|(_, a)| (text(a, self.f.body), text(a, self.f.url), text(a, self.f.title), text(a, self.f.host)))
+                .collect();
+            res.featured = self.featured(query_words, &top);
+        }
+
         let snippets = match snippet_query {
             Some(q) => {
                 let mut g = SnippetGenerator::create(searcher, q, self.f.body)?;

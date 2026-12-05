@@ -34,6 +34,11 @@ pub(crate) fn fmt_int(n: u64) -> String {
     out
 }
 
+/// Intero con segno e separatore delle migliaia: -1234567 → "-1.234.567".
+pub(crate) fn fmt_signed(n: i64) -> String {
+    if n < 0 { format!("-{}", fmt_int(n.unsigned_abs())) } else { fmt_int(n as u64) }
+}
+
 pub(crate) const MONTHS: [&str; 12] = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 
 /// "3 ore fa" per le date recenti, altrimenti "5 mar 2024".

@@ -104,7 +104,7 @@ pub(crate) fn facets_panel(p: &Params, res: &Results) -> String {
     if !langs_shown && !sites_shown {
         return String::new();
     }
-    let mut h = String::from(r#"<aside><div class="panel"><h2>Affina</h2>"#);
+    let mut h = String::from(r#"<div class="panel"><h2>Affina</h2>"#);
     if langs_shown {
         h.push_str(r#"<h3>Lingua</h3><div class="facet">"#);
         for (l, n) in &res.facet_langs {
@@ -133,7 +133,7 @@ pub(crate) fn facets_panel(p: &Params, res: &Results) -> String {
         }
         h.push_str("</div>");
     }
-    h.push_str("</div></aside>");
+    h.push_str("</div>");
     h
 }
 
