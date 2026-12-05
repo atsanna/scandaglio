@@ -109,10 +109,8 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
         return Redirect::to("/").into_response();
     }
     let opts = options(&p, &prefs);
-    let (e2, q2) = (e.clone(), q.clone());
-    let res = match tokio::task::spawn_blocking(move || e2.search(&q2, &opts)).await {
-        Ok(Ok(r)) => r,
-        Ok(Err(err)) => return error_page(&prefs, &err.to_string()),
+    let res = match app.search(q.clone(), opts).await {
+        Ok(r) => r,
         Err(err) => return error_page(&prefs, &err.to_string()),
     };
 

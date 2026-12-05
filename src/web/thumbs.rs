@@ -1,17 +1,46 @@
 //! Immagini servite dal nostro server, così chi cerca non viene contattato dai
 //! siti d'origine. Si scaricano solo immagini presenti nell'indice (mai un
 //! indirizzo arbitrario), si rifiutano gli SVG (possono contenere script) e se
-//! ne tiene una copia in data/thumbs/.
+//! ne tiene una copia in data/thumbs/, entro server.thumbs_cache_mb (le più
+//! vecchie si cancellano).
 
 use super::state::AppState;
 use axum::extract::{Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-const MAX_BYTES: usize = 4 * 1024 * 1024;
+/// Copie scritte dall'ultimo controllo dello spazio.
+static WRITES: AtomicU32 = AtomicU32::new(0);
+
+/// Tiene la cartella delle copie entro il limite, togliendo le più vecchie.
+fn prune(dir: &Path, max_bytes: u64) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut files: Vec<(std::time::SystemTime, u64, std::path::PathBuf)> = rd
+        .flatten()
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            Some((m.modified().ok()?, m.len(), e.path()))
+        })
+        .collect();
+    let mut total: u64 = files.iter().map(|f| f.1).sum();
+    if total <= max_bytes {
+        return;
+    }
+    files.sort();
+    for (_, len, path) in files {
+        if total <= max_bytes * 9 / 10 {
+            break;
+        }
+        if std::fs::remove_file(&path).is_ok() {
+            total -= len;
+        }
+    }
+}
 
 #[derive(Deserialize)]
 pub(crate) struct ImgParams {
@@ -48,9 +77,10 @@ async fn fetch(client: &reqwest::Client, url: &str) -> Option<(Vec<u8>, &'static
     }
     let ct = image_type(resp.headers().get(header::CONTENT_TYPE)?.to_str().ok()?)?;
     let mut body = Vec::new();
+    let max = crate::config::current().server.image_max_kb * 1024;
     while let Some(chunk) = resp.chunk().await.ok()? {
         body.extend_from_slice(&chunk);
-        if body.len() > MAX_BYTES {
+        if body.len() > max {
             return None;
         }
     }
@@ -77,6 +107,10 @@ pub(crate) async fn image(State(app): State<Arc<AppState>>, Query(p): Query<ImgP
             if std::fs::create_dir_all(&dir).is_ok() {
                 let _ = std::fs::write(&bin, &bytes);
                 let _ = std::fs::write(&kind, ct);
+                if WRITES.fetch_add(1, Ordering::Relaxed) % 200 == 199 {
+                    let (d, max) = (dir.clone(), crate::config::current().server.thumbs_cache_mb * 1_048_576);
+                    tokio::task::spawn_blocking(move || prune(&d, max));
+                }
             }
             reply(bytes, ct)
         }

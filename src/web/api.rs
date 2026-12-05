@@ -17,9 +17,9 @@ pub(crate) async fn lucky(State(app): State<Arc<AppState>>, headers: HeaderMap, 
         return Redirect::to("/").into_response();
     }
     let opts = options(&p, &prefs);
-    let q2 = q.clone();
-    match tokio::task::spawn_blocking(move || e.search(&q2, &opts)).await {
-        Ok(Ok(r)) if !r.hits.is_empty() => Redirect::to(&r.hits[0].url).into_response(),
+    let _ = e;
+    match app.search(q.clone(), opts).await {
+        Ok(r) if !r.hits.is_empty() => Redirect::to(&r.hits[0].url).into_response(),
         _ => Redirect::to(&p.same(&q)).into_response(),
     }
 }
@@ -39,12 +39,10 @@ pub(crate) async fn suggest(State(app): State<Arc<AppState>>, Query(s): Query<Su
 }
 
 pub(crate) async fn api(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
-    let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let opts = options(&p, &prefs);
-    let q = p.q();
-    match tokio::task::spawn_blocking(move || e.search(&q, &opts)).await {
-        Ok(Ok(r)) => Json(r).into_response(),
+    match app.search(p.q(), opts).await {
+        Ok(r) => Json(r).into_response(),
         _ => (axum::http::StatusCode::INTERNAL_SERVER_ERROR, "errore").into_response(),
     }
 }

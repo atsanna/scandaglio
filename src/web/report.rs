@@ -12,7 +12,6 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 /// Segnalazioni pubbliche accettate al massimo in un'ora, contro gli abusi.
-const MAX_PER_HOUR: i64 = 30;
 
 #[derive(Deserialize, Default)]
 pub(crate) struct ReportQuery {
@@ -63,7 +62,7 @@ pub(crate) async fn report_submit(State(app): State<Arc<AppState>>, Form(f): For
     let data = app.data.clone();
     let res = tokio::task::spawn_blocking(move || -> anyhow::Result<&'static str> {
         let s = Settings::open(&data)?;
-        if s.recent_public(3600)? >= MAX_PER_HOUR {
+        if s.recent_public(3600)? >= crate::config::current().server.reports_per_hour {
             return Ok("troppe");
         }
         let added = s.add_suggestion(u.as_str(), note.trim(), "pubblico", settings::PENDING)?;

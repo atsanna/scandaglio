@@ -22,6 +22,10 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// Risposta AI: limite al minuto e cache (la configurazione è in config::current()).
     pub ai_state: super::ai::AiState,
+    /// Ricerche recenti.
+    pub(crate) cache: super::search_cache::SearchCache,
+    /// Ricerche al minuto per indirizzo IP.
+    pub(crate) limits: super::guard::RateLimit,
 }
 
 /// Date di modifica dei file da cui dipende il server.
@@ -40,7 +44,7 @@ impl AppState {
     pub fn open(data: &Path, config_path: Option<PathBuf>) -> Result<Arc<Self>> {
         let engine = open_engine(data)?;
         let http = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
-        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default() }))
+        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default(), cache: Default::default(), limits: Default::default() }))
     }
 
     /// Il motore in uso adesso.
@@ -50,6 +54,7 @@ impl AppState {
 
     fn replace(&self, e: Engine) {
         *self.engine.write().unwrap() = Arc::new(e);
+        self.cache.clear();
     }
 
     fn stamps(&self) -> Stamps {
@@ -101,6 +106,7 @@ fn reload_config(state: &AppState) -> Result<bool> {
         warn!("indirizzo o certificati del server cambiati: valgono dal prossimo riavvio");
     }
     crate::config::set_current(cfg);
+    state.cache.clear();
     info!("configurazione ricaricata");
     Ok(semantic_changed)
 }
@@ -129,6 +135,7 @@ fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
         let b = Boosts::load(&state.data)?;
         info!("pesi dei siti aggiornati (versione {})", b.version);
         engine.set_boosts(b);
+        state.cache.clear();
     }
     Ok(now)
 }

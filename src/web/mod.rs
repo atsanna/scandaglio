@@ -7,6 +7,7 @@ mod api;
 mod cache;
 mod cards;
 mod enrich;
+mod guard;
 mod home;
 mod info;
 mod layout;
@@ -14,6 +15,7 @@ mod params;
 mod prefs;
 mod report;
 mod results;
+mod search_cache;
 mod settings;
 mod state;
 mod thumbs;
@@ -25,10 +27,13 @@ pub use state::{spawn_watcher, AppState};
 pub use util::esc;
 pub(crate) use util::{fmt_int, fmt_signed};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use axum::routing::get;
 use axum::Router;
+use std::net::SocketAddr;
 use std::sync::Arc;
+use tower_http::compression::predicate::{DefaultPredicate, Predicate};
+use tower_http::compression::CompressionLayer;
 
 pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
     spawn_watcher(state.clone());
@@ -50,9 +55,27 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/img", get(thumbs::image))
         .route("/ai", get(ai::ai_answer))
         .route("/segnala", get(report::report_page).post(report::report_submit))
+        .layer(axum::middleware::from_fn_with_state(state.clone(), guard::rate_limit))
+        .layer(axum::middleware::from_fn(guard::security_headers))
+        .layer(CompressionLayer::new().compress_when(DefaultPredicate::new().and(|_: axum::http::StatusCode, _: axum::http::Version, _: &axum::http::HeaderMap, _: &axum::http::Extensions| {
+            crate::config::current().server.compression
+        })))
         .with_state(state);
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    tracing::info!("Scandaglio in ascolto su http://{addr}");
-    axum::serve(listener, app).await?;
+    let service = app.into_make_service_with_connect_info::<SocketAddr>();
+    let cfg = crate::config::current();
+    let (cert, key) = (&cfg.server.tls_cert, &cfg.server.tls_key);
+    if cert.is_empty() {
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        tracing::info!("Scandaglio in ascolto su http://{addr}");
+        axum::serve(listener, service).await?;
+    } else {
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        let tls = axum_server::tls_rustls::RustlsConfig::from_pem_file(cert, key)
+            .await
+            .with_context(|| format!("certificato {cert} o chiave {key} non leggibili"))?;
+        let sock: SocketAddr = addr.parse().context("server.addr deve essere IP:porta")?;
+        tracing::info!("Scandaglio in ascolto su https://{addr}");
+        axum_server::bind_rustls(sock, tls).serve(service).await?;
+    }
     Ok(())
 }

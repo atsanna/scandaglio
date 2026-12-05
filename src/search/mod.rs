@@ -91,7 +91,7 @@ impl Default for SearchOptions {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Hit {
     pub id: u64,
     pub url: String,
@@ -116,7 +116,7 @@ pub struct Hit {
     pub thumb: Option<String>,
 }
 
-#[derive(Serialize, Default)]
+#[derive(Serialize, Default, Clone)]
 pub struct Results {
     pub query: String,
     pub total: usize,
