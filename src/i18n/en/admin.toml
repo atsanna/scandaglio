@@ -367,6 +367,7 @@ max_images = "Maximum images in the Images tab."
 weight_title = "Weight of words found in each part of the page."
 pagerank_weight = "How much PageRank counts (0 = not at all), penalty for each depth level of the address, boost for the user's preferred language."
 news_freshness_boost = "News tab: boost for recent pages and the number of days after which it roughly halves."
+collapse_translations = "The same page translated into several languages (/fr/page, fr.site.com, ?lang=fr) appears only once, in the searcher's language when available."
 
 [admin.cfg.semantic]
 enabled = "Semantic search with the multilingual-e5-small model, run locally. Requires the model (scandaglio modello, about 470 MB); without it, it stays off. Page vectors are computed at every index rebuild (reusing those of unchanged pages)."

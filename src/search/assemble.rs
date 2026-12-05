@@ -11,6 +11,36 @@ use tantivy::{DocAddress, Searcher, TantivyDocument};
 use unicode_segmentation::UnicodeSegmentation;
 
 impl Engine {
+    /// Una sola pagina per gruppo di traduzioni: quella nella lingua preferita
+    /// (risultati, poi interfaccia) se c'è, altrimenti la meglio piazzata, al
+    /// posto della prima del gruppo.
+    fn collapse_translations(&self, searcher: &Searcher, top: Vec<(f32, DocAddress)>, o: &SearchOptions) -> Vec<(f32, DocAddress)> {
+        let pref = o.pref_lang.as_deref().or(o.ui_lang.as_deref()).unwrap_or("");
+        let mut kept: Vec<(f32, DocAddress, String)> = Vec::with_capacity(top.len());
+        let mut by_key: HashMap<String, usize> = HashMap::new();
+        for (score, addr) in top {
+            let Ok(doc) = searcher.doc::<TantivyDocument>(addr) else { continue };
+            let get = |f: Field| doc.get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let lang = get(self.f.lang);
+            let Some(key) = super::translations::translation_key(&get(self.f.url)) else {
+                kept.push((score, addr, lang));
+                continue;
+            };
+            match by_key.get(&key) {
+                Some(&i) => {
+                    if kept[i].2 != pref && lang == pref {
+                        kept[i] = (kept[i].0, addr, lang);
+                    }
+                }
+                None => {
+                    by_key.insert(key, kept.len());
+                    kept.push((score, addr, lang));
+                }
+            }
+        }
+        kept.into_iter().map(|(s, a, _)| (s, a)).collect()
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn assemble(
         &self,
@@ -24,6 +54,7 @@ impl Engine {
     ) -> Result<()> {
         let per_page = o.per_page.clamp(5, 50);
         let page = o.page.max(1);
+        let top = if crate::config::current().search.collapse_translations { self.collapse_translations(searcher, top, o) } else { top };
 
         // Varietà: al massimo due risultati per sito in cima, gli altri in fondo.
         let mut per_host: HashMap<String, usize> = HashMap::new();

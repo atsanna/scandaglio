@@ -367,6 +367,7 @@ max_images = "Höchstzahl der Bilder im Tab Bilder."
 weight_title = "Gewicht der Wörter, die in den einzelnen Teilen der Seite gefunden werden."
 pagerank_weight = "Wie stark der PageRank zählt (0 = gar nicht), Abzug pro Tiefenebene der Adresse, Bonus für die bevorzugte Sprache des Nutzers."
 news_freshness_boost = "Tab Nachrichten: Bonus für aktuelle Seiten und Tage, nach denen er sich etwa halbiert."
+collapse_translations = "Dieselbe Seite in mehreren Sprachen (/fr/seite, fr.seite.de, ?lang=fr) erscheint nur einmal, wenn möglich in der Sprache der suchenden Person."
 
 [admin.cfg.semantic]
 enabled = "Semantische Suche mit dem Modell multilingual-e5-small, lokal. Benötigt das Modell (scandaglio modello, etwa 470 MB); ohne bleibt sie aus. Die Seitenvektoren werden bei jedem Neuaufbau des Index berechnet (die unveränderter Seiten werden wiederverwendet)."

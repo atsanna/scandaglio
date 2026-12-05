@@ -102,7 +102,7 @@ pub fn host_suffixes(host: &str) -> Vec<String> {
 
 /// Codici di lingua che compaiono come sottodominio o primo pezzo del percorso.
 /// Esclusi quelli che sono anche parole comuni (my, am, me, is, so, be…).
-const LANG_CODES: &[&str] = &[
+pub(crate) const LANG_CODES: &[&str] = &[
     "en", "it", "de", "fr", "es", "pt", "ru", "ja", "zh", "ar", "nl", "pl", "sv", "uk", "ko", "tr",
     "el", "he", "hi", "fa", "cs", "ro", "hu", "fi", "da", "nb", "id", "vi", "th", "ca", "bg", "hr",
     "sr", "sl", "sk", "lt", "lv", "et", "eu", "gl", "ms", "bn", "ta", "te", "ur", "sw", "af", "sq",

@@ -367,6 +367,7 @@ max_images = "Imágenes como máximo en la pestaña Imágenes."
 weight_title = "Peso de las palabras encontradas en cada parte de la página."
 pagerank_weight = "Cuánto cuenta el PageRank (0 = nada), penalización por cada nivel de profundidad de la dirección, impulso del idioma preferido del usuario."
 news_freshness_boost = "Pestaña Noticias: impulso de las páginas recientes y días tras los que se reduce aproximadamente a la mitad."
+collapse_translations = "La misma página traducida a varios idiomas (/fr/pagina, fr.sitio.es, ?lang=fr) aparece una sola vez, en el idioma de quien busca si existe."
 
 [admin.cfg.semantic]
 enabled = "Búsqueda semántica con el modelo multilingual-e5-small, en local. Necesita el modelo (scandaglio modello, unos 470 MB); sin él, queda desactivada. Los vectores de las páginas se calculan en cada reconstrucción del índice (reutilizando los de las páginas sin cambios)."

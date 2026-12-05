@@ -367,6 +367,7 @@ max_images = "Images maximum dans l'onglet Images."
 weight_title = "Poids des mots trouvés dans chaque partie de la page."
 pagerank_weight = "Poids du PageRank (0 = aucun), pénalité par niveau de profondeur de l'adresse, coup de pouce à la langue préférée de l'utilisateur."
 news_freshness_boost = "Onglet Actualités : coup de pouce aux pages récentes et nombre de jours au bout duquel il diminue environ de moitié."
+collapse_translations = "Une même page traduite en plusieurs langues (/fr/page, fr.site.fr, ?lang=fr) n'apparaît qu'une fois, dans la langue de l'utilisateur si elle existe."
 
 [admin.cfg.semantic]
 enabled = "Recherche sémantique avec le modèle multilingual-e5-small, en local. Le modèle est nécessaire (scandaglio modello, environ 470 Mo) ; sans lui, elle reste désactivée. Les vecteurs des pages sont calculés à chaque reconstruction de l'index (en réutilisant ceux des pages inchangées)."

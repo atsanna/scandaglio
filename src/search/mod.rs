@@ -16,6 +16,7 @@ mod semantic;
 mod sites;
 mod spell;
 mod synonyms;
+mod translations;
 
 pub use boosts::Boosts;
 pub use extras::{Question, Sitelink};
@@ -74,6 +75,8 @@ pub struct SearchOptions {
     pub vertical: Vertical,
     /// Ricerca semantica, se il modello è disponibile.
     pub semantic: bool,
+    /// Lingua dell'interfaccia: fra le traduzioni della stessa pagina si preferisce questa.
+    pub ui_lang: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize)]
@@ -87,7 +90,7 @@ pub enum Vertical {
 
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { page: 1, per_page: crate::config::current().search.results_per_page, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true, vertical: Vertical::All, semantic: true }
+        SearchOptions { page: 1, per_page: crate::config::current().search.results_per_page, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true, vertical: Vertical::All, semantic: true, ui_lang: None }
     }
 }
 

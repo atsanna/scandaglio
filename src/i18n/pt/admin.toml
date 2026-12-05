@@ -367,6 +367,7 @@ max_images = "Imagens no máximo no separador Imagens."
 weight_title = "Peso das palavras encontradas em cada parte da página."
 pagerank_weight = "Quanto conta o PageRank (0 = nada), penalização por cada nível de profundidade do endereço, impulso do idioma preferido do utilizador."
 news_freshness_boost = "Separador Notícias: impulso das páginas recentes e dias após os quais se reduz cerca de metade."
+collapse_translations = "A mesma página traduzida em vários idiomas (/fr/pagina, fr.site.pt, ?lang=fr) aparece só uma vez, no idioma de quem pesquisa, se existir."
 
 [admin.cfg.semantic]
 enabled = "Pesquisa semântica com o modelo multilingual-e5-small, em local. Precisa do modelo (scandaglio modello, cerca de 470 MB); sem ele, fica desligada. Os vetores das páginas são calculados em cada reconstrução do índice (reutilizando os das páginas não alteradas)."

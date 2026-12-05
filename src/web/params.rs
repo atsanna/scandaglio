@@ -99,5 +99,6 @@ pub(crate) fn options(p: &Params, prefs: &Prefs) -> SearchOptions {
         safe: prefs.safe,
         vertical: p.vertical(),
         semantic: true,
+        ui_lang: Some(prefs.l.code().to_string()),
     }
 }

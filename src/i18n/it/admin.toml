@@ -376,6 +376,7 @@ max_images = "Immagini al massimo nella scheda Immagini."
 weight_title = "Peso delle parole trovate in ciascuna parte della pagina."
 pagerank_weight = "Quanto conta il PageRank (0 = niente), penalità per ogni livello di profondità dell'indirizzo, spinta della lingua preferita dall'utente."
 news_freshness_boost = "Scheda Notizie: spinta delle pagine recenti e giorni in cui si dimezza circa."
+collapse_translations = "La stessa pagina tradotta in più lingue (/fr/pagina, fr.sito.it, ?lang=fr) compare una volta sola, nella lingua di chi cerca se c'è."
 
 [admin.cfg.semantic]
 enabled = "Ricerca semantica con il modello multilingual-e5-small, in locale. Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta. I vettori delle pagine si calcolano a ogni ricostruzione dell'indice (riusando quelli delle pagine non cambiate)."
