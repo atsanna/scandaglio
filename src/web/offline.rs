@@ -129,6 +129,19 @@ fn encode_path(p: &str) -> String {
     out
 }
 
+/// Una risorsa di un pacchetto dal suo indirizzo locale (/offline/<pacchetto>/<percorso>),
+/// per le miniature delle immagini: contenuto e tipo.
+pub fn read_local(path: &str) -> Option<(Vec<u8>, String)> {
+    let rest = path.strip_prefix("/offline/")?;
+    let (name, inner) = rest.split_once('/')?;
+    let p = packs(DATA.get()?).into_iter().find(|p| p.name == name)?;
+    let z = open(&p.file)?;
+    match lookup(&z, &decode_path(inner))? {
+        Found::Page(mime, bytes) => Some((bytes, mime)),
+        Found::Moved(_) => None,
+    }
+}
+
 pub(crate) async fn page(State(app): State<Arc<AppState>>, UrlPath((name, path)): UrlPath<(String, String)>) -> Response {
     serve(app, name, path).await
 }

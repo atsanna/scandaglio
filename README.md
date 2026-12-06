@@ -239,7 +239,10 @@ l'aggiornamento dell'indice e i vettori:
 - importa le voci (non i rinvii) con il loro indirizzo vero
   (`https://it.wikipedia.org/wiki/Roma`), il testo letto dallo stesso parser
   delle pagine scaricate e, al posto della descrizione che Wikimedia non ha,
-  l'inizio del testo; le voci sparite nella versione nuova escono;
+  l'inizio del testo; le immagini della voce (testo alternativo e didascalia)
+  entrano nella scheda Immagini con un indirizzo locale `/offline/<pacchetto>/…`:
+  le miniature si leggono dal file ZIM, senza scaricare niente; le voci sparite
+  nella versione nuova escono;
 - toglie le pagine dei pacchetti non più scelti.
 
 Le pagine dei pacchetti hanno l'origine `kiwix:<pacchetto>` (`urls.origin`):

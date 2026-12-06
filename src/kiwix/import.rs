@@ -23,6 +23,9 @@ struct Page {
     body: String,
     lang: String,
     published: Option<i64>,
+    /// Immagini della voce (JSON come per le pagine scaricate), con indirizzi
+    /// locali /offline/<pacchetto>/… perché stanno nel file ZIM.
+    images: String,
 }
 
 /// Come passare dal percorso di una voce nel file all'indirizzo vero, e ritorno
@@ -102,6 +105,7 @@ pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<
     };
     let ids = articles(&z)?;
     info!("kiwix: {} voci da {} ({})", ids.len(), file.display(), map.url_prefix);
+    let package = origin.strip_prefix("kiwix:").unwrap_or(origin).to_string();
     let start = chrono::Utc::now().timestamp();
     let mut conn = store::open(db)?;
     let (mut done, mut stored, mut short, mut other) = (0usize, 0usize, 0usize, 0usize);
@@ -128,6 +132,15 @@ pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<
                 if p.body.chars().count() < min_chars {
                     return Err(true);
                 }
+                // Le immagini dentro il file: dall'indirizzo «vero» (che non esiste) a quello locale.
+                let images: Vec<crate::parse::Image> = p
+                    .images
+                    .iter()
+                    .filter_map(|i| {
+                        let rest = i.url.strip_prefix(&map.url_prefix)?;
+                        Some(crate::parse::Image { url: format!("/offline/{package}/{}{rest}", map.zim_prefix), ..i.clone() })
+                    })
+                    .collect();
                 Ok(Page {
                     host: crate::urlnorm::host_key(&u),
                     url: u.to_string(),
@@ -138,6 +151,7 @@ pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<
                     body: p.body,
                     lang: p.lang,
                     published: p.published,
+                    images: if images.is_empty() { String::new() } else { serde_json::to_string(&images).unwrap_or_default() },
                 })
             })
             .collect();
@@ -169,7 +183,7 @@ fn write(conn: &mut Connection, pages: impl Iterator<Item = Page>, origin: &str,
         let mut page = tx.prepare_cached(
             "INSERT OR REPLACE INTO pages(url_id, final_url, title, description, headings, body, lang, simhash, http_status,
                  fetched_at, published, rich, images, og_image, filetype, body_z, trackers, tracker_hosts)
-             VALUES (?1, ?2, ?3, ?4, ?5, '', ?6, ?7, 200, ?8, ?9, '', '', '', 'html', ?10, 0, '')",
+             VALUES (?1, ?2, ?3, ?4, ?5, '', ?6, ?7, 200, ?8, ?9, '', ?11, '', 'html', ?10, 0, '')",
         )?;
         for p in pages {
             let id: i64 = url.query_row(params![p.url, p.host, ST_STORED, origin], |r| r.get(0))?;
@@ -184,6 +198,7 @@ fn write(conn: &mut Connection, pages: impl Iterator<Item = Page>, origin: &str,
                 at,
                 p.published.unwrap_or(0),
                 pack(&p.body),
+                p.images,
             ])?;
             n += 1;
         }
@@ -251,7 +266,7 @@ mod tests {
         let mut c = store::open(&db).unwrap();
         // Una voce già trovata dal crawler: diventa del pacchetto, senza doppioni.
         c.execute("INSERT INTO urls(id, url, host, depth, status) VALUES (1, 'https://it.wikivoyage.org/wiki/Roma', 'it.wikivoyage.org', 2, 0)", []).unwrap();
-        let page = |u: &str| Page { url: u.into(), host: "it.wikivoyage.org".into(), title: "T".into(), description: String::new(), headings: String::new(), body: "testo ".repeat(50), lang: "it".into(), published: None };
+        let page = |u: &str| Page { url: u.into(), host: "it.wikivoyage.org".into(), title: "T".into(), description: String::new(), headings: String::new(), body: "testo ".repeat(50), lang: "it".into(), published: None, images: String::new() };
         let n = write(&mut c, [page("https://it.wikivoyage.org/wiki/Roma"), page("https://it.wikivoyage.org/wiki/Napoli")].into_iter(), "kiwix:prova", 10).unwrap();
         assert_eq!(n, 2);
         assert_eq!(count(&c, "kiwix:prova").unwrap(), 2);

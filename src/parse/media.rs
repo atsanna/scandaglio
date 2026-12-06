@@ -61,7 +61,8 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
     let mut images: Vec<Image> = Vec::new();
     let mut captions: Vec<(String, String)> = Vec::new();
     for fig in doc.select(&SEL_FIG) {
-        let cap = fig.select(&SEL_CAP).next().map(|c| super::extract::collapse(&c.text().collect::<String>()));
+        // Testo visibile della didascalia: senza <style> e <script> (Wikipedia ci mette dei fogli di stile).
+        let cap = fig.select(&SEL_CAP).next().map(|c| super::extract::extract_text(*c, false).replace('\n', " ")).map(|t| super::extract::collapse(&t));
         if let (Some(cap), Some(img)) = (cap, fig.select(&SEL_IMG).next()) {
             if let Some(src) = img.attr("src").or(img.attr("data-src")) {
                 captions.push((src.to_string(), cap));
@@ -125,7 +126,7 @@ mod tests {
         let html = r#"<html><head><meta property="og:image" content="/img/copertina.jpg">
             <meta http-equiv="refresh" content="0; url=/nuova-pagina">
             <link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body>
-            <figure><img src="/foto/colosseo.jpg"><figcaption>Il Colosseo al tramonto</figcaption></figure>
+            <figure><img src="/foto/colosseo.jpg"><figcaption>Il Colosseo al tramonto<style>.mw-parser-output .x{display:flex}</style></figcaption></figure>
             <img src="/logo.png" alt="Logo del sito"><img src="/foto/piccola.jpg" alt="minuscola" width="40">
             <img src="/foto/foro.webp" alt="Il Foro Romano"></body></html>"#;
         let base = Url::parse("https://esempio.it/a/").unwrap();

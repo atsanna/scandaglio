@@ -56,7 +56,8 @@ impl Engine {
             "v" => self.rich_of(&d).and_then(|r| r.video_thumb),
             n => self.images_of(&d).into_iter().nth(n.parse().ok()?).map(|i| i.url),
         }?;
-        (url.starts_with("http://") || url.starts_with("https://")).then_some(url)
+        // Anche le immagini dei pacchetti Kiwix, servite dal file ZIM (/offline/…).
+        (url.starts_with("http://") || url.starts_with("https://") || url.starts_with("/offline/")).then_some(url)
     }
 
     /// Miniatura della pagina con questo id, se ha un'immagine (per le fonti della panoramica AI).

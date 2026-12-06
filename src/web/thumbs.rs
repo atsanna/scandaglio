@@ -102,6 +102,16 @@ pub(crate) async fn image(State(app): State<Arc<AppState>>, Query(p): Query<ImgP
     let Ok(Some(url)) = tokio::task::spawn_blocking(move || e.image_source(p.d, &k)).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    // Immagine di un pacchetto Kiwix: si legge dal file ZIM, niente scaricamenti.
+    if url.starts_with("/offline/") {
+        return match tokio::task::spawn_blocking(move || super::offline::read_local(&url)).await.ok().flatten() {
+            Some((bytes, ct)) => match image_type(&ct) {
+                Some(ct) => reply(bytes, ct),
+                None => StatusCode::NOT_FOUND.into_response(),
+            },
+            None => StatusCode::NOT_FOUND.into_response(),
+        };
+    }
     match fetch(&app.http, &url).await {
         Some((bytes, ct)) => {
             if std::fs::create_dir_all(&dir).is_ok() {
