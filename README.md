@@ -422,12 +422,20 @@ volta sola, nella lingua di chi cerca (`search.collapse_translations`).
 **Panoramica AI** (sezione `[ai]`, spenta di default): in cima ai risultati,
 in streaming, con elenchi, citazioni come etichette col nome del sito e le
 fonti a lato (a risposta finita restano quelle citate). «Mostra di più»,
-copia, voto (`data/ai-voti.jsonl`) e «Chiedi qualsiasi cosa» per continuare la
+copia, voto (`data/ai-voti.jsonl`: domanda, voto, ora, modello e fonti citate, niente
+indirizzi né cookie) e «Chiedi qualsiasi cosa» per continuare la
 conversazione: le domande successive cercano fonti nuove insieme al contesto
 della prima, e se sono generiche («dimmi altro») riusano le fonti iniziali.
 Claude via API Anthropic, con ripiego automatico, o qualsiasi modello con API
 compatibile OpenAI, anche locale. Accesa, invia domanda e testi dei primi
 risultati al fornitore scelto.
+
+**Voti alla panoramica AI** (amministrazione, Valutazione): quanti «utile» e
+«non utile» in tutto e negli ultimi 30 giorni, per modello, e le ultime risposte
+non utili con le fonti citate, per capire se sbagliava la ricerca o il modello.
+«Aggiungi alla valutazione» apre una ricerca nuova dell'insieme di prova già
+scritta con quella domanda: indicando i risultati attesi, la correzione si misura
+con `scandaglio valuta`. I voti non cambiano le risposte da soli.
 
 **Ricerca semantica.** Con il modello locale multilingual-e5-small ogni pagina
 ha un vettore di significato: i risultati si riordinano tenendone conto, e se

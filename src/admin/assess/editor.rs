@@ -52,7 +52,8 @@ fn expected_row(l: L, e: Option<&Expected>) -> String {
     )
 }
 
-fn form_card(state: &AdminState, l: L, q: Option<&Query>) -> String {
+/// `new_text`: testo già scritto per una ricerca nuova (dai voti «non utile» della panoramica AI).
+fn form_card(state: &AdminState, l: L, q: Option<&Query>, new_text: Option<&str>) -> String {
     let mut langs: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();
     langs.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
     let kinds: Vec<(String, String)> = QueryKind::ALL.iter().map(|k| (k.key().to_string(), t(l, &format!("kind_{}", k.key())).to_string())).collect();
@@ -76,7 +77,7 @@ fn form_card(state: &AdminState, l: L, q: Option<&Query>) -> String {
         token_field(state),
         esc(&q.map(Query::id).unwrap_or_default()),
         t(l, "f_text"),
-        esc(q.map_or("", |q| q.text.as_str())),
+        esc(q.map_or(new_text.unwrap_or(""), |q| q.text.as_str())),
         t(l, "f_lang"),
         options(&langs, q.map_or(l.code(), |q| q.lang.as_str())),
         t(l, "f_kind"),
@@ -123,9 +124,9 @@ fn list_card(state: &AdminState, l: L, queries: &[Query]) -> String {
 }
 
 /// Modulo (vuoto, o con la ricerca `edit`) ed elenco delle ricerche.
-pub fn cards(state: &AdminState, l: L, queries: &[Query], edit: Option<&str>) -> String {
+pub fn cards(state: &AdminState, l: L, queries: &[Query], edit: Option<&str>, new_text: Option<&str>) -> String {
     let current = edit.and_then(|id| queries.iter().find(|q| q.id() == id));
-    form_card(state, l, current) + &list_card(state, l, queries)
+    form_card(state, l, current, new_text) + &list_card(state, l, queries)
 }
 
 /// La ricerca descritta dal modulo; i risultati attesi senza valore si tolgono.

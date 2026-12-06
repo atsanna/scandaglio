@@ -9,6 +9,7 @@
   const first = b.querySelector('.aio-text');
   const more = b.querySelector('.aio-more');
   const hist = [];
+  let first_done = null;
 
   const drop = () => { b.remove(); const s = sideBox(); if (s) s.remove(); };
 
@@ -53,7 +54,9 @@
         txt.innerHTML = d;
         if (isFirst) fit();
       } else if (ev === 'done') {
-        hist.push({ q, a: JSON.parse(d).text });
+        const info = JSON.parse(d);
+        hist.push({ q, a: info.text });
+        if (isFirst) first_done = info;
         b.classList.add('ready');
       } else if (ev === 'error') {
         if (isFirst) drop(); else txt.textContent = d;
@@ -95,6 +98,6 @@
     b.querySelectorAll('[data-a=up],[data-a=down]').forEach(x => x.classList.remove('on'));
     a.classList.add('on');
     b.querySelector('.aio-thanks').hidden = false;
-    fetch('/ai/voto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: b.dataset.q, up: a.dataset.a === 'up' }) });
+    fetch('/ai/voto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: b.dataset.q, up: a.dataset.a === 'up', model: (first_done && first_done.model) || '', sources: (first_done && first_done.sources) || [] }) });
   };
 })();

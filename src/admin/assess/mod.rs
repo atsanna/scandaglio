@@ -37,6 +37,8 @@ pub struct PageParams {
     b: Option<String>,
     /// Ricerca da modificare (lingua:testo).
     q: Option<String>,
+    /// Testo per una ricerca nuova (dai voti alla panoramica AI).
+    nuova: Option<String>,
 }
 
 /// Riquadro per avviare una valutazione, con le configurazioni che confronterà.
@@ -87,7 +89,8 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     };
     h.push_str(&start_card(&state, l, &queries));
     h.push_str(&history::cards(&state.ctx.data, l, p.a.as_deref(), p.b.as_deref()));
-    h.push_str(&editor::cards(&state, l, &queries, p.q.as_deref()));
+    h.push_str(&crate::admin::ai_votes::card(&state.ctx.data, l));
+    h.push_str(&editor::cards(&state, l, &queries, p.q.as_deref(), p.nuova.as_deref()));
     let running = state.jobs.lock().unwrap().label(Lane::Background) == Some("eval");
     shell(&ui, title, PATH, &h, running.then_some(10))
 }

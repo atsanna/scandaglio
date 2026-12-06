@@ -28,7 +28,8 @@ pub struct AiState {
     /// Inizio del minuto corrente e risposte date in quel minuto.
     window: Mutex<(Option<Instant>, u32)>,
     /// Prima risposta per (lingua, domanda): fonti, HTML e testo.
-    cache: Mutex<HashMap<String, (String, String, String)>>,
+    /// Risposte recenti: fonti (HTML), testo (HTML), testo grezzo, fine (modello e fonti citate).
+    cache: Mutex<HashMap<String, (String, String, String, String)>>,
 }
 
 impl AiState {
@@ -151,10 +152,10 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
     let key = format!("{}\u{1}{q}\u{1}{profile:?}", l.code());
     if history.is_empty() {
         let hit = app.ai_state.cache.lock().unwrap().get(&key).cloned();
-        if let Some((src, html, text)) = hit {
+        if let Some((src, html, _, done)) = hit {
             send("sources", src);
             send("html", html);
-            send("done", serde_json::json!({ "text": text }).to_string());
+            send("done", done);
             return;
         }
     }
@@ -213,13 +214,17 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
                 send("sources", h.clone());
                 h
             };
-            send("done", serde_json::json!({ "text": full }).to_string());
+            // Modello e fonti citate tornano col voto (data/ai-voti.jsonl), per capire
+            // nell'amministrazione se una risposta «non utile» veniva dal modello o dalle fonti.
+            let urls: Vec<&str> = if used.is_empty() { cards.iter().map(|c| c.url.as_str()).collect() } else { used.iter().map(|k| cards[k - 1].url.as_str()).collect() };
+            let done = serde_json::json!({ "text": full, "model": format!("{} · {}", cfg.provider, cfg.model), "sources": urls }).to_string();
+            send("done", done.clone());
             if key.len() < 400 {
                 let mut cache = app.ai_state.cache.lock().unwrap();
                 if cache.len() > 200 {
                     cache.clear();
                 }
-                cache.insert(key, (src_html, html, full));
+                cache.insert(key, (src_html, html, full, done));
             }
         }
         Ok(Err(err)) => {
@@ -256,14 +261,22 @@ pub(crate) async fn ai_follow(State(app): State<Arc<AppState>>, headers: HeaderM
 }
 
 /// Voto alla risposta (utile o no), annotato in data/ai-voti.jsonl.
+/// Solo la domanda, il voto, l'ora, il modello e le fonti citate: niente indirizzo né cookie.
 #[derive(Deserialize)]
 pub(crate) struct Vote {
     q: String,
     up: bool,
+    #[serde(default)]
+    model: String,
+    #[serde(default)]
+    sources: Vec<String>,
 }
 
 pub(crate) async fn ai_vote(State(app): State<Arc<AppState>>, Json(v): Json<Vote>) -> &'static str {
-    let line = serde_json::json!({ "at": chrono::Utc::now().timestamp(), "q": v.q.chars().take(300).collect::<String>(), "up": v.up }).to_string();
+    // Arrivano dal browser: si tengono corti e solo indirizzi veri.
+    let sources: Vec<String> = v.sources.into_iter().filter(|u| u.len() <= 500 && (u.starts_with("http://") || u.starts_with("https://") || u.starts_with("/mappe"))).take(12).collect();
+    let model: String = v.model.chars().take(100).collect();
+    let line = serde_json::json!({ "at": chrono::Utc::now().timestamp(), "q": v.q.chars().take(300).collect::<String>(), "up": v.up, "model": model, "sources": sources }).to_string();
     let path = app.data.join("ai-voti.jsonl");
     let _ = tokio::task::spawn_blocking(move || {
         use std::io::Write;

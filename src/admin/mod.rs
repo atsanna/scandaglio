@@ -3,6 +3,7 @@
 //! Ascolta solo su indirizzi locali (salvo `admin.allow_remote`) e comunica col
 //! server pubblico solo attraverso i file nella cartella dei dati.
 
+mod ai_votes;
 mod assess;
 mod bangs_page;
 mod boosts;
