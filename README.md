@@ -71,10 +71,11 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati, conteggio dei tracker e loro lista | dal prossimo crawl |
 | `[refresh]` | età delle pagine da ricontrollare, soglie di pulizia, feed | dal prossimo aggiornamento |
 | `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
-| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti, penalità dei tracker | subito |
+| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie e pagine recenti, doppioni tradotti, penalità dei tracker | subito |
 | `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
 | `[rerank]` | reranker: acceso/spento, modello, risultati riletti, token del brano, lotto, peso, tempo massimo, riordini in parallelo | subito; il modello nuovo al riavvio |
 | `[eval]` | valutazione dell'ordinamento: configurazioni da confrontare, esecuzioni conservate | dalla prossima valutazione |
+| `[profiles]` | profili di ordinamento: accesi/spenti, profilo predefinito, opzioni che i profili non possono cambiare | subito |
 | `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
 | `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
 | `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
@@ -120,6 +121,7 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
 | Pulizia | pagine e siti in osservazione, rimozioni |
 | Scorciatoie | scorciatoie `!bang`: chiave, nome e indirizzo di ricerca (`{q}` la ricerca, `{lang}` la lingua) |
+| Profili | profili di ordinamento: elenco con le regole in breve, aggiunta, modifica ed eliminazione, anteprima di una ricerca senza e con il profilo (primi 10 affiancati), valutazione del profilo sull'insieme di prova |
 | Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e in background (vettori, mappe, valutazione); registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
 | Valutazione | insieme di prova per l'ordinamento: medie delle ultime esecuzioni, confronto ricerca per ricerca fra due esecuzioni o configurazioni (menu A e B, differenze in verde e in rosso), aggiunta, modifica ed eliminazione delle ricerche e dei risultati attesi, avvio di una nuova esecuzione |
 | Configurazione | tutte le opzioni |
@@ -327,7 +329,7 @@ Operatori, come su Google:
 | `define:entropia` | la frase che definisce la parola |
 | `relazione filetype:pdf` | solo un tipo di documento |
 
-Nella pagina dei risultati: Strumenti (periodo, lingua, alla lettera), Affina
+Nella pagina dei risultati: Strumenti (periodo, lingua, alla lettera, profilo di ordinamento), Affina
 (lingue e siti), menu ⋮ (copia cache, pagine simili, stesso sito), ricerche
 correlate, «Forse cercavi», completamento, sinonimi, SafeSearch, sitelink,
 «Le persone hanno chiesto anche», scheda informativa, risultati arricchiti
@@ -400,13 +402,72 @@ tracker ha la pagina, se si sa. Serve una ricostruzione completa dell'indice
 (`scandaglio index`) perché il campo entri nell'indice: con un indice più
 vecchio la ricerca funziona come prima e la penalità non ha effetto.
 
-API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`), `/suggest?q=…`.
+API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`, `pr`), `/suggest?q=…`.
+
+## Profili di ordinamento
+
+Un profilo è un insieme di regole salvate che chi cerca sceglie per la sua
+ricerca (idea presa dalle «optics» di Stract, senza codice): dal menu
+**Profilo** degli Strumenti dei risultati, con `pr=<chiave>` nell'indirizzo
+(`pr=-` = nessuno), o come predefinito nelle Impostazioni (salvato nel cookie
+come le altre preferenze). Chi non sceglie usa `profiles.default` (vuoto =
+nessun profilo, l'ordinamento di sempre). Un profilo vale solo per quella
+ricerca, anche per le pagine successive, le altre schede, la panoramica AI e la
+modalità AI, che cercano le fonti con lo stesso profilo; le altre ricerche nello
+stesso momento non ne risentono.
+
+Ogni profilo combina:
+
+| Regola | Effetto |
+|---|---|
+| `sites`, `exclude_sites` | solo questi siti / mai questi siti, sottodomini compresi |
+| `langs` | solo pagine in queste lingue |
+| `filetypes` | solo questi tipi di file (`html`, `pdf`, `docx`, `odt`…) |
+| `kinds`, `exclude_kinds` | tipi di pagina dai dati strutturati schema.org: `video`, `prodotto`, `ricetta`, `evento` (molte pagine non li dichiarano) |
+| `max_age_days` | solo pagine pubblicate negli ultimi giorni (contano solo le pagine con una data) |
+| `paths`, `exclude_paths` | parole dell'indirizzo, come `/blog/` o `/news/sport/` (più parole: di seguito). Si confrontano con le parole di tutto l'indirizzo, nome del sito compreso: `/blog/` vale anche per `blog.esempio.it`; basta che ce ne sia una |
+| `boosts` | pesi di siti o elenchi di siti: `{ sites = ["a.it", "b.it"], weight = 1.5 }` (più di 1 sale, meno di 1 scende; si aggiungono a quelli della pagina Pesi dei siti) |
+| `weights` | valori di ordinamento cambiati, nella forma della valutazione: `"search.pagerank_weight=0.2 rerank.enabled=true"` |
+
+I valori di `weights` possono essere tutti i numeri e i sì/no delle sezioni
+`[search]`, `[semantic]` e `[rerank]`, anche quelli aggiunti in futuro, tranne
+quelli di `profiles.locked` che non riguardano l'ordinamento (risultati per
+pagina, lotti, thread…); si controllano come la configurazione (stessi limiti).
+Durante la ricerca con un profilo la configurazione con quei valori vale solo
+sul thread di quella ricerca. `search.freshness_all_tabs` porta la spinta delle
+pagine recenti della scheda Notizie in tutte le schede.
+
+I profili stanno in `data/profili.toml`: un file TOML perché un profilo è fatto
+di elenchi, si legge e si corregge bene a mano e si copia da un'installazione
+all'altra, come l'insieme di prova della valutazione. Finché il file manca
+valgono i profili di esempio inclusi nell'eseguibile (`profili.toml` del
+progetto, con il formato spiegato in cima); la pagina **Profili**
+dell'amministrazione lo scrive (in modo atomico) e il server pubblico lo
+ricarica entro pochi secondi. I profili di esempio, con nome e spiegazione nelle
+sei lingue:
+
+| Profilo | Regole |
+|---|---|
+| Notizie recenti (`notizie`) | solo pagine con una data dell'ultimo anno; spinta delle pagine recenti in tutte le schede (`news_freshness_boost` 2,5, `news_freshness_days` 14) |
+| Blog e opinioni (`blog`) | parole dell'indirizzo come `/blog/`, `blogspot`, `wordpress`, `substack`, `medium`, `/opinioni/`, `/editoriale/`; PageRank meno importante (0,15), così emergono anche i blog piccoli |
+| Documentazione tecnica (`documentazione`) | parole dell'indirizzo come `/docs/`, `/manual/`, `/reference/`, `/api/`, `/wiki/`, `readthedocs`; MDN, docs.rs, docs.python.org, Microsoft Learn, ArchWiki e altri siti noti ×1,5 |
+| Contenuti educativi (`educativi`) | Wikipedia e progetti fratelli, Treccani, Britannica, Khan Academy, OpenStax ×1,6; niente schede di prodotto; PageRank più importante (0,5) |
+| Senza commercio (`senza-commercio`) | niente schede di prodotto, una trentina di grandi negozi online (Amazon, eBay, AliExpress, Temu, Zalando, Subito, comparatori di prezzi…) e indirizzi con parole come `/shop/`, `/cart/`, `/carrello/`, `/prodotto/`, `/offerte/`. È un'approssimazione: qualche negozio passa, qualche pagina utile sparisce |
+
+Le parole dell'indirizzo e i tipi di pagina sono euristiche: riconoscono molte
+pagine ma non tutte. Con un profilo che filtra, le pagine affini trovate dalla
+ricerca semantica senza le parole cercate passano anch'esse dai filtri.
+
+Dalla riga di comando: `scandaglio search --profilo notizie elezioni sardegna`
+e `scandaglio valuta --profilo blog` (ogni configurazione con quel profilo; il
+nome dell'esecuzione lo ricorda). La pagina Profili ha lo stesso pulsante
+«Valuta con l'insieme di prova».
 
 ## Valutazione dell'ordinamento
 
 Un insieme di prova di circa cento ricerche, ciascuna con i risultati attesi e il
 loro voto, misura se una modifica all'ordinamento (pesi, semantica, reranker,
-profili futuri) migliora o peggiora i risultati. Si usa prima e dopo ogni
+profili) migliora o peggiora i risultati. Si usa prima e dopo ogni
 modifica e per decidere se accendere il reranker.
 
 **Le ricerche di prova** stanno in `data/valutazione.toml`; se il file manca si
@@ -467,6 +528,7 @@ scandaglio valuta                                       # le configurazioni di e
 scandaglio valuta --variante base --variante "r05: rerank.enabled=true rerank.weight=0.5"
 scandaglio valuta --solo cagliari --senza-salvare       # solo alcune ricerche, senza salvare
 scandaglio valuta --verifica                            # i risultati attesi sono nell'indice?
+scandaglio valuta --profilo notizie                     # con un profilo di ordinamento
 ```
 
 Ogni esecuzione si salva in `data/valutazione/AAAAMMGG-HHMMSS.json` (data,

@@ -6,12 +6,15 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
 
 ## Ordinamento e risultati
 
-1. **Profili di ordinamento** (ispirati alle «optics» di Stract). Regole
-   salvate e scelte da chi cerca o dall'amministrazione: «solo blog», «solo
-   contenuti educativi», «più peso alle notizie recenti», «niente siti di
-   commercio». Ogni profilo combina filtri (siti, lingue, tipi di pagina) e pesi
-   dei segnali (PageRank, freschezza, qualità, semantica). Pagina nuova
-   nell'amministrazione, menu nella ricerca. *Lavoro: medio.*
+1. ✅ **Profili di ordinamento** (fatto, ispirati alle «optics» di Stract). Regole
+   salvate in `data/profili.toml` e scelte da chi cerca (menu «Profilo» degli
+   strumenti, `pr=` nell'indirizzo, predefinito nelle impostazioni o in
+   `profiles.default`): filtri (siti, lingue, tipi di file e di pagina, età,
+   parole dell'indirizzo), pesi di siti e valori di ordinamento cambiati nella
+   forma della valutazione (PageRank, freschezza, semantica, reranker, e ogni
+   opzione futura come la qualità). Cinque profili di esempio (notizie recenti,
+   blog, documentazione, contenuti educativi, senza commercio), pagina Profili
+   nell'amministrazione con anteprima e valutazione. *Lavoro: medio.*
 2. ✅ **Siti con tracker più in basso** (fatto). Il crawler conta gli script e i pixel di
    tracciamento di terze parti di ogni pagina (lista EasyPrivacy, scaricata
    con `scandaglio liste` come la lista SafeSearch); l'ordinamento abbassa le
