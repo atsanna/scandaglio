@@ -15,6 +15,7 @@ pub(crate) fn prepare(
     rows: Vec<UrlRow>,
     stored: usize,
     lang_stats: Vec<(String, String, i64)>,
+    archive: Option<rusqlite::Connection>,
 ) -> Crawler {
     let next_id = rows.iter().map(|r| r.id).max().unwrap_or(0) + 1;
     let mut c = Crawler {
@@ -34,6 +35,8 @@ pub(crate) fn prepare(
         queued: 0,
         frontier: 0,
         errors: 0,
+        renewals: HashMap::new(),
+        archive,
         cfg,
     };
 
@@ -66,12 +69,13 @@ pub(crate) fn prepare(
             if c.cfg.refresh.is_some() {
                 continue;
             }
-            c.enqueue(Job { id: r.id, url, depth: r.depth, refresh: None }, &host);
+            c.enqueue(Job::new(r.id, url, r.depth), &host);
         } else {
             c.fetched_final.insert(r.url);
             c.host_mut(&host).taken += 1;
         }
     }
+    c.renew_stuck();
     let seeds = std::mem::take(&mut c.cfg.seeds);
     for s in &seeds {
         match urlnorm::parse_abs(s) {
@@ -113,6 +117,16 @@ pub(crate) fn prepare(
 }
 
 impl Crawler {
+    /// Indirizzi in coda di siti che si sono riempiti durante la ripresa: passano
+    /// dal rinnovo (restano solo quelli abbastanza recenti da sostituire una pagina).
+    fn renew_stuck(&mut self) {
+        let full: Vec<String> =
+            self.hosts.iter().filter(|(_, h)| h.taken >= self.cfg.max_per_host && !h.queue.is_empty()).map(|(k, _)| k.clone()).collect();
+        for host in full {
+            self.renew_queue(&host);
+        }
+    }
+
     /// Una pagina segnalata: il sito passa in testa e la pagina si scarica (o si
     /// riscarica se è già in archivio). `status`: stato nell'archivio, se c'è.
     pub(crate) fn push_suggested(&mut self, u: Url, status: Option<i64>) {
@@ -129,7 +143,7 @@ impl Crawler {
             let h = self.host_mut(&host);
             h.dead = false;
             if !h.queue.iter().any(|j| j.id == id) {
-                h.queue.push_front(Job { id, url: u, depth: 0, refresh: None });
+                h.queue.push_front(Job::new(id, u, 0));
                 self.queued += 1;
             }
             self.schedule(&host);
@@ -144,8 +158,57 @@ impl Crawler {
         // Un posto libero c'è sempre per la pagina segnalata, anche a sito pieno.
         h.taken = h.taken.min(max_per_host.saturating_sub(1));
         h.dead = false;
-        h.queue.push_front(Job { id, url: u, depth: 0, refresh: None });
+        h.queue.push_front(Job::new(id, u, 0));
         self.queued += 1;
         self.schedule(&host);
+    }
+}
+
+/// Un crawler sopra l'archivio `path`, per le prove.
+#[cfg(test)]
+pub(crate) fn test_crawler(path: &std::path::Path, max_per_host: usize) -> (Crawler, std::sync::mpsc::Receiver<DbMsg>) {
+    let conn = crate::store::open(path).unwrap();
+    let (rows, stored) = crate::store::load_state(&conn).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let cfg = CrawlConfig {
+        data: path.parent().unwrap().to_path_buf(),
+        seeds: vec![],
+        max_pages: 1000,
+        max_per_host,
+        concurrency: 1,
+        delay: std::time::Duration::from_secs(1),
+        max_depth: 3,
+        max_lang_share: 1.0,
+        favor_langs: vec![],
+        suggest: vec![],
+        refresh: None,
+    };
+    (prepare(cfg, tx, rows, stored, vec![], Some(conn)), rx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn voci_dei_feed_subito_dopo_la_pagina_segnalata() {
+        let dir = std::env::temp_dir().join(format!("scandaglio-feed-coda-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("crawl.db");
+        let _ = std::fs::remove_file(&path);
+        let (mut c, _rx) = test_crawler(&path, 10);
+        let u = |s: &str| Url::parse(s).unwrap();
+        c.push_suggested(u("https://a.it/"), None);
+        c.add_link(u("https://a.it/2026/01/01/dalla-sitemap"), 1, None);
+        let items = vec![
+            (u("https://a.it/notizia-nuova"), Some(1_796_000_000)),
+            (u("https://a.it/notizia-di-ieri"), Some(1_795_900_000)),
+            (u("https://altro.it/fuori"), None),
+            (u("https://a.it/2026/01/01/dalla-sitemap"), None),
+        ];
+        assert_eq!(c.add_first("a.it", items, 1), 2, "solo le voci nuove dello stesso sito");
+        let order: Vec<&str> = c.hosts["a.it"].queue.iter().map(|j| j.url.path()).collect();
+        assert_eq!(order, vec!["/", "/notizia-nuova", "/notizia-di-ieri", "/2026/01/01/dalla-sitemap"]);
+        assert_eq!(c.queued, 4);
     }
 }

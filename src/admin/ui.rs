@@ -141,6 +141,7 @@ pub fn removal_reason(l: L, r: &str) -> String {
         "vietata da robots.txt" => l.t("admin.reason.robots").into(),
         "chiede di non essere indicizzata" => l.t("admin.reason.noindex").into(),
         "non è più una pagina indicizzabile" => l.t("admin.reason.not_indexable").into(),
+        crate::crawl::renew::REPLACED => l.t("admin.reason.replaced").into(),
         r if r.starts_with("non esiste più (") => with("gone", "code", num(r)),
         r if r.starts_with("irraggiungibile (") => with("unreachable", "n", num(r)),
         r if r.starts_with("risposta ") && !num(r).is_empty() => with("response", "code", num(r)),

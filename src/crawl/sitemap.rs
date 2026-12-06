@@ -54,8 +54,9 @@ async fn get_text(client: &reqwest::Client, url: &str) -> Option<String> {
     }
 }
 
-/// Pagine del sito elencate nelle sitemap (solo dello stesso sito).
-pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str, pause: Duration) -> Vec<Url> {
+/// Pagine del sito elencate nelle sitemap (solo dello stesso sito), con la loro
+/// data (lastmod, altrimenti quella nell'indirizzo) se c'è.
+pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str, pause: Duration) -> Vec<(Url, Option<i64>)> {
     let cfg = crate::config::current();
     let (max_urls, max_files) = (cfg.crawl.sitemap_max_urls, cfg.crawl.sitemap_max_files);
     let recent = cfg.crawl.prefer_recent;
@@ -89,7 +90,8 @@ pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str,
     if recent {
         found.sort_by_key(|(_, d)| std::cmp::Reverse(d.unwrap_or(i64::MIN)));
     }
-    found.into_iter().take(max_urls).map(|(u, _)| u).collect()
+    found.truncate(max_urls);
+    found
 }
 
 #[cfg(test)]

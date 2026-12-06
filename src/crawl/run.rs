@@ -3,7 +3,7 @@
 use super::fetch::{build_client, fetch_page, fetch_robots};
 use super::host::RobotsState;
 use super::{registry, setup, CrawlConfig, Crawler, Outcome};
-use crate::store::{self, DbMsg, ST_SKIPPED};
+use crate::store::{self, DbMsg};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use tokio::sync::mpsc;
@@ -31,16 +31,16 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
     };
     cfg.suggest.extend(approved.iter().cloned());
     let run_id = registry::start_run(&db_path, stored)?;
-    let mut c = setup::prepare(cfg, db, rows, stored, lang_stats);
+    let archive = store::open(&db_path).ok();
+    let mut c = setup::prepare(cfg, db, rows, stored, lang_stats, archive);
     if c.cfg.refresh.is_some() {
         let n = c.add_refresh_jobs(stale);
         info!("aggiornamento: {n} pagine da ricontrollare");
         let feeds = super::feeds::read_all(&client, feed_urls).await;
         let mut fresh = 0;
         for (feed, items) in feeds {
-            for u in items {
-                if !c.seen.contains_key(u.as_str()) {
-                    c.add_link(u, 1, None);
+            for (u, date) in items {
+                if !c.seen.contains_key(u.as_str()) && c.add_link_dated(u, 1, None, date).is_some() {
                     fresh += 1;
                 }
             }
@@ -76,15 +76,19 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                 match &h.robots {
                     RobotsState::Fetching => continue,
                     RobotsState::Unknown => {
-                        let Some(job) = h.queue.front() else { continue };
-                        let origin = job.url.origin().ascii_serialization();
+                        let Some(url) = h.queue.front().map(|j| j.url.clone()).or_else(|| c.renewals.get(&host).and_then(|r| r.first_url())) else {
+                            continue;
+                        };
+                        let origin = url.origin().ascii_serialization();
+                        // Feed letti subito solo per i siti segnalati, non negli aggiornamenti.
+                        let feeds = h.suggested && c.cfg.refresh.is_none() && crate::config::current().crawl.suggested_feeds;
                         h.robots = RobotsState::Fetching;
                         h.busy = true;
                         inflight += 1;
                         let (client, otx, host) = (client.clone(), otx.clone(), host.clone());
                         let delay = c.cfg.delay;
                         tokio::spawn(async move {
-                            let (robot, reachable) = fetch_robots(client.clone(), origin).await;
+                            let (robot, reachable) = fetch_robots(client.clone(), origin.clone()).await;
                             // Le sitemap dichiarate: pagine da scoprire senza seguire tutti i link.
                             let declared = robot.as_ref().map(|r| r.sitemaps.clone()).unwrap_or_default();
                             let sitemap = if reachable && !declared.is_empty() {
@@ -92,35 +96,26 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                             } else {
                                 vec![]
                             };
-                            let _ = otx.send(Outcome::Robots { host, robot, reachable, sitemap });
+                            let feeds = if reachable && feeds {
+                                super::feeds::discover(&client, robot.as_ref(), &origin, &host, delay).await
+                            } else {
+                                vec![]
+                            };
+                            let _ = otx.send(Outcome::Robots { host, robot, reachable, sitemap, feeds });
                         });
                     }
                     RobotsState::Ready(robot) => {
                         let robot = robot.clone();
-                        let mut picked = None;
-                        while let Some(job) = h.queue.pop_front() {
-                            c.queued -= 1;
-                            let allowed = robot.as_ref().is_none_or(|r| r.allowed(job.url.as_str()));
-                            if allowed {
-                                picked = Some(job);
-                                break;
-                            }
-                            if job.refresh.is_some() {
-                                // Ricontrollo ora vietato da robots.txt: la pagina esce dall'indice.
-                                c.refetch.remove(&job.id);
-                                let _ = c.db.send(DbMsg::Gone { id: job.id, reason: "vietata da robots.txt".into() });
-                            } else {
-                                let _ = c.db.send(DbMsg::Reason { id: job.id, reason: super::reasons::ROBOTS.into() });
-                                let _ = c.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
-                            }
-                        }
-                        let Some(job) = picked else { continue };
+                        let Some(job) = c.take_job(&host, robot.as_deref()) else { continue };
+                        let h = c.hosts.get_mut(&host).unwrap();
                         h.busy = true;
-                        h.taken += 1;
-                        if h.taken >= max_per_host {
-                            let dropped = h.queue.len();
-                            h.queue.clear();
-                            c.queued -= dropped;
+                        // Le sostituzioni nei siti pieni non contano nel limite per sito.
+                        if !job.renew {
+                            h.taken += 1;
+                            if h.taken >= max_per_host {
+                                // Sito pieno: della sua coda restano solo le possibili sostituzioni.
+                                c.renew_queue(&host);
+                            }
                         }
                         inflight += 1;
                         inflight_pages += 1;
