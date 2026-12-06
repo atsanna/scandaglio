@@ -331,6 +331,20 @@ function satellite() {
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
+// Crediti come nelle mappe più note: una pillola piccola con «© OpenStreetMap» sempre in
+// vista e gli altri dietro il pulsante (i). Il riquadro di MapLibre resta aperto (compact:
+// false) e la parte nascosta la decide il CSS con la classe «ex»; un tocco sulla mappa o
+// uno spostamento li richiude.
+function credits() {
+  const el = box.querySelector(".maplibregl-ctrl-attrib"), btn = el?.querySelector("summary");
+  if (!btn) return;
+  const set = on => { el.classList.toggle("ex", on); btn.setAttribute("aria-expanded", on); };
+  set(false);
+  btn.addEventListener("click", e => { e.preventDefault(); set(!el.classList.contains("ex")); });
+  map.on("dragstart", () => set(false));
+  map.on("click", () => set(false));
+}
+
 async function start() {
   if (!window.maplibregl) return;
   const style = await (await fetch("/mappe/stile.json")).json();
@@ -340,7 +354,7 @@ async function start() {
   // Confini: il riquadro dei pacchetti scaricati, con un po' di margine.
   const b = (style.metadata || {})["scandaglio:bounds"];
   const pad = b ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.15 : 0;
-  const opts = { container: box, style, hash: "m", attributionControl: { compact: true }, maxPitch: T.maxpitch };
+  const opts = { container: box, style, hash: "m", attributionControl: { compact: false }, maxPitch: T.maxpitch };
   if (b) {
     opts.maxBounds = [[b[0] - pad, b[1] - pad], [b[2] + pad, b[3] + pad]];
     if (!location.hash.includes("m=")) opts.bounds = [[b[0], b[1]], [b[2], b[3]]];
@@ -351,9 +365,13 @@ async function start() {
     box.innerHTML = `<p class="mapmissing">${esc(T.webgl)}</p>`;
     return;
   }
-  map.addControl(new maplibregl.NavigationControl(), "bottom-right");
-  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
+  // In basso a destra, dall'alto: bussola, posizione, zoom; in fondo scala e crediti
+  // sulla stessa riga. In basso i controlli si impilano dal fondo: si aggiungono al contrario.
   map.addControl(new maplibregl.ScaleControl(), "bottom-right");
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
+  map.addControl(new maplibregl.NavigationControl({ showZoom: false }), "bottom-right");
+  credits();
   map.addControl(layerPicker(style), "bottom-left");
   map.on("styleimagemissing", e => { if (e.id.startsWith("poi-") && !map.hasImage(e.id)) map.addImage(e.id, poiIcon(e.id), { pixelRatio: 2 }); });
   map.on("click", "pois", poiPopup);

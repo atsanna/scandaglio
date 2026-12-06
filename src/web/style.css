@@ -360,6 +360,58 @@ aside .panel.aio-side{position:static}
 .layerpick .lp-items button[aria-pressed="true"] span { color: #1a73e8; font-weight: 600; }
 .layerpick .lp-items button:hover i { background: #e8eef7; }
 @media (max-width: 600px) { .layerpick .lp-sat { width: 56px; height: 56px; } .layerpick .lp-items button { width: 52px; font-size: 10px; } .layerpick .lp-items button i { width: 32px; height: 32px; } }
+/* Controlli della mappa come nelle mappe più note: schede bianche arrotondate con ombra
+   leggera, icone grigie e blu quando sono accese. Restano chiari anche col tema scuro,
+   per leggerli sopra la mappa e sopra il satellite. Il #map vince sul CSS di MapLibre,
+   che arriva dopo questo. */
+#map .maplibregl-ctrl { color-scheme: light; font-family: system-ui, sans-serif; }
+#map .maplibregl-ctrl-bottom-right > .maplibregl-ctrl { margin: 0 10px 8px 0; }
+#map .maplibregl-ctrl-group { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+#map .maplibregl-ctrl-group button { width: 40px; height: 40px; border-radius: 8px; position: relative; }
+#map .maplibregl-ctrl-group button:first-child:not(:only-child) { border-radius: 8px 8px 0 0; }
+#map .maplibregl-ctrl-group button + button { border-top: 0; border-radius: 0 0 8px 8px; }
+#map .maplibregl-ctrl-group button + button::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; border-top: 1px solid #e2e2e2; }
+@media (hover: hover) { #map .maplibregl-ctrl-group button:not(:disabled):hover { background-color: #f1f3f4; } }
+#map .maplibregl-ctrl button:focus, #map .maplibregl-ctrl-attrib-button:focus { box-shadow: none; }
+#map .maplibregl-ctrl button:focus-visible, #map .maplibregl-ctrl-attrib-button:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+/* La bussola è un pulsante tondo a sé. */
+#map .maplibregl-ctrl-group:has(> .maplibregl-ctrl-compass:only-child), #map .maplibregl-ctrl-group button.maplibregl-ctrl-compass { border-radius: 50%; }
+/* Icone disegnate qui: una maschera colorata col fondo, così lo stato cambia solo il colore.
+   Con i colori forzati del sistema restano quelle di MapLibre. */
+@media (forced-colors: none) {
+#map .maplibregl-ctrl button .maplibregl-ctrl-icon { background-image: none; background-color: #666; -webkit-mask: var(--ico) center / 24px no-repeat; mask: var(--ico) center / 24px no-repeat; }
+#map .maplibregl-ctrl-zoom-in { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5.5v13M5.5 12h13' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+#map .maplibregl-ctrl-zoom-out { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12h13' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+#map .maplibregl-ctrl-geolocate { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3C/svg%3E"); }
+#map .maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-active { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3'/%3E%3Ccircle cx='12' cy='12' r='3.2' fill='black' stroke='none'/%3E%3C/svg%3E"); }
+#map .maplibregl-ctrl button.maplibregl-ctrl-geolocate-active .maplibregl-ctrl-icon,
+#map .maplibregl-ctrl button.maplibregl-ctrl-geolocate-background .maplibregl-ctrl-icon,
+#map .maplibregl-ctrl button.maplibregl-ctrl-geolocate-waiting .maplibregl-ctrl-icon { background-color: #1a73e8; }
+#map .maplibregl-ctrl button.maplibregl-ctrl-geolocate-active-error .maplibregl-ctrl-icon,
+#map .maplibregl-ctrl button.maplibregl-ctrl-geolocate-background-error .maplibregl-ctrl-icon { background-color: #d93025; }
+#map .maplibregl-ctrl button.maplibregl-ctrl-geolocate:disabled .maplibregl-ctrl-icon { background-color: #999; }
+#map .maplibregl-ctrl button.maplibregl-ctrl-compass .maplibregl-ctrl-icon { -webkit-mask: none; mask: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.5 16 12H8z' fill='%23ea4335'/%3E%3Cpath d='M12 20.5 8 12h8z' fill='%23a0a4a8'/%3E%3C/svg%3E") center / 24px no-repeat; }
+}
+/* Scala: riga sottile scura con le tacche ai lati e la misura sopra, su un alone chiaro
+   (l'ombra piena non cambia la larghezza, che MapLibre regola sulla distanza). */
+#map .maplibregl-ctrl.maplibregl-ctrl-scale { height: 16px; box-sizing: border-box; margin: 4px 14px 14px 0; padding: 0 5px 5px; border: 0; border-radius: 1px; color: #333; font: 600 10px/11px system-ui, sans-serif;
+  background: linear-gradient(#444, #444) left bottom / 100% 2px no-repeat, linear-gradient(#444, #444) left bottom / 2px 6px no-repeat, linear-gradient(#444, #444) right bottom / 2px 6px no-repeat, rgba(255,255,255,.82);
+  box-shadow: 0 0 0 4px rgba(255,255,255,.82); }
+/* Crediti: pillola chiara accanto alla scala; chiusa mostra solo «© OpenStreetMap» e il
+   pulsante (i), aperta tutti i crediti su una riga propria, senza arrivare al selettore
+   dei livelli in basso a sinistra. */
+#map .maplibregl-ctrl.maplibregl-ctrl-attrib { clear: none; position: relative; box-sizing: border-box; min-height: 24px; max-width: min(520px, calc(100vw - 110px)); margin: 0 10px 10px 0; padding: 4px 28px 4px 10px; border-radius: 12px; background: rgba(255,255,255,.82); color: #444; font: 11px/16px system-ui, sans-serif; }
+#map .maplibregl-ctrl-attrib.ex { clear: both; }
+#map .maplibregl-ctrl-attrib a { color: #444; }
+#map .maplibregl-ctrl-attrib a:hover { color: #1a73e8; }
+#map .maplibregl-ctrl-attrib:not(.ex) .maplibregl-ctrl-attrib-inner { height: 16px; font-size: 0; white-space: nowrap; }
+#map .maplibregl-ctrl-attrib:not(.ex) .maplibregl-ctrl-attrib-inner > * { display: none; }
+#map .maplibregl-ctrl-attrib:not(.ex) .maplibregl-ctrl-attrib-inner > a[href*="openstreetmap.org"] { display: inline-block; vertical-align: top; font-size: 11px; }
+#map .maplibregl-ctrl-attrib-button { display: block; position: absolute; top: 0; right: 0; width: 24px; height: 24px; border-radius: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23666'%3E%3Cpath fill-rule='evenodd' d='M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 1.6a6.4 6.4 0 1 1 0 12.8 6.4 6.4 0 0 1 0-12.8z'/%3E%3Ccircle cx='10' cy='6.6' r='1.1'/%3E%3Cpath d='M9.1 8.9h1.8v5.3H9.1z'/%3E%3C/svg%3E") center / 16px no-repeat; }
+#map .maplibregl-ctrl-attrib-button:hover, #map .maplibregl-ctrl-attrib.ex .maplibregl-ctrl-attrib-button { background-color: rgba(0,0,0,.07); }
+/* Il pannello dei livelli aperto passa sopra i crediti, sui telefoni stretti. */
+#map .maplibregl-ctrl-bottom-left:has(.layerpick.open, .layerpick :focus-visible) { z-index: 3; }
 /* «Leggi offline»: voce di un pacchetto Kiwix letta dal file. */
 .hit .offline{margin:2px 0 0;font-size:13px}
 .hit .offline a{color:var(--link)}
