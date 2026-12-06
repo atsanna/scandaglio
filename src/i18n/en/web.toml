@@ -459,6 +459,7 @@ match = "{pct}% similar"
 search_in = "Search this site"
 
 [maps]
+inhabitants = "inhabitants"
 webgl = "This browser cannot draw the map: WebGL (graphics acceleration) must be enabled."
 page = "Maps"
 placeholder = "Search for a place"

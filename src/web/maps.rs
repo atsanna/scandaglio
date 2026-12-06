@@ -128,3 +128,49 @@ async fn static_file(path: &std::path::Path, mime: &'static str) -> Response {
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
 }
+
+/// Zoom adatto a mostrare un luogo: città più grandi più da lontano.
+fn zoom_for(p: &crate::maps::places::Place) -> u8 {
+    let k = p.kind.as_str();
+    match k.chars().next() {
+        Some('P') if p.population > 1_000_000 => 9,
+        Some('P') if p.population > 100_000 => 11,
+        Some('P') => 12,
+        Some('A') if k == "A.PCLI" => 4,
+        Some('A') if k == "A.ADM1" => 6,
+        Some('A') if k == "A.ADM2" => 8,
+        Some('A') => 11,
+        _ => 11,
+    }
+}
+
+/// Scheda del luogo accanto ai risultati, come nei motori noti: piccola mappa,
+/// nome, tipo e abitanti; un clic apre la scheda Mappe. Solo se la ricerca è il
+/// nome esatto di una città, area, acqua, rilievo o zona.
+pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static str)> {
+    if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || !crate::maps::dir(data).join("tiles.db").exists() {
+        return None;
+    }
+    let found = crate::maps::serve::search(data, q.trim(), country(l), 1).ok()?.into_iter().next()?;
+    let class = found.kind.chars().next().unwrap_or('S');
+    if !found.name.eq_ignore_ascii_case(q.trim()) && found.name.to_lowercase() != q.trim().to_lowercase() || !"PAHTL".contains(class) {
+        return None;
+    }
+    let z = zoom_for(&found);
+    let pop = if found.population > 0 { format!(" · {} {}", super::fmt_int_l(found.population as u64, l), l.t("maps.inhabitants")) } else { String::new() };
+    let html = format!(
+        r#"<a class="placecard" href="/mappe?q={}#m={z}/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="{z}"></div><div class="pc"><b>{}</b><span>{} · {}{pop}</span><span class="osm">© OpenStreetMap</span></div></a>"#,
+        super::util::enc(&found.name),
+        found.lat,
+        found.lon,
+        found.lat,
+        found.lon,
+        esc(&found.name),
+        esc(l.t(&format!("maps.kind.{class}"))),
+        esc(&found.country),
+    );
+    Some((html, MINI_SCRIPT))
+}
+
+/// Carica MapLibre solo quando la pagina ha la scheda del luogo.
+const MINI_SCRIPT: &str = r##"<script>{const d=document.getElementById("minimap");if(d){const c=document.createElement("link");c.rel="stylesheet";c.href="/mappe/lib/maplibre-gl.css";document.head.append(c);const j=document.createElement("script");j.src="/mappe/lib/maplibre-gl.js";j.onload=async()=>{try{const s=await(await fetch("/mappe/stile.json")).json();s.glyphs=location.origin+s.glyphs;s.sources.osm.tiles=s.sources.osm.tiles.map(u=>location.origin+u);const at=[+d.dataset.lon,+d.dataset.lat];const m=new maplibregl.Map({container:d,style:s,center:at,zoom:+d.dataset.z,interactive:false,attributionControl:false});new maplibregl.Marker({color:"#d33"}).setLngLat(at).addTo(m)}catch(e){d.remove()}};document.head.append(j)}}</script>"##;

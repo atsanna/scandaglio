@@ -186,13 +186,16 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     let p2 = p.clone();
     r.push_str(&pager(&res, &move |n| format!("{}&p={n}", p2.same(&p2.q())), l));
 
+    let place = if res.page == 1 && p.vertical() == Vertical::All { super::maps::place_card(&app.data, &q, l) } else { None };
+    let (place_html, place_script) = place.unwrap_or_default();
+    let top = place_html + &if show_ai { sources_slot(l) } else { String::new() };
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main>{}</div>{}"#,
         header(&p, &(tabs(&p, l, None) + &tools_bar(&p, &e, Some(&res), l)), l),
-        aside_with(&if show_ai { sources_slot(l) } else { String::new() }, &p, &res, l),
+        aside_with(&top, &p, &res, l),
         footer(l)
     );
-    page(&format!("{q} · Scandaglio"), &prefs, &body, "").into_response()
+    page(&format!("{q} · Scandaglio"), &prefs, &body, place_script).into_response()
 }
 
 pub(crate) async fn similar_page(e: Arc<Engine>, prefs: Prefs, p: Params, id: u64) -> Response {

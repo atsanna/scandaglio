@@ -1,0 +1,96 @@
+# Scandaglio dietro Traefik: ricerca su https://scandaglio.docker.localdev,
+# amministrazione su /admin (solo dalla rete locale), modello locale con Ollama.
+# Eseguibile, configurazione e dati: ./dist montata in /app.
+# Prima volta: ./dist.sh && python3 docker/prepara.py && docker compose up -d
+name: scandaglio
+
+x-app: &app
+  build: ./docker
+  image: scandaglio:local
+  user: "${UID:-1000}:${GID:-1000}"
+  working_dir: /app
+  volumes:
+    - ./dist:/app
+  restart: unless-stopped
+
+services:
+  search:
+    <<: *app
+    command: ["./scandaglio", "--config", "scandaglio.docker.toml", "serve"]
+    networks: [web, internal]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.middlewares.scandaglio-https.redirectscheme.scheme=https
+      - traefik.http.routers.scandaglio-http.entrypoints=web
+      - traefik.http.routers.scandaglio-http.rule=Host(`scandaglio.docker.localdev`)
+      - traefik.http.routers.scandaglio-http.middlewares=scandaglio-https
+      - traefik.http.routers.scandaglio.entrypoints=websecure
+      - traefik.http.routers.scandaglio.rule=Host(`scandaglio.docker.localdev`)
+      - traefik.http.routers.scandaglio.tls=true
+      - traefik.http.routers.scandaglio.service=scandaglio
+      - traefik.http.services.scandaglio.loadbalancer.server.port=8077
+
+  admin:
+    <<: *app
+    command: ["./scandaglio", "--config", "scandaglio.docker.toml", "admin"]
+    networks: [web, internal]
+    # La scheda grafica per i vettori semantici (scandaglio-cuda).
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility, compute]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      # Solo dalla macchina, da Docker e dalle reti locali (LAN 192.169.0.x compresa).
+      - traefik.http.middlewares.scandaglio-lan.ipallowlist.sourcerange=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,192.169.0.0/24
+      - traefik.http.routers.scandaglio-admin.entrypoints=websecure
+      - traefik.http.routers.scandaglio-admin.rule=Host(`scandaglio.docker.localdev`) && (Path(`/admin`) || PathPrefix(`/admin/`))
+      - traefik.http.routers.scandaglio-admin.priority=100
+      - traefik.http.routers.scandaglio-admin.tls=true
+      - traefik.http.routers.scandaglio-admin.middlewares=scandaglio-lan
+      - traefik.http.routers.scandaglio-admin.service=scandaglio-admin
+      - traefik.http.services.scandaglio-admin.loadbalancer.server.port=8078
+
+  ollama:
+    image: ollama/ollama:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /ollama
+      OLLAMA_MODELS: /ollama/models
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes:
+      - ./dist/ollama:/ollama
+    networks: [internal]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  # Scarica il modello alla prima partenza (poi non fa niente ed esce).
+  ollama-pull:
+    image: ollama/ollama:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /ollama
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen3:4b}"]
+    volumes:
+      - ./dist/ollama:/ollama
+    networks: [internal]
+    depends_on: [ollama]
+    restart: "no"
+
+networks:
+  web:
+    external: true
+  internal:

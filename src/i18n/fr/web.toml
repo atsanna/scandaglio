@@ -457,6 +457,7 @@ match = "{pct} % de similarité"
 search_in = "Rechercher dans le site"
 
 [maps]
+inhabitants = "habitants"
 webgl = "Ce navigateur ne peut pas afficher la carte : WebGL (accélération graphique) doit être activé."
 page = "Cartes"
 placeholder = "Rechercher un lieu"

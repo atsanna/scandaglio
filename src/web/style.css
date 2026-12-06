@@ -273,3 +273,11 @@ aside .panel.aio-side{position:static}
 .maplibregl-popup-content { color: #222; font: 14px/1.4 system-ui, sans-serif; }
 .maplibregl-popup-content .mk { color: #666; font-size: .9em; }
 @media (max-width: 640px) { #mp { top: auto; bottom: 12px; left: 8px; right: 8px; width: auto; max-height: 40%; } }
+/* Scheda del luogo accanto ai risultati. */
+.placecard { display: block; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 16px; color: inherit; text-decoration: none; }
+.placecard #minimap { height: 180px; background: #cfe3ef; }
+.placecard .pc { padding: 10px 14px; }
+.placecard .pc b { display: block; font-size: 1.15em; }
+.placecard .pc span { display: block; color: var(--muted); font-size: .88em; }
+.placecard .pc .osm { font-size: .72em; margin-top: 4px; }
+.placecard:hover { border-color: var(--muted); }
