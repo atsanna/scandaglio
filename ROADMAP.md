@@ -30,9 +30,12 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
    contenuto (tipo FineWeb-Edu) al posto delle regole a mano, utile soprattutto per
    le pagine di Common Crawl senza link. Da verificare sulle lingue diverse
    dall'inglese. *Lavoro: medio.*
-7. **Insieme di prova per l'ordinamento.** Un centinaio di ricerche con i
-   risultati attesi, per misurare se una modifica migliora o peggiora (base per un
-   eventuale *learning to rank*). *Lavoro: medio.*
+7. ✅ **Insieme di prova per l'ordinamento** (fatto). Un centinaio di ricerche con i
+   risultati attesi e il loro voto (`data/valutazione.toml`), il comando
+   `scandaglio valuta` che misura nDCG@10, MRR, P@5 e Recall@10 confrontando più
+   configurazioni, e la pagina Valutazione dell'amministrazione con la cronologia,
+   i confronti e la modifica delle ricerche (base per un eventuale *learning to
+   rank*). *Lavoro: medio.*
 
 ## Crawler e dati
 

@@ -33,6 +33,7 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
 | `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
 | `search …` | ricerca dalla riga di comando, con semantica e reranker come il server |
+| `valuta` | misura l'ordinamento sull'insieme di prova (`data/valutazione.toml`) e confronta più configurazioni; `--verifica` controlla solo che i risultati attesi siano nell'indice (vedi «Valutazione dell'ordinamento») |
 | `init` | crea configurazione e semi accanto all'eseguibile se mancano |
 
 Il server pubblico carica da solo, entro 5 secondi e senza riavvio, un indice
@@ -73,6 +74,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti | subito |
 | `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
 | `[rerank]` | reranker: acceso/spento, modello, risultati riletti, token del brano, lotto, peso, tempo massimo, riordini in parallelo | subito; il modello nuovo al riavvio |
+| `[eval]` | valutazione dell'ordinamento: configurazioni da confrontare, esecuzioni conservate | dalla prossima valutazione |
 | `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
 | `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
 | `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
@@ -118,7 +120,8 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
 | Pulizia | pagine e siti in osservazione, rimozioni |
 | Scorciatoie | scorciatoie `!bang`: chiave, nome e indirizzo di ricerca (`{q}` la ricerca, `{lang}` la lingua) |
-| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
+| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e in background (vettori, mappe, valutazione); registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
+| Valutazione | insieme di prova per l'ordinamento: medie delle ultime esecuzioni, confronto ricerca per ricerca fra due esecuzioni o configurazioni (menu A e B, differenze in verde e in rosso), aggiunta, modifica ed eliminazione delle ricerche e dei risultati attesi, avvio di una nuova esecuzione |
 | Configurazione | tutte le opzioni |
 
 **Pianificazione.** In Crawl e indice il riquadro Pianificazione mostra per ogni
@@ -371,6 +374,112 @@ comando e valgono dal riavvio.
 
 API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`), `/suggest?q=…`.
 
+## Valutazione dell'ordinamento
+
+Un insieme di prova di circa cento ricerche, ciascuna con i risultati attesi e il
+loro voto, misura se una modifica all'ordinamento (pesi, semantica, reranker,
+profili futuri) migliora o peggiora i risultati. Si usa prima e dopo ogni
+modifica e per decidere se accendere il reranker.
+
+**Le ricerche di prova** stanno in `data/valutazione.toml`; se il file manca si
+usa quello incluso nell'eseguibile (`valutazione.toml` del progetto), copiato
+nella cartella dei dati alla prima esecuzione. Si modifica a mano o dalla pagina
+Valutazione dell'amministrazione, che lo riscrive in modo atomico (file
+temporaneo e poi rinomina, come la configurazione). Ogni ricerca ha il testo, la
+lingua di chi cerca (usata come lingua dell'interfaccia nella ricerca di prova),
+il tipo (`nav`: si cerca un sito preciso; `info`: un'informazione), le note e i
+risultati attesi:
+
+```toml
+[[query]]
+text = "la nuova sardegna"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.lanuovasardegna.it/", grade = 3 },  # una pagina precisa
+  { host = "lanuovasardegna.it", grade = 2 },             # tutto il sito, sottodomini compresi
+]                                                         # anche { prefix = "https://…/", grade = 1 }
+```
+
+Il voto va da 1 (utile) a 3 (la risposta giusta). Nel confronto degli indirizzi
+non contano http o https, «www.», la barra finale, il frammento (`#…`) e i
+caratteri scritti come `%C3%A0`. Ogni risultato atteso vale una volta sola: il
+primo risultato che lo soddisfa prende il suo voto (due pagine dello stesso sito
+atteso non contano due volte). Una ricerca senza risultati attesi dice che
+nell'indice non c'è una buona risposta (scritto nelle note): non entra nelle
+medie, ma il riassunto mostra che cosa restituisce il motore, per vedere che non
+ne inventi. L'insieme di partenza ha 115 ricerche adatte a questo indice
+(siti ufficiali, notizie sarde e italiane, documentazione tecnica, pagine in
+inglese, francese, tedesco, spagnolo, portoghese, polacco, russo, giapponese e
+cinese, qualche parafrasi che non usa le parole del titolo), con 180 risultati
+attesi controllati uno per uno sull'indice; 9 non hanno una buona risposta.
+
+**Le misure**, per ogni ricerca e in media, vanno da 0 a 1 (più alto è meglio)
+e guardano i primi 10 risultati, come la prima pagina:
+
+| Misura | Che cosa dice |
+|---|---|
+| nDCG@10 | quanto l'ordine dei primi 10 risultati si avvicina a quello ideale. Ogni risultato atteso vale 2^voto − 1 (1, 3 o 7) diviso per il logaritmo in base 2 della posizione più uno: in cima vale tutto, al secondo posto il 63%, al decimo il 29%. La somma si divide per quella dell'ordine perfetto (i risultati attesi in fila, dal voto più alto) |
+| MRR | il reciproco della posizione del primo risultato utile: 1 se è il primo, 0,5 se è il secondo, 0,33 se è il terzo, 0 se non ce n'è nei primi 10 |
+| P@5 | la quota dei primi 5 risultati che sono attesi (con una sola risposta giusta il massimo è 0,2) |
+| Recall@10 | la quota dei risultati attesi che compaiono fra i primi 10 |
+
+**Il comando** `scandaglio valuta` passa ogni ricerca al motore come il server
+pubblico (pesi dei siti, SafeSearch, semantica e reranker secondo la
+configurazione), una volta per ogni configurazione da confrontare, e stampa
+medie, nDCG di ogni ricerca con le differenze, le 5 migliori e le 5 peggiori, le
+ricerche senza risposta e i risultati attesi che non sono più nell'indice.
+L'indice si apre solo in lettura. Le configurazioni sono quelle di
+`eval.variants`, oppure quelle date con `--variante` (ripetibile), nella forma
+`"nome: sezione.chiave=valore …"`: `base` è la configurazione in uso così com'è,
+le altre ne cambiano solo i valori indicati.
+
+```bash
+scandaglio valuta                                       # le configurazioni di eval.variants
+scandaglio valuta --variante base --variante "r05: rerank.enabled=true rerank.weight=0.5"
+scandaglio valuta --solo cagliari --senza-salvare       # solo alcune ricerche, senza salvare
+scandaglio valuta --verifica                            # i risultati attesi sono nell'indice?
+```
+
+Ogni esecuzione si salva in `data/valutazione/AAAAMMGG-HHMMSS.json` (data,
+pagine nell'indice, per ogni configurazione i valori cambiati, le medie e per
+ogni ricerca misure, tempo e primi 10 risultati con il voto preso); se ne
+tengono `eval.keep_runs`. Il reranker usa un solo modello per esecuzione:
+varianti con `rerank.model` diversi vanno provate in esecuzioni separate.
+Conviene dare al reranker un `budget_ms` largo (come nella variante predefinita)
+per misurarne la qualità e non i tempi del processore in quel momento.
+
+**La pagina Valutazione** dell'amministrazione mostra le medie delle ultime
+esecuzioni, un confronto ricerca per ricerca fra due configurazioni scelte nei
+menu A e B (anche della stessa esecuzione: per esempio base e reranker), dalla
+più peggiorata alla più migliorata, il modulo per aggiungere, modificare o
+togliere ricerche e risultati attesi, e il pulsante per avviare un'esecuzione.
+L'esecuzione gira come lavoro nella corsia in background di Crawl e indice: legge
+l'indice senza scriverlo, quindi non deve aspettare né fermare crawl, import e
+indice della corsia principale, che durano ore; la corsia in background ospita
+vettori e mappe ed è libera quasi sempre.
+
+**Prima misura** (6 dicembre 2026, 938.415 pagine, 106 ricerche con risultati
+attesi; reranker con i valori predefiniti di `[rerank]` e tempo massimo largo):
+
+| Configurazione | nDCG@10 | MRR | P@5 | Recall@10 | ms a ricerca |
+|---|---|---|---|---|---|
+| base (semantica accesa, reranker spento) | 0,766 | 0,873 | 0,249 | 0,821 | 190–360 |
+| senza semantica | 0,733 | 0,857 | 0,238 | 0,784 | 30–60 |
+| reranker, peso 0,7 (predefinito) | 0,758 | 0,872 | 0,242 | 0,818 | 830–3.100 |
+| reranker, peso 0,5 | 0,759 | 0,884 | 0,245 | 0,804 | 2.900 |
+| reranker, peso 0,3 | 0,765 | 0,883 | 0,247 | 0,809 | 1.900 |
+| reranker, brani da 128 token | 0,759 | 0,870 | 0,247 | 0,813 | 2.200 |
+
+I tempi dipendono dal carico del processore in quel momento. La semantica
+aiuta soprattutto le informazioni (nDCG 0,902 contro 0,849) e le parafrasi; i
+siti precisi restano il punto debole (nDCG 0,641: «der spiegel», «el mundo
+periódico», «le monde», «united nations» non trovano la home del sito, che pure
+è nell'indice). Il reranker migliora alcune ricerche (unione sarda, raiplay,
+bbc news, claude api) ma ne peggiora altrettante, soprattutto di navigazione
+(mozilla, sqlite, trenitalia, faz: preferisce pagine interne alla home): con
+questi pesi non vale il secondo in più a ricerca e resta spento.
+
 ## Come funziona
 
 ```
@@ -386,6 +495,7 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `parse/` | testo, date, charset, schema.org, immagini, feed, PDF/DOCX/ODT |
 | `index/` | catalogo leggero, PageRank, quasi-duplicati, scrittura a blocchi |
 | `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
+| `eval/` | valutazione dell'ordinamento: ricerche di prova, confronto degli indirizzi, misure, configurazioni da confrontare, esecuzioni salvate |
 | `semantic/` | modelli (vettori e cross-encoder del reranker), scaricamento, calcolo dei vettori a bassa priorità con salvataggi periodici |
 | `ai/` | prompt, streaming Anthropic e OpenAI, Markdown sicuro |
 | `web/` | server pubblico: pagine, panoramica AI, cache, limite per IP, HTTPS |
