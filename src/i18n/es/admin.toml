@@ -730,3 +730,11 @@ thumbs = "miniaturas"
 import = "importación de Common Crawl"
 logs = "registros"
 other = "otros"
+
+[admin.cfgsec.eval]
+title = "Evaluación"
+when = "desde la próxima evaluación"
+
+[admin.cfg.eval]
+variants = "Evaluación de la clasificación (scandaglio valuta, página Evaluación de la administración): un centenar de búsquedas con sus resultados esperados, en data/valutazione.toml. Configuraciones comparadas en cada ejecución, una por línea, con la forma \"nombre: sección.clave=valor …\". \"base\" es la configuración de este archivo tal cual; las demás solo cambian los valores indicados."
+keep_runs = "Ejecuciones conservadas en data/valutazione/: por encima, se borran las más antiguas."

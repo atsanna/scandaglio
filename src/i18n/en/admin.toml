@@ -730,3 +730,11 @@ thumbs = "thumbnails"
 import = "Common Crawl import"
 logs = "logs"
 other = "other"
+
+[admin.cfgsec.eval]
+title = "Evaluation"
+when = "from the next evaluation"
+
+[admin.cfg.eval]
+variants = "Ranking evaluation (scandaglio valuta, Evaluation page of the administration): about a hundred searches with their expected results, in data/valutazione.toml. Configurations compared at every run, one per line, in the form \"name: section.key=value …\". \"base\" is the configuration of this file as it is; the others change only the values given."
+keep_runs = "Runs kept in data/valutazione/: beyond this, the oldest are deleted."

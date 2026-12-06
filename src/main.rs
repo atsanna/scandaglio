@@ -4,6 +4,7 @@
 //!   scandaglio index    costruisce l'indice (PageRank, testo dei link, duplicati)
 //!   scandaglio serve    avvia il server di ricerca
 //!   scandaglio search   cerca dalla riga di comando
+//!   scandaglio valuta   misura l'ordinamento sull'insieme di prova
 
 mod admin;
 mod ai;
@@ -12,6 +13,7 @@ mod bangs;
 mod cleanup;
 mod config;
 mod crawl;
+mod eval;
 mod i18n;
 mod gpu;
 mod import;
@@ -136,6 +138,21 @@ enum Cmd {
         #[arg(long, default_value_t = 1)]
         page: usize,
     },
+    /// Misura l'ordinamento sull'insieme di prova (data/valutazione.toml) e salva l'esecuzione
+    Valuta {
+        /// Configurazione da confrontare, ripetibile: "nome: sezione.chiave=valore …" (senza: eval.variants)
+        #[arg(long = "variante")]
+        variants: Vec<String>,
+        /// Solo le ricerche che contengono questo testo
+        #[arg(long)]
+        solo: Option<String>,
+        /// Non salvare l'esecuzione in data/valutazione/
+        #[arg(long)]
+        senza_salvare: bool,
+        /// Controlla solo che i risultati attesi siano nell'indice
+        #[arg(long)]
+        verifica: bool,
+    },
 }
 
 #[tokio::main]
@@ -173,7 +190,7 @@ async fn main() -> Result<()> {
         cfg.data = d;
     }
     let data = cfg.data.clone();
-    if !matches!(cli.cmd, Cmd::Search { .. }) {
+    if !matches!(cli.cmd, Cmd::Search { .. } | Cmd::Valuta { .. }) {
         match &config_path {
             Some(p) => tracing::info!("configurazione: {}", p.display()),
             None => tracing::info!("nessun {}: valori predefiniti", config::FILE_NAME),
@@ -271,6 +288,11 @@ async fn main() -> Result<()> {
             let addr = addr.unwrap_or(cfg.admin.addr.clone());
             let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone() };
             admin::serve(ctx, &addr, cfg.admin.allow_remote).await
+        }
+        Cmd::Valuta { variants, solo, senza_salvare, verifica } => {
+            // Le varianti cambiano solo alcuni valori del file di configurazione in uso.
+            let text = config_path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+            tokio::task::spawn_blocking(move || eval::command(&data, &text, &variants, solo.as_deref(), !senza_salvare, verifica)).await?
         }
         Cmd::Search { query, page } => {
             let mut engine = search::Engine::open(&data.join("index"))?;

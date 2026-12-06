@@ -730,3 +730,11 @@ thumbs = "Vorschaubilder"
 import = "Common-Crawl-Import"
 logs = "Protokolle"
 other = "Sonstiges"
+
+[admin.cfgsec.eval]
+title = "Bewertung"
+when = "ab der nächsten Bewertung"
+
+[admin.cfg.eval]
+variants = "Bewertung der Rangfolge (scandaglio valuta, Seite Bewertung der Verwaltung): etwa hundert Suchanfragen mit den erwarteten Ergebnissen, in data/valutazione.toml. Bei jedem Lauf verglichene Konfigurationen, eine pro Zeile, in der Form \"Name: abschnitt.schlüssel=wert …\". \"base\" ist die Konfiguration dieser Datei, wie sie ist; die anderen ändern nur die angegebenen Werte."
+keep_runs = "In data/valutazione/ aufbewahrte Läufe: darüber hinaus werden die ältesten gelöscht."

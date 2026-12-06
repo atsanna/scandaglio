@@ -27,6 +27,7 @@ pub struct Config {
     pub search: SearchSection,
     pub semantic: SemanticSection,
     pub rerank: RerankSection,
+    pub eval: EvalSection,
     pub import: ImportSection,
     pub ui: UiSection,
     pub gpu: GpuSection,
@@ -101,6 +102,27 @@ pub fn parse(text: &str) -> Result<Config> {
     Ok(cfg)
 }
 
+/// Come `parse`, poi con alcuni valori cambiati: coppie ("sezione.chiave",
+/// valore scritto come in TOML; un testo senza virgolette vale come stringa).
+/// Le opzioni devono esistere nel file di esempio (contro gli errori di battitura).
+pub fn parse_with(text: &str, overrides: &[(String, String)]) -> Result<Config> {
+    let mut base: toml::Table = toml::from_str(TEMPLATE)?;
+    merge(&mut base, toml::from_str(text)?);
+    for (name, raw) in overrides {
+        let (section, key) = name.split_once('.').unwrap_or(("", name.as_str()));
+        let table = if section.is_empty() { Some(&mut base) } else { base.get_mut(section).and_then(toml::Value::as_table_mut) };
+        let table = table.filter(|t| t.contains_key(key)).with_context(|| format!("opzione sconosciuta: {name}"))?;
+        let value = toml::from_str::<toml::Table>(&format!("v = {raw}"))
+            .ok()
+            .and_then(|mut t| t.remove("v"))
+            .unwrap_or_else(|| toml::Value::String(raw.clone()));
+        table.insert(key.to_string(), value);
+    }
+    let cfg: Config = base.try_into()?;
+    cfg.validate()?;
+    Ok(cfg)
+}
+
 /// Il file di esempio, incluso nell'eseguibile per `scandaglio init`.
 pub const TEMPLATE: &str = include_str!("../../scandaglio.toml");
 /// I semi predefiniti, inclusi nell'eseguibile per `scandaglio init`.
@@ -165,6 +187,7 @@ impl Config {
         anyhow::ensure!(r.top_n >= 2, "rerank.top_n deve essere almeno 2");
         anyhow::ensure!((16..=500).contains(&r.passage_tokens), "rerank.passage_tokens va fra 16 e 500");
         anyhow::ensure!(r.max_parallel > 0 && r.batch > 0, "rerank.max_parallel e rerank.batch devono essere maggiori di zero");
+        anyhow::ensure!(self.eval.keep_runs > 0, "eval.keep_runs deve essere maggiore di zero");
         let i = &self.import;
         anyhow::ensure!(i.max_lang_share > 0.0 && i.max_lang_share <= 1.0, "import.max_lang_share va fra 0 (escluso) e 1");
         let s = &self.server;
@@ -206,5 +229,18 @@ mod tests {
         let mut bad = Config::default();
         bad.crawl.delay_ms = 10;
         assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn valori_cambiati_al_volo() {
+        let o = |k: &str, v: &str| (k.to_string(), v.to_string());
+        let cfg = parse_with("[rerank]\nweight = 0.2", &[o("rerank.enabled", "true"), o("semantic.fusion_k", "30")]).unwrap();
+        assert!(cfg.rerank.enabled);
+        assert_eq!(cfg.rerank.weight, 0.2);
+        assert_eq!(cfg.semantic.fusion_k, 30.0);
+        let cfg = parse_with("", &[o("rerank.model", "BAAI/bge-reranker-base")]).unwrap();
+        assert_eq!(cfg.rerank.model, "BAAI/bge-reranker-base");
+        assert!(parse_with("", &[o("rerank.pesi", "1")]).is_err());
+        assert!(parse_with("", &[o("rerank.weight", "3")]).is_err());
     }
 }

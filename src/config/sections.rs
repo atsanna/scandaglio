@@ -129,6 +129,15 @@ pub struct RerankSection {
     pub max_parallel: usize,
 }
 
+/// Valutazione dell'ordinamento (scandaglio valuta).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct EvalSection {
+    /// Configurazioni da confrontare: "nome: sezione.chiave=valore …".
+    pub variants: Vec<String>,
+    pub keep_runs: usize,
+}
+
 /// Import da Common Crawl (scandaglio importa).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -243,6 +252,7 @@ from_template!(
     SearchSection => search,
     SemanticSection => semantic,
     RerankSection => rerank,
+    EvalSection => eval,
     ImportSection => import,
     ServerSection => server,
     UiSection => ui,

@@ -1,0 +1,1004 @@
+# Insieme di prova per l'ordinamento di Scandaglio (scandaglio valuta).
+#
+# Ogni [[query]] è una ricerca: text, lang (lingua di chi cerca), kind (nav =
+# si cerca un sito preciso, info = un'informazione), notes, e i risultati
+# attesi con il loro voto (1 utile, 2 molto utile, 3 la risposta giusta):
+#   { url = "https://…", grade = 3 }       una pagina precisa
+#   { prefix = "https://…/", grade = 2 }   le pagine il cui indirizzo comincia così
+#   { host = "esempio.it", grade = 1 }     tutte le pagine del sito (e dei sottodomini)
+# http/https, «www.» e la barra finale non contano. Una ricerca senza risultati
+# attesi dice che nell'indice non c'è una buona risposta: si guarda che il
+# motore non ne inventi, ma non entra nelle medie.
+# Salvando dall'amministrazione il file si riscrive: i commenti fuori dal
+# campo notes non restano.
+
+[[query]]
+text = "la nuova sardegna"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.lanuovasardegna.it/", grade = 3 },
+  { host = "lanuovasardegna.it", grade = 2 },
+]
+
+[[query]]
+text = "unione sarda"
+lang = "it"
+kind = "nav"
+notes = "La home di unionesarda.it non è nell'indice: vale qualsiasi pagina del sito."
+expected = [
+  { host = "unionesarda.it", grade = 3 },
+]
+
+[[query]]
+text = "cagliaripad"
+lang = "it"
+kind = "nav"
+expected = [
+  { host = "cagliaripad.it", grade = 3 },
+]
+
+[[query]]
+text = "il messaggero"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.ilmessaggero.it/", grade = 3 },
+  { host = "ilmessaggero.it", grade = 2 },
+]
+
+[[query]]
+text = "il sole 24 ore"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.ilsole24ore.com/", grade = 3 },
+  { host = "ilsole24ore.com", grade = 2 },
+]
+
+[[query]]
+text = "repubblica"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.repubblica.it/", grade = 3 },
+  { host = "repubblica.it", grade = 2 },
+]
+
+[[query]]
+text = "corriere della sera"
+lang = "it"
+kind = "nav"
+notes = "La home di corriere.it non è nell'indice."
+expected = [
+  { host = "corriere.it", grade = 3 },
+]
+
+[[query]]
+text = "ansa notizie"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.ansa.it/", grade = 3 },
+  { host = "ansa.it", grade = 2 },
+]
+
+[[query]]
+text = "gazzetta dello sport"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.gazzetta.it/", grade = 3 },
+  { host = "gazzetta.it", grade = 2 },
+]
+
+[[query]]
+text = "treccani"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.treccani.it/", grade = 3 },
+  { host = "treccani.it", grade = 2 },
+]
+
+[[query]]
+text = "wired italia"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.wired.it/", grade = 3 },
+  { host = "wired.it", grade = 2 },
+]
+
+[[query]]
+text = "poste italiane"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.poste.it/", grade = 3 },
+  { host = "poste.it", grade = 2 },
+]
+
+[[query]]
+text = "trenitalia"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.trenitalia.com/it.html", grade = 3 },
+  { host = "trenitalia.com", grade = 2 },
+]
+
+[[query]]
+text = "governo italiano"
+lang = "it"
+kind = "nav"
+expected = [
+  { url = "https://www.governo.it/it", grade = 3 },
+  { host = "governo.it", grade = 2 },
+]
+
+[[query]]
+text = "aranzulla"
+lang = "it"
+kind = "nav"
+expected = [
+  { host = "aranzulla.it", grade = 3 },
+]
+
+[[query]]
+text = "raiplay"
+lang = "it"
+kind = "nav"
+expected = [
+  { host = "raiplay.it", grade = 3 },
+]
+
+[[query]]
+text = "comune di cagliari"
+lang = "it"
+kind = "nav"
+notes = "Nessuna buona risposta: comune.cagliari.it non è nell'indice."
+expected = []
+
+[[query]]
+text = "regione sardegna"
+lang = "it"
+kind = "nav"
+notes = "Nessuna buona risposta: regione.sardegna.it non è nell'indice."
+expected = []
+
+[[query]]
+text = "inps"
+lang = "it"
+kind = "nav"
+notes = "Nessuna buona risposta: inps.it non è nell'indice."
+expected = []
+
+[[query]]
+text = "agenzia delle entrate"
+lang = "it"
+kind = "nav"
+notes = "Nessuna buona risposta: agenziaentrate.gov.it non è nell'indice (ci sono solo pagine che ne parlano)."
+expected = []
+
+[[query]]
+text = "python"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.python.org/", grade = 3 },
+  { host = "python.org", grade = 2 },
+]
+
+[[query]]
+text = "rust programming language"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://rust-lang.org/", grade = 3 },
+  { host = "rust-lang.org", grade = 2 },
+]
+
+[[query]]
+text = "mozilla"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.mozilla.org/", grade = 3 },
+  { host = "mozilla.org", grade = 2 },
+]
+
+[[query]]
+text = "firefox download"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.firefox.com/", grade = 3 },
+  { host = "firefox.com", grade = 2 },
+  { host = "mozilla.org", grade = 1 },
+]
+
+[[query]]
+text = "debian"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.debian.org/", grade = 3 },
+  { host = "debian.org", grade = 2 },
+]
+
+[[query]]
+text = "arch linux"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://archlinux.org/", grade = 3 },
+  { host = "archlinux.org", grade = 2 },
+]
+
+[[query]]
+text = "linux kernel archives"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.kernel.org/", grade = 3 },
+  { host = "kernel.org", grade = 2 },
+]
+
+[[query]]
+text = "openstreetmap"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.openstreetmap.org/", grade = 3 },
+  { host = "openstreetmap.org", grade = 2 },
+]
+
+[[query]]
+text = "nasa"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.nasa.gov/", grade = 3 },
+  { host = "nasa.gov", grade = 2 },
+]
+
+[[query]]
+text = "world health organization"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.who.int/", grade = 3 },
+]
+
+[[query]]
+text = "hacker news"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://news.ycombinator.com/", grade = 3 },
+  { host = "news.ycombinator.com", grade = 2 },
+]
+
+[[query]]
+text = "bbc news"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.bbc.com/news", grade = 3 },
+  { host = "bbc.com", grade = 2 },
+]
+
+[[query]]
+text = "mdn web docs"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://developer.mozilla.org/en-US/", grade = 3 },
+  { host = "developer.mozilla.org", grade = 2 },
+]
+
+[[query]]
+text = "w3c"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.w3.org/", grade = 3 },
+  { host = "w3.org", grade = 2 },
+]
+
+[[query]]
+text = "apache software foundation"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.apache.org/", grade = 3 },
+  { host = "apache.org", grade = 2 },
+]
+
+[[query]]
+text = "postgresql"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.postgresql.org/", grade = 3 },
+  { host = "postgresql.org", grade = 2 },
+]
+
+[[query]]
+text = "sqlite"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.sqlite.org/", grade = 3 },
+]
+
+[[query]]
+text = "go programming language"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://go.dev/", grade = 3 },
+  { host = "go.dev", grade = 2 },
+]
+
+[[query]]
+text = "project gutenberg"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.gutenberg.org/", grade = 3 },
+  { host = "gutenberg.org", grade = 2 },
+]
+
+[[query]]
+text = "united nations"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.un.org/", grade = 3 },
+  { host = "un.org", grade = 2 },
+]
+
+[[query]]
+text = "libreoffice"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.libreoffice.org/", grade = 3 },
+  { host = "libreoffice.org", grade = 2 },
+]
+
+[[query]]
+text = "gimp image editor"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.gimp.org/", grade = 3 },
+  { host = "gimp.org", grade = 2 },
+]
+
+[[query]]
+text = "thunderbird email"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.thunderbird.net/en-US/", grade = 3 },
+  { host = "thunderbird.net", grade = 2 },
+]
+
+[[query]]
+text = "wikimedia"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://www.wikimedia.org/", grade = 3 },
+]
+
+[[query]]
+text = "certbot"
+lang = "en"
+kind = "nav"
+expected = [
+  { url = "https://certbot.eff.org/", grade = 3 },
+]
+
+[[query]]
+text = "stack overflow"
+lang = "en"
+kind = "nav"
+notes = "stackoverflow.com non è nell'indice: c'è solo il blog ufficiale, utile ma non la risposta."
+expected = [
+  { host = "stackoverflow.blog", grade = 1 },
+]
+
+[[query]]
+text = "reuters"
+lang = "en"
+kind = "nav"
+notes = "Nessuna buona risposta: reuters.com non è nell'indice."
+expected = []
+
+[[query]]
+text = "le monde"
+lang = "fr"
+kind = "nav"
+expected = [
+  { url = "https://www.lemonde.fr/", grade = 3 },
+  { host = "lemonde.fr", grade = 2 },
+]
+
+[[query]]
+text = "sncf horaires"
+lang = "fr"
+kind = "nav"
+notes = "Nessuna buona risposta: sncf-connect.com e sncf.com non sono nell'indice."
+expected = []
+
+[[query]]
+text = "der spiegel"
+lang = "de"
+kind = "nav"
+expected = [
+  { url = "https://www.spiegel.de/", grade = 3 },
+  { host = "spiegel.de", grade = 2 },
+]
+
+[[query]]
+text = "tagesschau"
+lang = "de"
+kind = "nav"
+expected = [
+  { url = "https://www.tagesschau.de/", grade = 3 },
+  { host = "tagesschau.de", grade = 2 },
+]
+
+[[query]]
+text = "faz nachrichten"
+lang = "de"
+kind = "nav"
+expected = [
+  { url = "https://www.faz.net/aktuell/", grade = 3 },
+  { host = "faz.net", grade = 2 },
+]
+
+[[query]]
+text = "el país"
+lang = "es"
+kind = "nav"
+expected = [
+  { url = "https://elpais.com/", grade = 3 },
+  { host = "elpais.com", grade = 2 },
+]
+
+[[query]]
+text = "el mundo periódico"
+lang = "es"
+kind = "nav"
+expected = [
+  { url = "https://www.elmundo.es/", grade = 3 },
+  { host = "elmundo.es", grade = 2 },
+]
+
+[[query]]
+text = "marca deportes"
+lang = "es"
+kind = "nav"
+expected = [
+  { url = "https://www.marca.com/", grade = 3 },
+  { host = "marca.com", grade = 2 },
+]
+
+[[query]]
+text = "folha de s.paulo"
+lang = "pt"
+kind = "nav"
+expected = [
+  { url = "https://www.folha.uol.com.br/", grade = 3 },
+  { host = "folha.uol.com.br", grade = 2 },
+]
+
+[[query]]
+text = "onet"
+lang = "pl"
+kind = "nav"
+expected = [
+  { url = "https://www.onet.pl/", grade = 3 },
+  { host = "onet.pl", grade = 2 },
+]
+
+[[query]]
+text = "хабр"
+lang = "ru"
+kind = "nav"
+expected = [
+  { host = "habr.com", grade = 3 },
+]
+
+[[query]]
+text = "楽天市場"
+lang = "ja"
+kind = "nav"
+expected = [
+  { host = "rakuten.co.jp", grade = 3 },
+]
+
+[[query]]
+text = "百度智能云"
+lang = "zh"
+kind = "nav"
+expected = [
+  { url = "https://cloud.baidu.com/", grade = 3 },
+  { host = "cloud.baidu.com", grade = 2 },
+]
+
+[[query]]
+text = "nuraghe santu antine"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.lanuovasardegna.it/regione/2026/12/05/news/da-petra-e-machu-picchu-nella-top-ten-mondiale-dei-siti-archeologici-c-e-il-nuraghe-santu-antine-e-l-unico-italiano-1.100951183", grade = 3 },
+]
+
+[[query]]
+text = "come si caricano le airpods"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.aranzulla.it/come-caricare-le-airpods-1499575.html", grade = 3 },
+]
+
+[[query]]
+text = "effetti instagram come metterli"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.aranzulla.it/come-mettere-gli-effetti-su-instagram-1154460.html", grade = 3 },
+]
+
+[[query]]
+text = "guida servizi online agenzia delle entrate"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://community.omniavis.it/t/agenzia-delle-entrate-la-guida-ai-servizi-online/38287", grade = 3 },
+]
+
+[[query]]
+text = "storia della lingua italiana"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://it.wikipedia.org/wiki/Lingua_italiana", grade = 3 },
+]
+
+[[query]]
+text = "riccardo fois knicks"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.cagliaripad.it/663484/da-olbia-alla-vittoria-in-nba-riccardo-fois-festeggia-con-i-new-york-knicks/", grade = 3 },
+]
+
+[[query]]
+text = "guardia medica cagliari"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.asl8cagliari.it/tag/guardia-medica/", grade = 3 },
+  { host = "asl8cagliari.it", grade = 2 },
+]
+
+[[query]]
+text = "sportello progetto giovani cagliari"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://orientare.info/sportello-progetto-giovani-cagliari/", grade = 3 },
+]
+
+[[query]]
+text = "incidente alghero auto moto feriti"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.cagliaripad.it/616517/alghero-brutto-incidente-tra-auto-e-moto-quattro-feriti-in-ospedale/", grade = 3 },
+]
+
+[[query]]
+text = "terremoto campi flegrei magnitudo 4.6"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://erreemmenews.it/campi-flegrei-scossa-di-terremoto-di-magnitudo-4-6-la-piu-forte-degli-ultimi-40-anni/", grade = 3 },
+]
+
+[[query]]
+text = "basilica di san francesco riapertura dopo il terremoto"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.assisioggi.it/notizie/la-basilica-di-san-francesco-a-20-anni-dalla-riapertura-dopo-il-terremoto-52745/", grade = 3 },
+]
+
+[[query]]
+text = "aggressioni ai sanitari procedibilità d'ufficio"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.reportsardegna24.it/aggressioni-a-sanitari-da-oggi-si-procede-dufficio/", grade = 3 },
+]
+
+[[query]]
+text = "vangelo di matteo in sardo logudorese"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://iris.uniss.it/handle/11388/88828", grade = 3 },
+]
+
+[[query]]
+text = "barella salta la moldavia"
+lang = "it"
+kind = "info"
+expected = [
+  { url = "https://www.cagliaripad.it/659404/italia-aritmeticamente-ai-playoff-barella-saltera-la-prossima-sfida-con-la-moldavia/", grade = 3 },
+]
+
+[[query]]
+text = "farmacia di turno sestu"
+lang = "it"
+kind = "info"
+notes = "Nessuna buona risposta nota nell'indice."
+expected = []
+
+[[query]]
+text = "orari messe parrocchia san benedetto cagliari"
+lang = "it"
+kind = "info"
+notes = "Nessuna buona risposta nota nell'indice."
+expected = []
+
+[[query]]
+text = "node.js memory tuning"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://nodejs.org/learn/diagnostics/memory/understanding-and-tuning-memory", grade = 3 },
+  { url = "https://nodejs.org/learn/diagnostics/memory/using-gc-traces", grade = 2 },
+]
+
+[[query]]
+text = "v8 garbage collector"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://v8.dev/blog/trash-talk", grade = 3 },
+  { url = "https://v8.dev/blog/orinoco-parallel-scavenger", grade = 3 },
+  { url = "https://nodejs.org/learn/diagnostics/memory/using-gc-traces", grade = 1 },
+]
+
+[[query]]
+text = "dax functions list"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://learn.microsoft.com/en-us/dax/dax-function-reference", grade = 3 },
+]
+
+[[query]]
+text = "hlsl shader language"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl", grade = 3 },
+]
+
+[[query]]
+text = "preference optimization without reference model"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://arxiv.org/abs/2403.07691", grade = 3 },
+]
+
+[[query]]
+text = "rust tracing debug macro"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://docs.rs/tracing/0.1.44/tracing/macro.debug.html", grade = 3 },
+]
+
+[[query]]
+text = "leptospirosis"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://etdh.resolvetosavelives.org/2024/leptospirosis-in-vanuatu/", grade = 2 },
+  { prefix = "https://www.cdc.gov/leptospirosis/", grade = 2 },
+]
+
+[[query]]
+text = "python tutorial"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://docs.python.org/3/tutorial/index.html", grade = 3 },
+  { prefix = "https://docs.python.org/3/tutorial/", grade = 2 },
+]
+
+[[query]]
+text = "postgresql explain analyze"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://www.postgresql.org/docs/current/using-explain.html", grade = 3 },
+]
+
+[[query]]
+text = "linux kernel development process"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://docs.kernel.org/process/development-process.html", grade = 3 },
+  { host = "docs.kernel.org", grade = 1 },
+]
+
+[[query]]
+text = "openstreetmap license"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://www.openstreetmap.org/copyright", grade = 3 },
+  { url = "https://osmfoundation.org/wiki/Licence", grade = 2 },
+  { url = "https://osmfoundation.org/wiki/Licence/Community_Guidelines", grade = 2 },
+]
+
+[[query]]
+text = "claude api getting started"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://platform.claude.com/docs/en/get-started", grade = 3 },
+  { url = "https://platform.claude.com/docs/en/home", grade = 2 },
+  { prefix = "https://platform.claude.com/docs/", grade = 1 },
+]
+
+[[query]]
+text = "hugging face transformers documentation"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://huggingface.co/docs/transformers/index", grade = 3 },
+]
+
+[[query]]
+text = "indirect prompt injection defense"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://www.microsoft.com/en-us/msrc/blog/2025/07/how-microsoft-defends-against-indirect-prompt-injection-attacks", grade = 3 },
+]
+
+[[query]]
+text = "python 3.15 release"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://blog.python.org/2026/10/python-3150-final-is-here/", grade = 3 },
+  { prefix = "https://blog.python.org/2026/", grade = 1 },
+]
+
+[[query]]
+text = "weather forecast longyearbyen tomorrow"
+lang = "en"
+kind = "info"
+notes = "Nessuna buona risposta nota nell'indice."
+expected = []
+
+[[query]]
+text = "videogespräch putin xi"
+lang = "de"
+kind = "info"
+expected = [
+  { url = "https://www.sueddeutsche.de/politik/videogespraech-putin-xi-jinping-1.5488884", grade = 3 },
+]
+
+[[query]]
+text = "energiewende rotmilan"
+lang = "de"
+kind = "info"
+expected = [
+  { url = "https://www.jaegermagazin.de/jagd-aktuell/news-fuer-jaeger/energiewende-in-deutschland-ist-der-rotmilan-in-gefahr/", grade = 3 },
+]
+
+[[query]]
+text = "contrat de professionnalisation"
+lang = "fr"
+kind = "info"
+expected = [
+  { url = "https://www.service-public.gouv.fr/particuliers/vosdroits/F15478", grade = 3 },
+  { url = "https://veilleenvers.marielavie.com/decret-relatif-a-laccueil-dun-salarie-en-contrat-de-professionnalisation-au-sein-de-plusieurs-entreprises-legifrance/", grade = 1 },
+]
+
+[[query]]
+text = "recette carbonara authentique"
+lang = "fr"
+kind = "info"
+expected = [
+  { url = "https://www.voyage-italie.info/carbonara-au-guanciale-le-secret-d-une-recette-authentique/", grade = 3 },
+  { url = "https://zewoc.com/et-si-on-se-preparait-un-spaghetti-carbonara/", grade = 2 },
+  { url = "https://www.ecole-des-papilles.fr/recette/poitrine-laquee-creme-carbonara/", grade = 1 },
+]
+
+[[query]]
+text = "venecia patrimonio en peligro unesco"
+lang = "es"
+kind = "info"
+expected = [
+  { url = "https://www.rtve.es/noticias/20210722/venecia-evita-lista-patrimonio-riesgo-unesco/2135940.shtml", grade = 3 },
+]
+
+[[query]]
+text = "virada de lula nas urnas"
+lang = "pt"
+kind = "info"
+expected = [
+  { url = "https://g1.globo.com/jornal-nacional/noticia/2026/10/27/virada-inedita-de-lula-nas-urnas-e-impulsionada-por-dois-fatores-ruas-e-redes.ghtml", grade = 3 },
+]
+
+[[query]]
+text = "música para as vítimas do ciclone idai"
+lang = "pt"
+kind = "info"
+expected = [
+  { url = "https://www.dw.com/pt-002/stand-up-beira-a-m%C3%BAsica-de-apoio-%C3%A0s-v%C3%ADtimas-do-ciclone-idai/a-48354064", grade = 3 },
+]
+
+[[query]]
+text = "овечкин рекорд гретцки"
+lang = "ru"
+kind = "info"
+expected = [
+  { url = "https://ria.ru/20240319/ovechkin-1934169303.html", grade = 3 },
+]
+
+[[query]]
+text = "расписание электричек"
+lang = "ru"
+kind = "info"
+expected = [
+  { host = "rasp.yandex.ru", grade = 3 },
+  { host = "rasp.yandex.by", grade = 2 },
+]
+
+[[query]]
+text = "ricaricare gli auricolari apple"
+lang = "it"
+kind = "info"
+notes = "Parafrasi senza le parole del titolo: misura la ricerca semantica."
+expected = [
+  { url = "https://www.aranzulla.it/come-caricare-le-airpods-1499575.html", grade = 3 },
+]
+
+[[query]]
+text = "quando ha riaperto la basilica di assisi dopo il sisma"
+lang = "it"
+kind = "info"
+notes = "Parafrasi del titolo."
+expected = [
+  { url = "https://www.assisioggi.it/notizie/la-basilica-di-san-francesco-a-20-anni-dalla-riapertura-dopo-il-terremoto-52745/", grade = 3 },
+]
+
+[[query]]
+text = "kill long running postgres query"
+lang = "en"
+kind = "info"
+notes = "Parafrasi del titolo."
+expected = [
+  { url = "https://adamj.eu/tech/2022/06/20/how-to-find-and-stop-running-queries-on-postgresql/", grade = 3 },
+]
+
+[[query]]
+text = "how does photosynthesis work"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://studymind.co.uk/notes/limiting-factors-affecting-the-rate-of-photosynthesis/", grade = 3 },
+  { prefix = "https://bio.libretexts.org/Bookshelves/Microbiology/Microbiology_(Boundless)/05%3A_Microbial_Metabolism/5.11%3A_Phototrophy/", grade = 3 },
+  { url = "https://koncepts.ai/dp/subjects/biology/1022-c1-3-photosynthesis/quiz", grade = 1 },
+  { url = "https://sheffield.ac.uk/photosynthesis/events", grade = 1 },
+]
+
+[[query]]
+text = "effects of climate change"
+lang = "en"
+kind = "info"
+expected = [
+  { url = "https://science.nasa.gov/climate-change/", grade = 3 },
+  { url = "https://ctclimatehub.org/external-resources/climate-change-in-your-own-backyard", grade = 2 },
+  { url = "https://www.rcgp.org.uk/representing-you/policy-areas/sustainable-development", grade = 1 },
+]
+
+[[query]]
+text = "révolution française"
+lang = "fr"
+kind = "info"
+expected = [
+  { url = "https://www.schoolmouv.fr/cours/la-revolution-francaise-une-nouvelle-conception-de-la-nation-reposant-sur-la-citoyennete-1789-1799-/fiche-de-cours", grade = 3 },
+  { url = "https://www.le24heures.fr/2020/01/21/la-revolution-francaise-et-ses-curieuses-similitudes-avec-notre-temps/", grade = 2 },
+  { url = "http://www.lhistoire.fr/parution/collections-60", grade = 2 },
+  { url = "https://theswissbox.org/tag/revolution-francaise/", grade = 1 },
+]
+
+[[query]]
+text = "guerra civil española"
+lang = "es"
+kind = "info"
+expected = [
+  { url = "https://1936guerracivil.com/", grade = 2 },
+  { url = "http://hospitalesdesangrerepublicanosgce.blogspot.com/2011/05/hospitales-de-sangre-republicanos.html", grade = 2 },
+  { url = "https://eolasediciones.es/libro/narrativa-grafica-de-la-guerra-civil-perspectivas-globales-y-particulares/", grade = 2 },
+  { url = "https://militariabcn.com/es/billetes-y-monedas-locales-de-la-guerra-civil", grade = 1 },
+  { url = "http://spauld.blogspot.com/2020/11/sitges-2020-jornada-1-de-la-guerra.html", grade = 1 },
+]
+
+[[query]]
+text = "casos de leptospirose após chuvas"
+lang = "pt"
+kind = "info"
+expected = [
+  { url = "https://fasubra.org.br/geral/pe-registra-10-casos-de-leptospirose-apos-chuvas-outros-64-estao-em-investigacao/", grade = 3 },
+]
+
+[[query]]
+text = "grüner wasserstoff china"
+lang = "de"
+kind = "info"
+expected = [
+  { url = "https://www.erneuerbareenergien.de/wasserstoff/idtechex-studie-china-haelt-55-prozent-der-projekt-pipeline-fuer-gruenen-wasserstoff", grade = 3 },
+]
+
+[[query]]
+text = "富士山 天気予報"
+lang = "ja"
+kind = "info"
+expected = [
+  { url = "https://mtfuji.keizai.biz/weather/", grade = 3 },
+  { host = "mtfuji.keizai.biz", grade = 1 },
+]
+
+[[query]]
+text = "博多 豚骨ラーメン 大阪"
+lang = "ja"
+kind = "info"
+expected = [
+  { url = "https://emunoranchi.com/61614", grade = 3 },
+]
+
+[[query]]
+text = "熊本地震 寄付"
+lang = "ja"
+kind = "info"
+expected = [
+  { url = "https://www.public.or.jp/post/kumamoto-earthquake2026", grade = 3 },
+]
+
+[[query]]
+text = "百度 AI 开放平台"
+lang = "zh"
+kind = "nav"
+expected = [
+  { url = "https://ai.baidu.com/sdk", grade = 3 },
+  { host = "ai.baidu.com", grade = 2 },
+]
+
+[[query]]
+text = "大模型 API 平台"
+lang = "zh"
+kind = "info"
+expected = [
+  { url = "https://www.siliconflow.cn/", grade = 3 },
+  { url = "https://www.rongcloud.cn/product/ai-api", grade = 2 },
+]

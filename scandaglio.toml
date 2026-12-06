@@ -281,6 +281,21 @@ budget_ms = 1000
 # escono nell'ordine di prima, senza aspettare.
 max_parallel = 2
 
+[eval]
+# Valutazione dell'ordinamento (scandaglio valuta, pagina Valutazione
+# dell'amministrazione): un centinaio di ricerche con i risultati attesi, in
+# data/valutazione.toml. Configurazioni confrontate a ogni esecuzione, una per
+# riga, nella forma "nome: sezione.chiave=valore …". "base" è la configurazione
+# di questo file così com'è; le altre cambiano solo i valori indicati.
+variants = [
+  "base",
+  "senza semantica: semantic.enabled=false",
+  "reranker: rerank.enabled=true rerank.budget_ms=20000",
+]
+
+# Esecuzioni conservate in data/valutazione/: oltre, si cancellano le più vecchie.
+keep_runs = 50
+
 [import]
 # Import da Common Crawl (scandaglio importa): file WET col testo delle pagine.
 # Raccolta da usare, per esempio "CC-MAIN-2026-47"; vuoto = la più recente.
