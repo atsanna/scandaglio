@@ -14,6 +14,7 @@ fn raw(key: &str) -> (String, Vec<String>) {
         "crawl" => (s.crawl_at, s.crawl_days),
         "refresh" => (s.refresh_at, s.refresh_days),
         "vectors" => (s.vectors_at, s.vectors_days),
+        "quality" => (s.quality_at, s.quality_days),
         "maps" => (s.maps_at, s.maps_days),
         _ => (s.lists_at, s.lists_days),
     };

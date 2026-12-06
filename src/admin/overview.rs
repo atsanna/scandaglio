@@ -1,4 +1,5 @@
-//! Panoramica: indice, archivio del crawler, esecuzioni, lingue, pesi attivi.
+//! Panoramica: indice, archivio del crawler, esecuzioni, lingue, pesi attivi,
+//! tracker e qualità dei testi.
 
 use super::data::{self, Counts};
 use super::format::{bytes, dec, duration, int, time};
@@ -200,6 +201,11 @@ fn render(state: &AdminState, l: L) -> String {
     if let Some(s) = &snap {
         h.push_str(&disk_section(l, &s.disk));
         h.push_str(&super::trackers_card::card(l, &s.trackers, counts.stored));
+    }
+    if let Some(e) = &engine {
+        // Mediane delle lingue più presenti (quelle che ne hanno una loro).
+        let langs: Vec<(String, f32)> = e.stats().langs.iter().take(8).filter_map(|(c, _)| Some((c.clone(), e.quality_median(c)?))).collect();
+        h.push_str(&super::quality_card::card(l, e.quality_stats(), e.stats().docs, &langs));
     }
     h.push_str(&days_section(l, &days));
     h.push_str(&runs_section(l, &runs));

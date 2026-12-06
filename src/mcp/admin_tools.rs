@@ -45,8 +45,8 @@ pub fn list() -> Vec<Value> {
         ),
         tool(
             "start_job",
-            "Avvia un lavoro: crawl, refresh (aggiorna), index (ricostruzione), index_new (solo pagine nuove), vectors (vettori semantici), import (Common Crawl). Uno alla volta per i lavori che scrivono.",
-            json!({ "kind": { "type": "string", "enum": ["crawl", "refresh", "index", "index_new", "vectors", "import"] } }),
+            "Avvia un lavoro: crawl, refresh (aggiorna), index (ricostruzione), index_new (solo pagine nuove), vectors (vettori semantici), quality (punteggi di qualità dei testi), import (Common Crawl). Uno alla volta per i lavori che scrivono.",
+            json!({ "kind": { "type": "string", "enum": ["crawl", "refresh", "index", "index_new", "vectors", "quality", "import"] } }),
             &["kind"],
         ),
         tool("job_status", "Lavori in corso e ultime righe dei loro registri.", json!({}), &[]),
@@ -99,17 +99,21 @@ fn start_job(ctx: &Ctx, a: &Value) -> Result<String> {
         "index" => vec!["index"],
         "index_new" => vec!["index", "--nuove"],
         "vectors" => vec!["vettori"],
+        "quality" => vec!["qualita"],
         "import" => vec!["importa", "tutti"],
         other => bail!("lavoro sconosciuto: {other}"),
     };
-    let writer = kind != "vectors";
-    let lock = if writer { crate::lock::WRITER } else { crate::lock::VECTORS };
+    let lock = match kind {
+        "vectors" => crate::lock::VECTORS,
+        "quality" => crate::quality::LOCK,
+        _ => crate::lock::WRITER,
+    };
     if let Some(pid) = crate::lock::Lock::holder(&ctx.data, lock) {
         bail!("c'è già un lavoro in corso (processo {pid}): riprova quando finisce (job_status)");
     }
     let exe = std::env::current_exe()?;
     let exe = match crate::gpu::cuda_exe() {
-        Some(c) if !writer && matches!(crate::gpu::plan(&crate::gpu::detect(), true), crate::gpu::Plan::Gpu { .. }) => c,
+        Some(c) if kind == "vectors" && matches!(crate::gpu::plan(&crate::gpu::detect(), true), crate::gpu::Plan::Gpu { .. }) => c,
         _ => exe,
     };
     let logs = ctx.data.join("logs");

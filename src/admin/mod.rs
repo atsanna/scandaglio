@@ -20,6 +20,7 @@ mod refetch;
 mod sites;
 mod stats_cache;
 mod prefix;
+mod quality_card;
 mod schedule;
 mod schedule_card;
 mod suggestions;
@@ -64,9 +65,14 @@ impl AdminState {
     /// Il motore sull'indice attuale, riaperto se l'indice è stato ricostruito.
     pub fn engine(&self) -> Option<Arc<Engine>> {
         let dir = self.ctx.data.join("index");
-        // Si riapre quando cambiano l'indice o i vettori (pagine e siti simili).
+        // Si riapre quando cambiano l'indice, i vettori (pagine e siti simili) o i punteggi di qualità.
         let modified = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-        let stamp = [dir.join(BUILD_INFO), self.ctx.data.join(crate::semantic::vectors::FILE), self.ctx.data.join(crate::semantic::sites::FILE)]
+        let stamp = [
+            dir.join(BUILD_INFO),
+            self.ctx.data.join(crate::semantic::vectors::FILE),
+            self.ctx.data.join(crate::semantic::sites::FILE),
+            self.ctx.data.join(crate::quality::file::FILE),
+        ]
             .into_iter()
             .filter_map(modified)
             .max();
