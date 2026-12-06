@@ -34,9 +34,9 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
 
 ## Crawler e dati
 
-8. **Feed RSS e Atom dei siti segnalati letti subito** durante il crawl, per avere
+8. ✅ **Feed RSS e Atom dei siti segnalati letti subito** (fatto) durante il crawl, per avere
    gli articoli più recenti anche senza sitemap. *Lavoro: piccolo.*
-9. **Rinnovo dei siti pieni.** Un sito che ha già `max_per_host` pagine (come
+9. ✅ **Rinnovo dei siti pieni** (fatto). Un sito che ha già `max_per_host` pagine (come
    lanuovasardegna.it, riempito di articoli del 2014) non ne prende di nuove:
    sostituire le pagine più vecchie con le più recenti quando `prefer_recent` è
    attivo. *Lavoro: medio.*
