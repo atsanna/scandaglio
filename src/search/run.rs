@@ -112,10 +112,12 @@ impl Engine {
         // Ricerca semantica: riordino per significato; sulle ricerche semplici,
         // anche pagine affini che non contengono le parole.
         if o.semantic && !o.verbatim && crate::config::current().semantic.enabled {
-            // Le pagine affini senza le parole non passano dai filtri: non con un profilo che filtra.
-            let filtered = o.profile.as_ref().is_some_and(|p| p.profile.has_filters());
-            let plain = pq.is_plain() && o.vertical == super::Vertical::All && o.lang.is_none() && o.since.is_none() && !filtered;
-            let added = self.semantic_rerank(&searcher, q, &mut top, plain, o.safe);
+            let plain = pq.is_plain() && o.vertical == super::Vertical::All && o.lang.is_none() && o.since.is_none();
+            let mut added = self.semantic_rerank(&searcher, q, &mut top, plain, o.safe);
+            // Le pagine affini senza le parole non sono passate dai filtri del profilo: si controllano ora.
+            if let Some(p) = o.profile.as_ref().filter(|p| added > 0 && p.profile.has_filters()) {
+                added = added.saturating_sub(self.drop_unmatched(&searcher, &mut top, &p.profile));
+            }
             res.semantic = self.semantic.is_some();
             if added > 0 && total == 0 {
                 res.semantic_only = true;

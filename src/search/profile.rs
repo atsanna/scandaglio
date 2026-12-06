@@ -6,10 +6,12 @@
 use super::Engine;
 use crate::profiles::{rules, Profile};
 use crate::text::WORDS;
+use std::collections::HashSet;
 use std::ops::Bound;
+use tantivy::collector::DocSetCollector;
 use tantivy::query::{BooleanQuery, Occur, Query, RangeQuery, TermQuery};
 use tantivy::schema::{Field, IndexRecordOption};
-use tantivy::Term;
+use tantivy::{DocAddress, Searcher, Term};
 
 type Clause = (Occur, Box<dyn Query>);
 
@@ -62,6 +64,23 @@ impl Engine {
             out.push((Occur::Must, Box::new(RangeQuery::new(lb, Bound::Unbounded))));
         }
         out
+    }
+
+    /// Toglie da `top` le pagine che non passano i filtri del profilo (quelle
+    /// aggiunte dalla ricerca semantica senza le parole); restituisce quante.
+    pub(crate) fn drop_unmatched(&self, searcher: &Searcher, top: &mut Vec<(f32, DocAddress)>, p: &Profile) -> usize {
+        let ids: Vec<Box<dyn Query>> = top
+            .iter()
+            .filter_map(|(_, a)| searcher.segment_reader(a.segment_ord).fast_fields().u64("id").ok()?.first(a.doc_id))
+            .map(|id| Box::new(TermQuery::new(Term::from_field_u64(self.f.id, id), IndexRecordOption::Basic)) as Box<dyn Query>)
+            .collect();
+        let mut clauses: Vec<Clause> = vec![(Occur::Must, Box::new(BooleanQuery::new(ids.into_iter().map(|q| (Occur::Should, q)).collect())))];
+        clauses.extend(self.profile_clauses(p));
+        let Ok(keep) = searcher.search(&BooleanQuery::new(clauses), &DocSetCollector) else { return 0 };
+        let keep: HashSet<DocAddress> = keep.into_iter().collect();
+        let before = top.len();
+        top.retain(|(_, a)| keep.contains(a));
+        before - top.len()
     }
 }
 
@@ -148,6 +167,13 @@ mod tests {
         // Un peso porta il sito in cima senza togliere gli altri.
         let boosted = hosts(&e, Some(Profile { boosts: vec![SiteBoost { sites: vec!["negozio.it".into()], weight: 9.0 }], ..base() }));
         assert_eq!((boosted.len(), boosted[0].as_str()), (4, "negozio.it"));
+        // Le pagine arrivate senza passare dai filtri (come quelle aggiunte dalla
+        // ricerca semantica) si tolgono dopo.
+        let searcher = e.reader.searcher();
+        let mut top = searcher.search(&tantivy::query::AllQuery, &tantivy::collector::TopDocs::with_limit(10).order_by_score()).unwrap();
+        assert_eq!(top.len(), 4);
+        assert_eq!(e.drop_unmatched(&searcher, &mut top, &Profile { exclude_kinds: vec!["prodotto".into()], ..base() }), 1);
+        assert_eq!(top.len(), 3);
         let _ = std::fs::remove_dir_all(dir);
     }
 }
