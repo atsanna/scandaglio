@@ -415,6 +415,7 @@ max_lang_share = "Cuota máxima de un solo idioma en las páginas importadas (de
 keep_files = "Conservar los archivos WET tras la importación (unos 60 MB cada uno); false = borrarlos."
 
 [admin.cfg.ai]
+timeout_secs = "Segundos de espera como máximo sin recibir nada del modelo: la conexión o una pausa entre un fragmento de la respuesta y el siguiente. Una respuesta larga que sigue llegando no se interrumpe."
 enabled = "Respuesta generada por una IA encima de los resultados, a partir de los cinco primeros. Desactivada por defecto: cuando está activa, la pregunta y los textos de los primeros resultados se envían al proveedor elegido."
 provider = '"anthropic" para Claude, o "openai" para cualquier servidor compatible: Ollama (base_url = "http://localhost:11434/v1"), llama.cpp, LM Studio, vLLM…'
 api_key = "La clave de la API, escrita aquí (el archivo se guarda legible solo para su propietario). Vacía = se lee de la variable de entorno de abajo."

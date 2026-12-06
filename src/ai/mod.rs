@@ -73,7 +73,10 @@ pub async fn stream(cfg: &AiConfig, history: &[prompt::Turn], query: &str, lang:
         bail!("nessuna fonte");
     }
     let key = cfg.key();
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(cfg.timeout_secs)).build()?;
+    // Il limite vale per l'attesa (connessione, silenzio fra un pezzo e l'altro),
+    // non per tutta la risposta: un modello locale lento ma attivo non viene interrotto.
+    let wait = Duration::from_secs(cfg.timeout_secs);
+    let client = reqwest::Client::builder().connect_timeout(wait.min(Duration::from_secs(15))).read_timeout(wait).build()?;
     let messages = prompt::messages(history, query, lang, sources);
     // Un errore di rete prima che arrivi il primo pezzo (DNS, connessione) si riprova una volta.
     match call(cfg, &client, &key, &messages, tx).await {

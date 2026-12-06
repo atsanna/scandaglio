@@ -198,7 +198,7 @@ esterna `web`, certificati del file provider):
 | `search` | ricerca pubblica su `https://scandaglio.docker.localdev` (http rinvia a https) |
 | `admin` | amministrazione su `https://scandaglio.docker.localdev/admin`, raggiungibile solo dalla macchina, da Docker e dalle reti locali (ipAllowList di Traefik: 127.0.0.1, 10/8, 172.16/12, 192.168/16, 192.169.0/24); riceve la scheda grafica per i vettori |
 | `ollama` | modello locale per la panoramica AI, con la scheda grafica, solo sulla rete interna |
-| `ollama-pull` | alla prima partenza scarica il modello (`OLLAMA_MODEL`, predefinito `qwen3:4b`, adatto ai 6 GB della Quadro RTX 3000) ed esce |
+| `ollama-pull` | alla prima partenza scarica il modello (`OLLAMA_MODEL`, predefinito `qwen3:4b-instruct`, che risponde senza ragionare prima ed entra nei 6 GB della Quadro RTX 3000 con la cache compatta (`OLLAMA_KV_CACHE_TYPE=q8_0`)) ed esce |
 
 Eseguibile, configurazione e dati non sono nell'immagine: `./dist` è montata in
 `/app` (i modelli di Ollama in `dist/ollama`). L'immagine (`docker/Dockerfile`) è

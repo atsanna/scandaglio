@@ -63,6 +63,9 @@ services:
       HOME: /ollama
       OLLAMA_MODELS: /ollama/models
       OLLAMA_CONTEXT_LENGTH: "8192"
+      # Cache compatta: modello e contesto stanno tutti nei 6 GB della scheda.
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: q8_0
       OLLAMA_KEEP_ALIVE: 10m
     healthcheck:
       test: ["CMD", "ollama", "list"]
@@ -87,7 +90,7 @@ services:
     environment:
       HOME: /ollama
       OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen3:4b}"]
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen3:4b-instruct}"]
     volumes:
       - ./dist/ollama:/ollama
     networks: [internal]

@@ -8,7 +8,7 @@ import os, re, shutil, sys
 DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dist")
 SRC, DST = os.path.join(DIST, "scandaglio.toml"), os.path.join(DIST, "scandaglio.docker.toml")
 URL = os.environ.get("SCANDAGLIO_URL", "https://scandaglio.docker.localdev")
-MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:4b")
+MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:4b-instruct")
 
 SET = {
     "server": {"addr": '"0.0.0.0:8077"', "trust_proxy": "true"},

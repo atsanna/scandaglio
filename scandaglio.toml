@@ -270,6 +270,10 @@ base_url = "https://api.anthropic.com"
 max_tokens = 8000
 # Solo per Claude: low, medium, high, xhigh, max. "low" basta a riassumere.
 effort = "low"
+
+# Secondi di attesa al massimo senza ricevere niente dal modello: la connessione
+# o una pausa fra un pezzo e l'altro della risposta. Una risposta lunga ma che
+# continua ad arrivare non viene interrotta.
 timeout_secs = 60
 
 # Risposte al massimo al minuto, contro costi imprevisti.

@@ -415,6 +415,7 @@ max_lang_share = "Höchstanteil einer einzelnen Sprache an den importierten Seit
 keep_files = "WET-Dateien nach dem Import behalten (je etwa 60 MB); false = löschen."
 
 [admin.cfg.ai]
+timeout_secs = "Höchstens so viele Sekunden Wartezeit, ohne etwas vom Modell zu erhalten: die Verbindung oder eine Pause zwischen zwei Teilen der Antwort. Eine lange Antwort, die weiter eintrifft, wird nicht abgebrochen."
 enabled = "KI-generierte Antwort über den Ergebnissen, aus den ersten fünf Ergebnissen. Standardmäßig aus: Wenn aktiv, werden die Anfrage und die Texte der ersten Ergebnisse an den gewählten Anbieter gesendet."
 provider = '"anthropic" für Claude oder "openai" für jeden kompatiblen Server: Ollama (base_url = "http://localhost:11434/v1"), llama.cpp, LM Studio, vLLM…'
 api_key = "Der API-Schlüssel, hier eingetragen (die Datei wird nur für ihren Besitzer lesbar gespeichert). Leer = aus der Umgebungsvariable unten lesen."
