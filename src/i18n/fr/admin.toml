@@ -435,6 +435,8 @@ feed_max_per_site = "Flux lus au maximum pour chaque site signalé."
 feed_max_items = "Entrées prises au maximum dans chaque flux (aussi lors des mises à jour)."
 count_trackers = "Compte sur chaque page les traceurs tiers : scripts, pixels, iframes et feuilles de style d'un autre site qui figurent dans la liste des traceurs (scandaglio liste). Sans la liste, ou avec false, les pages gardent un compte inconnu, qui ne pèse ni en bien ni en mal dans la recherche."
 tracker_list = "Liste des domaines de pistage, au format Adblock Plus : EasyPrivacy, sous licence GPLv3 ou CC BY-SA 3.0, téléchargée et réduite dans data/liste/tracker.txt."
+lang_model = "Détection de la langue des pages (quotas par langue, filtre lang:, doublons traduits). « auto » : le modèle fastText lid.176 (176 langues, environ 1 Mo, licence CC BY-SA 3.0, plus précis sur les textes courts) s'il se trouve dans data/models/lid.176/, sinon whatlang ; « fasttext » : comme auto, et s'il manque il est téléchargé automatiquement avant le crawl, la mise à jour et Kiwix ; « whatlang » : toujours whatlang. Le modèle se télécharge aussi avec scandaglio modello lingua."
+lang_min_prob = "Probabilité minimale (de 0 à 1) pour que la langue trouvée par fastText l'emporte sur celle déclarée par la page (attribut lang) ; en dessous, c'est celle de la page qui compte, s'il y en a une. Avec whatlang, c'est son propre jugement de fiabilité qui s'applique."
 
 [admin.cfg.refresh]
 older_than_days = "Mise à jour et nettoyage : scandaglio aggiorna (aussi depuis l'administration). Revérifie les pages téléchargées il y a plus de ce nombre de jours."
@@ -682,6 +684,9 @@ min_free_mb = "Mémoire libre minimale sur la carte, en Mo : en dessous, le proc
 gpu_mode_auto = "automatique : la carte si elle existe et fonctionne, sinon le processeur"
 gpu_mode_gpu = "carte graphique (celle indiquée ci-dessous)"
 gpu_mode_cpu = "processeur uniquement"
+lang_model_auto = "automatique : fastText lid.176 s'il est téléchargé, sinon whatlang"
+lang_model_fasttext = "fastText lid.176 (téléchargé automatiquement s'il manque)"
+lang_model_whatlang = "whatlang uniquement"
 day_mon = "lundi"
 day_tue = "mardi"
 day_wed = "mercredi"

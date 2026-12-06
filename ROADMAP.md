@@ -53,8 +53,11 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
    lanuovasardegna.it, riempito di articoli del 2014) non ne prende di nuove:
    sostituire le pagine più vecchie con le più recenti quando `prefer_recent` è
    attivo. *Lavoro: medio.*
-10. **Riconoscimento della lingua migliore** (modello fastText `lid.176`, circa 1 MB):
-    più preciso sui testi brevi, per quote, filtri e doppioni tradotti. *Lavoro: piccolo.*
+10. ✅ **Riconoscimento della lingua migliore** (fatto). Il modello fastText `lid.176`
+    (circa 1 MB, CC BY-SA 3.0, letto in Rust puro con `fasttext-pure-rs`), scaricato
+    con `scandaglio modello lingua`, riconosce la lingua di pagine e documenti; senza
+    il modello resta whatlang (`crawl.lang_model`, soglia `crawl.lang_min_prob`).
+    Sulle frasi brevi di prova: 96% contro l'80% di whatlang. *Lavoro: piccolo.*
 11. **Testo delle pagine una volta sola.** Oggi il testo sta sia nell'archivio sia
     nell'indice: leggendo estratti e copia cache dall'archivio l'indice scende di
     circa 2 GB. *Lavoro: medio.*

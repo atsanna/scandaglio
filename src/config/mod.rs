@@ -203,6 +203,12 @@ impl Config {
             c.max_lang_share > 0.0 && c.max_lang_share <= 1.0,
             "crawl.max_lang_share va fra 0 (escluso) e 1"
         );
+        anyhow::ensure!(
+            crate::text::langid::MODES.contains(&c.lang_model.as_str()),
+            "crawl.lang_model va scelto fra {}",
+            crate::text::langid::MODES.join(", ")
+        );
+        anyhow::ensure!((0.0..=1.0).contains(&c.lang_min_prob), "crawl.lang_min_prob va fra 0 e 1");
         anyhow::ensure!(!c.user_agent.trim().is_empty(), "crawl.user_agent non può essere vuoto");
         anyhow::ensure!(c.queue_per_host >= c.max_per_host, "crawl.queue_per_host deve essere almeno crawl.max_per_host");
         anyhow::ensure!(self.index.batch_pages >= 100, "index.batch_pages deve essere almeno 100");

@@ -2,6 +2,7 @@
 //! analizzatori con stemming per 18 lingue.
 
 mod lang;
+pub mod langid;
 mod simhash;
 
 pub use lang::{iso3_to_2, lang_code, lang_name};

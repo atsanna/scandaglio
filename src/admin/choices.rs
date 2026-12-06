@@ -41,6 +41,9 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "search.tracker_weight" => Choices::One(opts(l, "tracker_weight", &["0", "0.05", "0.1", "0.15", "0.25", "0.4", "0.6", "1"])),
         // Peso della qualità dei testi: valori tipici; un valore scritto a mano resta scelto.
         "search.quality_weight" => Choices::One(opts(l, "quality_weight", &["0", "0.1", "0.2", "0.3", "0.4", "0.6", "0.8", "1"])),
+        "crawl.lang_model" => Choices::One(opts(l, "lang_model", &crate::text::langid::MODES)),
+        // Soglia di fastText: valori tipici; un valore scritto a mano resta scelto.
+        "crawl.lang_min_prob" => Choices::One(["0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"].map(|v| (v.to_string(), v.to_string())).to_vec()),
         "crawl.tracker_list" => Choices::Suggest(["https://easylist.to/easylist/easyprivacy.txt", "https://secure.fanboy.co.nz/easyprivacy.txt"].map(String::from).to_vec()),
         // Profilo predefinito: nessuno o uno di quelli di data/profili.toml.
         "profiles.default" => {

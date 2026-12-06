@@ -435,6 +435,8 @@ feed_max_per_site = "Feeds leídos como máximo por cada sitio sugerido."
 feed_max_items = "Entradas tomadas como máximo de cada feed (también en las actualizaciones)."
 count_trackers = "Cuenta en cada página los rastreadores de terceros: scripts, píxeles, iframes y hojas de estilo de otro sitio que aparecen en la lista de rastreadores (scandaglio liste). Sin la lista, o con false, las páginas quedan con el recuento desconocido, que en la búsqueda no pesa ni a favor ni en contra."
 tracker_list = "Lista de dominios de rastreo, en formato Adblock Plus: EasyPrivacy, con licencia GPLv3 o CC BY-SA 3.0, descargada y reducida en data/liste/tracker.txt."
+lang_model = 'Detección del idioma de las páginas (cuotas por idioma, filtro lang:, duplicados traducidos). "auto": el modelo fastText lid.176 (176 idiomas, alrededor de 1 MB, licencia CC BY-SA 3.0, más preciso con textos cortos) si está en data/models/lid.176/; si no, whatlang; "fasttext": como auto y, si falta, se descarga solo antes del crawl, la actualización y Kiwix; "whatlang": siempre whatlang. El modelo también se descarga con scandaglio modello lingua.'
+lang_min_prob = "Probabilidad mínima (de 0 a 1) para que el idioma detectado por fastText prevalezca sobre el declarado por la página (atributo lang); por debajo, vale el de la página, si lo hay. Con whatlang vale su propio criterio de fiabilidad."
 
 [admin.cfg.refresh]
 older_than_days = "Actualización y limpieza: scandaglio aggiorna (también desde la administración). Vuelve a comprobar las páginas descargadas hace más de estos días."
@@ -682,6 +684,9 @@ min_free_mb = "Memoria libre mínima en la tarjeta, en MB: por debajo se usa el 
 gpu_mode_auto = "automática: la tarjeta si existe y funciona; si no, el procesador"
 gpu_mode_gpu = "tarjeta gráfica (la indicada abajo)"
 gpu_mode_cpu = "solo procesador"
+lang_model_auto = "automático: fastText lid.176 si está descargado; si no, whatlang"
+lang_model_fasttext = "fastText lid.176 (se descarga solo si falta)"
+lang_model_whatlang = "solo whatlang"
 day_mon = "lunes"
 day_tue = "martes"
 day_wed = "miércoles"

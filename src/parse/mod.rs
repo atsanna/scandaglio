@@ -13,7 +13,7 @@ pub use decode::decode;
 pub use media::Image;
 pub use rich::Rich;
 
-use crate::text::iso3_to_2;
+use crate::text::langid;
 use crate::urlnorm;
 use dates::{json_date, parse_date};
 use extract::{collapse, extract_text};
@@ -222,12 +222,12 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
         .map(|l| l.trim().to_ascii_lowercase())
         .filter(|l| (2..=3).contains(&l.len()) && l.chars().all(|c| c.is_ascii_alphabetic()));
     let sample: String = format!("{title} {}", body.chars().take(5000).collect::<String>());
-    let detected = whatlang::detect(&sample);
-    let lang = match &detected {
-        Some(i) if i.is_reliable() => iso3_to_2(i.lang().code()).to_string(),
-        _ => html_lang
-            .or_else(|| detected.map(|i| iso3_to_2(i.lang().code()).to_string()))
-            .unwrap_or_default(),
+    // La lingua riconosciuta dal testo, se è sicura; altrimenti quella dichiarata
+    // dalla pagina (attributo lang), e solo in mancanza di questa l'ipotesi incerta.
+    let detected = langid::detect(&sample);
+    let lang = match detected {
+        Some(g) if g.reliable => g.lang,
+        g => html_lang.or(g.map(|g| g.lang)).unwrap_or_default(),
     };
 
     let media = media::extract(&doc, &base);

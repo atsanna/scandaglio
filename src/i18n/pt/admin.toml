@@ -435,6 +435,8 @@ feed_max_per_site = "Feeds lidos no máximo para cada site sugerido."
 feed_max_items = "Entradas tiradas no máximo de cada feed (também nas atualizações)."
 count_trackers = "Conta em cada página os rastreadores de terceiros: scripts, píxeis, iframes e folhas de estilo de outro site que constam da lista de rastreadores (scandaglio liste). Sem a lista, ou com false, as páginas ficam com a contagem desconhecida, que na pesquisa não pesa nem a favor nem contra."
 tracker_list = "Lista de domínios de rastreio, em formato Adblock Plus: EasyPrivacy, com licença GPLv3 ou CC BY-SA 3.0, transferida e reduzida em data/liste/tracker.txt."
+lang_model = 'Deteção da língua das páginas (quotas por língua, filtro lang:, duplicados traduzidos). "auto": o modelo fastText lid.176 (176 línguas, cerca de 1 MB, licença CC BY-SA 3.0, mais preciso em textos curtos) se estiver em data/models/lid.176/; caso contrário, whatlang; "fasttext": como auto e, se faltar, é transferido automaticamente antes do crawl, da atualização e do Kiwix; "whatlang": sempre whatlang. O modelo também se transfere com scandaglio modello lingua.'
+lang_min_prob = "Probabilidade mínima (de 0 a 1) para que a língua detetada pelo fastText prevaleça sobre a declarada pela página (atributo lang); abaixo, vale a da página, se existir. Com o whatlang vale o seu próprio critério de fiabilidade."
 
 [admin.cfg.refresh]
 older_than_days = "Atualização e limpeza: scandaglio aggiorna (também a partir da administração). Volta a verificar as páginas transferidas há mais destes dias."
@@ -682,6 +684,9 @@ min_free_mb = "Memória livre mínima na placa, em MB: abaixo disso usa-se o pro
 gpu_mode_auto = "automática: a placa se existir e funcionar; caso contrário, o processador"
 gpu_mode_gpu = "placa gráfica (a indicada abaixo)"
 gpu_mode_cpu = "só processador"
+lang_model_auto = "automático: fastText lid.176 se estiver transferido; caso contrário, whatlang"
+lang_model_fasttext = "fastText lid.176 (transferido automaticamente se faltar)"
+lang_model_whatlang = "só whatlang"
 day_mon = "segunda-feira"
 day_tue = "terça-feira"
 day_wed = "quarta-feira"
