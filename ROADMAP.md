@@ -58,9 +58,12 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
     con `scandaglio modello lingua`, riconosce la lingua di pagine e documenti; senza
     il modello resta whatlang (`crawl.lang_model`, soglia `crawl.lang_min_prob`).
     Sulle frasi brevi di prova: 96% contro l'80% di whatlang. *Lavoro: piccolo.*
-11. **Testo delle pagine una volta sola.** Oggi il testo sta sia nell'archivio sia
-    nell'indice: leggendo estratti e copia cache dall'archivio l'indice scende di
-    circa 2 GB. *Lavoro: medio.*
+11. ✅ **Testo delle pagine una volta sola** (fatto). L'indice cerca nel testo e
+    nei titoli interni senza conservarli; estratti, copia cache, fonti della
+    panoramica AI, MCP, reranker e vettori li leggono dall'archivio, con una
+    query per gruppo di pagine. Circa 2,2 KB in meno a pagina (2 GB su un milione
+    di pagine) dopo una ricostruzione completa; la ricerca è anche più veloce.
+    *Lavoro: medio.*
 
 ## Ricerca per immagini
 

@@ -3,6 +3,7 @@
 
 use super::featured::is_question;
 use super::Engine;
+use crate::pagetext::PageText;
 use crate::parse::Rich;
 use serde::Serialize;
 use tantivy::schema::Value;
@@ -67,7 +68,8 @@ impl Engine {
     }
 
     /// Domande dalle FAQ e dalle intestazioni dei primi risultati, con la risposta.
-    pub(crate) fn questions(&self, query: &str, docs: &[&TantivyDocument]) -> Vec<Question> {
+    /// `docs`: documenti con il loro testo (titoli interni e corpo, dall'archivio).
+    pub(crate) fn questions(&self, query: &str, docs: &[(&TantivyDocument, &PageText)]) -> Vec<Question> {
         let mut out: Vec<Question> = Vec::new();
         let q_low = query.trim().to_lowercase();
         // Le domande devono parlare della ricerca: almeno una parola in comune.
@@ -95,17 +97,16 @@ impl Engine {
                 });
             }
         };
-        for d in docs.iter().take(10) {
+        for &(d, t) in docs.iter().take(10) {
             if let Some(r) = self.rich_of(d) {
                 for (q, a) in r.faq {
                     push(&mut out, q, a.chars().take(280).collect(), d);
                 }
             }
-            let body = self.text(d, self.f.body);
-            for h in self.text(d, self.f.headings).split(" · ") {
+            for h in t.headings.split(" · ") {
                 let h = h.trim();
                 if is_question(h) {
-                    if let Some(a) = heading_answer(&body, h) {
+                    if let Some(a) = heading_answer(&t.body, h) {
                         push(&mut out, h.to_string(), a, d);
                     }
                 }

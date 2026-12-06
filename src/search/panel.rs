@@ -70,14 +70,20 @@ impl Engine {
         let searcher = self.reader.searcher();
         let top = searcher.search(&query, &TopDocs::with_limit(40).order_by_score()).ok()?;
         let mut found: Vec<(String, String, String, String)> = Vec::new(); // lingua, url, titolo, testo
+        let mut docs: Vec<TantivyDocument> = Vec::new();
         for (_, addr) in top {
             let doc: TantivyDocument = searcher.doc(addr).ok()?;
             let get = |f| doc.get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let title = get(self.f.title);
             let clean = clean_title(&title);
             if self.tokens(clean) == toks && !found.iter().any(|f| f.1 == get(self.f.url)) {
-                found.push((get(self.f.lang), get(self.f.url), clean.to_string(), get(self.f.body)));
+                found.push((get(self.f.lang), get(self.f.url), clean.to_string(), String::new()));
+                docs.push(doc);
             }
+        }
+        // Il testo delle voci trovate, dall'archivio in una volta sola.
+        for (f, t) in found.iter_mut().zip(self.texts_of(&docs.iter().collect::<Vec<_>>())) {
+            f.3 = t.body;
         }
         let pick = pref_lang
             .and_then(|l| found.iter().position(|f| f.0 == l))

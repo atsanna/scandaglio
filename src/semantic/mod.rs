@@ -14,7 +14,7 @@ use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
-use tantivy::schema::Value;
+use tantivy::schema::{Field, Value};
 use tantivy::{DocAddress, TantivyDocument};
 use tracing::info;
 use vectors::Vector;
@@ -39,11 +39,35 @@ pub fn lower_priority() {
     }
 }
 
-/// Testo (titolo, corpo) di un documento dell'indice.
-fn doc_text(searcher: &tantivy::Searcher, f: &(tantivy::schema::Field, tantivy::schema::Field, tantivy::schema::Field), a: DocAddress) -> Result<(u64, String, String)> {
-    let d: TantivyDocument = searcher.doc(a)?;
-    let get = |field| d.get_first(field).and_then(|v| v.as_str()).unwrap_or("").to_string();
-    Ok((d.get_first(f.0).and_then(|v| v.as_u64()).unwrap_or(0), get(f.1), get(f.2)))
+/// Dove si legge il testo delle pagine: dall'archivio, o dall'indice se è di
+/// quelli costruiti prima, che lo conservano ancora.
+struct Texts {
+    id: Field,
+    title: Field,
+    body: Field,
+    stored: bool,
+    archive: crate::pagetext::Archive,
+}
+
+impl Texts {
+    /// (id, titolo, corpo) di più documenti dell'indice, con una sola lettura dall'archivio.
+    fn of(&self, searcher: &tantivy::Searcher, addrs: &[DocAddress]) -> Result<Vec<(u64, String, String)>> {
+        let mut out = Vec::with_capacity(addrs.len());
+        for a in addrs {
+            let d: TantivyDocument = searcher.doc(*a)?;
+            let get = |field| d.get_first(field).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let body = if self.stored { get(self.body) } else { String::new() };
+            out.push((d.get_first(self.id).and_then(|v| v.as_u64()).unwrap_or(0), get(self.title), body));
+        }
+        if !self.stored {
+            let ids: Vec<u64> = out.iter().map(|x| x.0).collect();
+            let mut texts = self.archive.texts(&ids)?;
+            for x in &mut out {
+                x.2 = texts.remove(&x.0).map(|t| t.body).unwrap_or_default();
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// Carica il modello dei vettori sulla scheda grafica se la configurazione e
@@ -103,22 +127,29 @@ pub fn compute(data: &Path) -> Result<usize> {
     }
     let index = tantivy::Index::open_in_dir(data.join("index")).context("indice non trovato: lancia prima `scandaglio index`")?;
     let schema = index.schema();
-    let f = (schema.get_field("id")?, schema.get_field("title")?, schema.get_field("body")?);
+    let texts = Texts {
+        id: schema.get_field("id")?,
+        title: schema.get_field("title")?,
+        body: schema.get_field("body")?,
+        stored: crate::pagetext::text_stored(&schema),
+        archive: crate::pagetext::Archive::new(data),
+    };
     let reader = index.reader()?;
     let searcher = reader.searcher();
     let old = vectors::load(data).unwrap_or_default();
     let mut out: HashMap<u64, Vector> = HashMap::with_capacity(searcher.num_docs() as usize);
     let mut todo: Vec<(u64, DocAddress)> = Vec::new();
     for (ord, seg) in searcher.segment_readers().iter().enumerate() {
-        for doc in seg.doc_ids_alive() {
-            let a = DocAddress::new(ord as u32, doc);
-            let (id, title, body) = doc_text(&searcher, &f, a)?;
-            let sh = crate::text::simhash(&passage(&title, &body));
-            match old.get(&id) {
-                Some(v) if v.simhash == sh => {
-                    out.insert(id, v.clone());
+        let alive: Vec<DocAddress> = seg.doc_ids_alive().map(|doc| DocAddress::new(ord as u32, doc)).collect();
+        for chunk in alive.chunks(500) {
+            for (a, (id, title, body)) in chunk.iter().zip(texts.of(&searcher, chunk)?) {
+                let sh = crate::text::simhash(&passage(&title, &body));
+                match old.get(&id) {
+                    Some(v) if v.simhash == sh => {
+                        out.insert(id, v.clone());
+                    }
+                    _ => todo.push((sh, *a)),
                 }
-                _ => todo.push((sh, a)),
             }
         }
     }
@@ -134,14 +165,14 @@ pub fn compute(data: &Path) -> Result<usize> {
     let (started, mut saved) = (Instant::now(), Instant::now());
     let mut done = 0usize;
     for chunk in todo.chunks(batch) {
+        let addrs: Vec<DocAddress> = chunk.iter().map(|(_, a)| *a).collect();
         let mut ids = Vec::with_capacity(chunk.len());
-        let mut texts = Vec::with_capacity(chunk.len());
-        for (sh, a) in chunk {
-            let (id, title, body) = doc_text(&searcher, &f, *a)?;
+        let mut passages = Vec::with_capacity(chunk.len());
+        for ((sh, _), (id, title, body)) in chunk.iter().zip(texts.of(&searcher, &addrs)?) {
             ids.push((id, *sh));
-            texts.push(passage(&title, &body));
+            passages.push(passage(&title, &body));
         }
-        for ((id, sh), v) in ids.into_iter().zip(model.embed(&texts)?) {
+        for ((id, sh), v) in ids.into_iter().zip(model.embed(&passages)?) {
             out.insert(id, Vector::from_f32(sh, &v));
         }
         done += chunk.len();

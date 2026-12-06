@@ -40,6 +40,23 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 Il server pubblico carica da solo, entro 5 secondi e senza riavvio, un indice
 ricostruito, i vettori aggiornati, i pesi dei siti e la configurazione cambiata.
 
+**Il testo delle pagine sta solo nell'archivio.** L'indice cerca nel testo e nei
+titoli interni delle pagine ma non li conserva: conserva solo i campi brevi
+(indirizzo, titolo, descrizione, lingua, date, dati strutturati, immagini).
+Quando il testo serve lo legge da `crawl.db` (colonna `body_z`, compressa con
+zstd), solo per le pagine che lo usano e con una query sola: estratti dei
+risultati mostrati, «Le persone hanno chiesto anche» e risposta in evidenza dai
+primi risultati, brani del reranker, scheda di Wikipedia, pagine simili, copia
+cache, fonti della panoramica AI, `get_page` dell'MCP e calcolo dei vettori.
+La lettura aggiunge meno di un decimo di millisecondo a pagina; la ricerca è
+anzi più veloce, perché i documenti conservati sono sei volte più piccoli. Una
+pagina riscaricata dopo l'indice mostra nella copia cache il testo nuovo; una
+pagina uscita dall'archivio ma non ancora dall'indice mostra la descrizione. Un
+indice costruito prima di questa modifica conserva ancora il testo e funziona
+come sempre (anche `index --nuove` lo aggiorna con lo schema che ha): per
+liberare lo spazio, circa 2,2 KB a pagina (2 GB su un milione di pagine), serve
+una ricostruzione completa con `scandaglio index`.
+
 ## Un milione di pagine
 
 L'indice di riferimento ha circa un milione di pagine: la maggior parte da
@@ -49,7 +66,7 @@ siti segnalati. Misure su questo computer (i9-9880H, 61 GB di RAM):
 
 | | |
 |---|---|
-| spazio | circa 12 KB a pagina: archivio 3,9 GB e indice 5,8 GB a 876.000 pagine |
+| spazio | circa 12 KB a pagina: archivio 3,9 GB e indice 5,8 GB a 876.000 pagine; con il testo solo nell'archivio l'indice scende di circa 2,2 KB a pagina (6,2 → circa 4,2 GB a 938.000 pagine) |
 | import | circa 8 s per file WET |
 | indicizzazione | 7,5 minuti per 876.000 pagine, circa 550 MB di memoria |
 | vettori semantici | 13–20 al secondo: circa 14 ore la prima volta, poi solo le pagine nuove |
@@ -822,6 +839,7 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `config/` | sezioni, valori dal file di esempio, modulo della pagina Configurazione |
 | `i18n/` | cataloghi delle lingue e scelta della lingua |
 | `store.rs`, `settings.rs` | archivio SQLite del crawler; pesi e segnalazioni |
+| `pagetext.rs` | testo delle pagine letto dall'archivio in sola lettura, a gruppi, per estratti, copia cache, fonti e vettori |
 
 **Pagine recenti per prime.** Con `crawl.prefer_recent` le sitemap si leggono
 dalla più recente (prima quelle delle notizie, poi per `lastmod`) e i loro
