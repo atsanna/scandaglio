@@ -64,6 +64,107 @@ async function find(q) {
   show(r.ok ? await r.json() : []);
 }
 
+// Inclinazione condivisa da Rilievo ed Edifici 3D: la mappa si inclina quando se
+// ne accende uno e torna piatta quando sono spenti entrambi.
+let relief = false, buildings3d = false, tilted = false;
+function tilt(extra = {}) {
+  const on = relief || buildings3d;
+  // Si guarda lo stato voluto, non l'inclinazione del momento: passando da un
+  // livello all'altro l'animazione di prima può essere ancora a metà.
+  if (on === tilted) { map.easeTo({ pitch: on ? Math.max(map.getPitch(), T.tilt) : 0, ...extra }); return; }
+  tilted = on;
+  map.easeTo({ pitch: on ? T.tilt : 0, bearing: on ? map.getBearing() : 0, ...extra });
+}
+
+// Rilievo: il terreno in 3D (montagne e valli dai dati di quota), ombreggiato.
+function reliefToggle() {
+  const div = document.createElement("div");
+  div.innerHTML = `<button type="button" aria-pressed="false">${esc(T.relief)}</button>`;
+  const b = div.firstChild;
+  b.onclick = () => {
+    relief = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", relief);
+    map.setTerrain(relief ? { source: "dem", exaggeration: 1.3 } : null);
+    map.setLayoutProperty("hillshade", "visibility", relief ? "visible" : "none");
+    tilt();
+  };
+  return { onAdd: () => div, onRemove: () => div.remove() };
+}
+
+// Etichette: strade, confini e nomi disegnati sopra il satellite. Spente, col
+// satellite resta la sola immagine (senza, la mappa senza strade né nomi).
+// Punti di interesse, civici ed edifici 3D hanno i loro interruttori.
+function labelsToggle() {
+  const div = document.createElement("div");
+  div.innerHTML = `<button type="button" aria-pressed="true">${esc(T.labels)}</button>`;
+  const b = div.firstChild, own = new Set(["pois", "housenumbers", "buildings-3d", "hillshade"]);
+  b.onclick = () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on);
+    const layers = map.getStyle().layers, from = layers.findIndex(l => l.id === "satellite") + 1;
+    for (const l of layers.slice(from)) if (!own.has(l.id)) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none");
+  };
+  return { onAdd: () => div, onRemove: () => div.remove() };
+}
+
+// Selettore dei livelli in basso a sinistra, come nelle mappe più note: un
+// riquadro grande con l'anteprima del satellite (o della mappa, se il satellite è
+// acceso) e un pannello di livelli con icona. Ogni voce comanda l'interruttore
+// vero, che resta fuori dalla pagina.
+const ICONS = {
+  relief: '<svg viewBox="0 0 32 32"><path d="M2 26 11 10l6 9 4-5 9 12z" fill="#8a9a6b"/><path d="M11 10l3 5-3 2-2-3z" fill="#fff"/></svg>',
+  poi: '<svg viewBox="0 0 32 32"><path d="M16 3c-5 0-9 4-9 9 0 7 9 17 9 17s9-10 9-17c0-5-4-9-9-9z" fill="#d9822b"/><circle cx="16" cy="12" r="3.5" fill="#fff"/></svg>',
+  num: '<svg viewBox="0 0 32 32"><rect x="4" y="7" width="24" height="18" rx="3" fill="#e9e4dc" stroke="#8c8277"/><text x="16" y="21" font-size="11" font-weight="700" text-anchor="middle" fill="#1f1a15" font-family="sans-serif">12</text></svg>',
+  labels: '<svg viewBox="0 0 32 32"><path d="M4 6h13l11 11-11 11L4 15z" fill="#4a7fd4"/><circle cx="10" cy="12" r="2.4" fill="#fff"/></svg>',
+  b3d: '<svg viewBox="0 0 32 32"><path d="M16 4 28 10v13l-12 6-12-6V10z" fill="#ddd6cc" stroke="#7a6f62"/><path d="M16 16 28 10M16 16 4 10M16 16v13" stroke="#7a6f62" fill="none"/></svg>',
+};
+function layerPicker(style) {
+  const box = document.createElement("div");
+  box.className = "maplibregl-ctrl layerpick";
+  const items = [["poi", T.poib, pointsOfInterest()], ["num", T.num, houseNumbers()], ["b3d", T.b3d, threeD()]];
+  if (style.sources.dem) items.unshift(["relief", T.relief, reliefToggle()]);
+  if (style.sources.sat) items.push(["labels", T.labels, labelsToggle()]);
+  let html = "";
+  if (style.sources.sat) html += `<button type="button" class="lp-sat" aria-pressed="false"><span>${esc(T.sat)}</span></button>`;
+  html += `<div class="lp-items">${items.map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="false"><i>${ICONS[k]}</i><span>${esc(label)}</span></button>`).join("")}</div>`;
+  box.innerHTML = html;
+  box.querySelector('[data-k="labels"]')?.setAttribute("aria-pressed", "true");
+  for (const [k, , ctl] of items) {
+    const real = ctl.onAdd().firstChild, item = box.querySelector(`[data-k="${k}"]`);
+    item.onclick = () => { real.click(); item.setAttribute("aria-pressed", real.getAttribute("aria-pressed")); };
+  }
+  const sat = box.querySelector(".lp-sat");
+  if (sat) {
+    const real = satellite().onAdd().firstChild;
+    // Anteprima: la tile satellitare al centro della mappa (dallo zoom da cui ci sono immagini).
+    const thumb = () => {
+      const on = real.getAttribute("aria-pressed") === "true";
+      const src = map.getSource("sat"), z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 14, Math.round(map.getZoom())));
+      const c = map.getCenter(), n = 2 ** z, x = Math.floor((c.lng + 180) / 360 * n);
+      const r = c.lat * Math.PI / 180, y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
+      sat.style.backgroundImage = on ? "" : `url(/mappe/sat/${z}/${x}/${y})`;
+      sat.classList.toggle("lp-map", on);
+      sat.querySelector("span").textContent = on ? T.map : T.sat;
+    };
+    sat.onclick = () => {
+      // Al tocco (niente passaggio del mouse) il primo tocco apre il pannello.
+      if (!box.classList.contains("open") && matchMedia("(hover: none)").matches) { box.classList.add("open"); return; }
+      real.click();
+      sat.setAttribute("aria-pressed", real.getAttribute("aria-pressed"));
+      thumb();
+    };
+    map.on("moveend", thumb);
+    map.once("load", thumb);
+  }
+  // Il pannello si apre passando sopra l'anteprima e si richiude uscendo, come
+  // nelle mappe più note; col tocco si chiude toccando la mappa.
+  let closing;
+  box.onmouseenter = () => { clearTimeout(closing); box.classList.add("open"); };
+  box.onmouseleave = () => { closing = setTimeout(() => box.classList.remove("open"), 300); };
+  map.on("click", () => box.classList.remove("open"));
+  return { onAdd: () => box, onRemove: () => box.remove() };
+}
+
 // Pulsante 3D: edifici in rilievo e mappa inclinata, o di nuovo piatta.
 function threeD() {
   const div = document.createElement("div");
@@ -71,18 +172,12 @@ function threeD() {
   div.innerHTML = `<button type="button" class="bsat" title="${esc(T.b3d)}" aria-pressed="false">${esc(T.b3d)}</button>`;
   const b = div.firstChild;
   b.onclick = () => {
-    const on = b.getAttribute("aria-pressed") !== "true";
-    b.setAttribute("aria-pressed", on);
-    map.setLayoutProperty("buildings-3d", "visibility", on ? "visible" : "none");
-    map.setLayoutProperty("buildings", "visibility", on ? "none" : "visible");
-    // Terreno in rilievo (se scaricato): gli edifici si appoggiano sopra.
-    if (map.getSource("dem")) {
-      map.setTerrain(on ? { source: "dem", exaggeration: 1.3 } : null);
-      map.setLayoutProperty("hillshade", "visibility", on ? "visible" : "none");
-    }
-    // Senza terreno ha senso solo vicino agli edifici; col terreno lo zoom resta dov'è.
-    const zoom = on && !map.getSource("dem") ? Math.max(map.getZoom(), 16) : map.getZoom();
-    map.easeTo({ pitch: on ? T.tilt : 0, zoom, bearing: on ? map.getBearing() : 0 });
+    buildings3d = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", buildings3d);
+    map.setLayoutProperty("buildings-3d", "visibility", buildings3d ? "visible" : "none");
+    map.setLayoutProperty("buildings", "visibility", buildings3d ? "none" : "visible");
+    // Gli edifici si vedono da vicino (dallo zoom 14): da lontano ci si avvicina.
+    tilt(buildings3d && map.getZoom() < 15 ? { zoom: 16 } : {});
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
@@ -178,6 +273,8 @@ function poiPopup(e) {
 }
 
 // Pulsante Satellite: immagini WorldCover sotto strade ed etichette.
+const SAT_SEA = "#0f2436";
+let seaColors = [];
 function satellite() {
   const div = document.createElement("div");
   div.className = "maplibregl-ctrl maplibregl-ctrl-group";
@@ -187,6 +284,10 @@ function satellite() {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
     map.setLayoutProperty("satellite", "visibility", on ? "visible" : "none");
+    // Fuori dalle immagini (mare aperto) lo sfondo prende il colore del mare del satellite.
+    if (on) seaColors = [map.getPaintProperty("background", "background-color"), map.getPaintProperty("water", "fill-color")];
+    map.setPaintProperty("background", "background-color", on ? SAT_SEA : seaColors[0]);
+    map.setPaintProperty("water", "fill-color", on ? SAT_SEA : seaColors[1]);
     // Con un archivio che parte da uno zoom alto (conversione non finita) ci si avvicina.
     const min = (map.getSource("sat") || {}).minzoom || 0;
     if (on && map.getZoom() < min) map.easeTo({ zoom: min });
@@ -216,15 +317,8 @@ async function start() {
   }
   map.addControl(new maplibregl.NavigationControl(), "bottom-right");
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
-  map.addControl(new maplibregl.ScaleControl(), "bottom-left");
-  // Interruttori dei livelli in una fila in alto a destra: punti di interesse,
-  // civici, edifici 3D (e satellite, se ci sono le immagini).
-  const bar = document.createElement("div");
-  bar.className = "maplibregl-ctrl maplibregl-ctrl-group layerbar";
-  const layers = [pointsOfInterest(), houseNumbers(), threeD()];
-  if (style.sources.sat) layers.push(satellite());
-  for (const c of layers) bar.appendChild(c.onAdd().firstChild);
-  map.addControl({ onAdd: () => bar, onRemove: () => bar.remove() }, "top-right");
+  map.addControl(new maplibregl.ScaleControl(), "bottom-right");
+  map.addControl(layerPicker(style), "bottom-left");
   map.on("styleimagemissing", e => { if (e.id.startsWith("poi-") && !map.hasImage(e.id)) map.addImage(e.id, poiIcon(e.id), { pixelRatio: 2 }); });
   map.on("click", "pois", poiPopup);
   // Al passaggio del mouse, il nome del punto in un fumetto leggero.

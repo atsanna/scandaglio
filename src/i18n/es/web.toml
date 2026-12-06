@@ -475,6 +475,9 @@ match = "{pct} % de similitud"
 search_in = "Buscar en el sitio"
 
 [maps]
+labels = "Etiquetas"
+relief = "Relieve"
+map = "Mapa"
 more_on_map = "{n} más en el mapa"
 bpoi = "Puntos de interés"
 bpoi_title = "Tiendas, restaurantes, iglesias, museos y otros puntos de interés"

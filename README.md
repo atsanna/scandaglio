@@ -217,14 +217,14 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   ricerca intera non trova niente (un quarto degli indirizzi OSM non ha la città),
   le ultime parole si provano come città di GeoNames e la via si cerca entro circa
   15 km. `scandaglio mappe indirizzi` fa solo questa parte.
-- **Vista 3D**: il pulsante **Edifici 3D** inclina la mappa, alza gli edifici con l'altezza
-  dei dati OSM (8 m se manca) e, se il terreno è scaricato (`maps.terrain`), mette in
-  rilievo montagne e colline con gli edifici appoggiati sopra e l'ombreggiatura del
-  rilievo. Il terreno viene dalle «Terrain Tiles» di AWS Open Data (EU-DEM
+- **Vista 3D**: **Edifici 3D** inclina la mappa e alza gli edifici con l'altezza dei
+  dati OSM (8 m se manca); **Rilievo**, se il terreno è scaricato (`maps.terrain`),
+  mette in rilievo montagne e colline con l'ombreggiatura. Accesi insieme, gli edifici
+  stanno appoggiati sul terreno. Il terreno viene dalle «Terrain Tiles» di AWS Open Data (EU-DEM
   Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA, attribuzione sulla mappa) fino a
   `maps.terrain_max_zoom` (11, circa 75 m per pixel), in `tiles/dem-<PAESE>.mbtiles`;
   `scandaglio mappe terreno` fa solo questa parte.
-- **Interruttori**: Punti di interesse, Civici, Edifici 3D e Satellite stanno in una fila in alto a destra; zoom, bussola e posizione in basso. L'inclinazione del 3D (`maps.tilt_3d`, 45°) e quella massima a mano (`maps.max_pitch`, fino a 85°) si scelgono in Configurazione.
+- **Livelli**: in basso a sinistra, come nelle mappe più note, un riquadro con l'anteprima **Satellite** (diventa **Mappa** quando il satellite è acceso); passandoci sopra col mouse (o al primo tocco) si apre il pannello, che si richiude uscendo, con **Rilievo** (il terreno in 3D, ombreggiato, dai dati di quota), Punti di interesse, Civici, **Edifici 3D** (solo gli edifici in rilievo; con Rilievo acceso si posano sul terreno) ed **Etichette**: col satellite acceso è la vista ibrida; spente le etichette, resta solo l'immagine satellitare. Zoom, bussola, posizione e scala in basso a destra. Accendendo Rilievo o Edifici 3D la mappa si inclina (`maps.tilt_3d`, 45°) e quella massima a mano (`maps.max_pitch`, fino a 85°) si scelgono in Configurazione.
 - **Civici**: il pulsante **Civici** mostra i numeri civici (dallo zoom 16, in evidenza e sempre visibili).
 - **Punti di interesse**: col pulsante **Punti di interesse** (spenti all'apertura), dallo zoom 15 uno spillo per categoria (ristoranti, bar,
   alberghi, musei, chiese, scuole, ospedali, farmacie, negozi, parchi, stazioni,
