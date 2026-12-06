@@ -73,7 +73,7 @@ async function find(q) {
 
 // Inclinazione condivisa da Rilievo ed Edifici 3D: la mappa si inclina quando se
 // ne accende uno e torna piatta quando sono spenti entrambi.
-let relief = false, buildings3d = false, tilted = false;
+let relief = false, buildings3d = false, tilted = false, satOn = false;
 function tilt(extra = {}) {
   const on = relief || buildings3d;
   // Si guarda lo stato voluto, non l'inclinazione del momento: passando da un
@@ -157,7 +157,8 @@ function layerPicker(style) {
       const z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 14, Math.round(map.getZoom())));
       const c = map.getCenter(), n = 2 ** z, x = Math.floor((c.lng + 180) / 360 * n);
       const r = c.lat * Math.PI / 180, y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
-      return `url(/mappe/${kind}/${z}/${x}/${y})`;
+      // Stesso indirizzo dello stile, con la versione dell'archivio.
+      return `url(${src.tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y)})`;
     };
     const thumb = () => {
       const on = real.getAttribute("aria-pressed") === "true";
@@ -197,7 +198,7 @@ function threeD() {
     b.setAttribute("aria-pressed", buildings3d);
     map.setLayoutProperty("buildings-3d", "visibility", buildings3d ? "visible" : "none");
     map.setLayoutProperty("buildings-shadow", "visibility", buildings3d && T.shadow > 0 ? "visible" : "none");
-    map.setLayoutProperty("buildings", "visibility", buildings3d ? "none" : "visible");
+    map.setLayoutProperty("buildings", "visibility", buildings3d || satOn ? "none" : "visible");
     // Gli edifici si vedono da vicino (dallo zoom 14): da lontano ci si avvicina.
     tilt(buildings3d && map.getZoom() < 15 ? { zoom: 16 } : {});
   };
@@ -297,7 +298,7 @@ function poiPopup(e) {
 // Pulsante Satellite: immagini dall'alto (ortofoto AGEA dove ci sono, satellite
 // WorldCover altrove) sotto strade ed etichette.
 const SAT_SEA = "#0f2436";
-let seaColors = [];
+let seaColors = [], hiddenBase = [];
 function satellite() {
   const div = document.createElement("div");
   div.className = "maplibregl-ctrl maplibregl-ctrl-group";
@@ -307,6 +308,18 @@ function satellite() {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
     for (const id of ["satellite", "ortho", "sat-sea"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    // Sotto le immagini resta solo lo sfondo scuro: gli strati della mappa (terreno,
+    // verde, acque, edifici in piano) si spengono, se no cambiando zoom, mentre
+    // arrivano le immagini nuove, si intravede la mappa. Spegnendo tornano com'erano.
+    satOn = on;
+    if (on) {
+      const layers = map.getStyle().layers, first = layers.findIndex(l => ["satellite", "ortho"].includes(l.id));
+      hiddenBase = layers.slice(0, first).filter(l => l.id !== "background" && map.getLayoutProperty(l.id, "visibility") !== "none").map(l => l.id);
+      for (const id of hiddenBase) map.setLayoutProperty(id, "visibility", "none");
+    } else {
+      for (const id of hiddenBase) if (!(id === "buildings" && buildings3d)) map.setLayoutProperty(id, "visibility", "visible");
+      hiddenBase = [];
+    }
     // Fuori dalle immagini (mare aperto) lo sfondo prende il colore del mare del satellite.
     if (on) seaColors = [map.getPaintProperty("background", "background-color"), map.getPaintProperty("water", "fill-color")];
     map.setPaintProperty("background", "background-color", on ? SAT_SEA : seaColors[0]);
@@ -323,7 +336,7 @@ async function start() {
   const style = await (await fetch("/mappe/stile.json")).json();
   style.glyphs = abs(style.glyphs);
   style.sources.osm.tiles = style.sources.osm.tiles.map(abs);
-  for (const k of ["sat", "dem", "dem-hs"]) if (style.sources[k]) style.sources[k].tiles = style.sources[k].tiles.map(abs);
+  for (const k of ["sat", "orto", "dem", "dem-hs"]) if (style.sources[k]) style.sources[k].tiles = style.sources[k].tiles.map(abs);
   // Confini: il riquadro dei pacchetti scaricati, con un po' di margine.
   const b = (style.metadata || {})["scandaglio:bounds"];
   const pad = b ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.15 : 0;

@@ -91,7 +91,15 @@ def cut(job):
 
 
 def cut_job(job):
-    return job, cut(job)
+    """Un blocco, con nuovi tentativi se la rete si interrompe (source.coop a volte va in timeout)."""
+    for attempt in range(6):
+        try:
+            return job, cut(job)
+        except Exception as e:
+            if attempt == 5:
+                raise
+            print(f"  blocco {job[2]},{job[3]}: {type(e).__name__}, riprovo fra {10 * (attempt + 1)} s", flush=True)
+            time.sleep(10 * (attempt + 1))
 
 
 def shrink(job):
@@ -273,11 +281,15 @@ def main():
     jobs = [(a.zmax, level, bx * UNIT_W, by * UNIT_H, bx * UNIT_W + UNIT_W - 1, by * UNIT_H + UNIT_H - 1) for bx, by in todo]
     delta = None
     if a.delta:
-        if os.path.exists(a.delta):
-            os.remove(a.delta)
+        # Un delta già cominciato (ripresa dopo un'interruzione) si tiene: le sue
+        # tile dello zoom massimo contano fra quelle cambiate, per gli zoom bassi.
         delta = open_db(a.delta)
     print(f"zoom {a.zmax}: {len(jobs)} blocchi da fare ({len(done)} già fatti)", flush=True)
     t0, n, size, changed = time.time(), 0, 0, set()
+    if delta is not None:
+        changed = {(c, (1 << a.zmax) - 1 - r) for c, r in delta.execute("SELECT tile_column, tile_row FROM tiles WHERE zoom_level=?", (a.zmax,))}
+        if changed:
+            print(f"ripresa: {len(changed)} tile già nel delta", flush=True)
     with Pool(a.processi) as pool:
         for i, (job, tiles) in enumerate(pool.imap_unordered(cut_job, jobs), 1):
             rows = [(a.zmax, x, (1 << a.zmax) - 1 - y, b) for x, y, b in tiles]

@@ -145,6 +145,17 @@ pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: Header
     if let Some(z) = crate::maps::serve::dem_info(&app.data) {
         crate::maps::style::add_terrain(&mut style, z);
     }
+    // Indirizzi delle tile con la versione dell'archivio (vedi serve::versions).
+    let (sat, orto, dem) = crate::maps::serve::versions(&app.data);
+    for (src, v) in [("sat", sat), ("orto", orto), ("dem", dem), ("dem-hs", dem)] {
+        if let Some(tiles) = style["sources"][src]["tiles"].as_array_mut() {
+            for t in tiles {
+                if let Some(u) = t.as_str() {
+                    *t = serde_json::Value::from(format!("{u}?v={v}"));
+                }
+            }
+        }
+    }
     ([(header::CACHE_CONTROL, "no-cache")], Json(style)).into_response()
 }
 
@@ -171,7 +182,8 @@ pub(crate) async fn maps_sat(State(app): State<Arc<AppState>>, Path((z, x, y)): 
     let cache = (header::CACHE_CONTROL, "public, max-age=86400");
     match tokio::task::spawn_blocking(move || crate::maps::serve::sat_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/webp"), cache], bytes).into_response(),
-        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [cache]).into_response(),
+        // Nessuna tile: non va ricordata, l'archivio può arrivare o crescere.
+        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-cache")]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
@@ -181,7 +193,8 @@ pub(crate) async fn maps_ortho(State(app): State<Arc<AppState>>, Path((z, x, y))
     let cache = (header::CACHE_CONTROL, "public, max-age=86400");
     match tokio::task::spawn_blocking(move || crate::maps::serve::ortho_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/webp"), cache], bytes).into_response(),
-        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [cache]).into_response(),
+        // Nessuna tile: non va ricordata, l'archivio può arrivare o crescere.
+        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-cache")]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
@@ -191,7 +204,8 @@ pub(crate) async fn maps_dem(State(app): State<Arc<AppState>>, Path((z, x, y)): 
     let cache = (header::CACHE_CONTROL, "public, max-age=604800");
     match tokio::task::spawn_blocking(move || crate::maps::serve::dem_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/png"), cache], bytes).into_response(),
-        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [cache]).into_response(),
+        // Nessuna tile: non va ricordata, l'archivio può arrivare o crescere.
+        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-cache")]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

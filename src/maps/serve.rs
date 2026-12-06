@@ -90,6 +90,24 @@ fn package_zooms(data: &Path, file: fn(&Path, &str) -> PathBuf) -> Option<(u8, u
     Some((min, max))
 }
 
+/// Versione degli archivi di un tipo: la data di modifica più recente (secondi).
+/// Va negli indirizzi delle tile, così quando un archivio cambia (una regione
+/// aggiunta, il satellite potato) il browser non usa le tile vecchie in cache.
+fn package_version(data: &Path, file: fn(&Path, &str) -> PathBuf) -> u64 {
+    packages::downloaded(data)
+        .iter()
+        .filter_map(|p| std::fs::metadata(file(data, p.code)).and_then(|m| m.modified()).ok())
+        .filter_map(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .max()
+        .unwrap_or(0)
+}
+
+/// Versioni degli archivi di satellite, ortofoto e terreno.
+pub fn versions(data: &Path) -> (u64, u64, u64) {
+    (package_version(data, super::satellite::file), package_version(data, super::ortho::file), package_version(data, super::terrain::file))
+}
+
 /// Una tile satellitare (WEBP) dai pacchetti che la toccano.
 pub fn sat_tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
     package_tile(data, z, x, y, super::satellite::file)
