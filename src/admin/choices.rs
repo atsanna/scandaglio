@@ -39,6 +39,8 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "rerank.batch" => Choices::One([5, 10, 15, 20, 30].map(|n| (n.to_string(), n.to_string())).to_vec()),
         // Penalità dei tracker: valori tipici; un valore scritto a mano resta scelto.
         "search.tracker_weight" => Choices::One(opts(l, "tracker_weight", &["0", "0.05", "0.1", "0.15", "0.25", "0.4", "0.6", "1"])),
+        // Peso della qualità dei testi: valori tipici; un valore scritto a mano resta scelto.
+        "search.quality_weight" => Choices::One(opts(l, "quality_weight", &["0", "0.1", "0.2", "0.3", "0.4", "0.6", "0.8", "1"])),
         "crawl.tracker_list" => Choices::Suggest(["https://easylist.to/easylist/easyprivacy.txt", "https://secure.fanboy.co.nz/easyprivacy.txt"].map(String::from).to_vec()),
         // Profilo predefinito: nessuno o uno di quelli di data/profili.toml.
         "profiles.default" => {

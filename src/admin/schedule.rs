@@ -22,10 +22,11 @@ pub struct Planned {
     then: Then,
 }
 
-pub const PLANNED: [Planned; 5] = [
+pub const PLANNED: [Planned; 6] = [
     Planned { key: "crawl", lane: Lane::Main, label: "crawl", args: &["crawl"], then: Then::IndexAdd },
     Planned { key: "refresh", lane: Lane::Main, label: "refresh", args: &["aggiorna"], then: Then::IndexAdd },
     Planned { key: "vectors", lane: Lane::Background, label: "vectors", args: &["vettori"], then: Then::Nothing },
+    Planned { key: "quality", lane: Lane::Background, label: "quality", args: &["qualita"], then: Then::Nothing },
     Planned { key: "maps", lane: Lane::Background, label: "maps", args: &["mappe", "--rifai"], then: Then::Nothing },
     Planned { key: "lists", lane: Lane::Main, label: "lists", args: &["liste"], then: Then::Nothing },
 ];
@@ -37,6 +38,7 @@ pub fn when(key: &str) -> Option<(NaiveTime, Vec<String>)> {
         "crawl" => (s.crawl_at, s.crawl_days),
         "refresh" => (s.refresh_at, s.refresh_days),
         "vectors" => (s.vectors_at, s.vectors_days),
+        "quality" => (s.quality_at, s.quality_days),
         "maps" => (s.maps_at, s.maps_days),
         "lists" => (s.lists_at, s.lists_days),
         _ => return None,

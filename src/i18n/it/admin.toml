@@ -76,6 +76,16 @@ trackers_with = "con tracker"
 trackers_avg = "In media {avg} tracker per ogni pagina che ne ha."
 trackers_top = "Tracker più diffusi"
 trackers_none = "Nessuna pagina contata finora: servono la lista (scandaglio liste) e un crawl."
+quality_title = "Qualità dei testi"
+quality_sub = "{n} pagine col punteggio del classificatore su {docs} indicizzate; mediana {median} su 5. Le pagine senza vettore semantico non hanno punteggio e nella ricerca restano come sono."
+quality_weight = "Peso nell'ordinamento: {w} (search.quality_weight)."
+quality_none = "Nessun punteggio: si calcolano dai vettori semantici, alla fine di scandaglio vettori o con scandaglio qualita."
+quality_band0 = "0–1 problematico"
+quality_band1 = "1–2 nessun valore"
+quality_band2 = "2–3 minimo"
+quality_band3 = "3–4 di base"
+quality_band4 = "4–5 buono, eccellente"
+quality_langs = "Pagina tipica di ogni lingua (mediana), con cui si confrontano i punteggi: {list}."
 
 [admin.sites]
 similar_title = "Siti simili"
@@ -225,6 +235,7 @@ import = "import Common Crawl"
 import_index = "import Common Crawl e indice"
 refresh = "aggiornamento"
 refresh_index = "aggiornamento e indice"
+quality = "qualità dei testi"
 
 [admin.jobs]
 then_index_add = "poi aggiorna l'indice con le pagine nuove"
@@ -265,6 +276,13 @@ failed = "non riuscito"
 log_title = "Ultime righe del registro: {job}"
 tracker_none = "lista non ancora scaricata"
 tracker_status = "{n} regole, aggiornata il {when}"
+quality_title = "Qualità dei testi"
+quality_sub = "Il classificatore dà a ogni pagina un punteggio da 0 a 5 sul valore del contenuto, dai vettori semantici già calcolati: pochi secondi, e si rifà da solo dopo ogni calcolo dei vettori."
+quality_status = "{n} pagine col punteggio, mediana {median}, calcolati il {when}"
+quality_none = "Punteggi non ancora calcolati"
+quality_off = "Classificatore spento (quality.enabled = false)."
+quality_no_vectors = "Servono prima i vettori semantici."
+quality_start = "Rifai i punteggi"
 
 [admin.config]
 secret_set = "•••••••• salvata: lascia vuoto per non cambiarla"
@@ -447,6 +465,7 @@ news_freshness_boost = "Scheda Notizie: spinta delle pagine recenti e giorni in 
 collapse_translations = "La stessa pagina tradotta in più lingue (/fr/pagina, fr.sito.it, ?lang=fr) compare una volta sola, nella lingua di chi cerca se c'è."
 bangs = "Scorciatoie «!bang»: «!w roma» apre la ricerca su Wikipedia, «!gh rust» su GitHub. L'elenco si modifica dall'amministrazione (Scorciatoie)."
 tracker_weight = "Quanto si abbassano le pagine con tracker di terze parti (0 = niente). La penalità cresce piano col numero di tracker: con 0.15 una pagina con un tracker vale circa il 91%, con tre l'83%, con dieci il 74%. Le pagine di cui non si sa (importate da Common Crawl o archiviate prima del conteggio) non cambiano. Il conteggio entra nell'indice da una ricostruzione completa (scandaglio index) in poi."
+quality_weight = "Quanto conta il punteggio di qualità dei testi ([quality]) nell'ordinamento (0 = niente). Il punteggio di una pagina va da 0 a 5; la pagina tipica della sua lingua (la mediana) vale 1, le altre (1 + punteggio) / (1 + mediana) elevato a questo peso: con 0.4 e mediana 1.5 una pagina da 0 vale circa il 69%, da 3 il 126%, da 5 il 142%. Le pagine senza punteggio non cambiano."
 
 [admin.cfg.semantic]
 enabled = "Ricerca semantica con il modello multilingual-e5-small, in locale. Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta. I vettori delle pagine si calcolano a ogni ricostruzione dell'indice (riusando quelli delle pagine non cambiate)."
@@ -675,6 +694,7 @@ effort_high = "alta"
 effort_xhigh = "molto alta"
 effort_max = "massima"
 tracker_weight_0 = "0 (spento)"
+quality_weight_0 = "0 (spento)"
 
 [admin.cfg.mcp]
 allow_admin = "Server MCP (scandaglio mcp) per Claude e altri assistenti: si avvia dal client, per esempio in Claude Code con claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp Offre sempre ricerca, lettura delle pagine e statistiche. Con allow_admin anche la configurazione: pesi dei siti, segnalazioni, opzioni e avvio dei lavori."
@@ -745,6 +765,7 @@ job_refresh = "Aggiornamento e indice"
 job_vectors = "Vettori semantici"
 job_maps = "Pacchetti di mappe"
 job_lists = "Liste SafeSearch e tracker"
+job_quality = "Qualità dei testi"
 
 [admin.cfgsec.schedule]
 title = "Pianificazione"
@@ -757,6 +778,7 @@ refresh_at = "Aggiornamento: ricontrolla le pagine vecchie, legge i feed, fa pul
 vectors_at = "Vettori semantici delle pagine nuove o cambiate (corsia in background)."
 maps_at = "Pacchetti di mappe riscaricati dalla build più recente (corsia in background)."
 lists_at = "Liste: SafeSearch dei siti per adulti e tracker di terze parti."
+quality_at = "Punteggi di qualità dei testi dai vettori semantici (corsia in background): si rifanno già dopo ogni calcolo dei vettori, servono dopo un cambio di testa."
 
 [admin.disk]
 title = "Spazio su disco"
@@ -911,3 +933,12 @@ kind_video = "Video"
 kind_prodotto = "Schede di prodotto"
 kind_ricetta = "Ricette"
 kind_evento = "Eventi"
+
+[admin.cfgsec.quality]
+title = "Qualità dei testi"
+when = "dal prossimo calcolo dei punteggi; le mediane per lingua e il peso (search.quality_weight) subito"
+
+[admin.cfg.quality]
+enabled = "Classificatore di qualità dei testi: dà a ogni pagina un punteggio da 0 a 5 sul valore del contenuto (0 problematico: spam, testo rotto; 1 nessun valore; 2 minimo; 3 di base; 4 buono; 5 eccellente), come il classificatore di FineWeb-Edu. Lo calcola una testa lineare dai vettori semantici, in pochi secondi, alla fine di ogni calcolo dei vettori o con scandaglio qualita; i punteggi vanno in data/quality.bin e pesano con search.quality_weight. Con false non si calcolano e la ricerca non li usa."
+head = "File JSON di una testa diversa da quella inclusa, addestrata con scandaglio qualita --addestra; percorso dentro la cartella dei dati (per esempio models/qualita.json). Vuoto = la testa inclusa, addestrata sui giudizi umani di FineWeb-C. Dopo averla cambiata, rifare i punteggi."
+per_language_min = "Nell'ordinamento il punteggio si confronta con quello della pagina tipica (la mediana) della stessa lingua, perché la testa non dà lo stesso punteggio alla stessa pagina scritta in lingue diverse: una lingua ha la sua mediana se ha almeno queste pagine col punteggio, le altre usano quella di tutto l'indice. 0 = una mediana sola per tutte le lingue."

@@ -75,6 +75,16 @@ trackers_with = "con rastreadores"
 trackers_avg = "De media {avg} rastreadores por página que los tiene."
 trackers_top = "Rastreadores más comunes"
 trackers_none = "Ninguna página contada todavía: hacen falta la lista (scandaglio liste) y un crawl."
+quality_title = "Calidad de los textos"
+quality_sub = "{n} páginas con puntuación del clasificador de {docs} indexadas; mediana {median} sobre 5. Las páginas sin vector semántico no tienen puntuación y en la búsqueda se quedan como están."
+quality_weight = "Peso en la ordenación: {w} (search.quality_weight)."
+quality_none = "Sin puntuaciones: se calculan a partir de los vectores semánticos, al final de scandaglio vettori o con scandaglio qualita."
+quality_band0 = "0–1 problemático"
+quality_band1 = "1–2 sin valor"
+quality_band2 = "2–3 mínimo"
+quality_band3 = "3–4 básico"
+quality_band4 = "4–5 bueno, excelente"
+quality_langs = "Página típica de cada idioma (mediana), con la que se comparan las puntuaciones: {list}."
 
 [admin.sites]
 similar_title = "Sitios similares"
@@ -220,6 +230,7 @@ import = "importación de Common Crawl"
 import_index = "importación de Common Crawl e índice"
 refresh = "actualización"
 refresh_index = "actualización e índice"
+quality = "calidad de los textos"
 
 [admin.jobs]
 then_index_add = "luego actualiza el índice con las páginas nuevas"
@@ -260,6 +271,13 @@ failed = "fallida"
 log_title = "Últimas líneas del registro: {job}"
 tracker_none = "lista aún no descargada"
 tracker_status = "{n} reglas, actualizada el {when}"
+quality_title = "Calidad de los textos"
+quality_sub = "El clasificador da a cada página una puntuación de 0 a 5 sobre el valor de su contenido, a partir de los vectores semánticos ya calculados: unos segundos, y se rehace solo después de cada cálculo de los vectores."
+quality_status = "{n} páginas puntuadas, mediana {median}, calculadas el {when}"
+quality_none = "Puntuaciones aún no calculadas"
+quality_off = "Clasificador apagado (quality.enabled = false)."
+quality_no_vectors = "Primero hacen falta los vectores semánticos."
+quality_start = "Recalcular las puntuaciones"
 
 [admin.config]
 secret_set = "•••••••• guardada: déjala vacía para conservarla"
@@ -438,6 +456,7 @@ news_freshness_boost = "Pestaña Noticias: impulso de las páginas recientes y d
 collapse_translations = "La misma página traducida a varios idiomas (/fr/pagina, fr.sitio.es, ?lang=fr) aparece una sola vez, en el idioma de quien busca si existe."
 bangs = "Atajos «!bang»: «!w roma» abre la búsqueda en Wikipedia, «!gh rust» en GitHub. La lista se modifica en la administración (Atajos)."
 tracker_weight = "Cuánto se bajan las páginas con rastreadores de terceros (0 = nada). La penalización crece despacio con el número de rastreadores: con 0.15 una página con un rastreador vale cerca del 91 %, con tres el 83 %, con diez el 74 %. Las páginas cuyo recuento se desconoce (importadas de Common Crawl o archivadas antes del recuento) no cambian. El recuento entra en el índice a partir de una reconstrucción completa (scandaglio index)."
+quality_weight = "Cuánto cuenta la puntuación de calidad de los textos ([quality]) en la ordenación (0 = nada). La puntuación de una página va de 0 a 5; la página típica del índice (la mediana) vale 1, las demás (1 + puntuación) / (1 + mediana) elevado a este peso: con 0.4 y mediana 1.5 una página con 0 vale cerca del 69 %, con 3 el 126 %, con 5 el 142 %. Las páginas sin puntuación no cambian."
 
 [admin.cfg.semantic]
 enabled = "Búsqueda semántica con el modelo multilingual-e5-small, en local. Necesita el modelo (scandaglio modello, unos 470 MB); sin él, queda desactivada. Los vectores de las páginas se calculan en cada reconstrucción del índice (reutilizando los de las páginas sin cambios)."
@@ -665,6 +684,7 @@ effort_high = "alto"
 effort_xhigh = "muy alto"
 effort_max = "máximo"
 tracker_weight_0 = "0 (apagado)"
+quality_weight_0 = "0 (apagado)"
 
 [admin.cfg.mcp]
 allow_admin = "Servidor MCP (scandaglio mcp) para Claude y otros asistentes: lo inicia el cliente, por ejemplo en Claude Code con claude mcp add scandaglio -- /ruta/a/dist/scandaglio mcp. Ofrece siempre búsqueda, lectura de páginas y estadísticas. Con allow_admin también la configuración: pesos de los sitios, sugerencias, opciones e inicio de tareas."
@@ -735,6 +755,7 @@ job_refresh = "Actualización e índice"
 job_vectors = "Vectores semánticos"
 job_maps = "Paquetes de mapas"
 job_lists = "Listas SafeSearch y rastreadores"
+job_quality = "Calidad de los textos"
 
 [admin.cfgsec.schedule]
 title = "Programación"
@@ -747,6 +768,7 @@ refresh_at = "Actualización: vuelve a comprobar las páginas antiguas, lee los 
 vectors_at = "Vectores semánticos de las páginas nuevas o cambiadas (carril en segundo plano)."
 maps_at = "Paquetes de mapas descargados de nuevo de la versión más reciente (carril en segundo plano)."
 lists_at = "Listas: SafeSearch de sitios para adultos y rastreadores de terceros."
+quality_at = "Puntuaciones de calidad de los textos a partir de los vectores semánticos (carril en segundo plano): ya se rehacen después de cada cálculo de los vectores, sirve tras un cambio de cabeza."
 
 [admin.disk]
 title = "Espacio en disco"
@@ -901,3 +923,12 @@ kind_video = "Vídeos"
 kind_prodotto = "Fichas de producto"
 kind_ricetta = "Recetas"
 kind_evento = "Eventos"
+
+[admin.cfgsec.quality]
+title = "Calidad de los textos"
+when = "desde el próximo cálculo de las puntuaciones; las medianas por idioma y el peso (search.quality_weight) de inmediato"
+
+[admin.cfg.quality]
+enabled = "Clasificador de calidad de los textos: da a cada página una puntuación de 0 a 5 sobre el valor de su contenido (0 problemático: spam, texto roto; 1 sin valor; 2 mínimo; 3 básico; 4 bueno; 5 excelente), como el clasificador de FineWeb-Edu. La calcula una cabeza lineal a partir de los vectores semánticos, en unos segundos, al final de cada cálculo de los vectores o con scandaglio qualita; las puntuaciones van a data/quality.bin y pesan con search.quality_weight. Con false no se calculan y la búsqueda no las usa."
+head = "Archivo JSON de una cabeza distinta de la incluida, entrenada con scandaglio qualita --addestra; ruta dentro de la carpeta de datos (por ejemplo models/qualita.json). Vacío = la cabeza incluida, entrenada con los juicios humanos de FineWeb-C. Después de cambiarla, recalcular las puntuaciones."
+per_language_min = "En la ordenación la puntuación se compara con la de la página típica (la mediana) del mismo idioma, porque la cabeza no da la misma puntuación a la misma página escrita en idiomas distintos: un idioma tiene su propia mediana si tiene al menos estas páginas puntuadas, los demás usan la de todo el índice. 0 = una sola mediana para todos los idiomas."

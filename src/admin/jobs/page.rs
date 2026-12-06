@@ -134,6 +134,32 @@ fn vectors_card(state: &AdminState, l: L) -> String {
     )
 }
 
+/// Corsia in background: punteggi di qualità dei testi (dai vettori, pochi secondi).
+fn quality_card(state: &AdminState, l: L) -> String {
+    let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
+    let data = &state.ctx.data;
+    let status = match crate::quality::Scores::load(data).ok().flatten() {
+        Some(s) => {
+            let when = std::fs::metadata(data.join(crate::quality::file::FILE)).and_then(|m| m.modified()).ok();
+            let when = when.and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+            l.f("admin.jobs.quality_status", &[("n", &int(s.len() as u64, l)), ("median", &crate::admin::format::dec(s.median as f64, 2, l)), ("when", &time(when, l))])
+        }
+        None => t("quality_none").to_string(),
+    };
+    let action = if !crate::config::current().quality.enabled {
+        t("quality_off").to_string()
+    } else if !data.join(crate::semantic::vectors::FILE).is_file() {
+        t("quality_no_vectors").to_string()
+    } else {
+        format!(
+            r#"<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="qualita"><button class="btn" type="submit">{}</button></form>"#,
+            token_field(state),
+            t("quality_start")
+        )
+    };
+    format!(r#"<section class="card wide"><h2>{}</h2><p class="sub">{status}. {}</p>{action}</section>"#, t("quality_title"), t("quality_sub"))
+}
+
 /// Cronologia dei lavori di questa sessione, con le ultime righe dell'ultimo registro.
 fn history_card(l: L, history: &[Finished]) -> String {
     let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
@@ -176,7 +202,10 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     }
     match &jobs.background {
         Some(r) => h.push_str(&running_card(&state, l, r, "bg")),
-        None => h.push_str(&vectors_card(&state, l)),
+        None => {
+            h.push_str(&vectors_card(&state, l));
+            h.push_str(&quality_card(&state, l));
+        }
     }
     h.push_str(&crate::admin::schedule_card::card(&state, l));
     h.push_str(&crate::admin::maps_card::card(&state, l, jobs.background.is_some()));

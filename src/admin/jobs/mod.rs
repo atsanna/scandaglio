@@ -1,8 +1,8 @@
 //! Lavori lanciati dall'amministrazione, come processi separati dello stesso
 //! eseguibile, con il registro in data/logs/. Due corsie: quella principale
 //! (crawl, aggiornamento, import, indice, liste: uno alla volta) e quella in
-//! background per i vettori semantici, che durano ore e non devono bloccare
-//! il resto, per le mappe e per la valutazione dell'ordinamento.
+//! background per i vettori semantici (che durano ore e non devono bloccare
+//! il resto), i punteggi di qualità, le mappe e la valutazione dell'ordinamento.
 
 mod page;
 
@@ -93,6 +93,7 @@ fn log_stem(label: &str) -> &'static str {
         "crawl" | "crawl_index" | "crawl_suggest" => "crawl",
         "index" | "index_add" => "indice",
         "vectors" => "vettori",
+        "quality" => "qualita",
         "lists" => "lista",
         "maps" => "mappe",
         "import" | "import_index" => "import",
@@ -299,6 +300,7 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
     let (lane, label, args, next) = match f.kind.as_str() {
         "index" => (Lane::Main, "index", vec!["index".into()], Then::Vectors),
         "vettori" => (Lane::Background, "vectors", vec!["vettori".into()], Then::Nothing),
+        "qualita" => (Lane::Background, "quality", vec!["qualita".into()], Then::Nothing),
         "liste" => (Lane::Main, "lists", vec!["liste".into()], Then::Nothing),
         "mappe" => (Lane::Background, "maps", vec!["mappe".into()], Then::Nothing),
         "importa" => (Lane::Main, chain("import", "import_index"), vec!["importa".into(), "tutti".into()], then),

@@ -12,6 +12,7 @@ mod lookup;
 mod open;
 mod panel;
 mod profile;
+mod quality;
 mod query;
 mod rerank;
 mod run;
@@ -125,6 +126,9 @@ pub struct Hit {
     /// Tracker di terze parti distinti della pagina, se si sa.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trackers: Option<i64>,
+    /// Punteggio di qualità del testo (da 0 a 5), se calcolato.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality: Option<f32>,
 }
 
 #[derive(Serialize, Default, Clone)]
@@ -231,6 +235,8 @@ pub struct Engine {
     boosts: RwLock<Arc<Boosts>>,
     /// Modello e vettori delle pagine, se disponibili.
     semantic: Option<Semantic>,
+    /// Punteggi di qualità dei testi (data/quality.bin), se ci sono.
+    quality: Option<quality::QualityIndex>,
 }
 
 impl Engine {

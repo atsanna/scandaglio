@@ -82,7 +82,16 @@ impl Engine {
         }
         let stats = Stats { docs: searcher.num_docs(), hosts: hosts.len(), langs, vocabulary: 0, dated };
 
-        Ok(Engine { data: dir.parent().unwrap_or(dir).to_path_buf(), index, reader, f, stems, vocab, site_stats: OnceLock::new(), stats, boosts: Default::default(), semantic: None })
+        let data = dir.parent().unwrap_or(dir).to_path_buf();
+        let mut engine = Engine { data, index, reader, f, stems, vocab, site_stats: OnceLock::new(), stats, boosts: Default::default(), semantic: None, quality: None };
+        // Punteggi di qualità accanto all'indice: senza il file (o spento) la ricerca resta com'era.
+        if crate::config::current().quality.enabled {
+            match crate::quality::Scores::load(&engine.data) {
+                Ok(s) => engine.set_quality(s),
+                Err(e) => tracing::warn!("punteggi di qualità non letti: {e:#}"),
+            }
+        }
+        Ok(engine)
     }
 }
 
