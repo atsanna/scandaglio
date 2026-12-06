@@ -42,11 +42,18 @@ function bubble(q) {
   return t;
 }
 
-// Turni già fatti (ricaricando la pagina): domanda, risposta HTML, fonti.
+// Fonti di un turno (le schede che manda il server) col loro titolo.
+function srcBlock(d) {
+  if (!d || !d.includes('class="src')) return "";
+  return d.startsWith("<h3>") ? d : `<h3>${T.sources}</h3>${d}`;
+}
+
+// Turni già fatti (ricaricando la pagina, o venendo dalla panoramica AI dei
+// risultati): domanda, risposta HTML, fonti.
 for (const h of hist) {
   const t = bubble(h.q);
   t.querySelector(".aio-text").innerHTML = h.html || "";
-  t.querySelector(".aim-src").innerHTML = h.src || "";
+  t.querySelector(".aim-src").innerHTML = srcBlock(h.src);
 }
 
 function ask(q) {
@@ -59,7 +66,7 @@ function ask(q) {
   const body = JSON.stringify({ q, pr: main.dataset.pr || null, history: hist.slice(-6).map(h => ({ q: h.q, a: h.a })) });
   let html = "", sources = "";
   sse("/ai", { method: "POST", headers: { "content-type": "application/json" }, body }, (ev, d) => {
-    if (ev === "sources") { sources = d.includes('class="src') ? `<h3>${T.sources}</h3>${d}` : ""; src.innerHTML = sources; }
+    if (ev === "sources") { sources = d.includes('class="src') ? d : ""; src.innerHTML = srcBlock(sources); }
     else if (ev === "html") { html = d; txt.innerHTML = d; }
     else if (ev === "done") {
       hist.push({ q, a: JSON.parse(d).text, html, src: sources });
@@ -82,6 +89,14 @@ document.querySelector(".aim-new").onclick = () => {
   form.q.focus();
 };
 // Arrivando dalla casella di ricerca (?q=…) si comincia con quella domanda.
+// Una domanda che non fa parte della conversazione in corso ne comincia una
+// nuova: le risposte di un altro argomento non devono finire nel contesto.
 const first = main.dataset.q.trim();
-if (first && !hist.some(h => h.q === first)) ask(first);
+if (first && !hist.some(h => h.q === first)) {
+  hist = [];
+  sessionStorage.removeItem(KEY);
+  thread.innerHTML = "";
+  main.classList.remove("talking");
+  ask(first);
+}
 else if (!hist.length) form.q.focus();

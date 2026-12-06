@@ -48,6 +48,14 @@ pub(crate) fn search_form(p: &Params, autofocus: bool, extra: &str, l: L) -> Str
     if p.verbatim() {
         hidden.push_str(r#"<input type="hidden" name="v" value="1">"#);
     }
+    // Una nuova ricerca resta nella scheda in cui si è (Immagini, Notizie, Video)
+    // e col profilo dell'indirizzo, come i link dei filtri (Params::url).
+    if let Some(tab) = p.tab() {
+        hidden.push_str(&format!(r#"<input type="hidden" name="tab" value="{tab}">"#));
+    }
+    if let Some(pr) = p.pr() {
+        hidden.push_str(&format!(r#"<input type="hidden" name="pr" value="{}">"#, esc(if pr.is_empty() { crate::profiles::NONE } else { pr })));
+    }
     let (ph, go) = (esc(l.t("layout.search_web")), esc(l.t("layout.search")));
     format!(
         r#"<form action="/search" method="get" role="search"><div class="search">

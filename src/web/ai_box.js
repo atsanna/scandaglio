@@ -44,18 +44,21 @@
   }
 
   function turn(txt, inline, q, url, opts, isFirst) {
+    let html = '', src = '';
     return sse(url, opts, (ev, d) => {
       if (ev === 'sources') {
+        src = d.includes('class="src') ? d : '';
         inline.innerHTML = d;
         const s = sideBox();
         if (isFirst && s && d.includes('class="src')) { s.querySelector('.aio-src').innerHTML = d; s.hidden = false; }
         else if (isFirst && s) s.hidden = true;
       } else if (ev === 'html') {
+        html = d;
         txt.innerHTML = d;
         if (isFirst) fit();
       } else if (ev === 'done') {
         const info = JSON.parse(d);
-        hist.push({ q, a: info.text });
+        hist.push({ q, a: info.text, html, src });
         if (isFirst) first_done = info;
         b.classList.add('ready');
       } else if (ev === 'error') {
@@ -86,6 +89,14 @@
     const body = JSON.stringify({ q, pr, history: hist.slice(-6) });
     turn(t.querySelector('.aio-text'), t.querySelector('.aio-src-inline'), q, '/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body }, false);
   };
+
+  // Passando alla modalità AI la conversazione continua da qui: le risposte già
+  // scritte vanno con lei (si vedono e restano nel contesto) e non si rigenerano.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="/modalita-ai"]');
+    if (!a || !hist.length) return;
+    try { sessionStorage.setItem('scandaglio-ai-mode', JSON.stringify(hist.slice(-12))); } catch (_) {}
+  });
 
   b.querySelector('.aio-acts').onclick = e => {
     const a = e.target.closest('button');

@@ -50,12 +50,35 @@ pub fn user_message(query: &str, lang: &str, sources: &[Source]) -> String {
     s
 }
 
-/// La conversazione completa: i turni precedenti (senza fonti) e la domanda nuova con le sue fonti.
+/// Toglie i rimandi alle fonti ([1], [2][3]) da una risposta già data: nei turni
+/// precedenti le fonti non ci sono più e quei numeri si confonderebbero con
+/// quelli delle fonti nuove.
+fn strip_cites(a: &str) -> String {
+    let mut out = String::with_capacity(a.len());
+    let mut rest = a;
+    while let Some(i) = rest.find('[') {
+        let after = &rest[i + 1..];
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        if digits > 0 && after[digits..].starts_with(']') {
+            out.push_str(rest[..i].trim_end_matches(' '));
+            rest = &after[digits + 1..];
+        } else {
+            out.push_str(&rest[..=i]);
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// La conversazione completa: i turni precedenti (senza fonti né rimandi) e la
+/// domanda nuova con le sue fonti, così una domanda di seguito («e quanti abitanti
+/// ha?», «intendevo quella in provincia di Salerno») si capisce da ciò che è già stato scritto.
 pub fn messages(history: &[Turn], query: &str, lang: &str, sources: &[Source]) -> Vec<Message> {
     let mut out = Vec::new();
     for t in history.iter().rev().take(6).rev() {
         out.push(Message { role: "user", content: t.q.chars().take(500).collect() });
-        out.push(Message { role: "assistant", content: t.a.chars().take(3000).collect() });
+        out.push(Message { role: "assistant", content: strip_cites(&t.a).chars().take(3000).collect() });
     }
     out.push(Message { role: "user", content: user_message(query, lang, sources) });
     out
@@ -74,5 +97,13 @@ mod tests {
         let h = vec![Turn { q: "chi è?".into(), a: "Una persona [1].".into() }];
         let all = messages(&h, "e dove vive?", "Italiano (it)", &src);
         assert_eq!(all.iter().map(|m| m.role).collect::<Vec<_>>(), vec!["user", "assistant", "user"]);
+        assert_eq!(all[1].content, "Una persona.");
+    }
+
+    #[test]
+    fn rimandi_tolti_dalle_risposte_precedenti() {
+        assert_eq!(strip_cites("Nocera è un comune [1][2]. Ha un castello [3] e [nota] resta."), "Nocera è un comune. Ha un castello e [nota] resta.");
+        assert_eq!(strip_cites("niente rimandi"), "niente rimandi");
+        assert_eq!(strip_cites("aperta [12"), "aperta [12");
     }
 }
