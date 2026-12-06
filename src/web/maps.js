@@ -8,6 +8,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const kind = k => T.kinds[(k || "")[0]] || "";
 const num = n => n.toLocaleString(T.lang);
 
+const narrow = () => matchMedia("(max-width: 600px)").matches;
+const reopen = () => { if (markers.length) panel.hidden = false; };
+input.addEventListener("focus", reopen);
+input.addEventListener("click", reopen);
+
 function clear() { markers.forEach(m => m.remove()); markers = []; }
 
 function popup(p) {
@@ -33,7 +38,7 @@ function show(list) {
       .setPopup(new maplibregl.Popup({ offset: 24 }).setHTML(popup(p))).addTo(map);
     markers.push(m);
   });
-  panel.querySelectorAll("button").forEach(b => b.onclick = () => go(list[b.dataset.i], +b.dataset.i));
+  panel.querySelectorAll("button").forEach(b => b.onclick = () => { go(list[b.dataset.i], +b.dataset.i); if (narrow()) panel.hidden = true; });
   go(list[0], 0);
 }
 

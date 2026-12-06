@@ -174,7 +174,7 @@ pub fn apply(user_text: &str, form: &HashMap<String, String>) -> Result<String> 
             if table.contains_key(&f.key) {
                 table.insert(&f.key, Item::Value(new));
             } else {
-                let key = Key::new(f.key.as_str()).with_leaf_decor(Decor::new(f.raw_comment.as_str(), ""));
+                let key = Key::new(f.key.as_str()).with_leaf_decor(Decor::new(f.raw_comment.as_str(), " "));
                 table.insert_formatted(&key, Item::Value(new));
             }
         }

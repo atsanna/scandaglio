@@ -285,3 +285,27 @@ aside .panel.aio-side{position:static}
 .maplibregl-ctrl .b3d[aria-pressed="true"] { background: #d9e8f7; }
 .maplibregl-ctrl .bsat { font: 600 11px system-ui, sans-serif; color: #333; width: auto !important; padding: 0 8px; }
 .maplibregl-ctrl .bsat[aria-pressed="true"] { background: #d9e8f7; }
+/* Telefoni: scheda del luogo e Wikipedia prima dei risultati, Affina dopo;
+   schede su una riga che scorre; intestazioni più basse. */
+@media (max-width:820px){
+.layout>aside{display:contents}
+.layout>aside>*{grid-column:1;order:1}
+.layout>aside>.placecard,.layout>aside>.kpanel{order:-1;margin:0}
+.placecard #minimap{height:150px}
+}
+@media (max-width:600px){
+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a,.tabs span{white-space:nowrap;padding-inline:9px}
+.tools{font-size:13px;gap:0}
+.tools .dd summary{padding:6px 5px}
+.layout{gap:16px;padding-top:2px}
+.maptop{padding:6px 10px;gap:6px 10px}
+.maptop .brand{font-size:0;gap:0}
+.maptop .brand svg{width:16px;height:26px}
+.maptop form{flex:1 1 0;min-width:0}
+.maptop .tabs{flex-basis:100%;order:3;margin-top:-2px}
+#mp{top:auto;bottom:10px;left:8px;right:8px;width:auto;max-height:36vh}
+.mapapp:has(#mp:not([hidden])) .maplibregl-ctrl-bottom-right{bottom:calc(36vh + 16px)}
+.mapapp:has(#mp:not([hidden])) .maplibregl-ctrl-bottom-left{display:none}
+}
