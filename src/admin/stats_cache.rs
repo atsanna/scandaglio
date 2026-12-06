@@ -15,6 +15,7 @@ pub struct Snapshot {
     pub sites: Vec<SiteRow>,
     pub per_day: Vec<(String, i64)>,
     pub disk: super::disk::Disk,
+    pub trackers: super::trackers_card::Stats,
     /// Quando è stata fatta (secondi Unix).
     pub at: i64,
 }
@@ -38,6 +39,7 @@ fn compute(db: &Path, data_dir: &Path) -> Option<Snapshot> {
         counts: data::counts(&c).unwrap_or_default(),
         sites: data::sites(&c, "", 300).unwrap_or_default(),
         per_day: data::pages_per_day(&c, 14).unwrap_or_default(),
+        trackers: super::trackers_card::compute(&c),
         at: chrono::Utc::now().timestamp(),
     })
 }

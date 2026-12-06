@@ -199,6 +199,7 @@ fn render(state: &AdminState, l: L) -> String {
     }
     if let Some(s) = &snap {
         h.push_str(&disk_section(l, &s.disk));
+        h.push_str(&super::trackers_card::card(l, &s.trackers, counts.stored));
     }
     h.push_str(&days_section(l, &days));
     h.push_str(&runs_section(l, &runs));

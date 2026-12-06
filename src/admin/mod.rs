@@ -23,6 +23,7 @@ mod prefix;
 mod schedule;
 mod schedule_card;
 mod suggestions;
+mod trackers_card;
 mod ui;
 
 use crate::index::BUILD_INFO;
