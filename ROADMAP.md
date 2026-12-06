@@ -67,7 +67,8 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
 
 ## Ricerca per immagini
 
-12. **Immagini cercate per contenuto** con un modello tipo CLIP multilingue
+12. **Immagini cercate per contenuto** (in corso; opzione spenta di serie, utile a
+    chi installa Scandaglio con una scheda grafica) con un modello tipo CLIP multilingue
     («tramonto sul mare» trova le foto anche senza testo alternativo). Richiede di
     scaricare e analizzare le immagini: il più costoso in traffico e calcolo.
     *Lavoro: grande.*
@@ -85,5 +86,21 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
 - ✅ **Voti alla panoramica AI** (fatto): scheda in Valutazione con totali, voti
   per modello e risposte non utili da trasformare in ricerche di prova.
 - ✅ **Contenuti di Kiwix** (fatto): Wikipedia e gli altri progetti Wikimedia,
-  Stack Exchange, DevDocs e siti archiviati dai file ZIM, scelti dal catalogo
-  nell'amministrazione, fuori dai limiti del crawler, con «Leggi offline».
+  Stack Exchange (solo le domande), DevDocs e siti archiviati con zimit dai file
+  ZIM, scelti dal catalogo nell'amministrazione (menu lingua e progetto), con
+  scaricamento verificato (SHA-256), fuori dai limiti del crawler; «Leggi
+  offline» (la voce letta dal file, solo se c'è davvero, spiegato in Come
+  cercare), le immagini delle voci nella scheda Immagini con miniature lette dal
+  file ZIM.
+- ✅ **Backup e ripristino** (fatto): `scandaglio backup` (archivio e
+  impostazioni con copie coerenti, configurazione, file di stato; completo con
+  indice e vettori; manifesto con impronte SHA-256, rotazione, pianificazione) e
+  `scandaglio ripristina` (verifica, poi con conferma rimette i file lasciando da
+  parte quelli di prima); scheda Backup nell'amministrazione.
+- ✅ **Panoramica AI più attinente** (fatto): fonti con prima la voce
+  enciclopedica dell'argomento e le pagine nella lingua di chi cerca, istruzioni
+  per partire dalla definizione e ignorare le fonti fuori tema; confronto misurato
+  fra quantizzazioni del modello locale (Q4_K_M tenuto: Q8_0 quasi il doppio più
+  lento per un guadagno minimo).
+- ✅ **Mappa nello stile delle mappe più note** (fatto): selettore dei livelli,
+  crediti compatti, scala e pulsanti; menu ⋮ dei risultati non più tagliato.
