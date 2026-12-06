@@ -206,13 +206,24 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   processori (pacchetti `zarr>=3 obstore numpy pillow`), poi il file si copia in
   `tiles/orto-<PAESE>.mbtiles`:
 
-      python3 tools/ortofoto.py orto-IT.mbtiles 13.74 39.98 15.81 41.51 --zmax 17 --zmin 8
+      python3 tools/ortofoto.py orto-IT.mbtiles 13.74 39.98 15.81 41.51 --zmax 17 --zmin 0 --pota sat-IT.mbtiles
 
-  Il server le mostra col pulsante Satellite, sopra le immagini satellitari e solo
-  nel riquadro che coprono, dallo zoom 8 (altrove, e più lontano, resta WorldCover), con
-  l'attribuzione ad AGEA. Campania allo zoom 17: circa 1100 blocchi, un'ora su 32
-  processori. Nitidezza reale 40–60 cm (la copia viene dalle tile pubbliche AGEA);
-  anni diversi per regione, quindi cuciture di colore; Basilicata più sfocata.
+  Alla fine lo script **verifica gli zoom**: ognuno fra il minimo e il massimo deve
+  esserci, con una tile per ogni gruppo di figlie dello zoom sopra; conta anche le
+  tile con trasparenze (costa, bordi, lacune) ed esce con errore se qualcosa non
+  torna, e allora l'archivio non va installato. Con `--pota` toglie poi dal
+  satellite WorldCover le tile coperte per intero da un'ortofoto dello stesso zoom:
+  restano il mare aperto, i bordi e le zone non ancora coperte (si recuperano con
+  `scandaglio mappe satellite`). `--senza-scaricare --da 7` rifà solo i livelli
+  bassi da un archivio già pronto. Il server mostra le ortofoto col pulsante
+  Satellite, dallo zoom 0, sopra WorldCover e solo nel riquadro che coprono; da
+  lontano il mare aperto prende un solo colore scuro (i fotogrammi lungo la costa
+  lascerebbero riquadri più chiari), da vicino si vede il mare vero. Funziona anche
+  con le sole ortofoto, senza WorldCover. Campania allo zoom 17: circa 1100
+  blocchi, 35 minuti su 32 processori, 4,3 GB. Nitidezza reale 40–60 cm (la copia
+  viene dalle tile pubbliche AGEA); anni diversi per regione, quindi cuciture di
+  colore; Basilicata più sfocata. AGEA stessa ha qualche striscia senza immagini
+  (il suo servizio dà tile vuote per tutti gli anni e gli zoom): lì resta WorldCover.
 - **Punti di interesse cercabili**: dallo stesso file OSM degli indirizzi si
   tengono i punti con un nome o una marca e una categoria (amenity, shop, tourism,
   leisure, historic, office, craft, healthcare), con parole di ricerca della

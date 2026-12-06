@@ -140,14 +140,27 @@ pub fn add_satellite(style: &mut Value, min_zoom: u8, max_zoom: u8) {
     }
 }
 
+/// Colore del mare sotto le immagini (satellite e ortofoto), come il mare aperto delle foto.
+pub const SAT_SEA: &str = "#0f2436";
+
 /// Aggiunge le ortofoto (spente) subito sopra le immagini satellitari, solo nel
 /// riquadro che coprono: altrove, e sotto il loro zoom minimo, resta il satellite.
 pub fn add_ortho(style: &mut Value, min_zoom: u8, max_zoom: u8, bounds: [f64; 4]) {
     style["sources"]["orto"] = json!({"type": "raster", "tiles": ["/mappe/orto/{z}/{x}/{y}"], "tileSize": 256, "minzoom": min_zoom, "maxzoom": max_zoom,
         "bounds": bounds, "attribution": super::ortho::ATTRIBUTION});
     let layer = json!({"id": "ortho", "type": "raster", "source": "orto", "minzoom": min_zoom, "layout": {"visibility": "none"}});
+    // Da lontano il mare aperto prende un solo colore scuro: i fotogrammi AGEA
+    // lungo la costa hanno un mare più chiaro e lascerebbero dei riquadri. Da vicino
+    // (zoom 12–14) sfuma e lascia vedere il mare vero di porti e spiagge.
+    let sea = json!({"id": "sat-sea", "type": "fill", "source": "osm", "source-layer": "water", "maxzoom": 14,
+        "filter": ["in", ["get", "kind"], ["literal", ["ocean", "bay"]]], "layout": {"visibility": "none"},
+        "paint": {"fill-color": SAT_SEA, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 1, 14, 0]}});
     if let Some(layers) = style["layers"].as_array_mut() {
-        let at = layers.iter().position(|l| l["id"] == "satellite").map_or(layers.len(), |i| i + 1);
+        // Sopra il satellite, se c'è, altrimenti dove andrebbe: sotto confini, strade ed etichette.
+        let at = layers.iter().position(|l| l["id"] == "satellite").map(|i| i + 1)
+            .or_else(|| layers.iter().position(|l| l["id"] == "boundaries-region"))
+            .unwrap_or(layers.len());
+        layers.insert(at, sea);
         layers.insert(at, layer);
     }
 }

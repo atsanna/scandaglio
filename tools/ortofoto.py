@@ -7,7 +7,9 @@ riquadro chiesto, taglia le tile da 256 px e salta quelle vuote (mare, fuori
 copertura); gli zoom più bassi si fanno rimpicciolendo le tile già fatte, senza
 scaricare altro. Gira bene su una macchina con molti processori (aiserver).
 
-Uso: ortofoto.py USCITA.mbtiles LON_MIN LAT_MIN LON_MAX LAT_MAX [--zmax 17] [--zmin 8] [--processi 24]
+Uso: ortofoto.py USCITA.mbtiles LON_MIN LAT_MIN LON_MAX LAT_MAX [--zmax 17] [--zmin 0] [--processi 24]
+     ortofoto.py USCITA.mbtiles ... --senza-scaricare --da 7   (solo i livelli dal 7 in giù)
+     ortofoto.py USCITA.mbtiles ... --pota sat-IT.mbtiles      (poi toglie dal satellite le tile coperte)
 Pacchetti: zarr>=3, obstore, numpy, pillow.
 """
 import argparse, io, math, os, sqlite3, sys, time
@@ -97,13 +99,70 @@ def shrink(job):
     return px, py, encode(np.moveaxis(small, -1, 0).copy())
 
 
+def opaque(blob):
+    """La tile WebP non ha trasparenze (niente canale alfa: copre tutto il riquadro)."""
+    if blob[12:16] == b"VP8X":
+        return not blob[20] & 0x10
+    return blob[12:16] in (b"VP8 ", b"VP8L") and not (blob[12:16] == b"VP8L" and blob[24] & 0x10)
+
+
+def verify(path, zmin, zmax):
+    """Controlla che ogni zoom fra zmin e zmax ci sia e che la piramide sia coerente:
+    allo zoom z c'è una tile per ogni gruppo di figlie dello zoom z+1, né una in più
+    né una in meno. Conta anche le tile con trasparenze (bordi della copertura,
+    costa, lacune della fonte). Restituisce False se qualcosa non torna."""
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    ok, below = True, None
+    print("verifica degli zoom:", flush=True)
+    for z in range(zmax, zmin - 1, -1):
+        keys, partial = set(), 0
+        for c, r, b in db.execute("SELECT tile_column, tile_row, tile_data FROM tiles WHERE zoom_level=?", (z,)):
+            keys.add((c, (1 << z) - 1 - r))
+            partial += not opaque(b)
+        note = ""
+        if not keys:
+            ok, note = False, "  ← MANCA"
+        elif below is not None:
+            want = {(x // 2, y // 2) for x, y in below}
+            missing, extra = len(want - keys), len(keys - want)
+            if missing or extra:
+                ok, note = False, f"  ← {missing} mancanti, {extra} in più rispetto allo zoom {z + 1}"
+        print(f"  zoom {z:2}: {len(keys):8} tile, {partial:6} con trasparenze{note}", flush=True)
+        below = keys
+    print("verifica: " + ("zoom completi e coerenti" if ok else "PROBLEMI, l'archivio non va installato"), flush=True)
+    return ok
+
+
+def prune(ortho, sat):
+    """Toglie dal satellite (WorldCover) le tile coperte per intero da una tile di
+    ortofoto dello stesso zoom: restano il mare aperto, i bordi e le zone non coperte."""
+    o = sqlite3.connect(f"file:{ortho}?mode=ro", uri=True)
+    db = sqlite3.connect(sat)
+    zooms = [z for (z,) in db.execute("SELECT DISTINCT zoom_level FROM tiles")]
+    gone = 0
+    for z in zooms:
+        full = [(c, r) for c, r, b in o.execute("SELECT tile_column, tile_row, tile_data FROM tiles WHERE zoom_level=?", (z,)) if opaque(b)]
+        before = db.total_changes
+        db.executemany("DELETE FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?", [(z, c, r) for c, r in full])
+        gone += db.total_changes - before
+        print(f"  zoom {z}: {db.total_changes - before} tile satellitari tolte su {len(full)} ortofoto piene", flush=True)
+    db.commit()
+    print("compatto l'archivio del satellite…", flush=True)
+    db.execute("VACUUM")
+    db.close()
+    print(f"satellite: {gone} tile tolte, {os.path.getsize(sat) / 1e9:.2f} GB", flush=True)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("out")
     p.add_argument("bbox", nargs=4, type=float)
     p.add_argument("--zmax", type=int, default=17)
-    p.add_argument("--zmin", type=int, default=8)
+    p.add_argument("--zmin", type=int, default=0)
     p.add_argument("--processi", type=int, default=24)
+    p.add_argument("--senza-scaricare", action="store_true", help="niente zoom massimo: rifà solo i livelli bassi dall'archivio")
+    p.add_argument("--da", type=int, help="primo livello basso da rifare (di serie zmax-1)")
+    p.add_argument("--pota", metavar="SAT.mbtiles", help="alla fine toglie da questo archivio satellitare le tile coperte dalle ortofoto")
     a = p.parse_args()
     level = 18 - a.zmax
     db = sqlite3.connect(a.out)
@@ -115,7 +174,7 @@ def main():
             for y in range(y0, y1 + 1, UNIT_H) for x in range(x0, x1 + 1, UNIT_W)]
     # Ripresa: i blocchi con già delle tile si saltano.
     have = {(c, (1 << a.zmax) - 1 - r) for c, r in db.execute("SELECT tile_column, tile_row FROM tiles WHERE zoom_level=?", (a.zmax,))}
-    jobs = [j for j in jobs if not any((x, y) in have for x in range(j[2], j[4] + 1) for y in range(j[3], j[5] + 1))]
+    jobs = [] if a.senza_scaricare else [j for j in jobs if not any((x, y) in have for x in range(j[2], j[4] + 1) for y in range(j[3], j[5] + 1))]
     print(f"zoom {a.zmax}: {len(jobs)} blocchi da fare", flush=True)
     t0, n, size = time.time(), 0, 0
     with Pool(a.processi) as pool:
@@ -126,7 +185,7 @@ def main():
                 db.commit()
                 el = time.time() - t0
                 print(f"  {i}/{len(jobs)} blocchi · {n} tile · {size / 1e9:.2f} GB · {el:.0f} s (restano ~{el / i * (len(jobs) - i):.0f} s)", flush=True)
-        for z in range(a.zmax - 1, a.zmin - 1, -1):
+        for z in range(a.zmax - 1 if a.da is None else a.da, a.zmin - 1, -1):
             parents = {}
             for c, r, blob in db.execute("SELECT tile_column, tile_row, tile_data FROM tiles WHERE zoom_level=?", (z + 1,)):
                 y = (1 << (z + 1)) - 1 - r
@@ -144,6 +203,10 @@ def main():
     db.execute("PRAGMA journal_mode=DELETE")
     db.close()
     print(f"fatto: {time.time() - t0:.0f} s, {os.path.getsize(a.out) / 1e9:.2f} GB", flush=True)
+    if not verify(a.out, a.zmin, a.zmax):
+        sys.exit(1)
+    if a.pota:
+        prune(a.out, a.pota)
 
 
 if __name__ == "__main__":

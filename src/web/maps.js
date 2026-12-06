@@ -104,11 +104,12 @@ function reliefToggle() {
 function labelsToggle() {
   const div = document.createElement("div");
   div.innerHTML = `<button type="button" aria-pressed="true">${esc(T.labels)}</button>`;
-  const b = div.firstChild, own = new Set(["ortho", "buildings-shadow", "pois", "housenumbers", "buildings-3d", "hillshade"]);
+  const b = div.firstChild, own = new Set(["ortho", "sat-sea", "buildings-shadow", "pois", "housenumbers", "buildings-3d", "hillshade"]);
   b.onclick = () => {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
-    const layers = map.getStyle().layers, from = layers.findIndex(l => l.id === "satellite") + 1;
+    // Le etichette sono tutto ciò che sta sopra le immagini (satellite, ortofoto e mare scuro).
+    const layers = map.getStyle().layers, from = Math.max(...["satellite", "ortho", "sat-sea"].map(id => layers.findIndex(l => l.id === id))) + 1;
     for (const l of layers.slice(from)) if (!own.has(l.id)) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none");
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
@@ -130,9 +131,10 @@ function layerPicker(style) {
   box.className = "maplibregl-ctrl layerpick";
   const items = [["poi", T.poib, pointsOfInterest()], ["num", T.num, houseNumbers()], ["b3d", T.b3d, threeD()]];
   if (style.sources.dem) items.unshift(["relief", T.relief, reliefToggle()]);
-  if (style.sources.sat) items.push(["labels", T.labels, labelsToggle()]);
+  const imagery = style.sources.sat || style.sources.orto;
+  if (imagery) items.push(["labels", T.labels, labelsToggle()]);
   let html = "";
-  if (style.sources.sat) html += `<button type="button" class="lp-sat" aria-pressed="false"><span>${esc(T.sat)}</span></button>`;
+  if (imagery) html += `<button type="button" class="lp-sat" aria-pressed="false"><span>${esc(T.sat)}</span></button>`;
   html += `<div class="lp-items">${items.map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="false"><i>${ICONS[k]}</i><span>${esc(label)}</span></button>`).join("")}</div>`;
   box.innerHTML = html;
   box.querySelector('[data-k="labels"]')?.setAttribute("aria-pressed", "true");
@@ -146,15 +148,20 @@ function layerPicker(style) {
   const sat = box.querySelector(".lp-sat");
   if (sat) {
     const real = satellite().onAdd().firstChild;
-    // Anteprima: la tile satellitare al centro della mappa (dallo zoom da cui ci sono immagini).
-    const thumb = () => {
-      const on = real.getAttribute("aria-pressed") === "true";
-      const src = map.getSource("sat");
-      if (!src) return;
+    // Anteprima: la tile al centro della mappa, l'ortofoto sopra e il satellite sotto
+    // (dove l'ortofoto manca, o dove il satellite è stato tolto perché coperto),
+    // ognuna allo zoom più vicino fra quelli che ha.
+    const tileUrl = kind => {
+      const src = map.getSource(kind);
+      if (!src) return null;
       const z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 14, Math.round(map.getZoom())));
       const c = map.getCenter(), n = 2 ** z, x = Math.floor((c.lng + 180) / 360 * n);
       const r = c.lat * Math.PI / 180, y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
-      sat.style.backgroundImage = on ? "" : `url(/mappe/sat/${z}/${x}/${y})`;
+      return `url(/mappe/${kind}/${z}/${x}/${y})`;
+    };
+    const thumb = () => {
+      const on = real.getAttribute("aria-pressed") === "true";
+      sat.style.backgroundImage = on ? "" : ["orto", "sat"].map(tileUrl).filter(Boolean).join(", ");
       sat.classList.toggle("lp-map", on);
       sat.querySelector("span").textContent = on ? T.map : T.sat;
     };
@@ -287,7 +294,8 @@ function poiPopup(e) {
   }).catch(() => {});
 }
 
-// Pulsante Satellite: immagini WorldCover sotto strade ed etichette.
+// Pulsante Satellite: immagini dall'alto (ortofoto AGEA dove ci sono, satellite
+// WorldCover altrove) sotto strade ed etichette.
 const SAT_SEA = "#0f2436";
 let seaColors = [];
 function satellite() {
@@ -298,15 +306,13 @@ function satellite() {
   b.onclick = () => {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
-    map.setLayoutProperty("satellite", "visibility", on ? "visible" : "none");
-    // Le ortofoto (foto aeree, dove ci sono) vanno e vengono col satellite.
-    if (map.getLayer("ortho")) map.setLayoutProperty("ortho", "visibility", on ? "visible" : "none");
+    for (const id of ["satellite", "ortho", "sat-sea"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
     // Fuori dalle immagini (mare aperto) lo sfondo prende il colore del mare del satellite.
     if (on) seaColors = [map.getPaintProperty("background", "background-color"), map.getPaintProperty("water", "fill-color")];
     map.setPaintProperty("background", "background-color", on ? SAT_SEA : seaColors[0]);
     map.setPaintProperty("water", "fill-color", on ? SAT_SEA : seaColors[1]);
     // Con un archivio che parte da uno zoom alto (conversione non finita) ci si avvicina.
-    const min = (map.getSource("sat") || {}).minzoom || 0;
+    const min = (map.getSource("sat") || map.getSource("orto") || {}).minzoom || 0;
     if (on && map.getZoom() < min) map.easeTo({ zoom: min });
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
