@@ -40,6 +40,13 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         }
         "maps.max_zoom" => Choices::One((10..=15).map(|z| (z.to_string(), z.to_string())).collect()),
         "maps.world_max_zoom" => Choices::One((0..=8).map(|z| (z.to_string(), z.to_string())).collect()),
+        n if n.starts_with("schedule.") && n.ends_with("_at") => {
+            let mut v = vec![(String::new(), l.t("admin.schedule.off").to_string())];
+            v.extend((0..48).map(|i| format!("{:02}:{:02}", i / 2, (i % 2) * 30)).map(|t| (t.clone(), t)));
+            Choices::One(v)
+        }
+        n if n.starts_with("schedule.") && n.ends_with("_days") => Choices::Many(opts(l, "day", &super::schedule::DAYS)),
+        "schedule.timezone" => Choices::Suggest(["Europe/Rome", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Madrid", "Europe/Lisbon", "UTC"].map(String::from).to_vec()),
         "maps.packages" => Choices::Many(
             crate::maps::packages::CATALOG.iter().map(|p| (p.code.to_string(), format!("{} ({})", l.t(&format!("country.{}", p.code)), p.code))).collect(),
         ),

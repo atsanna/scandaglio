@@ -153,6 +153,23 @@ pub struct MapsSection {
     pub planet: String,
 }
 
+/// Pianificazione dei lavori nell'amministrazione.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleSection {
+    pub timezone: String,
+    pub crawl_at: String,
+    pub crawl_days: Vec<String>,
+    pub refresh_at: String,
+    pub refresh_days: Vec<String>,
+    pub vectors_at: String,
+    pub vectors_days: Vec<String>,
+    pub maps_at: String,
+    pub maps_days: Vec<String>,
+    pub lists_at: String,
+    pub lists_days: Vec<String>,
+}
+
 /// Server MCP (scandaglio mcp).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -203,6 +220,7 @@ from_template!(
     GpuSection => gpu,
     McpSection => mcp,
     MapsSection => maps,
+    ScheduleSection => schedule,
     AdminSection => admin,
     crate::ai::AiConfig => ai,
 );

@@ -169,6 +169,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
         Some(r) => h.push_str(&running_card(&state, l, r, "bg")),
         None => h.push_str(&vectors_card(&state, l)),
     }
+    h.push_str(&crate::admin::schedule_card::card(&state, l));
     h.push_str(&crate::admin::maps_card::card(&state, l, jobs.background.is_some()));
     if !jobs.history.is_empty() {
         h.push_str(&history_card(l, &jobs.history));

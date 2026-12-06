@@ -31,6 +31,7 @@ pub struct Config {
     pub gpu: GpuSection,
     pub mcp: McpSection,
     pub maps: MapsSection,
+    pub schedule: ScheduleSection,
     pub ai: crate::ai::AiConfig,
 }
 

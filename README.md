@@ -119,6 +119,16 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
 | Configurazione | tutte le opzioni |
 
+**Pianificazione.** In Crawl e indice il riquadro Pianificazione mostra per ogni
+lavoro (crawl con indice aggiornato, aggiornamento, vettori, pacchetti di mappe,
+lista SafeSearch) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
+giorni si scelgono in Configurazione → Pianificazione (`[schedule]`, con il fuso
+orario): li esegue l'amministrazione, che quindi deve restare accesa. Un lavoro
+la cui corsia è occupata (o mentre un crawl avviato a mano tiene l'archivio) parte
+appena si libera; se l'amministrazione era spenta all'ora giusta, parte appena si
+riaccende nello stesso giorno. L'ultimo giorno di avvio di ogni lavoro sta in
+`data/pianificazione.json`. Nessun cron di sistema da configurare.
+
 Dietro un proxy che la serve sotto il sito pubblico (per esempio Traefik su
 `/admin`, vedi «Docker e Traefik») si imposta `admin.base_path = "/admin"`:
 l'amministrazione aggiunge il prefisso ai suoi link e ai rinvii.

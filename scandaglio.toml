@@ -304,6 +304,36 @@ reports_per_hour = 30
 image_max_kb = 4096
 thumbs_cache_mb = 500
 
+[schedule]
+# Pianificazione dei lavori, eseguiti dall'amministrazione (deve essere accesa):
+# ogni lavoro parte all'ora indicata (HH:MM) nei giorni scelti; ora vuota = mai,
+# nessun giorno = tutti i giorni. Se la sua corsia è occupata, o un crawl avviato
+# a mano tiene l'archivio, parte appena si libera; se all'ora giusta
+# l'amministrazione era spenta, parte appena si riaccende nello stesso giorno.
+# Fuso orario degli orari.
+timezone = "Europe/Rome"
+
+# Crawl, poi l'indice aggiornato con le sole pagine nuove e i loro vettori.
+crawl_at = ""
+crawl_days = []
+
+# Aggiornamento: ricontrolla le pagine vecchie, legge i feed, fa pulizia; poi
+# aggiorna l'indice.
+refresh_at = ""
+refresh_days = []
+
+# Vettori semantici delle pagine nuove o cambiate (corsia in background).
+vectors_at = ""
+vectors_days = []
+
+# Pacchetti di mappe riscaricati dalla build più recente (corsia in background).
+maps_at = ""
+maps_days = []
+
+# Lista SafeSearch dei siti per adulti.
+lists_at = ""
+lists_days = []
+
 [maps]
 # Scheda Mappe: tile vettoriali OpenStreetMap (© OpenStreetMap contributors,
 # ODbL) estratte dal planet di Protomaps, luoghi da GeoNames (CC BY 4.0),

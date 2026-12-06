@@ -19,6 +19,8 @@ mod refetch;
 mod sites;
 mod stats_cache;
 mod prefix;
+mod schedule;
+mod schedule_card;
 mod suggestions;
 mod ui;
 
@@ -171,9 +173,13 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
     state.jobs.lock().unwrap().resume_suggestions(&state.ctx);
     let poll = state.clone();
     tokio::spawn(async move {
-        loop {
+        // Ogni 30 secondi anche i lavori pianificati ([schedule]).
+        for i in 0u64.. {
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             poll.jobs.lock().unwrap().poll(&poll.ctx);
+            if i % 15 == 0 {
+                schedule::tick(&poll);
+            }
         }
     });
     let listener = tokio::net::TcpListener::bind(addr).await?;
