@@ -218,7 +218,9 @@ diventa del pacchetto, senza doppioni. Lo stato dei pacchetti importati è in
 **Leggi offline**: con `kiwix.keep_files = true` (di serie) i file ZIM restano in
 `data/kiwix/` e nei risultati le voci dei pacchetti hanno il link «Leggi offline»,
 che apre la voce letta dal file all'indirizzo `/offline/<pacchetto>/<voce>`, con
-il suo stile e i link interni, senza internet e senza richieste ad altri siti.
+il suo stile e i link interni: la pagina arriva da questo server, il sito originale
+non riceve richieste, e la voce si legge anche se il server non è collegato a
+internet (rete locale, installazione isolata).
 
 Indirizzi per tipo di file (metadato «Scraper»): mwoffliner (Wikimedia)
 `https://<Source>/wiki/<voce>`; sotoki (Stack Exchange) `https://<sito>/<percorso>`

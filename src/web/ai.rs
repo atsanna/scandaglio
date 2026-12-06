@@ -91,13 +91,48 @@ fn topic_words(q: &str) -> Vec<String> {
 /// famoso?" dopo "cosa sono i nuraghi" vuole pagine sui nuraghi famosi); se la
 /// domanda non ha parole d'argomento ("dimmi altro") o nessuna pagina le
 /// contiene, quelli della prima domanda, che restano il contesto.
-fn find_sources(app: &AppState, q: &str, first: Option<&str>, profile: Option<Arc<Active>>) -> (Vec<Source>, Vec<Card>) {
+/// Fonti della prima domanda: fra i primi risultati, prima la voce enciclopedica
+/// dell'argomento (quella della scheda a destra), poi le pagine nella lingua di chi
+/// cerca; le altre lingue solo se non bastano (al massimo una se ce ne sono già tre).
+fn first_sources(res: crate::search::Results, lang: &str) -> (Vec<crate::search::Hit>, Option<crate::search::Panel>) {
+    let panel_url = res.panel.as_ref().map(|p| p.url.clone());
+    let mut hits: Vec<_> = res.hits.into_iter().take(10).collect();
+    // Ordine stabile: voce della scheda, stessa lingua, altre lingue.
+    hits.sort_by_key(|h| (Some(&h.url) != panel_url.as_ref(), h.lang != lang));
+    let same = hits.iter().filter(|h| h.lang == lang).count();
+    let mut out = Vec::new();
+    let mut others = 0;
+    for h in hits {
+        if out.len() >= 5 {
+            break;
+        }
+        if h.lang != lang && Some(&h.url) != panel_url.as_ref() {
+            if same >= 3 && others >= 1 {
+                continue;
+            }
+            others += 1;
+        }
+        out.push(h);
+    }
+    // La voce della scheda non è fra i risultati: il suo riassunto fa da prima fonte.
+    let panel = res.panel.filter(|p| !out.iter().any(|h| h.url == p.url));
+    (out, panel)
+}
+
+fn find_sources(app: &AppState, q: &str, first: Option<&str>, profile: Option<Arc<Active>>, lang: &str) -> (Vec<Source>, Vec<Card>) {
     let e = app.engine();
     let opts = SearchOptions { profile, ..Default::default() };
     let hits = |query: &str| e.search(query, &opts).map(|r| r.hits).unwrap_or_default();
     let mut picked = Vec::new();
+    let mut panel = None;
     match first {
-        None => picked = hits(q).into_iter().take(5).map(|h| (h, None)).collect(),
+        None => {
+            if let Ok(res) = e.search(q, &opts) {
+                let (h, p) = first_sources(res, lang);
+                picked = h.into_iter().map(|h| (h, None)).collect();
+                panel = p;
+            }
+        }
         Some(f) => {
             let words = topic_words(q);
             let topic = topic_words(f);
@@ -121,6 +156,11 @@ fn find_sources(app: &AppState, q: &str, first: Option<&str>, profile: Option<Ar
         }
     }
     let (mut sources, mut cards) = (Vec::new(), Vec::new());
+    if let Some(p) = panel {
+        let site = url::Url::parse(&p.url).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())).unwrap_or_default();
+        cards.push(Card { title: p.title.clone(), url: p.url.clone(), site, snippet: p.summary.chars().take(170).collect(), thumb: None });
+        sources.push(Source { title: p.title, url: p.url, text: p.summary });
+    }
     for (h, c) in picked {
         let Some(c) = c.or_else(|| e.cached(h.id).ok().flatten()) else { continue };
         let snippet: String = c.body.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(170).collect();
@@ -167,7 +207,7 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
     let (a2, q2) = (app.clone(), q.clone());
     let (sources, cards) = tokio::task::spawn_blocking(move || {
         let is_first = first.is_none();
-        let (mut sources, mut cards) = find_sources(&a2, &q2, first.as_deref(), profile);
+        let (mut sources, mut cards) = find_sources(&a2, &q2, first.as_deref(), profile, l.code());
         // Prima domanda su un luogo o un punto di interesse («bar vittoria nocera
         // inferiore»): la scheda della mappa è la prima fonte, anche se nessuna
         // pagina web ne parla.
