@@ -245,6 +245,42 @@ fusion_k = 60.0
 # Siti simili: si calcolano per i siti con almeno queste pagine indicizzate.
 similar_min_pages = 3
 
+[rerank]
+# Reranker: un modello cross-encoder multilingue rilegge insieme la domanda e
+# ciascuno dei primi risultati e li riordina. Serve il modello (scandaglio
+# modello reranker, circa 470 MB); senza, l'ordine resta quello di prima.
+# Spento di default: sul processore costa circa un secondo per ricerca con i
+# valori qui sotto; usa la scheda grafica se [gpu] lo permette.
+enabled = false
+
+# Modello su Hugging Face, di architettura XLM-RoBERTa, con i file
+# model.safetensors e tokenizer.json. Cambiarlo richiede di scaricarlo e di
+# riavviare il server.
+model = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+
+# Risultati riletti dal modello, a partire dal primo.
+top_n = 30
+
+# Token del brano letto per ogni pagina: il titolo e l'inizio del testo. Il
+# tempo cresce con i token: 128 costa circa il doppio di 64.
+passage_tokens = 64
+
+# Risultati valutati insieme in un lotto: se il tempo finisce a metà, si
+# riordinano solo i lotti già valutati.
+batch = 15
+
+# Quanto conta il giudizio del modello rispetto all'ordine di prima, da 0 a 1
+# (0 = niente, 1 = solo il modello).
+weight = 0.7
+
+# Attesa massima del modello per ogni ricerca, in millisecondi: oltre, i
+# risultati escono nell'ordine di prima.
+budget_ms = 1000
+
+# Riordini al massimo in corso nello stesso momento: le ricerche in più
+# escono nell'ordine di prima, senza aspettare.
+max_parallel = 2
+
 [import]
 # Import da Common Crawl (scandaglio importa): file WET col testo delle pagine.
 # Raccolta da usare, per esempio "CC-MAIN-2026-47"; vuoto = la più recente.

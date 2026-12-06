@@ -108,8 +108,11 @@ enum Cmd {
     Lingue,
     /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
     Vettori,
-    /// Scarica il modello per la ricerca semantica (multilingual-e5-small, circa 470 MB)
-    Modello,
+    /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB) e, se acceso, il reranker
+    Modello {
+        /// Solo uno: semantico o reranker (senza: il semantico, più il reranker se rerank.enabled)
+        quale: Option<String>,
+    },
     /// Costruisce l'indice dall'archivio del crawler
     Index {
         /// Solo le pagine nuove o riscaricate, senza ricostruire tutto
@@ -209,7 +212,21 @@ async fn main() -> Result<()> {
             tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");
             Ok(())
         }
-        Cmd::Modello => semantic::download::download(&data).await,
+        Cmd::Modello { quale } => {
+            let (sem, rer) = match quale.as_deref() {
+                None => (true, cfg.rerank.enabled),
+                Some("semantico") => (true, false),
+                Some("reranker") => (false, true),
+                Some(x) => anyhow::bail!("modello sconosciuto «{x}»: semantico o reranker"),
+            };
+            if sem {
+                semantic::download::download(&data).await?;
+            }
+            if rer {
+                semantic::download::download_rerank(&data, &cfg.rerank.model).await?;
+            }
+            Ok(())
+        }
         Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
         Cmd::Index { nuove } => {
             let semantic = cfg.semantic.enabled && semantic::download::is_present(&data);
@@ -256,7 +273,10 @@ async fn main() -> Result<()> {
             admin::serve(ctx, &addr, cfg.admin.allow_remote).await
         }
         Cmd::Search { query, page } => {
-            let engine = search::Engine::open(&data.join("index"))?;
+            let mut engine = search::Engine::open(&data.join("index"))?;
+            // Come il server pubblico: semantica se accesa, reranker secondo [rerank].
+            engine.set_semantic(cfg.semantic.enabled.then(|| search::Semantic::load(&data)).flatten());
+            engine.warm_up();
             let opts = search::SearchOptions { page, ..Default::default() };
             let r = engine.search(&query.join(" "), &opts)?;
             println!("{} risultati in {:.1} ms", r.total, r.took_ms);

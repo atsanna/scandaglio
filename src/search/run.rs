@@ -105,6 +105,11 @@ impl Engine {
             }
             total += added;
         }
+        // Reranker: il cross-encoder rilegge i primi candidati. Le pagine dei
+        // risultati che li mostrano lo usano tutte, così l'ordine è lo stesso.
+        if o.vertical == super::Vertical::All && (res.page - 1) * o.per_page.clamp(5, 50) < crate::config::current().rerank.top_n {
+            res.reranked = self.cross_rerank(&searcher, &super::rerank::model_query(q, &pq), &mut top);
+        }
         let words: Vec<String> = pq.words().iter().map(|w| w.to_lowercase()).collect();
         self.assemble(&searcher, top, total, Some(&*query), &words, o, &mut res)?;
         if res.page == 1 && o.vertical == super::Vertical::All {

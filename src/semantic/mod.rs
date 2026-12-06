@@ -6,6 +6,7 @@
 
 pub mod download;
 pub mod embed;
+pub mod rerank;
 pub mod sites;
 pub mod vectors;
 

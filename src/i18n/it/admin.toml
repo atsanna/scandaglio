@@ -329,6 +329,10 @@ when = "subito"
 title = "Ricerca semantica"
 when = "subito per la ricerca, dal prossimo calcolo per i vettori"
 
+[admin.cfgsec.rerank]
+title = "Reranker"
+when = "subito; il modello nuovo al riavvio del server"
+
 [admin.cfgsec.import]
 title = "Import da Common Crawl"
 when = "dal prossimo import"
@@ -423,6 +427,16 @@ low_priority = "Calcolo dei vettori a bassa priorità, per non rallentare il res
 recall_min = "Somiglianza minima (da 0 a 1) per proporre una pagina che non contiene le parole cercate, e quante al massimo."
 fusion_k = "Costante della fusione fra ordinamento per parole e per significato: più è alta, più i due ordinamenti contano allo stesso modo."
 similar_min_pages = "Siti simili: si calcolano per i siti con almeno queste pagine indicizzate."
+
+[admin.cfg.rerank]
+enabled = "Reranker: un modello cross-encoder multilingue rilegge insieme la domanda e ciascuno dei primi risultati e li riordina. Serve il modello (scandaglio modello reranker, circa 470 MB); senza, l'ordine resta quello di prima. Spento di default: sul processore costa circa un secondo per ricerca con i valori qui sotto; usa la scheda grafica se [gpu] lo permette."
+model = "Modello su Hugging Face, di architettura XLM-RoBERTa, con i file model.safetensors e tokenizer.json. Cambiarlo richiede di scaricarlo e di riavviare il server."
+top_n = "Risultati riletti dal modello, a partire dal primo."
+passage_tokens = "Token del brano letto per ogni pagina: il titolo e l'inizio del testo. Il tempo cresce con i token: 128 costa circa il doppio di 64."
+batch = "Risultati valutati insieme in un lotto: se il tempo finisce a metà, si riordinano solo i lotti già valutati."
+weight = "Quanto conta il giudizio del modello rispetto all'ordine di prima, da 0 a 1 (0 = niente, 1 = solo il modello)."
+budget_ms = "Attesa massima del modello per ogni ricerca, in millisecondi: oltre, i risultati escono nell'ordine di prima."
+max_parallel = "Riordini al massimo in corso nello stesso momento: le ricerche in più escono nell'ordine di prima, senza aspettare."
 
 [admin.cfg.import]
 collection = 'Import da Common Crawl (scandaglio importa): file WET col testo delle pagine. Raccolta da usare, per esempio "CC-MAIN-2026-47"; vuoto = la più recente.'

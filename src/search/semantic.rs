@@ -55,11 +55,12 @@ impl Engine {
         self.semantic.as_ref().and_then(|s| s.sites.as_ref()).map_or(0, |s| s.len())
     }
 
-    /// Carica il modello in anticipo, così la prima ricerca non lo aspetta.
+    /// Carica i modelli (semantico e reranker) in anticipo, così la prima ricerca non li aspetta.
     pub fn warm_up(&self) {
         if let Some(model) = self.semantic.as_ref().and_then(|s| s.model()) {
             let _ = model.embed_query("avvio");
         }
+        self.warm_up_rerank();
     }
 
     fn doc_id(&self, searcher: &Searcher, a: &DocAddress) -> Option<u64> {

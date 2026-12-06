@@ -322,6 +322,10 @@ when = "de inmediato"
 title = "Búsqueda semántica"
 when = "de inmediato para la búsqueda, desde el próximo cálculo para los vectores"
 
+[admin.cfgsec.rerank]
+title = "Reranker"
+when = "de inmediato; un modelo nuevo al reiniciar el servidor"
+
 [admin.cfgsec.import]
 title = "Importación de Common Crawl"
 when = "desde la próxima importación"
@@ -414,6 +418,16 @@ low_priority = "Cálculo de los vectores con baja prioridad, para no ralentizar 
 recall_min = "Similitud mínima (de 0 a 1) para proponer una página que no contiene las palabras buscadas, y cuántas como máximo."
 fusion_k = "Constante de la fusión entre ordenación por palabras y por significado: cuanto más alta, más igual cuentan las dos ordenaciones."
 similar_min_pages = "Sitios similares: se calculan para los sitios con al menos estas páginas indexadas."
+
+[admin.cfg.rerank]
+enabled = "Reranker: un modelo cross-encoder multilingüe lee juntos la consulta y cada uno de los primeros resultados y los reordena. Necesita el modelo (scandaglio modello reranker, unos 470 MB); sin él, el orden sigue igual. Desactivado por defecto: en el procesador cuesta alrededor de un segundo por búsqueda con los valores de abajo; usa la tarjeta gráfica si [gpu] lo permite."
+model = "Modelo en Hugging Face, con arquitectura XLM-RoBERTa y los archivos model.safetensors y tokenizer.json. Cambiarlo requiere descargarlo y reiniciar el servidor."
+top_n = "Resultados releídos por el modelo, a partir del primero."
+passage_tokens = "Tokens del fragmento leído de cada página: el título y el comienzo del texto. El tiempo crece con los tokens: 128 cuesta aproximadamente el doble que 64."
+batch = "Resultados evaluados juntos en un lote: si el tiempo se acaba a mitad, solo se reordenan los lotes ya evaluados."
+weight = "Cuánto cuenta el juicio del modelo respecto al orden anterior, de 0 a 1 (0 = nada, 1 = solo el modelo)."
+budget_ms = "Espera máxima del modelo en cada búsqueda, en milisegundos: pasado ese tiempo, los resultados salen en el orden anterior."
+max_parallel = "Reordenaciones como máximo en curso al mismo tiempo: las búsquedas de más salen en el orden anterior, sin esperar."
 
 [admin.cfg.import]
 collection = 'Importación de Common Crawl (scandaglio importa): archivos WET con el texto de las páginas. Colección que usar, por ejemplo "CC-MAIN-2026-47"; vacío = la más reciente.'

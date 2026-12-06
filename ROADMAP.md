@@ -21,9 +21,11 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
    nell'amministrazione. *Lavoro: piccolo.*
 4. ✅ **Scorciatoie `!bang`** (fatto). `!w roma` apre Wikipedia, `!gh scandaglio` GitHub e
    così via; elenco modificabile dall'amministrazione. *Lavoro: piccolo.*
-5. **Reranker multilingue.** Un modello cross-encoder rilegge domanda e pagina
-   insieme per i primi 20–50 risultati; sulla scheda grafica costa poco e migliora
-   molto la qualità dei primi risultati. *Lavoro: medio.*
+5. ✅ **Reranker multilingue** (fatto). Un modello cross-encoder
+   (mmarco-mMiniLMv2-L12-H384-v1) rilegge domanda e pagina insieme per i primi
+   30 risultati e li riordina, mescolando il suo giudizio all'ordine di prima
+   (sezione `[rerank]`, spento di default perché sul processore costa circa un
+   secondo per ricerca). *Lavoro: medio.*
 6. **Classificatore di qualità dei testi.** Un modello che giudica il valore del
    contenuto (tipo FineWeb-Edu) al posto delle regole a mano, utile soprattutto per
    le pagine di Common Crawl senza link. Da verificare sulle lingue diverse
