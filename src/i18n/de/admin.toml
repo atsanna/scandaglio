@@ -541,6 +541,7 @@ packages = "Zu importierende Kiwix-Pakete (scandaglio kiwix): Wikipedia und die 
 catalog = "Paketkatalog (OPDS von Kiwix)."
 min_text_chars = "Mindestzahl an Textzeichen, damit ein Artikel in den Index kommt."
 keep_files = "ZIM-Dateien nach dem Import behalten: sie werden für „Offline lesen“ gebraucht (Artikel direkt aus der Datei, ohne Internet) und um den Import ohne erneuten Download zu wiederholen; false = löschen und Platz sparen, aber der Link „Offline lesen“ verschwindet."
+offline_mode = "Offline-Modus: Gesucht wird nur in den Seiten der heruntergeladenen Pakete, und die Ergebnisse öffnen ihre Offline-Kopie statt der Originalseite; auch die Zahlen der Startseite zählen nur diese Seiten. Für ein Netz ohne Internet oder eine Präsenzbibliothek. Erfordert einen nach dem Import neu aufgebauten Index."
 
 [admin.cfg.ai]
 timeout_secs = "Höchstens so viele Sekunden Wartezeit, ohne etwas vom Modell zu erhalten: die Verbindung oder eine Pause zwischen zwei Teilen der Antwort. Eine lange Antwort, die weiter eintrifft, wird nicht abgebrochen."
@@ -1039,6 +1040,13 @@ map = "Karten"
 # Scheda «Contenuti di Kiwix» in Crawl e indice.
 [admin.kiwix]
 title = "Kiwix-Inhalte"
+off_title = "Offline-Modus"
+off_on = "An: gesucht wird nur in den Seiten der Pakete ({n}); Ergebnisse öffnen die Offline-Kopie."
+off_off = "Aus: gesucht wird im ganzen Index; Paketseiten haben den Link „Offline lesen“."
+off_enable = "Offline-Modus einschalten"
+off_disable = "Zurück zur vollständigen Suche"
+off_reindex = "Der Index markiert Offline-Seiten noch nicht: beim ersten Einschalten wird er neu aufgebaut (einige Minuten)."
+off_none = "Kein Paket importiert: zuerst oben eines wählen."
 lead = "Wikipedia, die anderen Wikimedia-Projekte, Stack Exchange (Stack Overflow und die anderen Frage-Antwort-Seiten), DevDocs (technische Dokumentation) und mit zimit archivierte Websites als ZIM-Dateien aus dem Kiwix-Katalog: die Inhalte kommen mit ihrer echten Adresse in den Index, zählen nicht zum Seitenlimit und lassen sich auch offline aus der Datei lesen. Beim Speichern werden neue oder neuere Pakete heruntergeladen, nicht mehr gewählte entfernt und der Index aktualisiert. Deutsche Wikipedia ohne Bilder: etwa 19 GB."
 no_catalog = "Der Kiwix-Katalog wurde noch nicht gelesen."
 load_catalog = "Katalog lesen"

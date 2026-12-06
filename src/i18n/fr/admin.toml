@@ -541,6 +541,7 @@ packages = "Paquets Kiwix à importer (scandaglio kiwix) : Wikipédia et les aut
 catalog = "Catalogue des paquets (OPDS de Kiwix)."
 min_text_chars = "Nombre minimal de caractères de texte pour qu'un article entre dans l'index."
 keep_files = "Garder les fichiers ZIM après l'import : ils servent à « Lire hors ligne » (les articles lus depuis le fichier, sans internet) et à refaire l'import sans les retélécharger ; false = les supprimer et gagner de la place, mais le lien « Lire hors ligne » disparaît."
+offline_mode = "Mode hors ligne : on ne cherche que dans les pages des paquets téléchargés et les résultats ouvrent leur copie hors ligne au lieu du site d'origine ; les chiffres de la page d'accueil ne comptent que ces pages. Pour un réseau sans internet ou une bibliothèque de consultation. Il faut un index reconstruit après l'import."
 
 [admin.cfg.ai]
 timeout_secs = "Secondes d'attente au maximum sans rien recevoir du modèle : la connexion ou une pause entre deux morceaux de la réponse. Une réponse longue qui continue d'arriver n'est pas interrompue."
@@ -1039,6 +1040,13 @@ map = "Cartes"
 # Scheda «Contenuti di Kiwix» in Crawl e indice.
 [admin.kiwix]
 title = "Contenus Kiwix"
+off_title = "Mode hors ligne"
+off_on = "Activé : on ne cherche que dans les pages des paquets ({n}) et les résultats ouvrent la copie hors ligne."
+off_off = "Désactivé : on cherche dans tout l'index ; les pages des paquets ont le lien « Lire hors ligne »."
+off_enable = "Activer le mode hors ligne"
+off_disable = "Revenir à la recherche complète"
+off_reindex = "L'index ne marque pas encore les pages hors ligne : à la première activation, il est reconstruit (quelques minutes)."
+off_none = "Aucun paquet importé : choisissez-en d'abord un ci-dessus."
 lead = "Wikipédia, les autres projets Wikimédia, Stack Exchange (Stack Overflow et les autres sites de questions-réponses), DevDocs (documentation technique) et des sites archivés avec zimit, en fichiers ZIM depuis le catalogue Kiwix : les contenus entrent dans l'index avec leur vraie adresse, ne comptent pas dans la limite de pages et se lisent aussi hors ligne depuis le fichier. En enregistrant, on télécharge les paquets nouveaux ou plus récents, on retire ceux qui ne sont plus choisis et on met l'index à jour. Wikipédia en français sans images : environ 13 Go."
 no_catalog = "Le catalogue Kiwix n'a pas encore été lu."
 load_catalog = "Lire le catalogue"

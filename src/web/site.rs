@@ -50,7 +50,7 @@ pub(crate) async fn robots(h: HeaderMap) -> Response {
     for p in DISALLOW {
         s.push_str(&format!("Disallow: {p}\n"));
     }
-    s.push_str("Disallow: /impostazioni/salva\nDisallow: /avanzata/cerca\n");
+    s.push_str("Disallow: /impostazioni/salva\nDisallow: /impostazioni/aspetto\nDisallow: /avanzata/cerca\n");
     s.push_str(&format!("\nSitemap: {}/sitemap.xml\n", base(&h)));
     ([(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "public, max-age=86400")], s).into_response()
 }

@@ -541,6 +541,7 @@ packages = "Pacotes do Kiwix a importar (scandaglio kiwix): a Wikipédia e os ou
 catalog = "Catálogo de pacotes (OPDS do Kiwix)."
 min_text_chars = "Caracteres mínimos de texto para que um artigo entre no índice."
 keep_files = "Manter os ficheiros ZIM depois da importação: servem para «Ler offline» (os artigos lidos do ficheiro, sem internet) e para repetir a importação sem os descarregar de novo; false = apagá-los e poupar espaço, mas a ligação «Ler offline» desaparece."
+offline_mode = "Modo offline: pesquisa-se só nas páginas dos pacotes descarregados e os resultados abrem a sua cópia offline em vez do site original; também os números da página inicial contam só essas páginas. Para uma rede sem internet ou uma biblioteca de consulta. É preciso um índice reconstruído depois da importação."
 
 [admin.cfg.ai]
 timeout_secs = "Segundos de espera no máximo sem receber nada do modelo: a ligação ou uma pausa entre um pedaço da resposta e o seguinte. Uma resposta longa que continua a chegar não é interrompida."
@@ -1039,6 +1040,13 @@ map = "Mapas"
 # Scheda «Contenuti di Kiwix» in Crawl e indice.
 [admin.kiwix]
 title = "Conteúdos do Kiwix"
+off_title = "Modo offline"
+off_on = "Ativo: pesquisa-se só nas páginas dos pacotes ({n}) e os resultados abrem a cópia offline."
+off_off = "Desligado: pesquisa-se em todo o índice; as páginas dos pacotes têm a ligação «Ler offline»."
+off_enable = "Ativar o modo offline"
+off_disable = "Voltar à pesquisa completa"
+off_reindex = "O índice ainda não marca as páginas offline: na primeira ativação é reconstruído (alguns minutos)."
+off_none = "Nenhum pacote importado: escolha primeiro um acima."
 lead = "A Wikipédia, os outros projetos Wikimedia, o Stack Exchange (Stack Overflow e os outros sites de perguntas e respostas), o DevDocs (documentação técnica) e sites arquivados com zimit, em ficheiros ZIM do catálogo do Kiwix: os conteúdos entram no índice com o seu endereço real, não contam no limite de páginas e também se leem offline a partir do ficheiro. Ao guardar, descarregam-se os pacotes novos ou com versão mais recente, tiram-se os que já não estão escolhidos e atualiza-se o índice. Wikipédia em português sem imagens: cerca de 7 GB."
 no_catalog = "O catálogo do Kiwix ainda não foi lido."
 load_catalog = "Ler o catálogo"

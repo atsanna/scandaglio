@@ -29,6 +29,8 @@ pub(crate) struct Doc {
     pub(crate) filetype: String,
     /// Tracker di terze parti distinti (trackers::UNKNOWN se non si sa).
     pub(crate) trackers: i64,
+    /// Viene da un pacchetto offline (urls.origin, Kiwix): per la modalità offline.
+    pub(crate) offline: bool,
 }
 
 /// Dati minimi di una pagina distinta.
@@ -116,7 +118,8 @@ pub(crate) fn load_ids(conn: &Connection, ids: &[i64]) -> Result<Vec<Doc>> {
 }
 
 const SELECT_DOC: &str = "SELECT url_id, final_url, title, description, headings, body, lang, 0,
-        published, fetched_at, rich, images, og_image, filetype, body_z, trackers FROM pages";
+        published, fetched_at, rich, images, og_image, filetype, body_z, trackers,
+        (SELECT origin IS NOT NULL FROM urls WHERE urls.id = pages.url_id) FROM pages";
 
 fn doc_row(r: &rusqlite::Row) -> rusqlite::Result<Doc> {
     {
@@ -137,6 +140,7 @@ fn doc_row(r: &rusqlite::Row) -> rusqlite::Result<Doc> {
             og_image: r.get(12)?,
             filetype: r.get(13)?,
             trackers: r.get(15)?,
+            offline: r.get::<_, Option<bool>>(16)?.unwrap_or(false),
         })
     }
 }

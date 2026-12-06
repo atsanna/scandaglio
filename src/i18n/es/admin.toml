@@ -541,6 +541,7 @@ packages = "Paquetes de Kiwix que importar (scandaglio kiwix): Wikipedia y los d
 catalog = "Catálogo de paquetes (OPDS de Kiwix)."
 min_text_chars = "Caracteres mínimos de texto para que un artículo entre en el índice."
 keep_files = "Conservar los archivos ZIM tras la importación: sirven para «Leer sin conexión» (los artículos leídos del archivo, sin internet) y para repetir la importación sin volver a descargarlos; false = borrarlos y ahorrar espacio, pero el enlace «Leer sin conexión» desaparece."
+offline_mode = "Modo sin conexión: solo se busca en las páginas de los paquetes descargados y los resultados abren su copia sin conexión en lugar del sitio original; también las cifras de la página de inicio cuentan solo esas páginas. Para una red sin internet o una biblioteca de consulta. Requiere un índice reconstruido después de la importación."
 
 [admin.cfg.ai]
 timeout_secs = "Segundos de espera como máximo sin recibir nada del modelo: la conexión o una pausa entre un fragmento de la respuesta y el siguiente. Una respuesta larga que sigue llegando no se interrumpe."
@@ -1039,6 +1040,13 @@ map = "Mapas"
 # Scheda «Contenuti di Kiwix» in Crawl e indice.
 [admin.kiwix]
 title = "Contenidos de Kiwix"
+off_title = "Modo sin conexión"
+off_on = "Activado: solo se busca en las páginas de los paquetes ({n}) y los resultados abren la copia sin conexión."
+off_off = "Desactivado: se busca en todo el índice; las páginas de los paquetes tienen el enlace «Leer sin conexión»."
+off_enable = "Activar el modo sin conexión"
+off_disable = "Volver a la búsqueda completa"
+off_reindex = "El índice aún no marca las páginas sin conexión: la primera vez que se activa se reconstruye (unos minutos)."
+off_none = "Ningún paquete importado: elige primero uno aquí arriba."
 lead = "Wikipedia, los demás proyectos Wikimedia, Stack Exchange (Stack Overflow y los demás sitios de preguntas y respuestas), DevDocs (documentación técnica) y sitios archivados con zimit, en archivos ZIM del catálogo de Kiwix: los contenidos entran en el índice con su dirección real, no cuentan en el límite de páginas y también se leen sin conexión desde el archivo. Al guardar se descargan los paquetes nuevos o con versión más reciente, se quitan los que ya no se eligen y se actualiza el índice. Wikipedia en español sin imágenes: unos 13 GB."
 no_catalog = "El catálogo de Kiwix aún no se ha leído."
 load_catalog = "Leer el catálogo"

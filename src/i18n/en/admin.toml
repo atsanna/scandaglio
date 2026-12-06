@@ -541,6 +541,7 @@ packages = 'Kiwix packages to import (scandaglio kiwix): Wikipedia and the other
 catalog = "Package catalogue (Kiwix OPDS)."
 min_text_chars = "Minimum characters of text for an article to enter the index."
 keep_files = "Keep the ZIM files after the import: they are needed for «Read offline» (articles read from the file, without internet) and to redo the import without downloading them again; false = delete them and save space, but the «Read offline» link disappears."
+offline_mode = "Offline mode: search only the pages of the downloaded packages, and results open their offline copy instead of the original site; the home page figures also count only those pages. For a network without internet or a reference library. Needs an index rebuilt after the import."
 
 [admin.cfg.ai]
 timeout_secs = "Maximum seconds to wait without receiving anything from the model: the connection or a pause between one piece of the answer and the next. A long answer that keeps arriving is not interrupted."
@@ -1039,6 +1040,13 @@ map = "Maps"
 # Scheda «Contenuti di Kiwix» in Crawl e indice.
 [admin.kiwix]
 title = "Kiwix content"
+off_title = "Offline mode"
+off_on = "On: search only the pages of the packages ({n}); results open the offline copy."
+off_off = "Off: search the whole index; package pages have the «Read offline» link."
+off_enable = "Turn on offline mode"
+off_disable = "Back to full search"
+off_reindex = "The index does not mark offline pages yet: the first time you turn it on it is rebuilt (a few minutes)."
+off_none = "No package imported: choose one above first."
 lead = "Wikipedia, the other Wikimedia projects, Stack Exchange (Stack Overflow and the other Q&A sites), DevDocs (technical documentation) and websites archived with zimit, as ZIM files from the Kiwix catalogue: entries enter the index with their real address, do not count towards the page limit and can also be read offline from the file. Saving downloads new packages or newer versions, removes those no longer chosen and updates the index. English Wikipedia without pictures: about 53 GB and several hours of import."
 no_catalog = "The Kiwix catalogue has not been read yet."
 load_catalog = "Read the catalogue"

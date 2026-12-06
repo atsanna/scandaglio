@@ -124,7 +124,7 @@ pub fn card(state: &AdminState, l: L, busy: bool, lang: Option<&str>, project: O
 <form class="stack-form" method="post" action="/lavori/kiwix">{}
 <label for="kiwix-packages">{}</label><input type="hidden" name="k" value=""><select id="kiwix-packages" name="k" multiple size="10">{opts}{kept}</select>
 <p class="muted small">{summary} · {}</p>
-{button}</form></section>"#,
+{button}</form>{}</section>"#,
         t("f_lang"),
         options(&langs, &lang),
         t("f_project"),
@@ -133,7 +133,73 @@ pub fn card(state: &AdminState, l: L, busy: bool, lang: Option<&str>, project: O
         token_field(state),
         t("label"),
         esc(&l.f("admin.kiwix.catalog_date", &[("time", &crate::admin::format::time(catalog.fetched_at, l))])),
+        offline_block(state, l, imported, busy),
     )
+}
+
+/// Riquadro della modalità offline: stato e pulsante per accenderla o spegnerla.
+fn offline_block(state: &AdminState, l: L, imported: usize, busy: bool) -> String {
+    let t = |k: &str| l.t(&format!("admin.kiwix.{k}"));
+    let on = crate::config::current().kiwix.offline_mode;
+    let in_index = state.engine().map(|e| e.stats().offline.docs).unwrap_or(0);
+    let text = if on { l.f("admin.kiwix.off_on", &[("n", &int(in_index, l))]) } else { t("off_off").to_string() };
+    let note = if imported == 0 {
+        format!(r#"<p class="muted small">{}</p>"#, t("off_none"))
+    } else if in_index == 0 {
+        format!(r#"<p class="muted small">{}</p>"#, t("off_reindex"))
+    } else {
+        String::new()
+    };
+    let disabled = if (imported == 0 && !on) || busy { " disabled" } else { "" };
+    format!(
+        r#"<h3 id="offline">{}</h3><p>{}</p>{note}<form method="post" action="/lavori/kiwix/offline">{}<input type="hidden" name="on" value="{}"><button class="btn{}" type="submit"{disabled}>{}</button></form>"#,
+        t("off_title"),
+        esc(&text),
+        token_field(state),
+        if on { "0" } else { "1" },
+        if on { "" } else { " primary" },
+        if on { t("off_disable") } else { t("off_enable") },
+    )
+}
+
+#[derive(serde::Deserialize)]
+pub struct OfflineForm {
+    t: String,
+    on: String,
+}
+
+/// Accende o spegne la modalità offline; alla prima accensione, se l'indice non
+/// ha ancora il contrassegno delle pagine offline, lo ricostruisce.
+pub async fn offline(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMap, Form(f): Form<OfflineForm>) -> Response {
+    if let Err(r) = check_post(&state, &headers, &f.t) {
+        return r;
+    }
+    let on = f.on == "1";
+    let path = state.config_file();
+    let saved = (|| -> anyhow::Result<()> {
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        let new = form::apply(&old, &HashMap::from([("kiwix.offline_mode".to_string(), on.to_string())]))?;
+        if new != old {
+            form::write(&path, &new)?;
+            state.reload_config();
+        }
+        Ok(())
+    })();
+    if let Err(e) = saved {
+        return redirect("/lavori", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))]));
+    }
+    let imported: usize = State::load(&state.ctx.data).packages.values().map(|i| i.pages).sum();
+    let in_index = state.engine().map(|e| e.stats().offline.docs).unwrap_or(0);
+    if on && imported > 0 && in_index == 0 {
+        let mut jobs = state.jobs.lock().unwrap();
+        jobs.poll(&state.ctx);
+        if !jobs.busy(Lane::Main) {
+            if let Err(e) = jobs.spawn(&state.ctx, Lane::Main, "index", &["index".into()], Then::Vectors) {
+                return redirect("/lavori", "err", &e.to_string());
+            }
+        }
+    }
+    Redirect::to("/lavori#offline").into_response()
 }
 
 pub async fn save(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMap, Form(pairs): Form<Vec<(String, String)>>) -> Response {

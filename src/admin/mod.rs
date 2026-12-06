@@ -181,6 +181,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori/ferma", post(jobs::stop))
         .route("/lavori/mappe", post(maps_card::save))
         .route("/lavori/kiwix", post(kiwix_card::save))
+        .route("/lavori/kiwix/offline", post(kiwix_card::offline))
         .route("/lavori/backup", post(backup_card::now))
         .route("/lavori/backup/verifica", post(backup_card::verify))
         .route("/lavori/backup/ripristina", post(backup_card::restore))

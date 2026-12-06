@@ -27,12 +27,15 @@ pub(crate) fn brand(l: L) -> String {
 /// Pagina completa; il titolo è già tradotto, `lang` è la lingua dell'interfaccia.
 pub(crate) fn page(title: &str, prefs: &Prefs, body: &str, script: &str) -> Html<String> {
     Html(format!(
-        r#"<!DOCTYPE html><html lang="{}"><head><meta charset="utf-8">
+        r#"<!DOCTYPE html><html lang="{}"{}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="{}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <title>{}</title><style>{CSS}</style></head><body data-ac="{}">{body}{COMMON_SCRIPT}{script}</body></html>"#,
         prefs.l.code(),
+        // Tema scelto nelle impostazioni: chiaro o scuro fisso, altrimenti quello del sistema.
+        prefs.theme.as_deref().map(|t| format!(r#" style="color-scheme:{t}" data-theme="{t}""#)).unwrap_or_default(),
+        prefs.theme.as_deref().unwrap_or("light dark"),
         esc(title),
         if prefs.autocomplete { "1" } else { "0" }
     ))

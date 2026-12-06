@@ -223,7 +223,7 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
     .unwrap_or_default();
     let src_html = source_cards(&cards, l);
     send("sources", src_html.clone());
-    let cites: Vec<(String, String)> = cards.iter().map(|c| (c.url.clone(), c.site.clone())).collect();
+    let cites: Vec<(String, String)> = cards.iter().map(|c| (super::offline::target(&c.url), c.site.clone())).collect();
     let (ttx, mut trx) = mpsc::unbounded_channel::<String>();
     let lang = format!("{} ({})", l.name(), l.code());
     let (cfg2, q3) = (cfg.clone(), q.clone());

@@ -65,6 +65,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/avanzata/cerca", get(advanced::advanced_go))
         .route("/impostazioni", get(settings::settings))
         .route("/impostazioni/salva", get(settings::settings_save))
+        .route("/impostazioni/aspetto", get(settings::look))
         .route("/api/search", get(api::api))
         .route("/stats", get(info::stats))
         .route("/aiuto", get(info::help))

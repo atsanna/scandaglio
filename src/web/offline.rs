@@ -67,6 +67,27 @@ pub fn set_data(data: &Path) {
     let _ = DATA.set(data.to_path_buf());
 }
 
+/// Modalità offline (kiwix.offline_mode): i link dei risultati aprono la copia offline.
+pub fn mode() -> bool {
+    crate::config::current().kiwix.offline_mode
+}
+
+/// Dove porta il link di un risultato: in modalità offline la copia offline, se
+/// c'è; altrimenti l'indirizzo originale.
+pub fn target(url: &str) -> String {
+    if mode() {
+        if let Some(u) = link(url) {
+            return u;
+        }
+    }
+    url.to_string()
+}
+
+/// Il pulsante «Leggi offline», solo fuori dalla modalità offline (dove è già il link principale).
+pub fn pill(url: &str) -> Option<String> {
+    if mode() { None } else { link(url) }
+}
+
 /// Il link «Leggi offline» di una pagina, se viene da un pacchetto il cui file c'è ancora.
 pub fn link(url: &str) -> Option<String> {
     let url = url.split('#').next().unwrap_or(url);

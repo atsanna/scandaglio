@@ -139,6 +139,10 @@ impl DocWriter {
                 doc.add_text(f.kind, k.to_lowercase());
             }
         }
+        // Le pagine dei pacchetti offline (Kiwix), per la modalità offline.
+        if d.offline {
+            doc.add_text(f.kind, crate::search::OFFLINE_KIND);
+        }
         doc.add_text(f.filetype, if d.filetype.is_empty() || d.filetype == "html" { filetype(&d.url) } else { d.filetype.clone() });
         doc.add_u64(f.adult, extras.adult.contains(&d.host) as u64);
         doc.add_f64(f.quality, super::quality::quality(d, extras.links.get(&d.id)));

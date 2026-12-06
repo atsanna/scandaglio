@@ -550,6 +550,7 @@ packages = 'Pacchetti di Kiwix da importare (scandaglio kiwix): Wikipedia e gli 
 catalog = "Catalogo dei pacchetti (OPDS di Kiwix)."
 min_text_chars = "Caratteri minimi di testo perché una voce entri nell'indice."
 keep_files = "Tieni i file ZIM dopo l'import: servono per «Leggi offline» (le voci lette dal file, senza internet) e per rifare l'import senza riscaricarli; false = cancellali e risparmia spazio, ma il link «Leggi offline» sparisce."
+offline_mode = "Modalità offline: si cerca solo nelle pagine dei pacchetti scaricati e i risultati aprono la loro copia offline invece del sito originale; anche le cifre della home contano solo quelle pagine. Per una rete senza internet o una biblioteca di consultazione. Serve un indice ricostruito dopo l'import."
 
 [admin.cfg.ai]
 timeout_secs = "Secondi di attesa al massimo senza ricevere niente dal modello: la connessione o una pausa fra un pezzo e l'altro della risposta. Una risposta lunga ma che continua ad arrivare non viene interrotta."
@@ -1049,6 +1050,13 @@ map = "Mappe"
 # Scheda «Contenuti di Kiwix» in Crawl e indice.
 [admin.kiwix]
 title = "Contenuti di Kiwix"
+off_title = "Modalità offline"
+off_on = "Attiva: si cerca solo nelle pagine dei pacchetti ({n}) e i risultati aprono la copia offline."
+off_off = "Spenta: si cerca in tutto l'indice; le pagine dei pacchetti hanno il link «Leggi offline»."
+off_enable = "Attiva la modalità offline"
+off_disable = "Torna alla ricerca completa"
+off_reindex = "L'indice non ha ancora il contrassegno delle pagine offline: alla prima attivazione si ricostruisce (qualche minuto)."
+off_none = "Nessun pacchetto importato: prima scegline uno qui sopra."
 lead = "Wikipedia, gli altri progetti Wikimedia, Stack Exchange (Stack Overflow e gli altri siti di domande e risposte), DevDocs (documentazione tecnica) e siti archiviati con zimit, in file ZIM dal catalogo di Kiwix: le voci entrano nell'indice con il loro indirizzo vero, non contano nel limite di pagine e si leggono anche offline dal file. Salvando si scaricano i pacchetti nuovi o con una versione più recente, si tolgono quelli non più scelti e si aggiorna l'indice. Wikipedia italiana senza immagini: circa 11 GB e un'ora di import."
 no_catalog = "Il catalogo di Kiwix non è ancora stato letto."
 load_catalog = "Leggi il catalogo"

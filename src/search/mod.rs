@@ -43,6 +43,10 @@ use tantivy::schema::Field;
 use tantivy::{Index, IndexReader};
 
 /// Parole vuote delle lingue più presenti: non servono come ricerche correlate.
+/// Valore del campo kind delle pagine dei pacchetti offline (Kiwix): con
+/// kiwix.offline_mode la ricerca si limita a queste.
+pub const OFFLINE_KIND: &str = "_offline";
+
 pub(crate) const STOPWORDS: &[&str] = &[
     // italiano
     "il", "lo", "la", "gli", "le", "un", "una", "uno", "di", "da", "del", "della", "dei", "delle",
@@ -194,6 +198,17 @@ pub struct Stats {
     pub hosts: usize,
     pub langs: Vec<(String, u32)>,
     pub vocabulary: usize,
+    pub dated: u64,
+    /// Le stesse cifre per le sole pagine dei pacchetti offline (modalità offline).
+    pub offline: OfflineStats,
+}
+
+/// Pagine, siti e lingue delle pagine dei pacchetti offline nell'indice.
+#[derive(Clone, Default, Debug, Serialize)]
+pub struct OfflineStats {
+    pub docs: u64,
+    pub hosts: usize,
+    pub langs: Vec<(String, u32)>,
     pub dated: u64,
 }
 

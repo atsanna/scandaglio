@@ -166,7 +166,22 @@ fn local_city(places: Option<&Connection>, city: &str, lat: f64, lon: f64, lang:
     if city.is_empty() || lang.is_empty() {
         return city.to_string();
     }
-    places.and_then(|c| places::localize(c, city, lat, lon, lang).ok().flatten()).unwrap_or_else(|| city.to_string())
+    let Some(c) = places else { return city.to_string() };
+    if let Some(n) = places::localize(c, city, lat, lon, lang).ok().flatten() {
+        return n;
+    }
+    // Comuni scritti in due lingue («Bolzano - Bozen», «Aosta/Aoste»): si prova ogni
+    // forma; quella che GeoNames conosce dà il nome nella lingua attiva.
+    for part in city.split(" - ").flat_map(|p| p.split('/')) {
+        let part = part.trim();
+        if part.is_empty() || part == city {
+            continue;
+        }
+        if let Some(n) = places::localize(c, part, lat, lon, lang).ok().flatten() {
+            return n;
+        }
+    }
+    city.to_string()
 }
 
 fn open_places(data: &Path) -> Option<Connection> {

@@ -42,6 +42,22 @@ fn effect_field(selected: Option<&str>, l: L) -> String {
     format!(r#"<label for="fx">{}</label><select id="fx" name="fx">{o}</select><span class="hint">{}</span>"#, l.t("settings.fx_label"), l.t("settings.fx_hint"))
 }
 
+/// Scelta del tema: quello del sistema, chiaro o scuro.
+fn theme_field(selected: Option<&str>, l: L) -> String {
+    let opt = |v: &str, key: &str| {
+        let sel = if selected.unwrap_or("") == v { " selected" } else { "" };
+        format!(r#"<option value="{v}"{sel}>{}</option>"#, esc(l.t(key)))
+    };
+    format!(
+        r#"<label for="th">{}</label><select id="th" name="th">{}{}{}</select><span class="hint">{}</span>"#,
+        l.t("settings.theme_label"),
+        opt("", "settings.theme_system"),
+        opt("light", "settings.theme_light"),
+        opt("dark", "settings.theme_dark"),
+        l.t("settings.theme_hint")
+    )
+}
+
 /// Scelta del profilo di ordinamento: quello del sito, nessuno, o uno dei profili.
 /// Vuoto se non ci sono profili.
 fn profile_field(app: &AppState, selected: Option<&str>, l: L) -> String {
@@ -103,7 +119,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
         t("settings.ui_lang"),
         ui_options(prefs.ui.as_deref(), l),
         t("settings.ui_hint"),
-        effect_field(prefs.fx.as_deref(), l),
+        format!("{}{}", theme_field(prefs.theme.as_deref(), l), effect_field(prefs.fx.as_deref(), l)),
         t("settings.results"),
         t("settings.per_page"),
         t("settings.per_page_hint"),
@@ -141,6 +157,8 @@ pub(crate) struct SaveSettings {
     pub(crate) pr: Option<String>,
     /// Effetto della home (vuoto = quello del sito).
     pub(crate) fx: Option<String>,
+    /// Tema (vuoto = quello del sistema).
+    pub(crate) th: Option<String>,
 }
 
 pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
@@ -156,7 +174,27 @@ pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
         ui: s.ui.filter(|l| !l.is_empty() && l.len() <= 8 && l.chars().all(|c| c.is_ascii_alphabetic() || c == '-')),
         profile: s.pr.as_deref().and_then(super::prefs::profile_pref),
         fx: s.fx.as_deref().and_then(super::prefs::fx_pref),
+        theme: s.th.as_deref().and_then(super::prefs::theme_pref),
         ..Default::default()
     };
     ([(header::SET_COOKIE, prefs.to_cookie())], Redirect::to("/impostazioni?salvate=1")).into_response()
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Look {
+    fx: Option<String>,
+    th: Option<String>,
+}
+
+/// Dal pannellino della home: cambia solo effetto e tema, il resto delle
+/// impostazioni resta com'è. Valori vuoti = quelli del sito e del sistema.
+pub(crate) async fn look(headers: HeaderMap, Query(q): Query<Look>) -> Response {
+    let mut prefs = Prefs::from_headers(&headers);
+    if let Some(fx) = q.fx {
+        prefs.fx = super::prefs::fx_pref(&fx);
+    }
+    if let Some(th) = q.th {
+        prefs.theme = super::prefs::theme_pref(&th);
+    }
+    ([(header::SET_COOKIE, prefs.to_cookie())], axum::http::StatusCode::NO_CONTENT).into_response()
 }

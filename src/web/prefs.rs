@@ -20,13 +20,15 @@ pub(crate) struct Prefs {
     pub(crate) profile: Option<String>,
     /// Effetto della home scelto nelle impostazioni (None = quello del sito, ui.home_effect).
     pub(crate) fx: Option<String>,
+    /// Tema: "light" o "dark"; None = quello del sistema.
+    pub(crate) theme: Option<String>,
     /// Lingua dell'interfaccia in uso: la scelta, o quella del browser, o la predefinita.
     pub(crate) l: crate::i18n::L,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true, ui: None, profile: None, fx: None, l: crate::i18n::L::default_lang() }
+        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true, ui: None, profile: None, fx: None, theme: None, l: crate::i18n::L::default_lang() }
     }
 }
 
@@ -54,6 +56,7 @@ impl Prefs {
                 "ui" if !v.is_empty() && v.len() <= 8 => p.ui = Some(v.to_lowercase()),
                 "pr" => p.profile = profile_pref(&v),
                 "fx" => p.fx = fx_pref(&v),
+                "th" => p.theme = theme_pref(&v),
                 _ => {}
             }
         }
@@ -74,12 +77,18 @@ impl Prefs {
         s.append_pair("ui", self.ui.as_deref().unwrap_or(""));
         s.append_pair("pr", self.profile.as_deref().unwrap_or(""));
         s.append_pair("fx", self.fx.as_deref().unwrap_or(""));
+        s.append_pair("th", self.theme.as_deref().unwrap_or(""));
         format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", s.finish())
     }
 }
 
 /// Effetti della home: carta nautica, onda, particelle, ricerche, nessuno.
 pub(crate) const EFFECTS: [&str; 5] = ["chart", "wave", "particles", "queries", "none"];
+
+/// Il tema delle impostazioni: chiaro o scuro; altro = quello del sistema.
+pub(crate) fn theme_pref(v: &str) -> Option<String> {
+    matches!(v.trim(), "light" | "dark").then(|| v.trim().to_string())
+}
 
 /// L'effetto delle impostazioni, se è uno di quelli conosciuti; vuoto = quello del sito.
 pub(crate) fn fx_pref(v: &str) -> Option<String> {

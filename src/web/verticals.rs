@@ -52,7 +52,7 @@ pub(crate) fn image_grid(res: &Results, target: &str) -> String {
     for i in &res.images {
         h.push_str(&format!(
             r#"<a class="im" href="{}"{target} title="{}"><img src="/img?d={}&amp;k={}" alt="{}" loading="lazy" onerror="this.closest('.im').remove()"><span class="cap">{}</span><span class="src">{}</span></a>"#,
-            esc(&i.page_url),
+            esc(&super::offline::target(&i.page_url)),
             esc(&i.page_title),
             i.doc,
             esc(&i.k),

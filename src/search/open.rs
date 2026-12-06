@@ -80,7 +80,11 @@ impl Engine {
             let col = seg.fast_fields().i64("published")?.first_or_default_col(0);
             dated += (0..seg.max_doc()).filter(|&d| !seg.is_deleted(d) && col.get_val(d) > 0).count() as u64;
         }
-        let stats = Stats { docs: searcher.num_docs(), hosts: hosts.len(), langs, vocabulary: 0, dated };
+        let offline = offline_stats(&searcher, &f).unwrap_or_else(|e| {
+            tracing::warn!("statistiche delle pagine offline: {e}");
+            Default::default()
+        });
+        let stats = Stats { docs: searcher.num_docs(), hosts: hosts.len(), langs, vocabulary: 0, dated, offline };
 
         let data = dir.parent().unwrap_or(dir).to_path_buf();
         let text_stored = crate::pagetext::text_stored(&schema);
@@ -132,4 +136,55 @@ fn build_vocab(searcher: &tantivy::Searcher, fields: [tantivy::schema::Field; 2]
     let mut sorted: Vec<(String, u32)> = vocab.iter().map(|(t, d)| (t.clone(), *d)).collect();
     sorted.sort();
     Ok(Vocab { map: vocab, by_len, sorted })
+}
+
+/// Pagine dei pacchetti offline (kind = OFFLINE_KIND): quante, su quanti siti, in
+/// quali lingue e quante con la data; per le cifre della home in modalità offline.
+fn offline_stats(searcher: &tantivy::Searcher, f: &Fields) -> Result<super::OfflineStats> {
+    use tantivy::{DocSet, TERMINATED};
+    let term = tantivy::Term::from_field_text(f.kind, super::OFFLINE_KIND);
+    let (mut docs, mut dated) = (0u64, 0u64);
+    let mut hosts: HashSet<String> = HashSet::new();
+    let mut langs: HashMap<u64, u32> = HashMap::new();
+    for seg in searcher.segment_readers() {
+        let inv = seg.inverted_index(f.kind)?;
+        let Some(mut post) = inv.read_postings(&term, tantivy::schema::IndexRecordOption::Basic)? else { continue };
+        let ff = seg.fast_fields();
+        let host = ff.str("host")?;
+        let lang = ff.u64("lang_code")?.first_or_default_col(0);
+        let published = ff.i64("published")?.first_or_default_col(0);
+        let mut ords: HashSet<u64> = HashSet::new();
+        let mut d = post.doc();
+        while d != TERMINATED {
+            if !seg.is_deleted(d) {
+                docs += 1;
+                if let Some(h) = &host {
+                    if let Some(o) = h.term_ords(d).next() {
+                        ords.insert(o);
+                    }
+                }
+                *langs.entry(lang.get_val(d)).or_default() += 1;
+                if published.get_val(d) > 0 {
+                    dated += 1;
+                }
+            }
+            d = post.advance();
+        }
+        if let Some(h) = &host {
+            let mut buf = String::new();
+            for o in ords {
+                buf.clear();
+                if h.ord_to_str(o, &mut buf)? {
+                    hosts.insert(buf.clone());
+                }
+            }
+        }
+    }
+    let decode = |c: u64| -> String {
+        let bytes: Vec<u8> = c.to_be_bytes().into_iter().skip_while(|b| *b == 0).collect();
+        String::from_utf8_lossy(&bytes).to_string()
+    };
+    let mut langs: Vec<(String, u32)> = langs.into_iter().map(|(c, n)| (decode(c), n)).collect();
+    langs.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    Ok(super::OfflineStats { docs, hosts: hosts.len(), langs, dated })
 }

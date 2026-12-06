@@ -174,6 +174,11 @@ impl Engine {
         let basic = |field: Field, v: &str| -> Box<dyn Query> {
             Box::new(TermQuery::new(Term::from_field_text(field, v), IndexRecordOption::Basic))
         };
+        // Modalità offline: solo le pagine dei pacchetti scaricati.
+        if crate::config::current().kiwix.offline_mode {
+            clauses.push((Occur::Must, basic(self.f.kind, super::OFFLINE_KIND)));
+            filtered = true;
+        }
         if let Some(site) = &pq.site {
             clauses.push((Occur::Must, basic(self.f.host_suffix, site)));
             filtered = true;

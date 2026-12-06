@@ -216,6 +216,8 @@ pub struct KiwixSection {
     pub catalog: String,
     pub min_text_chars: usize,
     pub keep_files: bool,
+    /// Modalità offline: si cerca solo nelle pagine dei pacchetti e i link aprono la copia offline.
+    pub offline_mode: bool,
 }
 
 #[derive(Deserialize, Debug, Clone)]

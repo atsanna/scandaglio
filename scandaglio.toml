@@ -497,6 +497,12 @@ min_text_chars = 200
 # cancellali e risparmia spazio, ma il link «Leggi offline» sparisce.
 keep_files = true
 
+# Modalità offline: si cerca solo nelle pagine dei pacchetti scaricati e i
+# risultati aprono la loro copia offline invece del sito originale; anche le
+# cifre della home contano solo quelle pagine. Per una rete senza internet o una
+# biblioteca di consultazione. Serve un indice ricostruito dopo l'import.
+offline_mode = false
+
 [gpu]
 # Scheda grafica per calcolare i vettori semantici: "auto" (la usa se c'è e
 # funziona, altrimenti il processore), "gpu" (quella indicata da device) o "cpu".

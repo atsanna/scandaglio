@@ -15,7 +15,14 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let l = prefs.l;
-    let s = e.stats();
+    let s0 = e.stats();
+    // In modalità offline le statistiche sono quelle delle sole pagine dei pacchetti.
+    let offline_mode = super::offline::mode();
+    let s = if offline_mode {
+        crate::search::Stats { docs: s0.offline.docs, hosts: s0.offline.hosts, langs: s0.offline.langs.clone(), vocabulary: s0.vocabulary, dated: s0.offline.dated, offline: s0.offline.clone() }
+    } else {
+        s0.clone()
+    };
     let max = s.langs.first().map(|(_, n)| *n).unwrap_or(1).max(1) as f64;
     let mut bars = String::new();
     for (i, (c, n)) in s.langs.iter().enumerate().take(40) {
@@ -43,7 +50,7 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
     let fig = |v: u64, key: &str| format!("<div><b>{}</b><span>{}</span></div>", fmt_int_l(v, l), l.t(key));
     // Pagine dei pacchetti offline (Kiwix), già comprese fra le indicizzate.
     let n_off = super::offline::pages(&app.data).min(s.docs);
-    let offline = if n_off > 0 {
+    let offline = if n_off > 0 && !offline_mode {
         format!(r#"<div><b>{}</b><span><a href="/aiuto#offline">{}</a></span></div>"#, fmt_int_l(n_off, l), esc(l.t("stats.offline")))
     } else {
         String::new()

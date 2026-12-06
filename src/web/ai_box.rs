@@ -25,11 +25,11 @@ pub(crate) fn source_cards(cards: &[Card], l: L) -> String {
     for (i, c) in cards.iter().enumerate() {
         let thumb = c.thumb.as_ref().map(|t| format!(r#"<img src="{}" alt="" loading="lazy" onerror="this.remove()">"#, esc(t))).unwrap_or_default();
         // Fonte di un pacchetto Kiwix col file tenuto: «Leggi offline» sotto la scheda.
-        let offline = super::offline::link(&c.url).map(|u| format!(r#"<a class="src-off" href="{}" title="{}">{}</a>"#, esc(&u), esc(l.t("results.offline_title")), l.t("results.offline"))).unwrap_or_default();
+        let offline = super::offline::pill(&c.url).map(|u| format!(r#"<a class="src-off" href="{}" title="{}">{}</a>"#, esc(&u), esc(l.t("results.offline_title")), l.t("results.offline"))).unwrap_or_default();
         h.push_str(&format!(
             r#"<div class="srcw{}"><a class="src" href="{}" rel="noopener"><span class="src-t"><span class="src-site">{}{}</span><b>{}</b><span class="src-s">{}</span></span>{thumb}</a>{offline}</div>"#,
             if i >= VISIBLE { " more" } else { "" },
-            esc(&c.url),
+            esc(&super::offline::target(&c.url)),
             monogram(&c.site),
             esc(&c.site),
             esc(&c.title),

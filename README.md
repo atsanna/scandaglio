@@ -104,7 +104,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
 | `[gpu]` | scheda grafica per i vettori: auto/gpu/cpu, numero della scheda, memoria minima | dal prossimo calcolo dei vettori |
 | `[mcp]` | strumenti di configurazione nel server MCP, caratteri per pagina | al prossimo avvio del server MCP |
-| `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser, effetto della home (`home_effect`: carta nautica, onda, particelle, ricerche, nessuno; chi cerca può sceglierne un altro nelle impostazioni) | subito |
+| `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser, effetto della home (`home_effect`: carta nautica, onda, particelle, ricerche, nessuno; chi cerca può sceglierne un altro, e il tema chiaro o scuro, dal pulsante «Aspetto» della home o nelle impostazioni) | subito |
 | `[admin]` | indirizzo dell'amministrazione | al riavvio |
 
 **Chiave dell'AI.** Nel campo `ai.api_key` (mascherato nel pannello; il file
@@ -276,6 +276,18 @@ Dimensioni (catalogo di dicembre 2026): Wikipedia italiana senza immagini 10,8 G
 Wikivoyage italiano 0,1 GB; Wikipedia inglese senza immagini 52,7 GB; Stack
 Overflow 115 GB, Math Stack Exchange 7,4 GB, Ask Ubuntu 2,8 GB. Lettura
 dei file con il crate `zim` (Rust puro, zstd e xz).
+
+### Modalità offline
+
+Dalla scheda Kiwix in Crawl e indice (o con `kiwix.offline_mode = true`) Scandaglio
+diventa una biblioteca dei pacchetti scaricati: si cerca solo nelle loro pagine,
+i risultati, le fonti della panoramica AI e le immagini aprono la copia offline
+(`/offline/<pacchetto>/…`) invece del sito originale, e le cifre della home e
+delle statistiche contano solo quelle pagine. Utile in una rete senza internet,
+in una scuola o in una biblioteca di consultazione. Le pagine dei pacchetti sono
+contrassegnate nell'indice: alla prima accensione, se l'indice è di una versione
+precedente, si ricostruisce da solo (qualche minuto). Spegnendola si torna alla
+ricerca in tutto l'indice, con il link «Leggi offline» accanto alle voci dei pacchetti.
 
 ## Mappe
 
