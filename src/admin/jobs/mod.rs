@@ -244,7 +244,9 @@ impl Jobs {
     fn stop(&mut self, lane: Lane) -> Result<()> {
         let r = self.slot(lane).as_mut().context("nessun lavoro in corso")?;
         r.then = Then::Nothing;
-        let ok = Command::new("kill").arg("-INT").arg(r.child.id().to_string()).status()?.success();
+        // A tutto il gruppo del lavoro (process_group(0)): anche ai programmi che ha
+        // avviato, come GDAL per le immagini satellitari.
+        let ok = Command::new("kill").arg("-INT").arg("--").arg(format!("-{}", r.child.id())).status()?.success();
         anyhow::ensure!(ok, "segnale di arresto non inviato");
         Ok(())
     }

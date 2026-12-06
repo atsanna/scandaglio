@@ -1,11 +1,15 @@
 //! Immagini satellitari dei pacchetti: il mosaico Sentinel-2 2021 di ESA
 //! WorldCover (10 m, CC BY 4.0, «© ESA WorldCover project / Contains modified
-//! Copernicus Sentinel data (2021)»), letto a intervalli dal bucket pubblico con
-//! GDAL, riproiettato in tile WEBP (con trasparenza dove non ci sono dati) e
-//! salvato in tiles/sat-<PAESE>.mbtiles. Serve GDAL installato (gdal-bin).
+//! Copernicus Sentinel data (2021)»): le celle 1°×1° del paese si scaricano dal
+//! bucket pubblico in una cartella di lavoro (in parallelo, poi si cancellano),
+//! GDAL le riproietta con tutti i core in tile WEBP allo zoom 14 (trasparenti dove
+//! non ci sono dati) e calcola gli zoom più bassi: tiles/sat-<PAESE>.mbtiles.
+//! Serve GDAL installato (gdal-bin).
 
 use super::packages::Package;
 use anyhow::{bail, Context, Result};
+use futures_util::StreamExt;
+use tokio::io::AsyncWriteExt;
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
 use tracing::info;
@@ -34,7 +38,7 @@ async fn cells(client: &reqwest::Client, p: &Package) -> Result<Vec<String>> {
         for key in xml.split("<Key>").skip(1).filter_map(|k| k.split("</Key>").next()) {
             let wanted = ((w.floor() as i32)..=(e.ceil() as i32 - 1)).any(|lon| key.contains(&format!("_{}_", cell(lat, lon))));
             if wanted && key.ends_with(".tif") {
-                out.push(format!("/vsicurl/{BUCKET}/{key}"));
+                out.push(format!("{BUCKET}/{key}"));
             }
         }
     }
@@ -59,6 +63,23 @@ async fn run(args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// Scarica una cella nella cartella di lavoro (se non c'è già, da un tentativo precedente).
+async fn fetch(client: &reqwest::Client, url: &str, dir: &Path) -> Result<PathBuf> {
+    let dest = dir.join(url.rsplit('/').next().unwrap_or("cella.tif"));
+    if dest.exists() {
+        return Ok(dest);
+    }
+    let part = dest.with_extension("part");
+    let mut f = tokio::fs::File::create(&part).await?;
+    let mut resp = client.get(url).send().await?.error_for_status()?;
+    while let Some(chunk) = resp.chunk().await? {
+        f.write_all(&chunk).await?;
+    }
+    f.flush().await?;
+    tokio::fs::rename(&part, &dest).await?;
+    Ok(dest)
+}
+
 /// Costruisce sat-<PAESE>.mbtiles; il file nuovo sostituisce il vecchio solo alla fine.
 pub async fn build(data: &Path, p: &Package) -> Result<()> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
@@ -69,19 +90,38 @@ pub async fn build(data: &Path, p: &Package) -> Result<()> {
     info!("satellite {}: {} celle WorldCover", p.code, list.len());
     let dest = file(data, p.code);
     let work = dest.with_extension("lavoro");
-    let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work)?;
+    let mut done = 0usize;
+    let mut local: Vec<String> = Vec::new();
+    let mut downloads = futures_util::stream::iter(list.iter().map(|u| fetch(&client, u, &work))).buffer_unordered(4);
+    while let Some(path) = downloads.next().await {
+        local.push(path?.to_string_lossy().into_owned());
+        done += 1;
+        if done % 10 == 0 || done == list.len() {
+            info!("satellite {}: scaricate {done}/{} celle", p.code, list.len());
+        }
+    }
+    drop(downloads);
+    local.sort();
     let w = |name: &str| work.join(name).to_string_lossy().into_owned();
-    let (src, byte, merc, out) = (w("src.vrt"), w("byte.vrt"), w("merc.vrt"), w("sat.mbtiles"));
+    let (src, byte, out) = (w("src.vrt"), w("byte.vrt"), w("sat.mbtiles"));
+    let _ = std::fs::remove_file(&out);
     let te: Vec<String> = p.bbox.iter().map(|v| v.to_string()).collect();
-    let mut args = vec!["gdalbuildvrt", "-q", "-te", &te[0], &te[1], &te[2], &te[3], "-b", "1", "-b", "2", "-b", "3", "-srcnodata", "0", "-vrtnodata", "0", &src];
-    args.extend(list.iter().map(String::as_str));
+    let mut args = vec!["gdalbuildvrt", "-q", "-b", "1", "-b", "2", "-b", "3", "-srcnodata", "0", "-vrtnodata", "0", &src];
+    args.extend(local.iter().map(String::as_str));
     run(&args).await?;
     // Riflettanza 0–0,25 in 1–255 con un po' di gamma: colori naturali; 0 resta «nessun dato».
     run(&["gdal_translate", "-q", "-of", "VRT", "-ot", "Byte", "-scale", "0", "2500", "1", "255", "-exponent", "0.75", "-a_nodata", "0", &src, &byte]).await?;
-    run(&["gdalwarp", "-q", "-of", "VRT", "-t_srs", "EPSG:3857", "-r", "bilinear", "-srcnodata", "0", "-dstalpha", &byte, &merc]).await?;
+    // Zoom 14 (9,55 m al pixel all'equatore), allineato alla griglia delle tile,
+    // ritagliato sul riquadro del pacchetto.
+    let res = "9.554628535647032";
+    let name = format!("NAME=WorldCover {}", p.code);
     info!("satellite {}: tile a piena risoluzione", p.code);
-    run(&["gdal_translate", "-q", "-of", "MBTILES", "-co", "TILE_FORMAT=WEBP", "-co", "QUALITY=75", "-co", &format!("NAME=WorldCover {}", p.code), &merc, &out]).await?;
+    run(&[
+        "gdalwarp", "-q", "-multi", "-wo", "NUM_THREADS=ALL_CPUS", "-wm", "2048", "-t_srs", "EPSG:3857", "-tr", res, res, "-tap", "-te_srs", "EPSG:4326", "-te", &te[0],
+        &te[1], &te[2], &te[3], "-r", "bilinear", "-srcnodata", "0", "-dstalpha", "-of", "MBTILES", "-co", "TILE_FORMAT=WEBP", "-co", "QUALITY=75", "-co", &name, &byte, &out,
+    ])
+    .await?;
     info!("satellite {}: zoom più bassi", p.code);
     run(&["gdaladdo", "-q", "-r", "average", &out]).await?;
     std::fs::rename(&out, &dest)?;
