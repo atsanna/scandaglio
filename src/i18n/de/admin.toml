@@ -681,6 +681,7 @@ title = "Karten"
 when = "sofort für die Kartenseite; Gebiet und Dateien beim nächsten Download"
 
 [admin.cfg.maps]
+terrain = "Gelände im Relief in der 3D-Ansicht (mit den Gebäuden darauf): Höhenkacheln «Terrain Tiles» (AWS Open Data; Quellen EU-DEM Copernicus, SRTM und GMTED2010 USGS, ETOPO1 NOAA) der Pakete, bis terrain_max_zoom (11: etwa 75 m pro Pixel, dann vergrößert). Für Italien bei Zoom 11 etwa 1 GB."
 weather = "Wetter in der Ortskarte neben den Ergebnissen: aktuelle Bedingungen und die nächsten Tage von Open-Meteo (CC BY 4.0), von unserem Server nur mit den Koordinaten des Orts abgefragt, 30 Minuten aufbewahrt. Der Browser kontaktiert niemanden."
 addresses = "Adresssuche mit Hausnummer (\"via Roma 10 Cagliari\"): OpenStreetMap-Adressen aus den Länderauszügen von Geofabrik (ODbL). Für Italien etwa 2 GB zum Herunterladen (danach gelöscht) und einige hundert MB auf der Festplatte."
 satellite = "Satellitenbilder der Pakete: das Sentinel-2-Mosaik 2021 von ESA WorldCover (10 m, bis Zoom 14, CC BY 4.0), aus dem öffentlichen Bucket gelesen und mit GDAL (gdal-bin) umgewandelt. Für Italien etwa 30 GB gelesen und einige GB auf der Festplatte, mehr als eine Stunde Arbeit."
@@ -689,6 +690,7 @@ enabled = "Reiter Karten: OpenStreetMap-Vektorkacheln (© OpenStreetMap-Mitwirke
 planet = "PMTiles-Archiv, aus dem extrahiert wird; leer = der neueste Protomaps-Build."
 
 [admin.maps]
+st_dem = ", Gelände {size}"
 st_addr = ", Adressen {size}"
 sat = "Auch Satellitenbilder (ESA WorldCover, Sentinel-2 2021, 10 m; über eine Stunde für Italien)"
 st_sat = ", Satellit {size}"

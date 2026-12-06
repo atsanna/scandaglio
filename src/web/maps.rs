@@ -37,8 +37,10 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
     let ready = !crate::maps::packages::downloaded(&app.data).is_empty();
     let kinds: Vec<String> = CLASSES.chars().map(|c| format!(r#""{c}":"{}""#, esc(l.t(&format!("maps.kind.{c}"))))).collect();
     let texts = format!(
-        r#"{{"lang":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
+        r#"{{"lang":"{}","num":"{}","numt":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
         l.code(),
+        esc(l.t("maps.bnum")),
+        esc(l.t("maps.bnum_title")),
         esc(l.t("maps.sat")),
         esc(l.t("maps.b3d")),
         esc(l.t("maps.webgl")),
@@ -97,6 +99,9 @@ pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: Header
     if let Some(z) = crate::maps::serve::sat_info(&app.data) {
         crate::maps::style::add_satellite(&mut style, z);
     }
+    if let Some(z) = crate::maps::serve::dem_info(&app.data) {
+        crate::maps::style::add_terrain(&mut style, z);
+    }
     ([(header::CACHE_CONTROL, "no-cache")], Json(style)).into_response()
 }
 
@@ -123,6 +128,16 @@ pub(crate) async fn maps_sat(State(app): State<Arc<AppState>>, Path((z, x, y)): 
     let cache = (header::CACHE_CONTROL, "public, max-age=86400");
     match tokio::task::spawn_blocking(move || crate::maps::serve::sat_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/webp"), cache], bytes).into_response(),
+        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [cache]).into_response(),
+        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub(crate) async fn maps_dem(State(app): State<Arc<AppState>>, Path((z, x, y)): Path<(u8, u32, u32)>) -> Response {
+    let data = app.data.clone();
+    let cache = (header::CACHE_CONTROL, "public, max-age=604800");
+    match tokio::task::spawn_blocking(move || crate::maps::serve::dem_tile(&data, z, x, y)).await {
+        Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/png"), cache], bytes).into_response(),
         Ok(Ok(None)) => (StatusCode::NO_CONTENT, [cache]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

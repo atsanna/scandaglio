@@ -70,9 +70,67 @@ function threeD() {
     b.setAttribute("aria-pressed", on);
     map.setLayoutProperty("buildings-3d", "visibility", on ? "visible" : "none");
     map.setLayoutProperty("buildings", "visibility", on ? "none" : "visible");
+    // Terreno in rilievo (se scaricato): gli edifici si appoggiano sopra.
+    if (map.getSource("dem")) {
+      map.setTerrain(on ? { source: "dem", exaggeration: 1.3 } : null);
+      map.setLayoutProperty("hillshade", "visibility", on ? "visible" : "none");
+    }
     map.easeTo({ pitch: on ? 60 : 0, zoom: on ? Math.max(map.getZoom(), 16) : map.getZoom(), bearing: on ? map.getBearing() : 0 });
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
+}
+
+// Pulsante Civici: numeri civici sugli edifici (dallo zoom 16).
+function houseNumbers() {
+  const div = document.createElement("div");
+  div.className = "maplibregl-ctrl maplibregl-ctrl-group";
+  div.innerHTML = `<button type="button" class="bsat" title="${esc(T.numt)}" aria-pressed="false">${esc(T.num)}</button>`;
+  const b = div.firstChild;
+  b.onclick = () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on);
+    map.setLayoutProperty("housenumbers", "visibility", on ? "visible" : "none");
+    if (on && map.getZoom() < 16) map.easeTo({ zoom: 17 });
+  };
+  return { onAdd: () => div, onRemove: () => div.remove() };
+}
+
+// Icone dei punti di interesse, disegnate al volo per categoria (kind di OSM).
+const POI = [
+  [["restaurant", "fast_food", "food_court"], "🍴", "#d9822b"], [["cafe", "ice_cream"], "☕", "#a0612e"], [["bar", "pub", "biergarten", "nightclub"], "🍺", "#b8860b"],
+  [["hotel", "hostel", "guest_house", "motel", "camp_site", "alpine_hut"], "🛏", "#3f6fb5"], [["museum", "gallery", "arts_centre"], "🏛", "#7b5ea7"],
+  [["theatre", "cinema"], "🎭", "#7b5ea7"], [["attraction", "viewpoint", "artwork", "monument", "memorial", "castle", "ruins", "archaeological_site"], "📷", "#7b5ea7"],
+  [["place_of_worship", "church", "cathedral", "chapel"], "⛪", "#6b6b6b"], [["school", "kindergarten", "university", "college"], "🎓", "#8a6d3b"],
+  [["library"], "📚", "#8a6d3b"], [["hospital", "clinic", "doctors"], "🏥", "#c0392b"], [["pharmacy"], "💊", "#27ae60"], [["dentist", "veterinary"], "⚕", "#c0392b"],
+  [["supermarket", "convenience", "marketplace"], "🛒", "#2e86c1"], [["clothes", "shoes", "shop", "department_store", "mall", "books", "bakery", "butcher", "florist", "hairdresser", "jewelry", "electronics", "hardware", "gift"], "🛍", "#2e86c1"],
+  [["park", "garden", "playground", "nature_reserve", "forest"], "🌳", "#3c8d40"], [["beach", "marina", "swimming_pool"], "🏖", "#1f8fb3"],
+  [["station", "train_station", "halt", "subway_station", "tram_stop"], "🚉", "#34495e"], [["bus_stop", "bus_station"], "🚌", "#34495e"], [["aerodrome", "airport", "ferry_terminal"], "✈", "#34495e"],
+  [["parking", "parking_garage"], "🅿", "#2c6ec2"], [["fuel", "charging_station"], "⛽", "#555"], [["bank", "atm", "bureau_de_change"], "🏦", "#555"],
+  [["post_office"], "✉", "#c0392b"], [["police", "fire_station"], "🚓", "#1a4f8b"], [["townhall", "courthouse", "embassy", "community_centre"], "🏛", "#555"],
+  [["sports_centre", "stadium", "pitch", "fitness_centre", "golf_course"], "⚽", "#3c8d40"], [["peak", "volcano", "saddle"], "⛰", "#7a5c3a"],
+];
+const POI_OF = new Map(POI.flatMap(([kinds, e, c]) => kinds.map(k => [k, [e, c]])));
+function poiIcon(id) {
+  const [emoji, color] = POI_OF.get(id.slice(4)) || ["•", "#8c8277"];
+  const s = 2, size = 22 * s, c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  g.beginPath(); g.arc(size / 2, size / 2, size / 2 - s, 0, Math.PI * 2);
+  g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2 * s; g.strokeStyle = color; g.stroke();
+  g.font = `${13 * s}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = color; g.fillText(emoji, size / 2, size / 2 + s);
+  return { width: size, height: size, data: g.getImageData(0, 0, size, size).data };
+}
+
+// Riquadro di un punto di interesse: nome, tipo, ricerca sul web.
+function poiPopup(e) {
+  const f = e.features[0], p = f.properties;
+  const name = p["name:" + T.lang] || p.name;
+  if (!name) return;
+  const kind = String(p.kind || "").replace(/_/g, " ");
+  new maplibregl.Popup({ offset: 14 }).setLngLat(f.geometry.coordinates)
+    .setHTML(`<b>${esc(name)}</b><br><span class="mk">${esc(kind)}</span><br><a href="/search?q=${encodeURIComponent(name)}">${esc(T.web)}</a>`)
+    .addTo(map);
 }
 
 // Pulsante Satellite: immagini WorldCover sotto strade ed etichette.
@@ -94,6 +152,7 @@ async function start() {
   const style = await (await fetch("/mappe/stile.json")).json();
   style.glyphs = abs(style.glyphs);
   style.sources.osm.tiles = style.sources.osm.tiles.map(abs);
+  for (const k of ["sat", "dem"]) if (style.sources[k]) style.sources[k].tiles = style.sources[k].tiles.map(abs);
   // Confini: il riquadro dei pacchetti scaricati, con un po' di margine.
   const b = (style.metadata || {})["scandaglio:bounds"];
   const pad = b ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.15 : 0;
@@ -112,8 +171,12 @@ async function start() {
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
   map.addControl(new maplibregl.ScaleControl(), "bottom-left");
   map.addControl(threeD(), "bottom-right");
+  map.addControl(houseNumbers(), "bottom-right");
+  map.on("styleimagemissing", e => { if (e.id.startsWith("poi-") && !map.hasImage(e.id)) map.addImage(e.id, poiIcon(e.id), { pixelRatio: 2 }); });
+  map.on("click", "pois", poiPopup);
+  map.on("mouseenter", "pois", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseleave", "pois", () => { map.getCanvas().style.cursor = ""; });
   if (style.sources.sat) {
-    style.sources.sat.tiles = style.sources.sat.tiles.map(abs);
     map.addControl(satellite(), "bottom-right");
   }
   form.addEventListener("submit", e => { e.preventDefault(); find(input.value); });

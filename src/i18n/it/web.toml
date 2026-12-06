@@ -465,6 +465,8 @@ match = "{pct}% di somiglianza"
 search_in = "Cerca nel sito"
 
 [maps]
+bnum = "Civici"
+bnum_title = "Numeri civici"
 wx_wind = "vento {v} km/h"
 wx_source = "Meteo: Open-Meteo.com"
 sat = "Satellite"

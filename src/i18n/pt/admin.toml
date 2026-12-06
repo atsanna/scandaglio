@@ -681,6 +681,7 @@ title = "Mapas"
 when = "de imediato para a página Mapas; área e ficheiros na próxima transferência"
 
 [admin.cfg.maps]
+terrain = "Terreno em relevo na vista 3D (com os edifícios assentes por cima): mosaicos de elevação «Terrain Tiles» (AWS Open Data; fontes EU-DEM Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA) dos pacotes, até terrain_max_zoom (11: cerca de 75 m por píxel, depois ampliados). Para a Itália no zoom 11 cerca de 1 GB."
 weather = "Meteorologia no cartão do lugar ao lado dos resultados: condições atuais e próximos dias do Open-Meteo (CC BY 4.0), pedidos pelo nosso servidor apenas com as coordenadas do lugar, guardados 30 minutos. O navegador não contacta ninguém."
 addresses = "Pesquisa por endereço com número (\"via Roma 10 Cagliari\"): endereços do OpenStreetMap dos extratos por país da Geofabrik (ODbL). Para a Itália cerca de 2 GB a transferir (depois apagados) e algumas centenas de MB em disco."
 satellite = "Imagens de satélite dos pacotes: o mosaico Sentinel-2 2021 da ESA WorldCover (10 m, até ao zoom 14, CC BY 4.0), lido do bucket público e convertido com GDAL (gdal-bin). Para a Itália cerca de 30 GB lidos e alguns GB em disco, mais de uma hora de trabalho."
@@ -689,6 +690,7 @@ enabled = "Separador Mapas: mosaicos vetoriais do OpenStreetMap (© contribuidor
 planet = "Arquivo PMTiles de onde extrair; vazio = a versão mais recente da Protomaps."
 
 [admin.maps]
+st_dem = ", terreno {size}"
 st_addr = ", endereços {size}"
 sat = "Também as imagens de satélite (ESA WorldCover, Sentinel-2 2021, 10 m; mais de uma hora para a Itália)"
 st_sat = ", satélite {size}"

@@ -201,8 +201,17 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   ricerca intera non trova niente (un quarto degli indirizzi OSM non ha la città),
   le ultime parole si provano come città di GeoNames e la via si cerca entro circa
   15 km. `scandaglio mappe indirizzi` fa solo questa parte.
-- **Edifici in 3D**: il pulsante **3D** inclina la mappa e alza gli edifici con
-  l'altezza dei dati OSM (8 m se manca); agli zoom più alti compaiono i numeri civici.
+- **Vista 3D**: il pulsante **3D** inclina la mappa, alza gli edifici con l'altezza
+  dei dati OSM (8 m se manca) e, se il terreno è scaricato (`maps.terrain`), mette in
+  rilievo montagne e colline con gli edifici appoggiati sopra e l'ombreggiatura del
+  rilievo. Il terreno viene dalle «Terrain Tiles» di AWS Open Data (EU-DEM
+  Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA, attribuzione sulla mappa) fino a
+  `maps.terrain_max_zoom` (11, circa 75 m per pixel), in `tiles/dem-<PAESE>.mbtiles`;
+  `scandaglio mappe terreno` fa solo questa parte.
+- **Civici**: il pulsante **Civici** mostra i numeri civici degli edifici (dallo zoom 16).
+- **Punti di interesse**: dallo zoom 15 un'icona per categoria (ristoranti, bar,
+  alberghi, musei, chiese, scuole, ospedali, farmacie, negozi, parchi, stazioni,
+  parcheggi…) col nome; un clic apre un riquadro con il tipo e «Cerca sul web».
 - **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.
 - Etichette nella lingua dell'interfaccia (`name:it`, `name:en`…) con ripiego sul
   nome locale. Il browser deve avere WebGL attivo.

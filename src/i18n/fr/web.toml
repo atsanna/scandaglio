@@ -461,6 +461,8 @@ match = "{pct} % de similarité"
 search_in = "Rechercher dans le site"
 
 [maps]
+bnum = "N°"
+bnum_title = "Numéros de rue"
 wx_wind = "vent {v} km/h"
 wx_source = "Météo : Open-Meteo.com"
 sat = "Satellite"

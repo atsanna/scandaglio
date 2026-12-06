@@ -12,6 +12,7 @@ pub mod satellite;
 pub mod pmtiles;
 pub mod serve;
 pub mod style;
+pub mod terrain;
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
@@ -101,6 +102,24 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
             if f.exists() && dropped {
                 std::fs::remove_file(&f)?;
                 info!("mappe: tolte le immagini satellitari di {}", p.code);
+            }
+        }
+    }
+    // Terreno per la vista 3D (maps.terrain).
+    if want("terreno") && (only.is_some() || m.terrain) {
+        for p in &selected {
+            if refresh || !terrain::file(data, p.code).exists() {
+                terrain::build(data, p, m.terrain_max_zoom).await?;
+            }
+        }
+    }
+    if want("tile") || want("terreno") {
+        for p in packages::CATALOG {
+            let f = terrain::file(data, p.code);
+            let dropped = !selected.iter().any(|s| s.code == p.code) || (!m.terrain && only.is_none());
+            if f.exists() && dropped {
+                std::fs::remove_file(&f)?;
+                info!("mappe: tolto il terreno di {}", p.code);
             }
         }
     }

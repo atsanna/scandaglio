@@ -74,19 +74,22 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
             "layout": {"visibility": "none"},
             "paint": {"fill-extrusion-color": "#ddd6cc", "fill-extrusion-opacity": 0.9,
                 "fill-extrusion-height": ["coalesce", ["get", "height"], 8], "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0]}}),
-        json!({"id": "pois", "type": "circle", "source": "osm", "source-layer": "pois", "minzoom": 15,
-            "paint": {"circle-radius": 2.5, "circle-color": "#9b8f80"}}),
         json!({"id": "road-labels", "type": "symbol", "source": "osm", "source-layer": "roads", "minzoom": 13,
             "layout": {"symbol-placement": "line", "text-field": name, "text-font": [REGULAR], "text-size": 11},
             "paint": {"text-color": "#6b6359", "text-halo-color": "#ffffff", "text-halo-width": 1.4}}),
         json!({"id": "water-labels", "type": "symbol", "source": "osm", "source-layer": "water", "filter": ["==", ["geometry-type"], "Point"],
             "layout": {"text-field": name, "text-font": [ITALIC], "text-size": 12, "text-max-width": 7},
             "paint": {"text-color": "#4f7fa3", "text-halo-color": "#cfe3ef", "text-halo-width": 1}}),
-        json!({"id": "poi-labels", "type": "symbol", "source": "osm", "source-layer": "pois", "minzoom": 15,
-            "layout": {"text-field": name, "text-font": [REGULAR], "text-size": 11, "text-anchor": "top", "text-offset": [0, 0.4], "text-max-width": 8, "symbol-sort-key": ["get", "min_zoom"]},
-            "paint": {"text-color": "#7a6f62", "text-halo-color": "#ffffff", "text-halo-width": 1.2}}),
-        json!({"id": "housenumbers", "type": "symbol", "source": "osm", "source-layer": "buildings", "minzoom": 17, "filter": ["has", "addr_housenumber"],
-            "layout": {"text-field": ["get", "addr_housenumber"], "text-font": [REGULAR], "text-size": 10},
+        // Punti di interesse: icona per categoria (disegnata dalla pagina, «poi-<kind>»)
+        // e nome sotto; un clic apre il riquadro con la ricerca sul web.
+        json!({"id": "pois", "type": "symbol", "source": "osm", "source-layer": "pois", "minzoom": 15,
+            "layout": {"icon-image": ["concat", "poi-", ["get", "kind"]], "icon-size": 1, "icon-padding": 2,
+                "text-field": name, "text-font": [REGULAR], "text-size": 11, "text-anchor": "top", "text-offset": [0, 1.1], "text-max-width": 8,
+                "text-optional": true, "symbol-sort-key": ["get", "min_zoom"]},
+            "paint": {"text-color": "#6f6458", "text-halo-color": "#ffffff", "text-halo-width": 1.2}}),
+        // Numeri civici: spenti, si accendono col pulsante «Civici».
+        json!({"id": "housenumbers", "type": "symbol", "source": "osm", "source-layer": "buildings", "minzoom": 16, "filter": ["has", "addr_housenumber"],
+            "layout": {"visibility": "none", "text-field": ["get", "addr_housenumber"], "text-font": [REGULAR], "text-size": 10},
             "paint": {"text-color": "#8c8277", "text-halo-color": "#ffffff", "text-halo-width": 1}}),
         json!({"id": "places", "type": "symbol", "source": "osm", "source-layer": "places",
             "layout": {"text-field": name, "text-font": ["case", ["==", ["get", "kind"], "country"], ["literal", [MEDIUM]], ["literal", [REGULAR]]],
@@ -115,6 +118,19 @@ pub fn add_satellite(style: &mut Value, max_zoom: u8) {
     let layer = json!({"id": "satellite", "type": "raster", "source": "sat", "layout": {"visibility": "none"}});
     if let Some(layers) = style["layers"].as_array_mut() {
         let at = layers.iter().position(|l| l["id"] == "boundaries-region").unwrap_or(layers.len());
+        layers.insert(at, layer);
+    }
+}
+
+/// Aggiunge il modello del terreno (spento): sorgente raster-dem in formato
+/// Terrarium e un livello di ombreggiatura; il pulsante 3D accende entrambi.
+pub fn add_terrain(style: &mut Value, max_zoom: u8) {
+    style["sources"]["dem"] = json!({"type": "raster-dem", "tiles": ["/mappe/dem/{z}/{x}/{y}"], "tileSize": 256, "maxzoom": max_zoom,
+        "encoding": "terrarium", "attribution": super::terrain::ATTRIBUTION});
+    let layer = json!({"id": "hillshade", "type": "hillshade", "source": "dem", "layout": {"visibility": "none"},
+        "paint": {"hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#5a5244", "hillshade-highlight-color": "#ffffff"}});
+    if let Some(layers) = style["layers"].as_array_mut() {
+        let at = layers.iter().position(|l| l["id"] == "water").unwrap_or(1);
         layers.insert(at, layer);
     }
 }

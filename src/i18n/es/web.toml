@@ -461,6 +461,8 @@ match = "{pct} % de similitud"
 search_in = "Buscar en el sitio"
 
 [maps]
+bnum = "Nº"
+bnum_title = "Números de portal"
 wx_wind = "viento {v} km/h"
 wx_source = "Tiempo: Open-Meteo.com"
 sat = "Satélite"

@@ -185,6 +185,8 @@ pub struct MapsSection {
     pub enabled: bool,
     pub packages: Vec<String>,
     pub satellite: bool,
+    pub terrain: bool,
+    pub terrain_max_zoom: u8,
     pub addresses: bool,
     pub weather: bool,
     pub max_zoom: u8,

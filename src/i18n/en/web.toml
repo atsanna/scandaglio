@@ -463,6 +463,8 @@ match = "{pct}% similar"
 search_in = "Search this site"
 
 [maps]
+bnum = "Nos."
+bnum_title = "House numbers"
 wx_wind = "wind {v} km/h"
 wx_source = "Weather: Open-Meteo.com"
 sat = "Satellite"

@@ -454,6 +454,13 @@ packages = ["IT"]
 # di un'ora di lavoro.
 satellite = false
 
+# Terreno in rilievo nella vista 3D (con gli edifici appoggiati sopra): tile di
+# elevazione «Terrain Tiles» (AWS Open Data; fonti EU-DEM Copernicus, SRTM e
+# GMTED2010 USGS, ETOPO1 NOAA) dei pacchetti, fino a terrain_max_zoom (11:
+# circa 75 m per pixel, poi ingrandite). Per l'Italia allo zoom 11 circa 1 GB.
+terrain = true
+terrain_max_zoom = 11
+
 # Ricerca per indirizzo con numero civico ("via Roma 10 Cagliari"): indirizzi
 # OpenStreetMap dagli estratti per paese di Geofabrik (ODbL). Per l'Italia circa
 # 2 GB da scaricare (poi cancellati) e qualche centinaio di MB su disco.
