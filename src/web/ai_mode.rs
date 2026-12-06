@@ -26,7 +26,7 @@ pub(crate) async fn ai_mode(headers: HeaderMap, Query(p): Query<Params>) -> Resp
     let body = format!(
         r#"<div class="aim">
 <header class="aim-top">{brand}{tabs}</header>
-<main class="aim-main" id="aim" data-q="{q}" data-t="{t}" aria-live="polite">
+<main class="aim-main" id="aim" data-q="{q}" data-pr="{pr}" data-t="{t}" aria-live="polite">
 <div class="aim-intro"><div class="aim-h">{SPARK}<span>{title}</span></div><p>{intro}</p></div>
 <div class="aim-thread"></div>
 </main>
@@ -36,6 +36,7 @@ pub(crate) async fn ai_mode(headers: HeaderMap, Query(p): Query<Params>) -> Resp
         brand = brand(l),
         tabs = super::verticals::tabs(&p, l, Some("ai")),
         q = esc(&p.q()),
+        pr = esc(p.pr().map(|k| if k.is_empty() { crate::profiles::NONE } else { k }).unwrap_or("")),
         t = esc(&t),
         title = l.t("ai_mode.title"),
         intro = l.t("ai_mode.intro"),

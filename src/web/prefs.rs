@@ -16,13 +16,15 @@ pub(crate) struct Prefs {
     pub(crate) safe: bool,
     /// Lingua dell'interfaccia scelta nelle impostazioni (None = automatica).
     pub(crate) ui: Option<String>,
+    /// Profilo di ordinamento scelto nelle impostazioni (None = quello del sito, "-" = nessuno).
+    pub(crate) profile: Option<String>,
     /// Lingua dell'interfaccia in uso: la scelta, o quella del browser, o la predefinita.
     pub(crate) l: crate::i18n::L,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true, ui: None, l: crate::i18n::L::default_lang() }
+        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true, ui: None, profile: None, l: crate::i18n::L::default_lang() }
     }
 }
 
@@ -48,6 +50,7 @@ impl Prefs {
                 "ac" => p.autocomplete = v != "0",
                 "safe" => p.safe = v != "0",
                 "ui" if !v.is_empty() && v.len() <= 8 => p.ui = Some(v.to_lowercase()),
+                "pr" => p.profile = profile_pref(&v),
                 _ => {}
             }
         }
@@ -66,8 +69,15 @@ impl Prefs {
         s.append_pair("ac", if self.autocomplete { "1" } else { "0" });
         s.append_pair("safe", if self.safe { "1" } else { "0" });
         s.append_pair("ui", self.ui.as_deref().unwrap_or(""));
+        s.append_pair("pr", self.profile.as_deref().unwrap_or(""));
         format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", s.finish())
     }
+}
+
+/// Il profilo delle impostazioni, se è una chiave valida o "-" (nessuno); vuoto = quello del sito.
+pub(crate) fn profile_pref(v: &str) -> Option<String> {
+    let v = v.trim();
+    (v == crate::profiles::NONE || crate::profiles::rules::valid_key(v)).then(|| v.to_string())
 }
 
 #[cfg(test)]
@@ -76,7 +86,7 @@ mod tests {
 
     #[test]
     fn preferenze() {
-        let p = Prefs { per_page: 30, new_tab: true, lang: Some("it".into()), autocomplete: false, safe: false, ui: Some("fr".into()), ..Default::default() };
+        let p = Prefs { per_page: 30, new_tab: true, lang: Some("it".into()), autocomplete: false, safe: false, ui: Some("fr".into()), profile: Some("notizie".into()), ..Default::default() };
         let cookie = p.to_cookie();
         let value = cookie.split(';').next().unwrap();
         let mut h = HeaderMap::new();
@@ -84,5 +94,23 @@ mod tests {
         let back = Prefs::from_headers(&h);
         assert_eq!((back.per_page, back.new_tab, back.lang.as_deref(), back.autocomplete, back.safe), (30, true, Some("it"), false, false));
         assert_eq!((back.ui.as_deref(), back.l.code()), (Some("fr"), "fr"));
+        assert_eq!(back.profile.as_deref(), Some("notizie"));
+    }
+
+    #[test]
+    fn profilo_nel_cookie() {
+        let read = |v: &str| {
+            let mut h = HeaderMap::new();
+            h.insert(header::COOKIE, format!("{COOKIE}=n=10&pr={v}").parse().unwrap());
+            Prefs::from_headers(&h).profile
+        };
+        assert_eq!(read("blog"), Some("blog".into()));
+        assert_eq!(read("-"), Some("-".into()));
+        assert_eq!(read(""), None);
+        assert_eq!(read("%3Cb%3E"), None);
+        // Cookie vecchi, senza profilo: quello del sito.
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, format!("{COOKIE}=n=20").parse().unwrap());
+        assert_eq!(Prefs::from_headers(&h).profile, None);
     }
 }

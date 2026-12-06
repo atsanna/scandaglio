@@ -16,6 +16,7 @@ mod layout;
 mod maps;
 mod params;
 mod prefs;
+mod profile_menu;
 mod report;
 mod results;
 mod search_cache;

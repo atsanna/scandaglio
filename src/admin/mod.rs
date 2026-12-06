@@ -17,6 +17,7 @@ mod jobs;
 mod layout;
 mod maps_card;
 mod overview;
+mod profiles;
 mod refetch;
 mod sites;
 mod stats_cache;
@@ -157,6 +158,9 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/pulizia", get(cleanup::page).post(cleanup::act))
         .route("/scorciatoie", get(bangs_page::page).post(bangs_page::save))
         .route("/scorciatoie/elimina", post(bangs_page::delete))
+        .route("/profili", get(profiles::page).post(profiles::save))
+        .route("/profili/elimina", post(profiles::delete))
+        .route("/profili/valuta", post(profiles::evaluate))
         .route("/valutazione", get(assess::page))
         .route("/valutazione/avvia", post(assess::start))
         .route("/valutazione/salva", post(assess::save))

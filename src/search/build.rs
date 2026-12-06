@@ -165,6 +165,9 @@ impl Engine {
             }
             Vertical::Video => clauses.push((Occur::Must, basic(self.f.kind, "video"))),
         }
+        if let Some(p) = &o.profile {
+            clauses.extend(self.profile_clauses(&p.profile));
+        }
         if o.safe {
             let adult = Term::from_field_u64(self.f.adult, 1);
             clauses.push((Occur::MustNot, Box::new(TermQuery::new(adult, IndexRecordOption::Basic))));

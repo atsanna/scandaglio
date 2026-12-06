@@ -9,6 +9,7 @@ use super::cards::{answer_card, aside_with, featured_card};
 use super::verticals::{image_grid, tabs};
 use crate::search::Vertical;
 use super::enrich::{questions_block, rich_line, sitelinks_block};
+use super::profile_menu::profile_menu;
 use super::tools::{tools_bar, with_operator};
 use super::util::{capitalize, enc, esc, fmt_date, fmt_dec, fmt_int_l, lang_name_l, monogram};
 use crate::i18n::L;
@@ -156,7 +157,8 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     let prefs = Prefs::from_headers(&headers);
     let l = prefs.l;
     if let Some(id) = p.simili {
-        return similar_page(e, prefs, p, id).await;
+        let profile = app.profile_for(p.pr(), &prefs);
+        return similar_page(e, prefs, p, id, profile).await;
     }
     let q = p.q();
     if q.trim().is_empty() {
@@ -165,7 +167,9 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     if let Some(to) = app.bang_target(&q, l.code()) {
         return Redirect::to(&to).into_response();
     }
-    let opts = options(&p, &prefs);
+    let profile = app.profile_for(p.pr(), &prefs);
+    let current = profile.as_ref().map(|a| a.key().to_string());
+    let opts = options(&p, &prefs, profile);
     let res = match app.search(q.clone(), opts).await {
         Ok(r) => r,
         Err(err) => return error_page(&prefs, &err.to_string()),
@@ -176,7 +180,7 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     r.push_str(&answer_card(&res, l));
     let show_ai = res.page == 1 && res.answer.is_none() && p.vertical() == Vertical::All && !res.hits.is_empty();
     if show_ai {
-        r.push_str(&ai_box(&q, l));
+        r.push_str(&ai_box(&q, current.as_deref(), l));
     }
     r.push_str(&featured_card(&res, l));
     if res.hits.is_empty() && res.answer.is_none() {
@@ -197,16 +201,16 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     let top = place_html + &if show_ai { sources_slot(l) } else { String::new() };
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main>{}</div>{}"#,
-        header(&p, &(tabs(&p, l, None) + &tools_bar(&p, &e, Some(&res), l)), l),
+        header(&p, &(tabs(&p, l, None) + &tools_bar(&p, &e, Some(&res), &profile_menu(&p, &app.profiles(), current.as_deref(), l), l)), l),
         aside_with(&top, &p, &res, l),
         footer(l)
     );
     page(&format!("{q} · Scandaglio"), &prefs, &body, place_script).into_response()
 }
 
-pub(crate) async fn similar_page(e: Arc<Engine>, prefs: Prefs, p: Params, id: u64) -> Response {
+pub(crate) async fn similar_page(e: Arc<Engine>, prefs: Prefs, p: Params, id: u64, profile: Option<Arc<crate::profiles::Active>>) -> Response {
     let l = prefs.l;
-    let opts = options(&p, &prefs);
+    let opts = options(&p, &prefs, profile);
     let e2 = e.clone();
     let found = match tokio::task::spawn_blocking(move || e2.similar(id, &opts)).await {
         Ok(Ok(r)) => r,

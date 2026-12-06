@@ -58,6 +58,10 @@ form.inline input{flex:1;min-width:220px}
 .stack-form label{font-weight:600;font-size:14px;margin-top:6px}
 .stack-form label.check{font-weight:400;display:flex;gap:8px;align-items:center}
 .stack-form .btn{justify-self:start;margin-top:10px}
+.stack-form textarea,.stack-form select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);width:100%}
+.stack-form textarea{font-family:ui-monospace,monospace;resize:vertical}
+.pf h3{margin:14px 0 2px}
+.pf details summary{cursor:pointer;font-weight:600;font-size:14px;margin-top:6px}
 .main input[type=text],.main input[type=url],.main input[type=number],.main input[type=search]{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:8px;padding:8px 11px;width:100%}
 .main input:focus{outline:none;border-color:var(--mag);box-shadow:0 0 0 3px color-mix(in srgb,var(--mag) 18%,transparent)}
 .weight{display:flex;gap:10px;flex-wrap:wrap;align-items:center}

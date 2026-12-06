@@ -14,7 +14,7 @@ mod write;
 
 pub use add::add_new;
 use graph::pagerank;
-use schema::schema;
+pub(crate) use schema::schema;
 
 use crate::text;
 use anyhow::{Context, Result};

@@ -11,6 +11,7 @@ mod images;
 mod lookup;
 mod open;
 mod panel;
+mod profile;
 mod query;
 mod rerank;
 mod run;
@@ -79,6 +80,8 @@ pub struct SearchOptions {
     pub semantic: bool,
     /// Lingua dell'interfaccia: fra le traduzioni della stessa pagina si preferisce questa.
     pub ui_lang: Option<String>,
+    /// Profilo di ordinamento scelto per questa ricerca (filtri, pesi, valori cambiati).
+    pub profile: Option<Arc<crate::profiles::Active>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize)]
@@ -92,7 +95,7 @@ pub enum Vertical {
 
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { page: 1, per_page: crate::config::current().search.results_per_page, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true, vertical: Vertical::All, semantic: true, ui_lang: None }
+        SearchOptions { page: 1, per_page: crate::config::current().search.results_per_page, since: None, lang: None, verbatim: false, pref_lang: None, use_boosts: true, safe: true, vertical: Vertical::All, semantic: true, ui_lang: None, profile: None }
     }
 }
 

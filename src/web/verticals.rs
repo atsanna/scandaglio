@@ -19,7 +19,8 @@ pub(crate) fn tabs(p: &Params, l: L, special: Option<&str>) -> String {
         if special == Some("ai") {
             h.push_str(&format!(r#"<span class="on" aria-current="page">{label}</span>"#));
         } else {
-            h.push_str(&format!(r#"<a href="/modalita-ai?q={}">{label}</a>"#, super::util::enc(&p.q())));
+            let pr = p.pr().map(|k| format!("&pr={}", super::util::enc(if k.is_empty() { crate::profiles::NONE } else { k }))).unwrap_or_default();
+            h.push_str(&format!(r#"<a href="{}">{label}</a>"#, esc(&format!("/modalita-ai?q={}{pr}", super::util::enc(&p.q())))));
         }
     }
     for (tab, key) in TABS {

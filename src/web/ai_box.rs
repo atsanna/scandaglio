@@ -56,8 +56,9 @@ const ICON_DOWN: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 pub(crate) const ICON_SEND: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>"#;
 const SCRIPT: &str = include_str!("ai_box.js");
 
-/// Il riquadro; vuoto se l'AI è spenta.
-pub(crate) fn ai_box(q: &str, l: L) -> String {
+/// Il riquadro; vuoto se l'AI è spenta. `profile` è il profilo di ordinamento
+/// dei risultati: le fonti della risposta si cercano con lo stesso.
+pub(crate) fn ai_box(q: &str, profile: Option<&str>, l: L) -> String {
     let conf = crate::config::current();
     let ai = &conf.ai;
     if !ai.enabled {
@@ -67,7 +68,7 @@ pub(crate) fn ai_box(q: &str, l: L) -> String {
     let t = serde_json::json!({ "copied": l.t("ai.copied") }).to_string();
     let load = r#"<div class="aio-load" aria-hidden="true"><i></i><i></i><i></i></div>"#;
     format!(
-        r#"<section class="aio" id="aibox" data-q="{q}" data-t="{t}" aria-live="polite">
+        r#"<section class="aio" id="aibox" data-q="{q}" data-pr="{pr}" data-t="{t}" aria-live="polite">
 <div class="aio-h">{SPARK}<span>{overview}</span></div>
 <div class="aio-text clip">{load}</div><button type="button" class="aio-more" hidden>{more}</button>
 <div class="aio-src-inline"></div><div class="aio-thread"></div>
@@ -75,6 +76,7 @@ pub(crate) fn ai_box(q: &str, l: L) -> String {
 <form class="aio-ask"><input name="q" type="text" placeholder="{ask}" aria-label="{ask}" autocomplete="off" maxlength="300"><button type="submit" aria-label="{send}">{ICON_SEND}</button></form>
 </section><script>{SCRIPT}</script>"#,
         q = esc(q),
+        pr = esc(profile.unwrap_or(crate::profiles::NONE)),
         t = esc(&t),
         overview = l.t("ai.overview"),
         more = l.t("ai.more"),

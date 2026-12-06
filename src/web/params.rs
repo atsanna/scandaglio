@@ -2,7 +2,9 @@
 
 use super::prefs::Prefs;
 use super::util::enc;
+use crate::profiles::Active;
 use crate::search::{SearchOptions, Vertical};
+use std::sync::Arc;
 use serde::Deserialize;
 
 /// Parametri della pagina dei risultati.
@@ -20,6 +22,8 @@ pub(crate) struct Params {
     pub(crate) simili: Option<u64>,
     /// Scheda: img, news, video (vuoto = tutti).
     pub(crate) tab: Option<String>,
+    /// Profilo di ordinamento (chiave; "-" = nessuno; assente = quello predefinito).
+    pub(crate) pr: Option<String>,
 }
 
 impl Params {
@@ -34,6 +38,10 @@ impl Params {
     }
     pub(crate) fn verbatim(&self) -> bool {
         self.v.as_deref() == Some("1")
+    }
+    /// Il profilo chiesto nell'indirizzo, se ha la forma di una chiave (o "-" = nessuno).
+    pub(crate) fn pr(&self) -> Option<&str> {
+        self.pr.as_deref().map(str::trim).filter(|k| k.is_empty() || *k == crate::profiles::NONE || crate::profiles::rules::valid_key(k))
     }
     /// URL della ricerca con uno o più parametri cambiati.
     pub(crate) fn url(&self, q: &str, t: Option<&str>, lr: Option<&str>, v: bool) -> String {
@@ -50,7 +58,16 @@ impl Params {
         if let Some(tab) = self.tab() {
             s.push_str(&format!("&tab={tab}"));
         }
+        if let Some(pr) = self.pr() {
+            s.push_str(&format!("&pr={}", enc(if pr.is_empty() { crate::profiles::NONE } else { pr })));
+        }
         s
+    }
+
+    /// Stessa ricerca e stessi filtri con un altro profilo.
+    pub(crate) fn profile_url(&self, key: &str) -> String {
+        let base = Params { pr: Some(key.to_string()), ..self.clone() };
+        base.url(&self.q(), self.t(), self.lr(), self.verbatim())
     }
 
     /// La scheda attiva, solo se è una di quelle conosciute.
@@ -86,7 +103,8 @@ pub(crate) const PERIODS: [(&str, &str, i64); 5] = [
     ("y", "periods.y", 366 * 86_400),
 ];
 
-pub(crate) fn options(p: &Params, prefs: &Prefs) -> SearchOptions {
+/// Le opzioni della ricerca; `profile` è il profilo già scelto (AppState::profile_for).
+pub(crate) fn options(p: &Params, prefs: &Prefs, profile: Option<Arc<Active>>) -> SearchOptions {
     let now = chrono::Utc::now().timestamp();
     SearchOptions {
         page: p.p.unwrap_or(1).clamp(1, 60),
@@ -100,5 +118,30 @@ pub(crate) fn options(p: &Params, prefs: &Prefs) -> SearchOptions {
         vertical: p.vertical(),
         semantic: true,
         ui_lang: Some(prefs.l.code().to_string()),
+        profile,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profilo_nell_indirizzo() {
+        let p = Params { q: Some("gatti neri".into()), pr: Some("notizie".into()), ..Default::default() };
+        assert_eq!(p.same("gatti"), "/search?q=gatti&pr=notizie");
+        assert_eq!(p.profile_url("-"), "/search?q=gatti+neri&pr=-");
+        assert_eq!(p.tab_url(Some("news")), "/search?q=gatti+neri&tab=news&pr=notizie");
+        // pr= vuoto vuol dire nessun profilo, e resta tale nei link.
+        let none = Params { pr: Some(String::new()), ..p.clone() };
+        assert_eq!(none.same("x"), "/search?q=x&pr=-");
+        // Una chiave non valida si ignora.
+        let bad = Params { pr: Some("<script>".into()), ..p.clone() };
+        assert_eq!(bad.pr(), None);
+        assert_eq!(bad.same("x"), "/search?q=x");
+        let plain = Params { q: Some("x".into()), ..Default::default() };
+        assert_eq!(plain.same("x"), "/search?q=x");
+        let o = options(&p, &Prefs::default(), None);
+        assert!(o.profile.is_none());
     }
 }

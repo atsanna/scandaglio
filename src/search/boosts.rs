@@ -19,6 +19,11 @@ impl Boosts {
         Ok(Boosts { version: s.version()?, weights })
     }
 
+    /// Pesi dati direttamente (per esempio quelli di un profilo di ordinamento).
+    pub fn from_weights(pairs: impl IntoIterator<Item = (String, f32)>) -> Self {
+        Boosts { version: 0, weights: pairs.into_iter().collect() }
+    }
+
     #[cfg(test)]
     pub fn from_pairs(pairs: &[(&str, f32)]) -> Self {
         Boosts { version: 1, weights: pairs.iter().map(|(s, w)| (s.to_string(), *w)).collect() }
