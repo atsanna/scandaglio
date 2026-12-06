@@ -14,9 +14,11 @@ const kind = k => {
 const num = n => n.toLocaleString(T.lang);
 
 const narrow = () => matchMedia("(max-width: 600px)").matches;
-const reopen = () => { if (markers.length) panel.hidden = false; };
+const reopen = () => { if (markers.length && input.value.trim()) panel.hidden = false; };
 input.addEventListener("focus", reopen);
 input.addEventListener("click", reopen);
+// Svuotata la casella (a mano o con la crocetta), si tolgono anche risultati e segnaposti.
+input.addEventListener("input", () => { if (!input.value.trim()) find(""); });
 
 function clear() { markers.forEach(m => m.remove()); markers = []; }
 
@@ -54,14 +56,19 @@ function go(p, i) {
   if (!markers[i].getPopup().isOpen()) markers[i].togglePopup();
 }
 
+// Numero dell'ultima ricerca: una risposta arrivata dopo che la casella è
+// cambiata (o è stata svuotata) non ridisegna risultati ormai vecchi.
+let asked = 0;
 async function find(q) {
   q = q.trim();
+  const n = ++asked;
   const url = new URL(location.href);
-  url.searchParams.set("q", q);
+  if (q) url.searchParams.set("q", q); else url.searchParams.delete("q");
   history.replaceState(null, "", url.pathname + url.search + location.hash);
-  if (!q) { clear(); panel.hidden = true; return; }
+  if (!q) { clear(); panel.hidden = true; panel.innerHTML = ""; return; }
   const r = await fetch("/mappe/cerca?q=" + encodeURIComponent(q));
-  show(r.ok ? await r.json() : []);
+  const list = r.ok ? await r.json() : [];
+  if (n === asked) show(list);
 }
 
 // Inclinazione condivisa da Rilievo ed Edifici 3D: la mappa si inclina quando se
