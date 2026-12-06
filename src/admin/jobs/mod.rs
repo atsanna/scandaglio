@@ -28,7 +28,7 @@ pub enum Lane {
 
 /// Cosa fare dopo un lavoro riuscito.
 #[derive(Clone, Copy, PartialEq)]
-enum Then {
+pub(crate) enum Then {
     Nothing,
     Index,
     /// Aggiornamento dell'indice con le sole pagine nuove (index --nuove).
@@ -112,6 +112,11 @@ impl Jobs {
         self.main.as_ref().or(self.background.as_ref()).map(|r| r.label)
     }
 
+    /// C'è un lavoro in corso sulla corsia?
+    pub(crate) fn busy(&mut self, lane: Lane) -> bool {
+        self.slot(lane).is_some()
+    }
+
     fn slot(&mut self, lane: Lane) -> &mut Option<Running> {
         match lane {
             Lane::Main => &mut self.main,
@@ -119,7 +124,7 @@ impl Jobs {
         }
     }
 
-    fn spawn(&mut self, ctx: &Context, lane: Lane, label: &'static str, args: &[String], then: Then) -> Result<()> {
+    pub(crate) fn spawn(&mut self, ctx: &Context, lane: Lane, label: &'static str, args: &[String], then: Then) -> Result<()> {
         anyhow::ensure!(self.slot(lane).is_none(), "c'è già un lavoro in corso in questa corsia");
         let logs = ctx.data.join("logs");
         std::fs::create_dir_all(&logs)?;

@@ -29,7 +29,7 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) |
 | `liste` | scarica la lista UT1 dei siti per adulti per SafeSearch |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
-| `mappe` | scarica le mappe in `data/mappe/`: tile OpenStreetMap dell'area configurata, luoghi GeoNames, MapLibre e font (`mappe tile`, `mappe luoghi`, `mappe file` per una parte sola) |
+| `mappe` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--rifai` riscarica anche i presenti; `mappe tile`, `mappe luoghi`, `mappe file` per una parte sola |
 | `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
 | `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
 | `search …` | ricerca dalla riga di comando |
@@ -147,23 +147,71 @@ DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
 La scheda **Mappe** (`/mappe`) cerca luoghi e li mostra su una mappa vettoriale,
 tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
 
-- **Tile**: OpenStreetMap nello schema v4 di Protomaps, estratte dall'ultima build
-  del planet (`maps.planet` vuoto) con richieste a intervalli, senza scaricare il
-  planet intero. Nell'area `maps.area` (predefinita l'Italia) il dettaglio arriva a
-  `maps.max_zoom` (15: strade, edifici, punti di interesse); il resto del mondo fino
-  a `maps.world_max_zoom` (6). L'Italia completa sono circa 2,1 milioni di tile,
-  5,2 GB in `data/mappe/tiles.db`, scaricati in una decina di minuti.
-- **Luoghi**: GeoNames (`maps.geonames`, predefiniti `IT` e `cities500`), con
-  ricerca a testo completo su nomi, nomi senza accenti e nomi alternativi; prima le
-  corrispondenze esatte, il paese della lingua dell'interfaccia, le città più abitate.
+- **Pacchetti**: uno per paese (31 in catalogo, dall'Italia alla Tunisia), scelti
+  nell'amministrazione (Crawl e indice → Pacchetti di mappe, oppure
+  `maps.packages`). Le tile sono OpenStreetMap nello schema v4 di Protomaps,
+  estratte dall'ultima build del planet (`maps.planet` vuoto) con richieste a
+  intervalli, senza scaricare il planet intero: `data/mappe/tiles/<PAESE>.db` fino a
+  `maps.max_zoom` (15: strade, edifici, punti di interesse), più
+  `tiles/world.db` col mondo fino a `maps.world_max_zoom` (6). L'Italia sono circa
+  2,1 milioni di tile, 5,2 GB, scaricati in una decina di minuti.
+- **Limiti**: la mappa non esce dal riquadro dei pacchetti scaricati (con un po' di
+  margine) e la ricerca dei luoghi mostra solo i loro paesi.
+- **Luoghi**: GeoNames, i file dei paesi scelti (con gli staterelli che contengono:
+  San Marino e Vaticano con l'Italia), con ricerca a testo completo su nomi, nomi
+  senza accenti e nomi alternativi; prima le corrispondenze esatte, il paese della
+  lingua dell'interfaccia, le città più abitate.
 - **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.
 - Etichette nella lingua dell'interfaccia (`name:it`, `name:en`…) con ripiego sul
   nome locale. Il browser deve avere WebGL attivo.
 
-Si scarica con `scandaglio mappe` o dalla scheda Mappe in Crawl e indice; si ripete
-per aggiornare (il nuovo archivio sostituisce il vecchio solo a fine scaricamento).
+Si scarica con `scandaglio mappe` o salvando la scelta dei pacchetti
+nell'amministrazione: si aggiungono i pacchetti nuovi, si tolgono quelli non più
+scelti, si rifanno i luoghi. `scandaglio mappe --rifai` (o la casella «Riscarica»)
+riprende anche i pacchetti presenti dalla build più recente; ogni archivio nuovo
+sostituisce il vecchio solo a fine scaricamento.
+
+**Scheda del luogo nei risultati.** Cercando il nome esatto di una città, un'area,
+un lago o un monte dei pacchetti scaricati, a destra dei risultati compare una
+piccola mappa col segnaposto, il tipo di luogo e gli abitanti; un clic apre la
+scheda Mappe.
 Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
 Protomaps, GeoNames (CC BY 4.0); MapLibre è sotto licenza BSD-3-Clause.
+
+## Docker e Traefik
+
+`docker-compose.yml` avvia Scandaglio dietro il Traefik già installato (rete
+esterna `web`, certificati del file provider):
+
+| Servizio | Cosa fa |
+|---|---|
+| `search` | ricerca pubblica su `https://scandaglio.docker.localdev` (http rinvia a https) |
+| `admin` | amministrazione su `https://scandaglio.docker.localdev/admin`, raggiungibile solo dalla macchina, da Docker e dalle reti locali (ipAllowList di Traefik: 127.0.0.1, 10/8, 172.16/12, 192.168/16, 192.169.0/24); riceve la scheda grafica per i vettori |
+| `ollama` | modello locale per la panoramica AI, con la scheda grafica, solo sulla rete interna |
+| `ollama-pull` | alla prima partenza scarica il modello (`OLLAMA_MODEL`, predefinito `qwen3:4b`, adatto ai 6 GB della Quadro RTX 3000) ed esce |
+
+Eseguibile, configurazione e dati non sono nell'immagine: `./dist` è montata in
+`/app` (i modelli di Ollama in `dist/ollama`). L'immagine (`docker/Dockerfile`) è
+Ubuntu 24.04 con il runtime CUDA, così `scandaglio-cuda` calcola i vettori sulla
+scheda grafica anche nel container. I container girano con l'utente 1000, come i
+file di `dist/`.
+
+I container usano `dist/scandaglio.docker.toml`, creato da `docker/prepara.py`
+come copia di `scandaglio.toml` con: server e amministrazione su 0.0.0.0,
+`server.trust_proxy = true` (il limite per IP legge X-Forwarded-For di Traefik),
+`admin.base_path = "/admin"`, `admin.public_url`, e la panoramica AI sul modello
+locale (`ai.provider = "openai"`, `ai.base_url = "http://ollama:11434/v1"`; la
+chiave Anthropic non viene copiata). Le modifiche fatte dall'amministrazione nel
+container vanno in quel file; `prepara.py --forza` lo rifà da capo.
+
+```bash
+./dist.sh
+python3 docker/prepara.py
+docker compose up -d
+```
+
+Non far girare insieme l'amministrazione del container e quella avviata a mano
+sulla stessa cartella dati: fermarne una prima di avviare l'altra.
 
 ## Server MCP
 

@@ -147,11 +147,10 @@ pub struct GpuSection {
 #[serde(deny_unknown_fields)]
 pub struct MapsSection {
     pub enabled: bool,
-    pub area: String,
+    pub packages: Vec<String>,
     pub max_zoom: u8,
     pub world_max_zoom: u8,
     pub planet: String,
-    pub geonames: Vec<String>,
 }
 
 /// Server MCP (scandaglio mcp).

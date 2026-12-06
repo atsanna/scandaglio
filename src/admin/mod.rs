@@ -13,6 +13,7 @@ mod gpu_card;
 mod format;
 mod jobs;
 mod layout;
+mod maps_card;
 mod overview;
 mod refetch;
 mod sites;
@@ -155,6 +156,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori", get(jobs::page))
         .route("/lavori/avvia", post(jobs::start))
         .route("/lavori/ferma", post(jobs::stop))
+        .route("/lavori/mappe", post(maps_card::save))
         .route("/lingua", get(ui::set_lang))
         .with_state(state.clone());
     let base = base_path();

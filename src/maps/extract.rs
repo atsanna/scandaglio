@@ -4,7 +4,7 @@
 //! finiscono in data/mappe/tiles.db (SQLite), che il server pubblico serve.
 
 use super::pmtiles::{self, Entry, Header};
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, Result};
 use futures_util::StreamExt;
 use rusqlite::{params, Connection};
 use std::path::Path;
@@ -19,14 +19,6 @@ pub struct Area {
     pub north: f64,
 }
 
-impl Area {
-    /// "6.6,35.4,18.6,47.1" (ovest, sud, est, nord).
-    pub fn parse(s: &str) -> Result<Area> {
-        let v: Vec<f64> = s.split(',').map(|x| x.trim().parse()).collect::<Result<_, _>>().context("area: quattro numeri ovest,sud,est,nord")?;
-        anyhow::ensure!(v.len() == 4 && v[0] < v[2] && v[1] < v[3], "area: quattro numeri ovest,sud,est,nord");
-        Ok(Area { west: v[0], south: v[1], east: v[2], north: v[3] })
-    }
-}
 
 fn lon_x(lon: f64, z: u8) -> u32 {
     let n = (1u64 << z) as f64;
@@ -39,12 +31,17 @@ fn lat_y(lat: f64, z: u8) -> u32 {
     ((1.0 - (r.tan() + 1.0 / r.cos()).ln() / std::f64::consts::PI) / 2.0 * n).floor().clamp(0.0, n - 1.0) as u32
 }
 
-/// Tile da prendere: tutto il mondo fino a `world_max`, poi l'area fino a `max_zoom`. In ordine.
-pub fn target_ids(area: Area, world_max: u8, max_zoom: u8) -> Vec<u64> {
+/// Tile da cercare: tutto il mondo fino a `world_max` (se c'è), poi l'area (se c'è)
+/// fino a `max_zoom`.
+pub fn target_ids(area: Option<Area>, world_max: Option<u8>, max_zoom: u8) -> Vec<u64> {
     let mut ids = Vec::new();
     for z in 0..=max_zoom {
         let n = 1u32 << z;
-        let (x0, x1, y0, y1) = if z <= world_max { (0, n - 1, 0, n - 1) } else { (lon_x(area.west, z), lon_x(area.east, z), lat_y(area.north, z), lat_y(area.south, z)) };
+        let (x0, x1, y0, y1) = match area {
+            _ if world_max.is_some_and(|w| z <= w) => (0, n - 1, 0, n - 1),
+            Some(a) => (lon_x(a.west, z), lon_x(a.east, z), lat_y(a.north, z), lat_y(a.south, z)),
+            None => continue,
+        };
         for x in x0..=x1 {
             for y in y0..=y1 {
                 ids.push(pmtiles::zxy_to_id(z, x, y));
@@ -104,7 +101,7 @@ async fn resolve(client: &reqwest::Client, url: &str, h: &Header, dir: Vec<Entry
 }
 
 /// Estrae l'area in `dest` (SQLite). Restituisce (tile, byte scaricati).
-pub async fn extract(url: &str, dest: &Path, area: Area, world_max: u8, max_zoom: u8) -> Result<(usize, u64)> {
+pub async fn extract(url: &str, dest: &Path, area: Option<Area>, world_max: Option<u8>, max_zoom: u8) -> Result<(usize, u64)> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).timeout(std::time::Duration::from_secs(300)).build()?;
     let head = range(&client, url, 0, 16_384).await?;
     let h = pmtiles::parse_header(&head)?;
@@ -113,7 +110,7 @@ pub async fn extract(url: &str, dest: &Path, area: Area, world_max: u8, max_zoom
     let root = pmtiles::parse_directory(&pmtiles::decompress(root_raw, h.internal_compression)?)?;
     let meta = pmtiles::decompress(&range(&client, url, h.metadata_offset, h.metadata_length).await?, h.internal_compression)?;
     let targets = target_ids(area, world_max, max_zoom);
-    info!("mappe: {} tile da cercare (mondo fino a z{world_max}, area fino a z{max_zoom})", targets.len());
+    info!("mappe: {} tile da cercare fino a z{max_zoom}", targets.len());
     let mut found = Vec::new();
     resolve(&client, url, &h, root, u64::MAX, &targets, &mut found).await?;
     info!("mappe: {} tile presenti nell'archivio", found.len());
@@ -147,7 +144,7 @@ pub async fn extract(url: &str, dest: &Path, area: Area, world_max: u8, max_zoom
         ("tile_type", h.tile_type.to_string()),
         ("max_zoom", max_zoom.to_string()),
         ("source", url.to_string()),
-        ("area", format!("{},{},{},{}", area.west, area.south, area.east, area.north)),
+        ("area", area.map(|a| format!("{},{},{},{}", a.west, a.south, a.east, a.north)).unwrap_or_default()),
         ("metadata", String::from_utf8_lossy(&meta).into_owned()),
         ("built_at", chrono::Utc::now().timestamp().to_string()),
     ] {
@@ -192,9 +189,9 @@ mod tests {
 
     #[test]
     fn tile_dell_area() {
-        let a = Area::parse("8.0,40.5,9.9,41.3").unwrap();
+        let a = Area { west: 8.0, south: 40.5, east: 9.9, north: 41.3 };
         // Il mondo fino a z2 (1+4+16 tile) più l'area alle zoom 3..=4.
-        let ids = target_ids(a, 2, 4);
+        let ids = target_ids(Some(a), Some(2), 4);
         assert!(ids.len() > 21 && ids.windows(2).all(|w| w[0] < w[1]));
         assert_eq!(lon_x(0.0, 1), 1);
         assert_eq!(lat_y(0.0, 1), 1);

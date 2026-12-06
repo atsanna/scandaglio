@@ -311,18 +311,15 @@ thumbs_cache_mb = 500
 # dall'amministrazione) e servito dal nostro server.
 enabled = true
 
-# Area con il dettaglio fino a max_zoom: ovest, sud, est, nord in gradi
-# (predefinita l'Italia). Fuori dall'area il mondo arriva fino a world_max_zoom.
-area = "6.6,35.4,18.6,47.1"
+# Pacchetti da scaricare, uno per paese (IT, FR, DE…): nei loro confini il
+# dettaglio arriva a max_zoom, il resto del mondo fino a world_max_zoom. La
+# mappa e la ricerca dei luoghi si limitano ai pacchetti scaricati.
+packages = ["IT"]
 max_zoom = 15
 world_max_zoom = 6
 
 # Archivio PMTiles da cui estrarre; vuoto = l'ultima build di Protomaps.
 planet = ""
-
-# File di GeoNames da importare: codici di paese (IT, FR…) o cities500,
-# cities1000, cities5000, cities15000.
-geonames = ["IT", "cities500"]
 
 [mcp]
 # Server MCP (scandaglio mcp) per Claude e altri assistenti: si avvia dal client,

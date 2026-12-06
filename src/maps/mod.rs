@@ -4,6 +4,7 @@
 
 pub mod assets;
 pub mod extract;
+pub mod packages;
 pub mod places;
 pub mod pmtiles;
 pub mod serve;
@@ -36,26 +37,56 @@ async fn latest_planet() -> Result<String> {
     Ok(format!("https://build.protomaps.com/{key}"))
 }
 
-/// Scarica o aggiorna le parti indicate: "tile", "luoghi", "file" (vuoto = tutte).
-pub async fn download(data: &Path, only: Option<&str>) -> Result<()> {
+/// Scarica ciò che manca dei pacchetti scelti (maps.packages), toglie quelli non
+/// più scelti, rifà i luoghi. `only`: "tile", "luoghi" o "file"; `refresh`
+/// riscarica anche i pacchetti già presenti (aggiornamento alla build più recente).
+pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<()> {
     let cfg = crate::config::current();
     let m = &cfg.maps;
     let d = dir(data);
-    std::fs::create_dir_all(&d)?;
+    std::fs::create_dir_all(packages::tiles_dir(data))?;
+    let selected: Vec<&packages::Package> = m.packages.iter().filter_map(|c| packages::find(c)).collect();
+    for c in m.packages.iter().filter(|c| packages::find(c).is_none()) {
+        tracing::warn!("mappe: pacchetto sconosciuto {c}");
+    }
     let want = |p: &str| only.is_none_or(|o| o == p);
     if want("file") {
         assets::download(&d).await?;
     }
-    if want("luoghi") {
-        let n = places::import(&d, &m.geonames).await?;
-        info!("mappe: {n} luoghi GeoNames");
-    }
     if want("tile") {
-        let url = if m.planet.trim().is_empty() { latest_planet().await? } else { m.planet.trim().to_string() };
-        let area = extract::Area::parse(&m.area)?;
-        info!("mappe: estraggo {} da {url}", m.area);
-        let (n, bytes) = extract::extract(&url, &d.join("tiles.db"), area, m.world_max_zoom, m.max_zoom).await?;
-        info!("mappe: {n} tile, {} MB scaricati", bytes >> 20);
+        // Archivio unico delle prime versioni: diventa il pacchetto Italia.
+        let legacy = d.join("tiles.db");
+        if legacy.exists() && !packages::file(data, "IT").exists() {
+            std::fs::rename(&legacy, packages::file(data, "IT"))?;
+            info!("mappe: tiles.db diventa il pacchetto IT");
+        }
+        let mut url = m.planet.trim().to_string();
+        let world = packages::file(data, packages::WORLD);
+        let todo: Vec<&&packages::Package> = selected.iter().filter(|p| refresh || !packages::file(data, p.code).exists()).collect();
+        if (refresh || !world.exists() || !todo.is_empty()) && url.is_empty() {
+            url = latest_planet().await?;
+        }
+        if refresh || !world.exists() {
+            info!("mappe: mondo fino a z{} da {url}", m.world_max_zoom);
+            let (n, bytes) = extract::extract(&url, &world, None, Some(m.world_max_zoom), m.world_max_zoom).await?;
+            info!("mappe: mondo, {n} tile, {} MB", bytes >> 20);
+        }
+        for p in todo {
+            info!("mappe: pacchetto {} fino a z{} da {url}", p.code, m.max_zoom);
+            let (n, bytes) = extract::extract(&url, &packages::file(data, p.code), Some(p.area()), None, m.max_zoom).await?;
+            info!("mappe: pacchetto {}, {n} tile, {} MB", p.code, bytes >> 20);
+        }
+        for p in packages::downloaded(data) {
+            if !selected.iter().any(|s| s.code == p.code) {
+                std::fs::remove_file(packages::file(data, p.code))?;
+                info!("mappe: tolto il pacchetto {}", p.code);
+            }
+        }
+    }
+    if want("luoghi") {
+        let files: Vec<String> = packages::countries(&selected).into_iter().map(String::from).collect();
+        let n = places::import(&d, &files).await?;
+        info!("mappe: {n} luoghi GeoNames ({})", files.join(", "));
     }
     Ok(())
 }

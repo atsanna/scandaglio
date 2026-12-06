@@ -98,6 +98,9 @@ enum Cmd {
     Mappe {
         /// Solo una parte: tile, luoghi o file
         parte: Option<String>,
+        /// Riscarica anche i pacchetti già presenti
+        #[arg(long)]
+        rifai: bool,
     },
     /// Server MCP su stdin/stdout, per Claude e altri assistenti (ricerca e configurazione)
     Mcp,
@@ -220,9 +223,9 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
-        Cmd::Mappe { parte } => {
+        Cmd::Mappe { parte, rifai } => {
             let _lock = lock::Lock::take(&data, "mappe.lock", "scaricamento delle mappe")?;
-            maps::download(&data, parte.as_deref()).await
+            maps::download(&data, parte.as_deref(), rifai).await
         }
         Cmd::Mcp => {
             let path = config_path.clone();

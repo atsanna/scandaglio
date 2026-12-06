@@ -58,8 +58,16 @@ async function start() {
   const style = await (await fetch("/mappe/stile.json")).json();
   style.glyphs = abs(style.glyphs);
   style.sources.osm.tiles = style.sources.osm.tiles.map(abs);
+  // Confini: il riquadro dei pacchetti scaricati, con un po' di margine.
+  const b = (style.metadata || {})["scandaglio:bounds"];
+  const pad = b ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.15 : 0;
+  const opts = { container: box, style, hash: "m", attributionControl: { compact: true } };
+  if (b) {
+    opts.maxBounds = [[b[0] - pad, b[1] - pad], [b[2] + pad, b[3] + pad]];
+    if (!location.hash.includes("m=")) opts.bounds = [[b[0], b[1]], [b[2], b[3]]];
+  } else { opts.center = [12.5, 42.2]; opts.zoom = 5; }
   try {
-    map = new maplibregl.Map({ container: box, style, center: [12.5, 42.2], zoom: 5, hash: "m", attributionControl: { compact: true } });
+    map = new maplibregl.Map(opts);
   } catch (e) {
     box.innerHTML = `<p class="mapmissing">${esc(T.webgl)}</p>`;
     return;

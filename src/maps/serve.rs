@@ -1,40 +1,43 @@
-//! Lettura per il server web: tile da tiles.db e luoghi da places.db, con le
-//! connessioni tenute aperte e riaperte quando il file cambia (nuova estrazione).
+//! Lettura per il server web: tile dagli archivi dei pacchetti scaricati
+//! (tiles/world.db e tiles/<PAESE>.db) e luoghi da places.db, con le connessioni
+//! tenute aperte e riaperte quando un file cambia (nuovo scaricamento).
 
+use super::packages::{self, Package};
 use super::places::{self, Place};
 use anyhow::Result;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-struct Db {
-    path: PathBuf,
-    conn: Option<(SystemTime, Connection)>,
-}
+static CONNS: Mutex<Option<HashMap<PathBuf, (SystemTime, Connection)>>> = Mutex::new(None);
 
-static TILES: Mutex<Option<Db>> = Mutex::new(None);
-static PLACES: Mutex<Option<Db>> = Mutex::new(None);
-
-/// Esegue `f` sulla connessione (sola lettura) al file `name` in data/mappe.
-fn with<T>(slot: &Mutex<Option<Db>>, data: &Path, name: &str, f: impl FnOnce(&Connection) -> Result<T>) -> Result<Option<T>> {
-    let path = super::dir(data).join(name);
-    let Ok(mtime) = std::fs::metadata(&path).and_then(|m| m.modified()) else {
+/// Esegue `f` sulla connessione (sola lettura) al file; None se il file manca.
+fn with<T>(path: &Path, f: impl FnOnce(&Connection) -> Result<T>) -> Result<Option<T>> {
+    let Ok(mtime) = std::fs::metadata(path).and_then(|m| m.modified()) else {
         return Ok(None);
     };
-    let mut g = slot.lock().unwrap_or_else(|e| e.into_inner());
-    let db = g.get_or_insert_with(|| Db { path: path.clone(), conn: None });
-    if db.path != path || db.conn.as_ref().is_none_or(|(t, _)| *t != mtime) {
-        let c = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
-        *db = Db { path, conn: Some((mtime, c)) };
+    let mut g = CONNS.lock().unwrap_or_else(|e| e.into_inner());
+    let map = g.get_or_insert_with(HashMap::new);
+    if map.get(path).is_none_or(|(t, _)| *t != mtime) {
+        let c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+        map.insert(path.to_path_buf(), (mtime, c));
     }
-    let (_, c) = db.conn.as_ref().expect("connessione appena aperta");
-    f(c).map(Some)
+    f(&map[path].1).map(Some)
 }
 
-/// Una tile: (dati, compressa con gzip). None se l'archivio manca o non la contiene.
-pub fn tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<(Vec<u8>, bool)>> {
-    Ok(with(&TILES, data, "tiles.db", |c| {
+/// La tile x,y allo zoom z tocca il riquadro del pacchetto?
+fn covers(p: &Package, z: u8, x: u32, y: u32) -> bool {
+    let n = f64::from(1u32 << z);
+    let lon = |x: f64| x / n * 360.0 - 180.0;
+    let lat = |y: f64| (std::f64::consts::PI * (1.0 - 2.0 * y / n)).sinh().atan().to_degrees();
+    let (w, e, nn, s) = (lon(f64::from(x)), lon(f64::from(x + 1)), lat(f64::from(y)), lat(f64::from(y + 1)));
+    w <= p.bbox[2] && e >= p.bbox[0] && s <= p.bbox[3] && nn >= p.bbox[1]
+}
+
+fn read_tile(path: &Path, z: u8, x: u32, y: u32) -> Result<Option<(Vec<u8>, bool)>> {
+    Ok(with(path, |c| {
         let gz: Option<String> = c.query_row("SELECT value FROM meta WHERE key = 'tile_compression'", [], |r| r.get(0)).optional()?;
         let blob: Option<Vec<u8>> = c
             .prepare_cached("SELECT data FROM tiles JOIN contents ON contents.id = tiles.content WHERE z = ?1 AND x = ?2 AND y = ?3")?
@@ -45,16 +48,34 @@ pub fn tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<(Vec<u8>, bool)
     .flatten())
 }
 
-/// Zoom massimo e area dell'archivio, per lo stile della mappa.
-pub fn info(data: &Path) -> Option<(u8, String)> {
-    with(&TILES, data, "tiles.db", |c| {
-        let get = |k: &str| c.query_row("SELECT value FROM meta WHERE key = ?1", [k], |r| r.get::<_, String>(0)).optional();
-        Ok((get("max_zoom")?.and_then(|v| v.parse().ok()).unwrap_or(15), get("area")?.unwrap_or_default()))
-    })
-    .ok()
-    .flatten()
+/// Una tile: (dati, compressa con gzip). Prima i pacchetti che la toccano, poi il mondo.
+pub fn tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<(Vec<u8>, bool)>> {
+    for p in packages::downloaded(data).into_iter().filter(|p| covers(p, z, x, y)) {
+        if let Some(t) = read_tile(&packages::file(data, p.code), z, x, y)? {
+            return Ok(Some(t));
+        }
+    }
+    read_tile(&packages::file(data, packages::WORLD), z, x, y)
 }
 
+/// Zoom massimo e riquadro dei pacchetti scaricati, per lo stile della mappa.
+pub fn info(data: &Path) -> Option<(u8, [f64; 4])> {
+    let list = packages::downloaded(data);
+    let bounds = packages::bounds(&list)?;
+    let max = list
+        .iter()
+        .filter_map(|p| with(&packages::file(data, p.code), |c| Ok(c.query_row("SELECT value FROM meta WHERE key = 'max_zoom'", [], |r| r.get::<_, String>(0)).optional()?)).ok().flatten().flatten())
+        .filter_map(|v| v.parse().ok())
+        .max()?;
+    Some((max, bounds))
+}
+
+/// Luoghi dei soli paesi dei pacchetti scaricati.
 pub fn search(data: &Path, q: &str, country: &str, limit: usize) -> Result<Vec<Place>> {
-    Ok(with(&PLACES, data, "places.db", |c| places::search(c, q, country, limit))?.unwrap_or_default())
+    let allowed = packages::countries(&packages::downloaded(data));
+    if allowed.is_empty() {
+        return Ok(vec![]);
+    }
+    let path = super::dir(data).join("places.db");
+    Ok(with(&path, |c| places::search(c, q, country, &allowed, limit))?.unwrap_or_default())
 }

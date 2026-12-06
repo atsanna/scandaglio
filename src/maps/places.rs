@@ -72,7 +72,7 @@ pub async fn import(dir: &Path, files: &[String]) -> Result<usize> {
 
 /// Luoghi che corrispondono alla ricerca: prima le città e i luoghi più abitati,
 /// poi quelli del paese preferito.
-pub fn search(db: &Connection, q: &str, country: &str, limit: usize) -> Result<Vec<Place>> {
+pub fn search(db: &Connection, q: &str, country: &str, allowed: &[&str], limit: usize) -> Result<Vec<Place>> {
     let terms: Vec<String> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect();
     if terms.is_empty() {
         return Ok(vec![]);
@@ -80,11 +80,12 @@ pub fn search(db: &Connection, q: &str, country: &str, limit: usize) -> Result<V
     let fts = terms.join(" ");
     let mut st = db.prepare_cached(
         "SELECT p.name, p.lat, p.lon, p.kind, p.country, p.population FROM names JOIN places p ON p.id = names.rowid
-         WHERE names MATCH ?1
+         WHERE names MATCH ?1 AND p.country IN (SELECT value FROM json_each(?5))
          ORDER BY (lower(p.name) = lower(?2)) DESC, (p.country = ?3) DESC, (substr(p.kind, 1, 1) = 'P') DESC, p.population DESC
          LIMIT ?4",
     )?;
-    let rows = st.query_map(params![fts, q.trim(), country, limit as i64], |r| {
+    let allowed = serde_json::to_string(allowed)?;
+    let rows = st.query_map(params![fts, q.trim(), country, limit as i64, allowed], |r| {
         Ok(Place { name: r.get(0)?, lat: r.get(1)?, lon: r.get(2)?, kind: r.get(3)?, country: r.get(4)?, population: r.get(5)? })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

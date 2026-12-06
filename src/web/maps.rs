@@ -34,7 +34,7 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
     if !crate::config::current().maps.enabled {
         return super::layout::error_page(&prefs, l.t("maps.disabled"));
     }
-    let ready = crate::maps::dir(&app.data).join("tiles.db").exists();
+    let ready = !crate::maps::packages::downloaded(&app.data).is_empty();
     let kinds: Vec<String> = CLASSES.chars().map(|c| format!(r#""{c}":"{}""#, esc(l.t(&format!("maps.kind.{c}"))))).collect();
     let texts = format!(
         r#"{{"lang":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
@@ -79,8 +79,14 @@ pub(crate) async fn maps_search(State(app): State<Arc<AppState>>, headers: Heade
 
 pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Response {
     let l = Prefs::from_headers(&headers).l;
-    let max = crate::maps::serve::info(&app.data).map_or(crate::config::current().maps.max_zoom, |(z, _)| z);
-    ([(header::CACHE_CONTROL, "no-cache")], Json(crate::maps::style::style(l.code(), max))).into_response()
+    let info = crate::maps::serve::info(&app.data);
+    let max = info.map_or(crate::config::current().maps.max_zoom, |(z, _)| z);
+    let mut style = crate::maps::style::style(l.code(), max);
+    // Vista limitata ai pacchetti scaricati: la pagina usa il riquadro come confine.
+    if let Some((_, b)) = info {
+        style["metadata"] = serde_json::json!({ "scandaglio:bounds": b });
+    }
+    ([(header::CACHE_CONTROL, "no-cache")], Json(style)).into_response()
 }
 
 pub(crate) async fn maps_tile(State(app): State<Arc<AppState>>, Path((z, x, y)): Path<(u8, u32, u32)>) -> Response {
@@ -148,7 +154,7 @@ fn zoom_for(p: &crate::maps::places::Place) -> u8 {
 /// nome, tipo e abitanti; un clic apre la scheda Mappe. Solo se la ricerca è il
 /// nome esatto di una città, area, acqua, rilievo o zona.
 pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static str)> {
-    if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || !crate::maps::dir(data).join("tiles.db").exists() {
+    if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || crate::maps::packages::downloaded(data).is_empty() {
         return None;
     }
     let found = crate::maps::serve::search(data, q.trim(), country(l), 1).ok()?.into_iter().next()?;

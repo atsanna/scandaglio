@@ -18,12 +18,6 @@ fn opts(l: L, key: &str, values: &[&str]) -> Vec<(String, String)> {
     values.iter().map(|v| (v.to_string(), l.try_t(&format!("admin.choice.{key}_{v}")).unwrap_or(v).to_string())).collect()
 }
 
-/// Paesi di cui GeoNames offre il file completo (i più vicini; altri si scrivono a mano nel file).
-const GEONAMES_COUNTRIES: &[&str] = &[
-    "IT", "SM", "VA", "MT", "CH", "FR", "MC", "DE", "AT", "SI", "HR", "ES", "AD", "PT", "GB", "IE", "NL", "BE", "LU", "DK", "SE", "NO", "FI", "PL", "CZ", "SK",
-    "HU", "RO", "BG", "GR", "AL", "ME", "BA", "RS", "TN", "US", "CA", "BR", "AR",
-];
-
 /// I valori ammessi per l'opzione `name` ("sezione.chiave"), se sono noti.
 pub fn for_field(l: L, name: &str) -> Option<Choices> {
     Some(match name {
@@ -46,12 +40,9 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         }
         "maps.max_zoom" => Choices::One((10..=15).map(|z| (z.to_string(), z.to_string())).collect()),
         "maps.world_max_zoom" => Choices::One((0..=8).map(|z| (z.to_string(), z.to_string())).collect()),
-        "maps.area" => Choices::Suggest(["6.6,35.4,18.6,47.1", "-25,34,45,72", "5.9,45.8,10.5,47.8", "-180,-85,180,85"].map(String::from).to_vec()),
-        "maps.geonames" => {
-            let mut v = opts(l, "geonames", &["cities500", "cities1000", "cities5000", "cities15000"]);
-            v.extend(GEONAMES_COUNTRIES.iter().map(|c| (c.to_string(), c.to_string())));
-            Choices::Many(v)
-        }
+        "maps.packages" => Choices::Many(
+            crate::maps::packages::CATALOG.iter().map(|p| (p.code.to_string(), format!("{} ({})", l.t(&format!("country.{}", p.code)), p.code))).collect(),
+        ),
         _ => return None,
     })
 }
