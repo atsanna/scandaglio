@@ -465,7 +465,7 @@ news_freshness_boost = "Scheda Notizie: spinta delle pagine recenti e giorni in 
 collapse_translations = "La stessa pagina tradotta in più lingue (/fr/pagina, fr.sito.it, ?lang=fr) compare una volta sola, nella lingua di chi cerca se c'è."
 bangs = "Scorciatoie «!bang»: «!w roma» apre la ricerca su Wikipedia, «!gh rust» su GitHub. L'elenco si modifica dall'amministrazione (Scorciatoie)."
 tracker_weight = "Quanto si abbassano le pagine con tracker di terze parti (0 = niente). La penalità cresce piano col numero di tracker: con 0.15 una pagina con un tracker vale circa il 91%, con tre l'83%, con dieci il 74%. Le pagine di cui non si sa (importate da Common Crawl o archiviate prima del conteggio) non cambiano. Il conteggio entra nell'indice da una ricostruzione completa (scandaglio index) in poi."
-quality_weight = "Quanto conta il punteggio di qualità dei testi ([quality]) nell'ordinamento (0 = niente). Il punteggio di una pagina va da 0 a 5; la pagina tipica della sua lingua (la mediana) vale 1, le altre (1 + punteggio) / (1 + mediana) elevato a questo peso: con 0.4 e mediana 1.5 una pagina da 0 vale circa il 69%, da 3 il 126%, da 5 il 142%. Le pagine senza punteggio non cambiano."
+quality_weight = "Quanto conta il punteggio di qualità dei testi ([quality]) nell'ordinamento (0 = niente). Il punteggio di una pagina va da 0 a 5; la pagina tipica della sua lingua (la mediana) vale 1, le altre (1 + punteggio) / (1 + mediana) elevato a questo peso: con 0.4 e mediana 1.5 una pagina da 0 vale circa il 69%, da 3 il 126%, da 5 il 142%. Le pagine senza punteggio non cambiano. Spento di proposito: sull'insieme di prova peggiora l'ordine (nDCG@10 da 0,766 a 0,696 con 0.4), anche nelle ricerche informative; resta per i profili."
 
 [admin.cfg.semantic]
 enabled = "Ricerca semantica con il modello multilingual-e5-small, in locale. Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta. I vettori delle pagine si calcolano a ogni ricostruzione dell'indice (riusando quelli delle pagine non cambiate)."
@@ -720,6 +720,8 @@ title = "Mappe"
 when = "subito per la pagina Mappe; area e file al prossimo scaricamento"
 
 [admin.cfg.maps]
+tilt_3d = "Inclinazione della vista col pulsante «Edifici 3D», in gradi (0 = dall'alto)."
+max_pitch = "Inclinazione massima che si può dare alla mappa a mano (trascinando col tasto destro o con due dita), in gradi: fino a 85."
 terrain = "Terreno in rilievo nella vista 3D (con gli edifici appoggiati sopra): tile di elevazione «Terrain Tiles» (AWS Open Data; fonti EU-DEM Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA) dei pacchetti, fino a terrain_max_zoom (11: circa 75 m per pixel, poi ingrandite). Per l'Italia allo zoom 11 circa 1 GB."
 weather = "Meteo nella scheda del luogo accanto ai risultati: condizioni attuali e prossimi giorni da Open-Meteo (CC BY 4.0), chiesti dal nostro server con le sole coordinate del luogo, tenuti 30 minuti. Il browser non contatta nessuno."
 addresses = "Ricerca per indirizzo con numero civico (\"via Roma 10 Cagliari\"): indirizzi OpenStreetMap dagli estratti per paese di Geofabrik (ODbL). Per l'Italia circa 2 GB da scaricare (poi cancellati) e qualche centinaio di MB su disco."

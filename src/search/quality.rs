@@ -167,6 +167,10 @@ mod tests {
         assert!(e.quality_stats().is_none());
         assert_eq!(first(&e), 1);
         e.set_quality(Some(Scores::from_pairs(vec![(1, encode(0.5)), (2, encode(4.5))], 0)));
+        // Il peso è spento di serie: qui lo si accende solo per questo thread.
+        let mut cfg = crate::config::current().as_ref().clone();
+        cfg.search.quality_weight = 0.4;
+        let _scope = crate::config::scoped(std::sync::Arc::new(cfg));
         assert_eq!(e.quality_of(2), Some(4.5));
         assert_eq!(first(&e), 2);
         // Due pagine sole: troppo poche perché l'italiano abbia una mediana sua.

@@ -243,7 +243,9 @@ tracker_weight = 0.15
 # della sua lingua (la mediana) vale 1, le altre (1 + punteggio) / (1 + mediana)
 # elevato a questo peso: con 0.4 e mediana 1.5 una pagina da 0 vale circa il
 # 69%, da 3 il 126%, da 5 il 142%. Le pagine senza punteggio non cambiano.
-quality_weight = 0.4
+# Spento di proposito: sull'insieme di prova peggiora l'ordine (nDCG@10 da 0,766
+# a 0,696 con 0.4), anche nelle ricerche informative; resta per i profili.
+quality_weight = 0.0
 
 [semantic]
 # Ricerca semantica con il modello multilingual-e5-small, in locale.
@@ -529,6 +531,13 @@ satellite = false
 # circa 75 m per pixel, poi ingrandite). Per l'Italia allo zoom 11 circa 1 GB.
 terrain = true
 terrain_max_zoom = 11
+
+# Inclinazione della vista col pulsante «Edifici 3D», in gradi (0 = dall'alto).
+tilt_3d = 45
+
+# Inclinazione massima che si può dare alla mappa a mano (trascinando col tasto
+# destro o con due dita), in gradi: fino a 85.
+max_pitch = 85
 
 # Ricerca per indirizzo con numero civico ("via Roma 10 Cagliari"): indirizzi
 # OpenStreetMap dagli estratti per paese di Geofabrik (ODbL). Per l'Italia circa

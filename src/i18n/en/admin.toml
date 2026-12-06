@@ -456,7 +456,7 @@ news_freshness_boost = "News tab: boost for recent pages and the number of days 
 collapse_translations = "The same page translated into several languages (/fr/page, fr.site.com, ?lang=fr) appears only once, in the searcher's language when available."
 bangs = "\"!bang\" shortcuts: \"!w rome\" opens the search on Wikipedia, \"!gh rust\" on GitHub. The list is edited in the admin (Shortcuts)."
 tracker_weight = "How much pages with third-party trackers are lowered (0 = not at all). The penalty grows slowly with the number of trackers: with 0.15 a page with one tracker is worth about 91%, with three 83%, with ten 74%. Pages whose count is unknown (imported from Common Crawl or stored before counting) do not change. The count enters the index from a full rebuild (scandaglio index) onward."
-quality_weight = "How much the text quality score ([quality]) counts in ranking (0 = not at all). A page's score goes from 0 to 5; the typical page of the index (the median) is worth 1, the others (1 + score) / (1 + median) raised to this weight: with 0.4 and median 1.5 a page scoring 0 is worth about 69%, 3 about 126%, 5 about 142%. Pages without a score do not change."
+quality_weight = "How much the text quality score ([quality]) counts in ranking (0 = not at all). A page's score goes from 0 to 5; the typical page of the index (the median) is worth 1, the others (1 + score) / (1 + median) raised to this weight: with 0.4 and median 1.5 a page scoring 0 is worth about 69%, 3 about 126%, 5 about 142%. Pages without a score do not change. Off on purpose: on the test set it worsens the ranking (nDCG@10 from 0.766 to 0.696 with 0.4), informational queries included; it stays available for profiles."
 
 [admin.cfg.semantic]
 enabled = "Semantic search with the multilingual-e5-small model, run locally. Requires the model (scandaglio modello, about 470 MB); without it, it stays off. Page vectors are computed at every index rebuild (reusing those of unchanged pages)."
@@ -710,6 +710,8 @@ title = "Maps"
 when = "immediately for the Maps page; area and files at the next download"
 
 [admin.cfg.maps]
+tilt_3d = "Tilt of the view with the «3D buildings» button, in degrees (0 = from above)."
+max_pitch = "Maximum tilt the map can be given by hand (dragging with the right button or with two fingers), in degrees: up to 85."
 terrain = "3D terrain in the 3D view (with the buildings standing on it): «Terrain Tiles» elevation tiles (AWS Open Data; sources EU-DEM Copernicus, SRTM and GMTED2010 USGS, ETOPO1 NOAA) of the packages, up to terrain_max_zoom (11: about 75 m per pixel, then enlarged). For Italy at zoom 11 about 1 GB."
 weather = "Weather in the place card next to the results: current conditions and the next days from Open-Meteo (CC BY 4.0), requested by our server with only the place's coordinates, kept for 30 minutes. The browser contacts no one."
 addresses = "Address search with house number (\"via Roma 10 Cagliari\"): OpenStreetMap addresses from Geofabrik's per-country extracts (ODbL). For Italy about 2 GB to download (then deleted) and a few hundred MB on disk."

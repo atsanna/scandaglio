@@ -224,6 +224,7 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA, attribuzione sulla mappa) fino a
   `maps.terrain_max_zoom` (11, circa 75 m per pixel), in `tiles/dem-<PAESE>.mbtiles`;
   `scandaglio mappe terreno` fa solo questa parte.
+- **Interruttori**: Punti di interesse, Civici, Edifici 3D e Satellite stanno in una fila in alto a destra; zoom, bussola e posizione in basso. L'inclinazione del 3D (`maps.tilt_3d`, 45°) e quella massima a mano (`maps.max_pitch`, fino a 85°) si scelgono in Configurazione.
 - **Civici**: il pulsante **Civici** mostra i numeri civici (dallo zoom 16, in evidenza e sempre visibili).
 - **Punti di interesse**: col pulsante **Punti di interesse** (spenti all'apertura), dallo zoom 15 uno spillo per categoria (ristoranti, bar,
   alberghi, musei, chiese, scuole, ospedali, farmacie, negozi, parchi, stazioni,
@@ -467,8 +468,14 @@ che non hanno link per il PageRank, e affianca le regole a mano di sempre
   con almeno `quality.per_language_min` pagine (1000); le altre usano la
   mediana di tutto l'indice.
 - *Nell'ordinamento.* Il punteggio si moltiplica per ((1 + punteggio) /
-  (1 + mediana della lingua)) elevato a `search.quality_weight` (0,4; 0 lo
-  spegne): una pagina inglese da 0 vale circa il 75%, una da 2,5 il 123%. Il
+  (1 + mediana della lingua)) elevato a `search.quality_weight` (0 = spento):
+  con 0,4 una pagina inglese da 0 varrebbe circa il 75%, una da 2,5 il 123%.
+  **È spento di proposito**: sull'insieme di prova (6 dicembre 2026) ogni peso
+  peggiora l'ordine, sia nelle ricerche di un sito preciso sia in quelle
+  informative (nDCG@10: 0,766 spento, 0,740 con 0,2, 0,696 con 0,4, 0,628 con
+  0,7; nelle informative da 0,902 a 0,827 con 0,4). Le home page e le pagine
+  brevi ma giuste prendono punteggi bassi. Resta disponibile per i profili di
+  ordinamento (per esempio `weights = "search.quality_weight=0.3"`). Il
   fattore si applica al punteggio delle parole e di nuovo dopo la fusione con
   la ricerca semantica, che guarda solo le posizioni e altrimenti lo
   cancellerebbe (e lascerebbe passare le pagine di accesso che la semantica

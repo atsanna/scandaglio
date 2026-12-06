@@ -56,6 +56,8 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
             Choices::Many(v)
         }
         "maps.max_zoom" => Choices::One((10..=15).map(|z| (z.to_string(), z.to_string())).collect()),
+        "maps.tilt_3d" => Choices::One((3..=16).map(|i| (i * 5).to_string()).map(|v| (v.clone(), format!("{v}°"))).collect()),
+        "maps.max_pitch" => Choices::One((6..=17).map(|i| (i * 5).to_string()).map(|v| (v.clone(), format!("{v}°"))).collect()),
         "maps.terrain_max_zoom" => Choices::One((8..=13).map(|z| (z.to_string(), z.to_string())).collect()),
         "maps.world_max_zoom" => Choices::One((0..=8).map(|z| (z.to_string(), z.to_string())).collect()),
         n if n.starts_with("schedule.") && n.ends_with("_at") => {

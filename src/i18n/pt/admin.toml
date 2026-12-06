@@ -456,7 +456,7 @@ news_freshness_boost = "Separador Notícias: impulso das páginas recentes e dia
 collapse_translations = "A mesma página traduzida em vários idiomas (/fr/pagina, fr.site.pt, ?lang=fr) aparece só uma vez, no idioma de quem pesquisa, se existir."
 bangs = "Atalhos «!bang»: «!w roma» abre a pesquisa na Wikipédia, «!gh rust» no GitHub. A lista é alterada na administração (Atalhos)."
 tracker_weight = "Quanto descem as páginas com rastreadores de terceiros (0 = nada). A penalização cresce devagar com o número de rastreadores: com 0.15 uma página com um rastreador vale cerca de 91 %, com três 83 %, com dez 74 %. As páginas cuja contagem é desconhecida (importadas do Common Crawl ou arquivadas antes da contagem) não mudam. A contagem entra no índice a partir de uma reconstrução completa (scandaglio index)."
-quality_weight = "Quanto conta a pontuação de qualidade dos textos ([quality]) na ordenação (0 = nada). A pontuação de uma página vai de 0 a 5; a página típica do índice (a mediana) vale 1, as outras (1 + pontuação) / (1 + mediana) elevado a este peso: com 0.4 e mediana 1.5 uma página com 0 vale cerca de 69 %, com 3 126 %, com 5 142 %. As páginas sem pontuação não mudam."
+quality_weight = "Quanto conta a pontuação de qualidade dos textos ([quality]) na ordenação (0 = nada). A pontuação de uma página vai de 0 a 5; a página típica do índice (a mediana) vale 1, as outras (1 + pontuação) / (1 + mediana) elevado a este peso: com 0.4 e mediana 1.5 uma página com 0 vale cerca de 69 %, com 3 126 %, com 5 142 %. As páginas sem pontuação não mudam. Desligado de propósito: no conjunto de teste piora a ordem (nDCG@10 de 0,766 para 0,696 com 0,4), também nas pesquisas informativas; fica para os perfis."
 
 [admin.cfg.semantic]
 enabled = "Pesquisa semântica com o modelo multilingual-e5-small, em local. Precisa do modelo (scandaglio modello, cerca de 470 MB); sem ele, fica desligada. Os vetores das páginas são calculados em cada reconstrução do índice (reutilizando os das páginas não alteradas)."
@@ -710,6 +710,8 @@ title = "Mapas"
 when = "de imediato para a página Mapas; área e ficheiros na próxima transferência"
 
 [admin.cfg.maps]
+tilt_3d = "Inclinação da vista com o botão «Edifícios 3D», em graus (0 = vista de cima)."
+max_pitch = "Inclinação máxima que se pode dar ao mapa à mão (arrastando com o botão direito ou com dois dedos), em graus: até 85."
 terrain = "Terreno em relevo na vista 3D (com os edifícios assentes por cima): mosaicos de elevação «Terrain Tiles» (AWS Open Data; fontes EU-DEM Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA) dos pacotes, até terrain_max_zoom (11: cerca de 75 m por píxel, depois ampliados). Para a Itália no zoom 11 cerca de 1 GB."
 weather = "Meteorologia no cartão do lugar ao lado dos resultados: condições atuais e próximos dias do Open-Meteo (CC BY 4.0), pedidos pelo nosso servidor apenas com as coordenadas do lugar, guardados 30 minutos. O navegador não contacta ninguém."
 addresses = "Pesquisa por endereço com número (\"via Roma 10 Cagliari\"): endereços do OpenStreetMap dos extratos por país da Geofabrik (ODbL). Para a Itália cerca de 2 GB a transferir (depois apagados) e algumas centenas de MB em disco."

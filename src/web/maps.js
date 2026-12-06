@@ -82,7 +82,7 @@ function threeD() {
     }
     // Senza terreno ha senso solo vicino agli edifici; col terreno lo zoom resta dov'è.
     const zoom = on && !map.getSource("dem") ? Math.max(map.getZoom(), 16) : map.getZoom();
-    map.easeTo({ pitch: on ? 60 : 0, zoom, bearing: on ? map.getBearing() : 0 });
+    map.easeTo({ pitch: on ? T.tilt : 0, zoom, bearing: on ? map.getBearing() : 0 });
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
@@ -200,7 +200,7 @@ async function start() {
   // Confini: il riquadro dei pacchetti scaricati, con un po' di margine.
   const b = (style.metadata || {})["scandaglio:bounds"];
   const pad = b ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.15 : 0;
-  const opts = { container: box, style, hash: "m", attributionControl: { compact: true } };
+  const opts = { container: box, style, hash: "m", attributionControl: { compact: true }, maxPitch: T.maxpitch };
   if (b) {
     opts.maxBounds = [[b[0] - pad, b[1] - pad], [b[2] + pad, b[3] + pad]];
     if (!location.hash.includes("m=")) opts.bounds = [[b[0], b[1]], [b[2], b[3]]];
@@ -214,9 +214,14 @@ async function start() {
   map.addControl(new maplibregl.NavigationControl(), "bottom-right");
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
   map.addControl(new maplibregl.ScaleControl(), "bottom-left");
-  map.addControl(threeD(), "bottom-right");
-  map.addControl(houseNumbers(), "bottom-right");
-  map.addControl(pointsOfInterest(), "bottom-right");
+  // Interruttori dei livelli in una fila in alto a destra: punti di interesse,
+  // civici, edifici 3D (e satellite, se ci sono le immagini).
+  const bar = document.createElement("div");
+  bar.className = "maplibregl-ctrl maplibregl-ctrl-group layerbar";
+  const layers = [pointsOfInterest(), houseNumbers(), threeD()];
+  if (style.sources.sat) layers.push(satellite());
+  for (const c of layers) bar.appendChild(c.onAdd().firstChild);
+  map.addControl({ onAdd: () => bar, onRemove: () => bar.remove() }, "top-right");
   map.on("styleimagemissing", e => { if (e.id.startsWith("poi-") && !map.hasImage(e.id)) map.addImage(e.id, poiIcon(e.id), { pixelRatio: 2 }); });
   map.on("click", "pois", poiPopup);
   // Al passaggio del mouse, il nome del punto in un fumetto leggero.
@@ -228,9 +233,6 @@ async function start() {
     tip.setLngLat(e.features[0].geometry.coordinates).setText(name).addTo(map);
   });
   map.on("mouseleave", "pois", () => { map.getCanvas().style.cursor = ""; tip.remove(); });
-  if (style.sources.sat) {
-    map.addControl(satellite(), "bottom-right");
-  }
   form.addEventListener("submit", e => { e.preventDefault(); find(input.value); });
   if (input.value.trim()) map.once("load", () => find(input.value));
 }

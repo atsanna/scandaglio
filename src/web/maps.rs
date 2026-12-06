@@ -42,8 +42,10 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
     let ready = !crate::maps::packages::downloaded(&app.data).is_empty();
     let kinds: Vec<String> = CLASSES.chars().map(|c| format!(r#""{c}":"{}""#, esc(l.t(&format!("maps.kind.{c}"))))).collect();
     let texts = format!(
-        r#"{{"lang":"{}","poi":{},"poib":"{}","poit":"{}","num":"{}","numt":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
+        r#"{{"lang":"{}","tilt":{},"maxpitch":{},"poi":{},"poib":"{}","poit":"{}","num":"{}","numt":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
         l.code(),
+        crate::config::current().maps.tilt_3d,
+        crate::config::current().maps.max_pitch,
         // JSON già valido: l'attributo data-t intero viene poi messo in HTML una volta sola.
         serde_json::Value::Object(POI_GROUPS.iter().map(|k| (k.to_string(), serde_json::Value::from(l.t(&format!("maps.poi.{k}"))))).collect()),
         esc(l.t("maps.bpoi")),

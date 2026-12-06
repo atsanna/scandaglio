@@ -456,7 +456,7 @@ news_freshness_boost = "Tab Nachrichten: Bonus für aktuelle Seiten und Tage, na
 collapse_translations = "Dieselbe Seite in mehreren Sprachen (/fr/seite, fr.seite.de, ?lang=fr) erscheint nur einmal, wenn möglich in der Sprache der suchenden Person."
 bangs = "„!bang“-Kürzel: „!w rom“ öffnet die Suche auf Wikipedia, „!gh rust“ auf GitHub. Die Liste wird in der Verwaltung bearbeitet (Kürzel)."
 tracker_weight = "Wie stark Seiten mit Trackern von Drittanbietern herabgestuft werden (0 = gar nicht). Die Strafe wächst langsam mit der Zahl der Tracker: mit 0.15 zählt eine Seite mit einem Tracker etwa 91 %, mit drei 83 %, mit zehn 74 %. Seiten mit unbekannter Zahl (aus Common Crawl importiert oder vor der Zählung archiviert) ändern sich nicht. Die Zählung gelangt ab einem vollständigen Neuaufbau (scandaglio index) in den Index."
-quality_weight = "Wie stark die Textqualitätsbewertung ([quality]) im Ranking zählt (0 = gar nicht). Die Bewertung einer Seite reicht von 0 bis 5; die typische Seite des Index (der Median) zählt 1, die anderen (1 + Bewertung) / (1 + Median) hoch dieses Gewicht: mit 0.4 und Median 1.5 zählt eine Seite mit 0 etwa 69 %, mit 3 etwa 126 %, mit 5 etwa 142 %. Seiten ohne Bewertung ändern sich nicht."
+quality_weight = "Wie stark die Textqualitätsbewertung ([quality]) im Ranking zählt (0 = gar nicht). Die Bewertung einer Seite reicht von 0 bis 5; die typische Seite des Index (der Median) zählt 1, die anderen (1 + Bewertung) / (1 + Median) hoch dieses Gewicht: mit 0.4 und Median 1.5 zählt eine Seite mit 0 etwa 69 %, mit 3 etwa 126 %, mit 5 etwa 142 %. Seiten ohne Bewertung ändern sich nicht. Absichtlich aus: auf dem Testsatz verschlechtert es die Reihenfolge (nDCG@10 von 0,766 auf 0,696 mit 0,4), auch bei Informationssuchen; es bleibt für Profile."
 
 [admin.cfg.semantic]
 enabled = "Semantische Suche mit dem Modell multilingual-e5-small, lokal. Benötigt das Modell (scandaglio modello, etwa 470 MB); ohne bleibt sie aus. Die Seitenvektoren werden bei jedem Neuaufbau des Index berechnet (die unveränderter Seiten werden wiederverwendet)."
@@ -710,6 +710,8 @@ title = "Karten"
 when = "sofort für die Kartenseite; Gebiet und Dateien beim nächsten Download"
 
 [admin.cfg.maps]
+tilt_3d = "Neigung der Ansicht mit der Schaltfläche «Gebäude 3D», in Grad (0 = von oben)."
+max_pitch = "Größte Neigung, die man der Karte von Hand geben kann (mit der rechten Maustaste oder zwei Fingern ziehen), in Grad: bis 85."
 terrain = "Gelände im Relief in der 3D-Ansicht (mit den Gebäuden darauf): Höhenkacheln «Terrain Tiles» (AWS Open Data; Quellen EU-DEM Copernicus, SRTM und GMTED2010 USGS, ETOPO1 NOAA) der Pakete, bis terrain_max_zoom (11: etwa 75 m pro Pixel, dann vergrößert). Für Italien bei Zoom 11 etwa 1 GB."
 weather = "Wetter in der Ortskarte neben den Ergebnissen: aktuelle Bedingungen und die nächsten Tage von Open-Meteo (CC BY 4.0), von unserem Server nur mit den Koordinaten des Orts abgefragt, 30 Minuten aufbewahrt. Der Browser kontaktiert niemanden."
 addresses = "Adresssuche mit Hausnummer (\"via Roma 10 Cagliari\"): OpenStreetMap-Adressen aus den Länderauszügen von Geofabrik (ODbL). Für Italien etwa 2 GB zum Herunterladen (danach gelöscht) und einige hundert MB auf der Festplatte."

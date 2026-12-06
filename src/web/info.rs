@@ -60,12 +60,19 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
 const HELP_ROWS: usize = 18;
 
 /// Paragrafi della guida, in ordine: (chiave del titolo, o "" se continua il precedente; chiave del testo HTML).
-const HELP_PARAS: [(&str, &str); 5] = [
+const HELP_PARAS: [(&str, &str); 11] = [
     ("help.tools", "help.tools_p1"),
     ("", "help.tools_p2"),
     ("help.tabs", "help.tabs_p"),
     ("help.ranking", "help.ranking_p"),
     ("help.languages", "help.languages_p"),
+    // Privacy: la scritta «Nessun tracciamento» in fondo alle pagine porta qui.
+    ("help.privacy", "help.privacy_p1"),
+    ("", "help.privacy_p2"),
+    ("", "help.privacy_p3"),
+    ("", "help.privacy_p4"),
+    ("", "help.privacy_p5"),
+    ("", "help.privacy_p6"),
 ];
 
 pub(crate) async fn help(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
@@ -88,7 +95,8 @@ pub(crate) async fn help(State(app): State<Arc<AppState>>, headers: HeaderMap) -
     let mut paras = String::new();
     for (h, p) in HELP_PARAS {
         if !h.is_empty() {
-            paras.push_str(&format!("\n<h2>{}</h2>", l.t(h)));
+            let id = h.strip_prefix("help.").unwrap_or(h);
+            paras.push_str(&format!("\n<h2 id=\"{id}\">{}</h2>", l.t(h)));
         }
         paras.push_str(&format!("\n<p>{}</p>", l.t(p)));
     }

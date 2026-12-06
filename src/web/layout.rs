@@ -60,7 +60,7 @@ pub(crate) fn search_form(p: &Params, autofocus: bool, extra: &str, l: L) -> Str
 
 pub(crate) fn footer(l: L) -> String {
     format!(
-        r#"<footer><div class="wrap"><a href="/">Scandaglio</a><a href="/aiuto">{}</a><a href="/avanzata">{}</a><a href="/impostazioni">{}</a><a href="/stats">{}</a><a href="/segnala">{}</a><a href="/api/search?q={}">API JSON</a><span>{}</span></div></footer>"#,
+        r#"<footer><div class="wrap"><a href="/">Scandaglio</a><a href="/aiuto">{}</a><a href="/avanzata">{}</a><a href="/impostazioni">{}</a><a href="/stats">{}</a><a href="/segnala">{}</a><a href="/api/search?q={}">API JSON</a><a href="/aiuto#privacy">{}</a></div></footer>"#,
         l.t("nav.help"),
         l.t("nav.advanced"),
         l.t("nav.settings"),
