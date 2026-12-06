@@ -65,3 +65,19 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
     («tramonto sul mare» trova le foto anche senza testo alternativo). Richiede di
     scaricare e analizzare le immagini: il più costoso in traffico e calcolo.
     *Lavoro: grande.*
+
+## Fatto fuori programma
+
+- ✅ **Mappe in locale** (fatto): tile vettoriali OpenStreetMap per pacchetto,
+  luoghi GeoNames, indirizzi e punti di interesse da Geofabrik cercabili, scheda
+  del luogo nei risultati e nella panoramica AI, meteo, edifici e rilievo in 3D
+  (con ombra morbida a terra), civici, selettore dei livelli e controlli nello
+  stile delle mappe più note, avviso di mappe più recenti nella Panoramica.
+- ✅ **Immagini dall'alto** (fatto): satellite ESA WorldCover (10 m) e ortofoto
+  AGEA (20 cm, CC BY 4.0) preparate a regioni su una macchina a parte, con
+  verifica degli zoom e potatura del satellite coperto; regioni in corso.
+- ✅ **Voti alla panoramica AI** (fatto): scheda in Valutazione con totali, voti
+  per modello e risposte non utili da trasformare in ricerche di prova.
+- ✅ **Contenuti di Kiwix** (fatto): Wikipedia e gli altri progetti Wikimedia,
+  Stack Exchange, DevDocs e siti archiviati dai file ZIM, scelti dal catalogo
+  nell'amministrazione, fuori dai limiti del crawler, con «Leggi offline».
