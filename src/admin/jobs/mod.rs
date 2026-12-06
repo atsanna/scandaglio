@@ -2,7 +2,7 @@
 //! eseguibile, con il registro in data/logs/. Due corsie: quella principale
 //! (crawl, aggiornamento, import, indice, liste: uno alla volta) e quella in
 //! background per i vettori semantici, che durano ore e non devono bloccare
-//! il resto.
+//! il resto, per le mappe e per la valutazione dell'ordinamento.
 
 mod page;
 
@@ -97,6 +97,7 @@ fn log_stem(label: &str) -> &'static str {
         "maps" => "mappe",
         "import" | "import_index" => "import",
         "refresh" | "refresh_index" => "aggiornamento",
+        "eval" => "valutazione",
         _ => "lavoro",
     }
 }
@@ -110,6 +111,15 @@ impl Jobs {
     /// Chiave del nome del lavoro in corso (admin.job.<chiave>).
     pub fn running_label(&self) -> Option<&'static str> {
         self.main.as_ref().or(self.background.as_ref()).map(|r| r.label)
+    }
+
+    /// Chiave del lavoro in corso sulla corsia, se ce n'è uno.
+    pub fn label(&self, lane: Lane) -> Option<&'static str> {
+        match lane {
+            Lane::Main => self.main.as_ref(),
+            Lane::Background => self.background.as_ref(),
+        }
+        .map(|r| r.label)
     }
 
     /// C'è un lavoro in corso sulla corsia?

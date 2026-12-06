@@ -8,6 +8,7 @@ mod build;
 mod extras;
 mod featured;
 mod images;
+mod lookup;
 mod open;
 mod panel;
 mod query;
