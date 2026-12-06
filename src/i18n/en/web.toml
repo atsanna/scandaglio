@@ -106,6 +106,7 @@ sitelinks = "More pages from this site"
 questions = "People also ask"
 
 [tabs]
+ai_mode = "AI Mode"
 label = "Result type"
 all = "All"
 images = "Images"
@@ -481,3 +482,8 @@ S = "Building or spot"
 R = "Road"
 V = "Forest or vegetation"
 U = "Seabed"
+
+[ai_mode]
+title = "AI Mode"
+intro = "Ask a question: Scandaglio searches its index and answers citing the pages. You can keep going with more questions."
+new = "New conversation"

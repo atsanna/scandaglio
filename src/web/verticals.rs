@@ -13,6 +13,15 @@ const TABS: [(Option<&str>, &str); 4] = [(None, "tabs.all"), (Some("img"), "tabs
 pub(crate) fn tabs(p: &Params, l: L, special: Option<&str>) -> String {
     let cur = if special.is_some() { Some("-") } else { p.tab() };
     let mut h = format!(r#"<nav class="tabs" aria-label="{}">"#, esc(l.t("tabs.label")));
+    // Modalità AI per prima, come nei motori noti, se l'AI è attiva.
+    if crate::config::current().ai.enabled {
+        let label = l.t("tabs.ai_mode");
+        if special == Some("ai") {
+            h.push_str(&format!(r#"<span class="on" aria-current="page">{label}</span>"#));
+        } else {
+            h.push_str(&format!(r#"<a href="/modalita-ai?q={}">{label}</a>"#, super::util::enc(&p.q())));
+        }
+    }
     for (tab, key) in TABS {
         let label = l.t(key);
         if tab == cur {

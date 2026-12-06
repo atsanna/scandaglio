@@ -4,6 +4,7 @@
 mod advanced;
 mod ai;
 mod ai_box;
+mod ai_mode;
 mod api;
 mod cache;
 mod cards;
@@ -58,6 +59,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/img", get(thumbs::image))
         .route("/ai", get(ai::ai_answer).post(ai::ai_follow))
         .route("/ai/voto", axum::routing::post(ai::ai_vote))
+        .route("/modalita-ai", get(ai_mode::ai_mode))
         .route("/siti-simili", get(similar_sites::similar_sites))
         .route("/segnala", get(report::report_page).post(report::report_submit))
         .route("/mappe", get(maps::maps_page))

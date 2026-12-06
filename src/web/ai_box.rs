@@ -49,11 +49,11 @@ pub(crate) fn sources_slot(l: L) -> String {
     format!(r#"<section class="panel aio-side" id="aisrc" hidden><h2>{}</h2><div class="aio-src"></div></section>"#, l.t("ai.sources"))
 }
 
-const SPARK: &str = r#"<svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.6 4.8 2.7 8.4 10 10-7.3 1.6-9.4 5.2-10 10-.6-4.8-2.7-8.4-10-10 7.3-1.6 9.4-5.2 10-10z"/></svg>"#;
+pub(crate) const SPARK: &str = r#"<svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.6 4.8 2.7 8.4 10 10-7.3 1.6-9.4 5.2-10 10-.6-4.8-2.7-8.4-10-10 7.3-1.6 9.4-5.2 10-10z"/></svg>"#;
 const ICON_COPY: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>"#;
 const ICON_UP: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 22V11M2 13v7a2 2 0 0 0 2 2h12.3a2 2 0 0 0 2-1.7l1.4-8A2 2 0 0 0 17.7 10H14V5a3 3 0 0 0-3-3l-4 9"/></svg>"#;
 const ICON_DOWN: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2v11M22 11V4a2 2 0 0 0-2-2H7.7a2 2 0 0 0-2 1.7l-1.4 8A2 2 0 0 0 6.3 14H10v5a3 3 0 0 0 3 3l4-9"/></svg>"#;
-const ICON_SEND: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>"#;
+pub(crate) const ICON_SEND: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>"#;
 const SCRIPT: &str = include_str!("ai_box.js");
 
 /// Il riquadro; vuoto se l'AI è spenta.

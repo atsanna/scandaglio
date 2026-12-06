@@ -81,8 +81,10 @@ fn topic_words(q: &str) -> Vec<String> {
 
 /// Le fonti. Prima domanda: i primi risultati. Domanda successiva: i risultati
 /// della prima domanda insieme a questa e poi di questa sola, purché contengano
-/// una parola dell'argomento; se la domanda non ne ha ("dimmi altro") o nessuna
-/// pagina le contiene, quelli della prima domanda, che restano il contesto.
+/// una parola dell'argomento della prima domanda e una di questa ("qual è il più
+/// famoso?" dopo "cosa sono i nuraghi" vuole pagine sui nuraghi famosi); se la
+/// domanda non ha parole d'argomento ("dimmi altro") o nessuna pagina le
+/// contiene, quelli della prima domanda, che restano il contesto.
 fn find_sources(app: &AppState, q: &str, first: Option<&str>) -> (Vec<Source>, Vec<Card>) {
     let e = app.engine();
     let opts = SearchOptions::default();
@@ -92,6 +94,7 @@ fn find_sources(app: &AppState, q: &str, first: Option<&str>) -> (Vec<Source>, V
         None => picked = hits(q).into_iter().take(5).map(|h| (h, None)).collect(),
         Some(f) => {
             let words = topic_words(q);
+            let topic = topic_words(f);
             if !words.is_empty() {
                 let mut seen = std::collections::HashSet::new();
                 for h in hits(&format!("{f} {q}")).into_iter().take(5).chain(hits(q)) {
@@ -100,7 +103,8 @@ fn find_sources(app: &AppState, q: &str, first: Option<&str>) -> (Vec<Source>, V
                     }
                     let Ok(Some(c)) = e.cached(h.id) else { continue };
                     let text = format!("{} {}", c.title, c.body).to_lowercase();
-                    if words.iter().any(|w| text.contains(w.as_str())) {
+                    let on_topic = topic.is_empty() || topic.iter().any(|w| text.contains(w.as_str()));
+                    if on_topic && words.iter().any(|w| text.contains(w.as_str())) {
                         picked.push((h, Some(c)));
                     }
                 }

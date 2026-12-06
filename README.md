@@ -268,6 +268,19 @@ del browser, altrimenti `ui.lang`. I testi stanno in `src/i18n/<lingua>/*.toml`;
 possono correggere o si aggiunge una lingua nuova (le chiavi mancanti restano in
 italiano). Anche la panoramica AI risponde nella lingua dell'interfaccia.
 
+## Panoramica e modalità AI
+
+Con `ai.enabled` la ricerca mostra in cima la **panoramica AI**: il modello
+(Claude, o un modello locale compatibile OpenAI come quello di Ollama nel
+`docker-compose.yml`) riassume i primi risultati citandoli, e sotto si possono fare
+domande successive. La scheda **Modalità AI** (`/modalita-ai`, la prima delle schede)
+è la stessa cosa a pagina intera, come conversazione: ogni domanda cerca
+nell'indice e la risposta cita le pagine; per le domande successive le fonti
+devono contenere sia l'argomento della prima domanda sia una parola della nuova
+(«qual è il più famoso?» dopo «cosa sono i nuraghi» cerca nuraghi famosi). La
+conversazione resta nella scheda del browser finché non si preme «Nuova
+conversazione». Vale lo stesso limite di risposte al minuto (`ai.max_per_minute`).
+
 ## Ricerca
 
 Operatori, come su Google:

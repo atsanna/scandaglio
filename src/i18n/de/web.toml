@@ -106,6 +106,7 @@ sitelinks = "Weitere Seiten der Website"
 questions = "Ähnliche Fragen"
 
 [tabs]
+ai_mode = "KI-Modus"
 label = "Art der Ergebnisse"
 all = "Alle"
 images = "Bilder"
@@ -479,3 +480,8 @@ S = "Gebäude oder Ort"
 R = "Straße"
 V = "Wald oder Vegetation"
 U = "Meeresgrund"
+
+[ai_mode]
+title = "KI-Modus"
+intro = "Stellen Sie eine Frage: Scandaglio durchsucht seinen Index und antwortet mit Quellenangaben. Sie können mit weiteren Fragen fortfahren."
+new = "Neues Gespräch"

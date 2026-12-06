@@ -106,6 +106,7 @@ sitelinks = "Outras páginas do site"
 questions = "As pessoas também perguntam"
 
 [tabs]
+ai_mode = "Modo IA"
 label = "Tipo de resultados"
 all = "Todas"
 images = "Imagens"
@@ -479,3 +480,8 @@ S = "Edifício ou local"
 R = "Estrada"
 V = "Floresta ou vegetação"
 U = "Fundo marinho"
+
+[ai_mode]
+title = "Modo IA"
+intro = "Faça uma pergunta: o Scandaglio pesquisa no seu índice e responde citando as páginas. Pode continuar com mais perguntas."
+new = "Nova conversa"

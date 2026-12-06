@@ -309,3 +309,23 @@ aside .panel.aio-side{position:static}
 .mapapp:has(#mp:not([hidden])) .maplibregl-ctrl-bottom-right{bottom:calc(36vh + 16px)}
 .mapapp:has(#mp:not([hidden])) .maplibregl-ctrl-bottom-left{display:none}
 }
+/* Modalità AI: conversazione a tutta pagina, casella in basso. */
+.aim{min-height:100vh;display:flex;flex-direction:column}
+.aim-top{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line)}
+.aim-top .tabs{margin:0}
+.aim-main{flex:1;width:100%;max-width:760px;margin:0 auto;padding:24px 20px 170px;box-sizing:border-box}
+.aim-intro{text-align:center;margin:12vh 0 0;color:var(--muted)}
+.aim-intro .aim-h{display:inline-flex;align-items:center;gap:8px;font-size:26px;font-weight:700;color:var(--ink)}
+.aim-intro .aim-h svg{width:26px;height:26px}
+.aim-main.talking .aim-intro{display:none}
+.aim-turn{margin:0 0 28px}
+.aim-turn .aio-q{display:block;width:fit-content;max-width:85%;margin:0 0 14px auto}
+.aim-turn .aio-text{line-height:1.6}
+.aim-src{margin-top:12px}
+.aim-src h3{font-size:13px;color:var(--muted);margin:0 0 4px;font-weight:600}
+.aim-src .srcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px}
+.aim-bar{position:fixed;left:0;right:0;bottom:0;padding:10px 20px 12px;background:linear-gradient(transparent,var(--bg) 30%)}
+.aim-ask{max-width:760px;margin:0 auto;box-sizing:border-box}
+.aim-note{max-width:760px;margin:6px auto 0;font-size:12px;color:var(--muted);text-align:center}
+.aim-new{background:none;border:0;padding:0;color:var(--link,inherit);font:inherit;cursor:pointer;text-decoration:underline}
+@media (max-width:600px){.aim-top{padding:8px 12px;gap:6px}.aim-top .brand{font-size:20px}.aim-top .tabs{flex-basis:100%}.aim-main{padding:16px 12px 160px}.aim-bar{padding:8px 10px 10px}}
