@@ -6,7 +6,8 @@ educativo delle pagine web, entrambi con licenza ODC-By 1.0, e li scrive in
 JSONL, una riga per esempio: {"text": ..., "score": 0-5, "lang": ...}.
 
   addestramento: data-is-better-together/fineweb-c (45.000 pagine di Common
-                 Crawl in circa 90 lingue, giudicate da volontari; niente inglese)
+                 Crawl in circa 90 lingue, giudicate da volontari; niente
+                 inglese), solo le lingue presenti nell'indice (LINGUE)
   prova:         JQL-AI/JQL-Human-Edu-Annotations (511 pagine inglesi giudicate
                  da tre persone, con le traduzioni nelle altre lingue): solo per
                  misurare, le traduzioni sono fatte da DeepL e GPT-4o
@@ -17,7 +18,7 @@ etichette; JQL la scala additiva 0-5 di FineWeb-Edu, a cui si aggiunge 1 per
 avvicinarla (lì 0 vuol dire «nessun valore», non «problematico»; 5 resta 5).
 
 Uso:
-  python3 -I tools/esempi_qualita.py addestramento esempi.jsonl
+  python3 -I tools/esempi_qualita.py addestramento esempi.jsonl [--tutte]
   python3 -I tools/esempi_qualita.py prova prova.jsonl [en it de ...]
 
 Poi: scandaglio qualita --addestra esempi.jsonl --prova prova.jsonl
@@ -33,6 +34,13 @@ JQL = "https://huggingface.co/datasets/JQL-AI/JQL-Human-Edu-Annotations/resolve/
 # Lingue di JQL (nome del file): le principali dell'indice.
 JQL_FILES = {"en": "en", "de": "de_deepl", "es": "es_deepl", "fr": "fr_deepl", "it": "it_deepl", "pt": "pt_openai",
              "nl": "nl_deepl", "pl": "pl_deepl", "sv": "sv_deepl", "tr": "tr_deepl", "uk": "uk_deepl", "zh": "zho_deepl"}
+# Lingue tenute per l'addestramento: quelle con almeno lo 0,2% delle pagine
+# dell'indice di riferimento (codici di FineWeb-C). Nelle lingue rare, dove il
+# riconoscimento della lingua sbaglia spesso, l'etichetta «problematico» vuol
+# dire soprattutto «lingua sbagliata»: insegnerebbe alla testa a riconoscere la
+# lingua invece del valore del testo. Con --tutte si tengono tutte.
+LINGUE = {"spa", "deu", "rus", "fra", "jpn", "cmn", "ita", "por", "pol", "nld", "ces", "ind", "tur", "vie", "kor", "swe",
+          "ukr", "arb", "ron", "hun", "fas", "dan", "slk", "fin", "tha", "nob", "cat", "srp", "bul", "hin", "lit", "ekk"}
 LABELS = {"Problematic Content": 0, "None": 1, "Minimal": 2, "Basic": 3, "Good": 4, "Excellent": 5}
 # Testo tenuto per ogni esempio: il modello ne legge comunque solo l'inizio.
 MAX_CHARS = 3000
@@ -50,7 +58,7 @@ def get(url):
     raise err
 
 
-def training(out):
+def training(out, all_langs):
     # Si riprende da dove si era arrivati (out.offset), se il lavoro si era fermato.
     n = skipped = 0
     try:
@@ -64,14 +72,14 @@ def training(out):
             total = d["num_rows_total"]
             for r in d["rows"]:
                 row = r["row"]
+                lang = row["language_code"].split("_")[0]
+                # Le etichette speciali sono scritte fra punti esclamativi («❗ Problematic Content ❗»);
                 # «Wrong language» riguarda il riconoscimento della lingua, non il contenuto.
-                # Le etichette speciali sono scritte fra punti esclamativi: «❗ Problematic Content ❗».
                 labels = [x.strip("❗ ") for x in row["educational_value_labels"]]
                 vals = [LABELS[x] for x in labels if x in LABELS]
-                if not vals or not row["text"].strip():
+                if not vals or not row["text"].strip() or not (all_langs or lang in LINGUE):
                     skipped += 1
                     continue
-                lang = row["language_code"].split("_")[0]
                 w.write(json.dumps({"text": row["text"][:MAX_CHARS], "score": sum(vals) / len(vals), "lang": lang}, ensure_ascii=False) + "\n")
                 n += 1
             offset += 100
@@ -94,7 +102,7 @@ def test(out, langs):
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "addestramento":
-        training(sys.argv[2])
+        training(sys.argv[2], "--tutte" in sys.argv[3:])
     elif len(sys.argv) >= 3 and sys.argv[1] == "prova":
         test(sys.argv[2], sys.argv[3:] or list(JQL_FILES))
     else:
