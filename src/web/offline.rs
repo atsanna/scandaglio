@@ -54,10 +54,35 @@ pub fn set_data(data: &Path) {
 
 /// Il link «Leggi offline» di una pagina, se viene da un pacchetto il cui file c'è ancora.
 pub fn link(url: &str) -> Option<String> {
-    let p = packs(DATA.get()?).into_iter().find(|p| url.starts_with(&p.url_prefix))?;
-    let rest = &url[p.url_prefix.len()..];
-    let rest = rest.split('#').next().unwrap_or(rest);
-    p.file.exists().then(|| format!("/offline/{}/{}{rest}", p.name, encode_path(&p.zim_prefix)))
+    let url = url.split('#').next().unwrap_or(url);
+    // Solo se la voce c'è davvero nel file: un pacchetto può avere una parte del
+    // sito (Wikimed è solo la medicina di Wikipedia) e le altre pagine vengono dal crawler.
+    packs(DATA.get()?).into_iter().filter(|p| url.starts_with(&p.url_prefix)).find_map(|p| {
+        let rest = &url[p.url_prefix.len()..];
+        let path = format!("{}{}", p.zim_prefix, decode_path(rest));
+        let z = open(&p.file)?;
+        z.find_by_path(zim::Namespace::UserContent, &path).ok().flatten()?;
+        Some(format!("/offline/{}/{}{rest}", p.name, encode_path(&p.zim_prefix)))
+    })
+}
+
+/// Percorso con le sequenze %XX decodificate (come sta nel file ZIM).
+fn decode_path(p: &str) -> String {
+    let b = p.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&p[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 fn open(file: &Path) -> Option<Arc<zim::Zim>> {
@@ -128,5 +153,15 @@ async fn serve(app: Arc<AppState>, name: String, path: String) -> Response {
         )
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn percorsi_codificati() {
+        assert_eq!(super::decode_path("Municipalit%C3%A0_2"), "Municipalità_2");
+        assert_eq!(super::decode_path("100%"), "100%");
+        assert_eq!(super::encode_path("Municipalità 2/x"), "Municipalit%C3%A0%202/x");
     }
 }

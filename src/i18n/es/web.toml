@@ -64,6 +64,7 @@ lang_word = "música"
 lang_only = "solo páginas en un idioma ({lang})"
 
 [results]
+offline_title = "Abrir la copia guardada en este servidor: se lee sin contactar el sitio original"
 offline = "Leer sin conexión"
 similar_sites = "Sitios similares"
 more_options = "Más opciones para este resultado"
@@ -211,6 +212,8 @@ unknown = "no reconocido"
 rest = "Otros {n} idiomas con menos páginas."
 
 [help]
+offline = "Leer sin conexión"
+offline_p = '''Algunos contenidos (Wikipedia y los demás proyectos Wikimedia, Stack Exchange, DevDocs y algunos sitios archivados) vienen de paquetes de <a href="https://kiwix.org">Kiwix</a> que este servidor ha descargado y guarda en copia. Junto a estos contenidos está el botón <b>«Leer sin conexión»</b>: abre la copia guardada aquí, con su texto, imágenes y enlaces internos, en lugar de la página del sitio original. Funciona incluso sin internet y el sitio original no sabe que estás leyendo ese contenido. La copia es la del último paquete descargado, así que puede ser unas semanas más antigua que la página en línea; el título del resultado lleva siempre a la página original.'''
 privacy = "Privacidad: por qué nadie te rastrea"
 privacy_p1 = '''<b>Lo que no hacemos.</b> Ninguna cookie de rastreo, ninguna estadística de terceros, ninguna publicidad, ningún perfil. Las búsquedas no se escriben en los registros del servidor: quedan solo unos minutos en memoria, en la caché que acelera las búsquedas repetidas, y luego desaparecen. La única cookie guarda las preferencias que eliges (idioma, SafeSearch, perfil, resultados por página…) y se queda en tu navegador. El límite de búsquedas por minuto recuerda las direcciones IP solo en memoria, durante un minuto.'''
 privacy_p2 = '''<b>Ningún recurso externo.</b> Páginas, fuentes, iconos y scripts llegan de este servidor: mientras usas el buscador, tu navegador no contacta ningún otro sitio, ni siquiera para las fuentes. Las miniaturas de las imágenes las descarga nuestro servidor y las sirve desde aquí, así los sitios de origen no saben quién las mira. Los enlaces a los resultados salen sin <i>referrer</i>: el sitio de destino no sabe qué habías buscado. Las cabeceras de seguridad (Content-Security-Policy) prohíben a la página cargar recursos de otros dominios.'''

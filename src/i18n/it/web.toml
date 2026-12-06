@@ -65,6 +65,7 @@ lang_word = "musica"
 lang_only = "solo pagine in una lingua ({lang})"
 
 [results]
+offline_title = "Apri la copia salvata su questo server: si legge senza contattare il sito originale"
 offline = "Leggi offline"
 similar_sites = "Siti simili"
 more_options = "Altre opzioni per questo risultato"
@@ -212,6 +213,8 @@ unknown = "non riconosciuta"
 rest = "Altre {n} lingue con meno pagine."
 
 [help]
+offline = "Leggi offline"
+offline_p = '''Alcune voci (Wikipedia e gli altri progetti Wikimedia, Stack Exchange, DevDocs e alcuni siti archiviati) arrivano da pacchetti di <a href="https://kiwix.org">Kiwix</a> che questo server ha scaricato e tiene in copia. Accanto a queste voci c'è il pulsante <b>«Leggi offline»</b>: apre la copia salvata qui, con il suo testo, le immagini e i link interni, invece della pagina sul sito originale. Funziona anche senza internet e il sito originale non sa che stai leggendo quella voce. La copia è quella dell'ultimo pacchetto scaricato, quindi può essere di qualche settimana più vecchia della pagina online; il titolo del risultato porta sempre alla pagina originale.'''
 privacy = "Privacy: perché nessuno ti traccia"
 privacy_p1 = '''<b>Cosa non facciamo.</b> Nessun cookie di tracciamento, nessuna statistica di terze parti, nessuna pubblicità, nessun profilo. Le ricerche non vengono scritte nei registri del server: restano solo pochi minuti in memoria, nella cache che velocizza le ricerche ripetute, e poi spariscono. L'unico cookie è quello delle preferenze che scegli tu (lingua, SafeSearch, profilo, risultati per pagina…) e resta nel tuo browser. Il limite di ricerche al minuto ricorda gli indirizzi IP solo in memoria, per un minuto.'''
 privacy_p2 = '''<b>Nessuna risorsa esterna.</b> Pagine, caratteri, icone e script arrivano da questo server: mentre usi il motore il browser non contatta nessun altro sito, nemmeno per i font. Le miniature delle immagini le scarica il nostro server e le serve da qui, così i siti d'origine non sanno chi le guarda. I link ai risultati partono senza <i>referrer</i>: il sito d'arrivo non sa che cosa avevi cercato. Le intestazioni di sicurezza (Content-Security-Policy) vietano alla pagina di caricare risorse da altri domini.'''

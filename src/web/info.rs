@@ -60,12 +60,14 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
 const HELP_ROWS: usize = 18;
 
 /// Paragrafi della guida, in ordine: (chiave del titolo, o "" se continua il precedente; chiave del testo HTML).
-const HELP_PARAS: [(&str, &str); 11] = [
+const HELP_PARAS: [(&str, &str); 12] = [
     ("help.tools", "help.tools_p1"),
     ("", "help.tools_p2"),
     ("help.tabs", "help.tabs_p"),
     ("help.ranking", "help.ranking_p"),
     ("help.languages", "help.languages_p"),
+    // «Leggi offline»: le copie dei pacchetti Kiwix; il pulsante nei risultati rimanda qui col suo suggerimento.
+    ("help.offline", "help.offline_p"),
     // Privacy: la scritta «Nessun tracciamento» in fondo alle pagine porta qui.
     ("help.privacy", "help.privacy_p1"),
     ("", "help.privacy_p2"),
