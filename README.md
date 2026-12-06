@@ -171,10 +171,11 @@ DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
 ## Contenuti di Kiwix (Wikipedia offline)
 
 Wikipedia e gli altri progetti Wikimedia (Wikivoyage, Wikizionario, Wikiquote,
-Wikisource, Wikibooks, Wikinotizie, Wikiversità, Vikidia) si possono importare
-dai file ZIM di [Kiwix](https://kiwix.org), invece di scaricarli pagina per
-pagina: il crawler si ferma a 200 pagine per sito e Wikimedia chiede di non
-fare crawling massivo. Nell'amministrazione, **Crawl e indice → Contenuti di
+Wikisource, Wikibooks, Wikiversità, Vikidia), i siti di Stack Exchange (Stack
+Overflow, Math, TeX, Super User, Ask Ubuntu…), la documentazione di DevDocs e i
+siti archiviati con zimit si possono importare dai file ZIM di
+[Kiwix](https://kiwix.org), invece di scaricarli pagina per pagina: il crawler si
+ferma a 200 pagine per sito e Wikimedia chiede di non fare crawling massivo. Nell'amministrazione, **Crawl e indice → Contenuti di
 Kiwix**: «Leggi il catalogo» legge il catalogo OPDS di Kiwix (poi si rilegge da
 solo una volta al giorno, in `data/kiwix/catalogo.json`); due menu filtrano per
 lingua e progetto e nell'elenco si scelgono i pacchetti, con versione
@@ -202,11 +203,20 @@ diventa del pacchetto, senza doppioni. Lo stato dei pacchetti importati è in
 che apre la voce letta dal file all'indirizzo `/offline/<pacchetto>/<voce>`, con
 il suo stile e i link interni, senza internet e senza richieste ad altri siti.
 
+Indirizzi per tipo di file (metadato «Scraper»): mwoffliner (Wikimedia)
+`https://<Source>/wiki/<voce>`; sotoki (Stack Exchange) `https://<sito>/<percorso>`
+con il sito dal nome del pacchetto, solo le domande (non le pagine di utenti e
+tag); devdocs2zim `https://devdocs.io/<documentazione>/<pagina>`; warc2zim/zimit
+`https://<percorso>` (il percorso comincia col dominio). Il tipo nel catalogo si
+riconosce dalla cartella di scaricamento (`/zim/stack_exchange/`, `/zim/devdocs/`,
+`/zim/zimit/`…). Gutenberg, iFixit, video (TED, Khan Academy) e mappe non si
+importano.
+
 Dimensioni (catalogo di dicembre 2026): Wikipedia italiana senza immagini 10,8 GB
 (circa un'ora di import a 460 voci al secondo), solo introduzioni 3,5 GB;
-Wikivoyage italiano 0,1 GB; Wikipedia inglese senza immagini 52,7 GB. Lettura
-dei file con il crate `zim` (Rust puro, zstd e xz); si importano solo i file
-fatti con mwoffliner, cioè i progetti Wikimedia.
+Wikivoyage italiano 0,1 GB; Wikipedia inglese senza immagini 52,7 GB; Stack
+Overflow 115 GB, Math Stack Exchange 7,4 GB, Ask Ubuntu 2,8 GB. Lettura
+dei file con il crate `zim` (Rust puro, zstd e xz).
 
 ## Mappe
 

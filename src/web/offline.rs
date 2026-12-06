@@ -12,31 +12,35 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
-/// Pacchetto da cui leggere: nome e file ZIM.
+/// Pacchetto da cui leggere: nome, file ZIM e regola degli indirizzi.
 #[derive(Clone)]
 struct Pack {
     name: String,
     file: PathBuf,
+    url_prefix: String,
+    zim_prefix: String,
 }
 
-/// Sito (it.wikipedia.org) → pacchetto, dallo stato dei pacchetti importati.
-static BY_HOST: Mutex<Option<(SystemTime, HashMap<String, Pack>)>> = Mutex::new(None);
+/// Pacchetti importati che si possono leggere, dallo stato (riletto quando cambia).
+static PACKS: Mutex<Option<(SystemTime, Vec<Pack>)>> = Mutex::new(None);
 /// File ZIM aperti.
 static OPEN: Mutex<Option<HashMap<PathBuf, Arc<zim::Zim>>>> = Mutex::new(None);
 
-fn packs(data: &Path) -> HashMap<String, Pack> {
+fn packs(data: &Path) -> Vec<Pack> {
     let state = crate::kiwix::State::path(data);
     let mtime = std::fs::metadata(&state).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
-    let mut g = BY_HOST.lock().unwrap_or_else(|e| e.into_inner());
+    let mut g = PACKS.lock().unwrap_or_else(|e| e.into_inner());
     if g.as_ref().is_none_or(|(t, _)| *t != mtime) {
         let dir = crate::kiwix::dir(data);
-        let map = crate::kiwix::State::load(data)
+        let mut list: Vec<Pack> = crate::kiwix::State::load(data)
             .packages
             .into_iter()
-            .filter(|(_, s)| !s.source.is_empty())
-            .map(|(name, s)| (s.source.clone(), Pack { name, file: dir.join(&s.file) }))
+            .filter(|(_, s)| !s.url_prefix.is_empty())
+            .map(|(name, s)| Pack { name, file: dir.join(&s.file), url_prefix: s.url_prefix, zim_prefix: s.zim_prefix })
             .collect();
-        *g = Some((mtime, map));
+        // Prima i prefissi più lunghi (https://devdocs.io/rust/ prima di https://devdocs.io/).
+        list.sort_by_key(|p| std::cmp::Reverse(p.url_prefix.len()));
+        *g = Some((mtime, list));
     }
     g.as_ref().map(|(_, m)| m.clone()).unwrap_or_default()
 }
@@ -50,10 +54,10 @@ pub fn set_data(data: &Path) {
 
 /// Il link «Leggi offline» di una pagina, se viene da un pacchetto il cui file c'è ancora.
 pub fn link(url: &str) -> Option<String> {
-    let u = url::Url::parse(url).ok()?;
-    let path = u.path().strip_prefix("/wiki/")?;
-    let p = packs(DATA.get()?).get(u.host_str()?)?.clone();
-    p.file.exists().then(|| format!("/offline/{}/{path}", p.name))
+    let p = packs(DATA.get()?).into_iter().find(|p| url.starts_with(&p.url_prefix))?;
+    let rest = &url[p.url_prefix.len()..];
+    let rest = rest.split('#').next().unwrap_or(rest);
+    p.file.exists().then(|| format!("/offline/{}/{}{rest}", p.name, encode_path(&p.zim_prefix)))
 }
 
 fn open(file: &Path) -> Option<Arc<zim::Zim>> {
@@ -109,7 +113,7 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, UrlPath(name): UrlPat
 }
 
 async fn serve(app: Arc<AppState>, name: String, path: String) -> Response {
-    let Some(p) = packs(&app.data).into_values().find(|p| p.name == name) else { return StatusCode::NOT_FOUND.into_response() };
+    let Some(p) = packs(&app.data).into_iter().find(|p| p.name == name) else { return StatusCode::NOT_FOUND.into_response() };
     let found = tokio::task::spawn_blocking(move || open(&p.file).and_then(|z| lookup(&z, &path))).await.ok().flatten();
     match found {
         Some(Found::Moved(to)) => Redirect::to(&format!("/offline/{name}/{}", encode_path(&to))).into_response(),

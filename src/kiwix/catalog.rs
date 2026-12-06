@@ -1,6 +1,8 @@
 //! Catalogo dei pacchetti di Kiwix (OPDS), tenuto in data/kiwix/catalogo.json e
-//! riletto al massimo una volta al giorno. Si tengono solo i progetti Wikimedia
-//! (fatti con mwoffliner), quelli che l'import sa trasformare in indirizzi veri.
+//! riletto al massimo una volta al giorno. Si tengono solo i tipi di pacchetto che
+//! l'import sa trasformare in indirizzi veri, riconosciuti dalla cartella di
+//! scaricamento (…/zim/<tipo>/…): i progetti Wikimedia, Stack Exchange, DevDocs e
+//! i siti archiviati con zimit.
 
 use anyhow::{Context, Result};
 use scraper::{Html, Selector};
@@ -8,8 +10,10 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-/// Progetti importabili (categorie del catalogo).
-pub const PROJECTS: &[&str] = &["wikipedia", "wikivoyage", "wiktionary", "wikiquote", "wikisource", "wikibooks", "wikinews", "wikiversity", "vikidia"];
+/// Tipi importabili: cartelle di scaricamento del catalogo.
+pub const PROJECTS: &[&str] = &[
+    "wikipedia", "wikivoyage", "wiktionary", "wikiquote", "wikisource", "wikibooks", "wikiversity", "vikidia", "stack_exchange", "devdocs", "zimit",
+];
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Entry {
@@ -20,6 +24,7 @@ pub struct Entry {
     /// Lingua ISO 639-3 del catalogo («ita»).
     pub lang: String,
     pub title: String,
+    /// Tipo: la cartella di scaricamento («wikipedia», «stack_exchange», «zimit»…).
     pub category: String,
     /// Data di pubblicazione (AAAA-MM-GG).
     pub date: String,
@@ -91,12 +96,10 @@ impl Catalog {
 /// Legge dal catalogo OPDS i pacchetti dei progetti importabili.
 async fn fetch(base: &str) -> Result<Vec<Entry>> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).timeout(std::time::Duration::from_secs(120)).build()?;
-    let mut out = Vec::new();
-    for cat in PROJECTS {
-        let url = format!("{}/entries?category={cat}&count=5000", base.trim_end_matches('/'));
-        let xml = client.get(&url).send().await?.error_for_status()?.text().await?;
-        out.extend(parse(&xml).into_iter().filter(|e| e.category == *cat));
-    }
+    // Tutto il catalogo in una richiesta (qualche MB), poi i tipi importabili.
+    let url = format!("{}/entries?count=20000", base.trim_end_matches('/'));
+    let xml = client.get(&url).send().await?.error_for_status()?.text().await?;
+    let mut out: Vec<Entry> = parse(&xml).into_iter().filter(|e| PROJECTS.contains(&e.category.as_str())).collect();
     out.sort_by(|a, b| (&a.category, &a.lang, &a.name, &a.flavour).cmp(&(&b.category, &b.lang, &b.name, &b.flavour)));
     Ok(out)
 }
@@ -116,7 +119,8 @@ pub fn parse(xml: &str) -> Vec<Entry> {
             flavour: text(&e, "flavour"),
             lang: text(&e, "language").split(',').next().unwrap_or_default().to_string(),
             title: text(&e, "title"),
-            category: text(&e, "category"),
+            // La cartella di scaricamento dice il tipo meglio della categoria (spesso assente).
+            category: href.split("/zim/").nth(1).and_then(|r| r.split('/').next()).unwrap_or_default().to_string(),
             date: text(&e, "updated").chars().take(10).collect(),
             articles: text(&e, "articlecount").parse().unwrap_or(0),
             size: acq.value().attr("length").and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -146,11 +150,11 @@ mod tests {
     #[test]
     fn voce_del_catalogo() {
         let xml = r#"<feed><entry><title>Wikivoyage</title><updated>2026-09-17T00:00:00Z</updated><language>ita</language>
-<name>wikivoyage_it_all</name><flavour>nopic</flavour><category>wikivoyage</category><articleCount>16323</articleCount>
+<name>wikivoyage_it_all</name><flavour>nopic</flavour><category>altro</category><articleCount>16323</articleCount>
 <link rel="http://opds-spec.org/acquisition/open-access" type="application/x-zim" href="https://lb.download.kiwix.org/zim/wikivoyage/wikivoyage_it_all_nopic_2026-09.zim.meta4" length="109837312"/></entry></feed>"#;
         let e = &super::parse(xml)[0];
         assert_eq!((e.key().as_str(), e.lang.as_str(), e.articles, e.size), ("wikivoyage_it_all_nopic", "ita", 16323, 109837312));
         assert_eq!(e.url, "https://lb.download.kiwix.org/zim/wikivoyage/wikivoyage_it_all_nopic_2026-09.zim");
-        assert_eq!((e.version().as_str(), e.date.as_str()), ("2026-09", "2026-09-17"));
+        assert_eq!((e.version().as_str(), e.date.as_str(), e.category.as_str()), ("2026-09", "2026-09-17", "wikivoyage"));
     }
 }

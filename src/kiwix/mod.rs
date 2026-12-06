@@ -35,9 +35,12 @@ pub struct Imported {
     pub file: String,
     pub imported_at: i64,
     pub pages: usize,
-    /// Sito delle voci (it.wikipedia.org), per «Leggi offline».
+    /// Inizio degli indirizzi delle voci (https://it.wikipedia.org/wiki/) e dei
+    /// loro percorsi nel file, per «Leggi offline».
     #[serde(default)]
-    pub source: String,
+    pub url_prefix: String,
+    #[serde(default)]
+    pub zim_prefix: String,
 }
 
 /// Pacchetti importati (data/kiwix/stato.json).
@@ -114,9 +117,9 @@ pub async fn run(data: &Path) -> Result<()> {
             }
         }
         let (db2, f, o, min) = (db.clone(), file.clone(), origin(p), cfg.kiwix.min_text_chars);
-        let (pages, source) = tokio::task::spawn_blocking(move || import::import(&db2, &f, &o, min)).await?.with_context(|| format!("import di {p}"))?;
+        let (pages, map) = tokio::task::spawn_blocking(move || import::import(&db2, &f, &o, min)).await?.with_context(|| format!("import di {p}"))?;
         info!("kiwix {p}: {pages} pagine nell'archivio");
-        state.packages.insert(p.clone(), Imported { version: e.version(), file: e.file_name(), imported_at: chrono::Utc::now().timestamp(), pages, source });
+        state.packages.insert(p.clone(), Imported { version: e.version(), file: e.file_name(), imported_at: chrono::Utc::now().timestamp(), pages, url_prefix: map.url_prefix, zim_prefix: map.zim_prefix });
         state.save(data)?;
         // Il file serve per «Leggi offline»: si cancella solo se non si tiene.
         if !cfg.kiwix.keep_files {
