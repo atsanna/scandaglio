@@ -27,7 +27,7 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità |
 | `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
 | `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) e, con `rerank.enabled`, il reranker (altri 470 MB); `modello semantico` o `modello reranker` per uno solo |
-| `liste` | scarica la lista UT1 dei siti per adulti per SafeSearch |
+| `liste` | scarica le liste esterne in `data/liste/`: UT1 dei siti per adulti per SafeSearch ed EasyPrivacy dei tracker di terze parti; `liste safesearch` o `liste tracker` per una sola |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
 | `mappe` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--rifai` riscarica anche i presenti; `mappe tile`, `mappe luoghi`, `mappe file` per una parte sola |
 | `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
@@ -67,10 +67,10 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | Sezione | Contenuto | Quando vale |
 |---|---|---|
 | (in cima) | cartella dei dati | al riavvio |
-| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati | dal prossimo crawl |
+| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati, conteggio dei tracker e loro lista | dal prossimo crawl |
 | `[refresh]` | età delle pagine da ricontrollare, soglie di pulizia, feed | dal prossimo aggiornamento |
 | `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
-| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti | subito |
+| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti, penalità dei tracker | subito |
 | `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
 | `[rerank]` | reranker: acceso/spento, modello, risultati riletti, token del brano, lotto, peso, tempo massimo, riordini in parallelo | subito; il modello nuovo al riavvio |
 | `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
@@ -112,7 +112,7 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 
 | Pagina | Cosa fa |
 |---|---|
-| Panoramica | pagine, siti, lingue, ultima indicizzazione, archivio del crawler, esecuzioni; spazio su disco: la cartella dei dati divisa per parti (indice, mappe, archivio, modelli, vettori…), le cartelle di `admin.disk_dirs` (predefinita `ollama`) e lo spazio libero, aggiornati ogni 2 minuti |
+| Panoramica | pagine, siti, lingue, ultima indicizzazione, archivio del crawler, esecuzioni, tracker di terze parti (pagine contate, con e senza tracker, i più diffusi); spazio su disco: la cartella dei dati divisa per parti (indice, mappe, archivio, modelli, vettori…), le cartelle di `admin.disk_dirs` (predefinita `ollama`) e lo spazio libero, aggiornati ogni 2 minuti |
 | Siti | pagine archiviate e indicizzate, PageRank medio, peso di ogni sito; «Riscarica il sito» toglie le sue pagine e lo riscarica da capo (le più recenti per prime), poi l'indice si aggiorna da solo |
 | Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
@@ -123,7 +123,7 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 
 **Pianificazione.** In Crawl e indice il riquadro Pianificazione mostra per ogni
 lavoro (crawl con indice aggiornato, aggiornamento, vettori, pacchetti di mappe,
-lista SafeSearch) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
+liste SafeSearch e tracker) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
 giorni si scelgono direttamente in quel riquadro (menu dell'ora, caselle dei
 giorni, «Salva la pianificazione»; nessun giorno = tutti i giorni) o in
 Configurazione → Pianificazione (`[schedule]`, con il fuso orario): li esegue l'amministrazione, che quindi deve restare accesa. Un lavoro
@@ -369,6 +369,34 @@ giudizio del modello su ogni risultato. Altri modelli XLM-RoBERTa (per esempio
 scheda grafica) si scelgono con `rerank.model`, si scaricano con lo stesso
 comando e valgono dal riavvio.
 
+**Siti con tracker più in basso.** Il crawler conta in ogni pagina i tracker
+di terze parti: script, immagini (i «pixel»), iframe e fogli di stile caricati
+da un altro sito, più gli indirizzi scritti negli script in linea e nei blocchi
+`noscript` (così si vedono anche il pixel di Facebook e Google Tag Manager
+inseriti da codice), confrontati con la lista
+[EasyPrivacy](https://easylist.to/) (licenza GPLv3 o CC BY-SA 3.0).
+`scandaglio liste` la scarica da `crawl.tracker_list` e ne tiene solo le regole
+per dominio (`||dominio^`) o dominio e percorso (`||facebook.com/tr?`), circa
+52.000, in `data/liste/tracker.txt`; le regole limitate a certi siti
+(`domain=`), le espressioni regolari e i filtri cosmetici si scartano. Una
+risorsa conta solo se sta su un altro sito (dominio registrabile diverso:
+`cdn.esempio.it` è lo stesso sito di `www.esempio.it`), e si contano i siti
+traccianti distinti: due script di `doubleclick.net` valgono uno. L'archivio
+salva quanti sono e quali (colonne `trackers` e `tracker_hosts` di `pages`,
+aggiunte da sole all'apertura senza riscrivere la tabella; -1 = non si sa),
+l'indice li tiene in un campo veloce. La ricerca moltiplica il punteggio per
+1 / (1 + `search.tracker_weight` × ln(1 + tracker)): con il peso predefinito
+0,15 una pagina con un tracker vale circa il 91%, con tre l'83%, con dieci il
+74%; 0 spegne la penalità. Le pagine di cui non si sa restano come sono: quelle
+importate da Common Crawl (il file WET ha solo il testo) e quelle archiviate
+prima di questa funzione, perché l'archivio conserva il testo estratto e non
+l'HTML, quindi non si possono ricontare senza riscaricarle: si contano da sole
+quando vengono riscaricate (`aggiorna` riprende le pagine cambiate, «Riscarica
+il sito» e le pagine segnalate le riprendono comunque). Il menu ⋮ di ogni risultato dice quanti
+tracker ha la pagina, se si sa. Serve una ricostruzione completa dell'indice
+(`scandaglio index`) perché il campo entri nell'indice: con un indice più
+vecchio la ricerca funziona come prima e la penalità non ha effetto.
+
 API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`), `/suggest?q=…`.
 
 ## Come funziona
@@ -383,7 +411,8 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 |---|---|
 | `crawl/` | ciclo, ripresa e segnalati, scheduler con quote per lingua, robots.txt, richieste con nuovi tentativi, motivi degli scarti (`reasons`), feed, sitemap, aggiornamento |
 | `import/` | file WET di Common Crawl: lettura in streaming, scaricamento, quota per lingua |
-| `parse/` | testo, date, charset, schema.org, immagini, feed, PDF/DOCX/ODT |
+| `parse/` | testo, date, charset, schema.org, immagini, feed, risorse caricate dalla pagina, PDF/DOCX/ODT |
+| `trackers/` | lista EasyPrivacy ridotta ai domini, confronto delle risorse, conteggio per pagina, fattore di ordinamento |
 | `index/` | catalogo leggero, PageRank, quasi-duplicati, scrittura a blocchi |
 | `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
 | `semantic/` | modelli (vettori e cross-encoder del reranker), scaricamento, calcolo dei vettori a bassa priorità con salvataggi periodici |
