@@ -15,6 +15,11 @@ use std::sync::Arc;
 
 const SCRIPT: &str = include_str!("maps.js");
 const CLASSES: &str = "PAHTLSRVUX";
+/// Categorie dei punti di interesse (le stesse chiavi dello script della mappa).
+const POI_GROUPS: [&str; 28] = [
+    "food", "cafe", "bar", "hotel", "museum", "theatre", "sight", "worship", "school", "library", "hospital", "pharmacy", "health", "grocery", "shop", "park",
+    "beach", "station", "bus", "transport", "parking", "fuel", "bank", "post", "police", "townhall", "sport", "peak",
+];
 
 /// Paese preferito nei risultati, secondo la lingua dell'interfaccia.
 fn country(l: L) -> &'static str {
@@ -37,8 +42,9 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
     let ready = !crate::maps::packages::downloaded(&app.data).is_empty();
     let kinds: Vec<String> = CLASSES.chars().map(|c| format!(r#""{c}":"{}""#, esc(l.t(&format!("maps.kind.{c}"))))).collect();
     let texts = format!(
-        r#"{{"lang":"{}","num":"{}","numt":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
+        r#"{{"lang":"{}","poi":{},"num":"{}","numt":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
         l.code(),
+        esc(&serde_json::Value::Object(POI_GROUPS.iter().map(|k| (k.to_string(), serde_json::Value::from(l.t(&format!("maps.poi.{k}"))))).collect()).to_string()),
         esc(l.t("maps.bnum")),
         esc(l.t("maps.bnum_title")),
         esc(l.t("maps.sat")),

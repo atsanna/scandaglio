@@ -75,7 +75,9 @@ function threeD() {
       map.setTerrain(on ? { source: "dem", exaggeration: 1.3 } : null);
       map.setLayoutProperty("hillshade", "visibility", on ? "visible" : "none");
     }
-    map.easeTo({ pitch: on ? 60 : 0, zoom: on ? Math.max(map.getZoom(), 16) : map.getZoom(), bearing: on ? map.getBearing() : 0 });
+    // Senza terreno ha senso solo vicino agli edifici; col terreno lo zoom resta dov'è.
+    const zoom = on && !map.getSource("dem") ? Math.max(map.getZoom(), 16) : map.getZoom();
+    map.easeTo({ pitch: on ? 60 : 0, zoom, bearing: on ? map.getBearing() : 0 });
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
@@ -97,22 +99,32 @@ function houseNumbers() {
 
 // Icone dei punti di interesse, disegnate al volo per categoria (kind di OSM).
 const POI = [
-  [["restaurant", "fast_food", "food_court"], "🍴", "#d9822b"], [["cafe", "ice_cream"], "☕", "#a0612e"], [["bar", "pub", "biergarten", "nightclub"], "🍺", "#b8860b"],
-  [["hotel", "hostel", "guest_house", "motel", "camp_site", "alpine_hut"], "🛏", "#3f6fb5"], [["museum", "gallery", "arts_centre"], "🏛", "#7b5ea7"],
-  [["theatre", "cinema"], "🎭", "#7b5ea7"], [["attraction", "viewpoint", "artwork", "monument", "memorial", "castle", "ruins", "archaeological_site"], "📷", "#7b5ea7"],
-  [["place_of_worship", "church", "cathedral", "chapel"], "⛪", "#6b6b6b"], [["school", "kindergarten", "university", "college"], "🎓", "#8a6d3b"],
-  [["library"], "📚", "#8a6d3b"], [["hospital", "clinic", "doctors"], "🏥", "#c0392b"], [["pharmacy"], "💊", "#27ae60"], [["dentist", "veterinary"], "⚕", "#c0392b"],
-  [["supermarket", "convenience", "marketplace"], "🛒", "#2e86c1"], [["clothes", "shoes", "shop", "department_store", "mall", "books", "bakery", "butcher", "florist", "hairdresser", "jewelry", "electronics", "hardware", "gift"], "🛍", "#2e86c1"],
-  [["park", "garden", "playground", "nature_reserve", "forest"], "🌳", "#3c8d40"], [["beach", "marina", "swimming_pool"], "🏖", "#1f8fb3"],
-  [["station", "train_station", "halt", "subway_station", "tram_stop"], "🚉", "#34495e"], [["bus_stop", "bus_station"], "🚌", "#34495e"], [["aerodrome", "airport", "ferry_terminal"], "✈", "#34495e"],
-  [["parking", "parking_garage"], "🅿", "#2c6ec2"], [["fuel", "charging_station"], "⛽", "#555"], [["bank", "atm", "bureau_de_change"], "🏦", "#555"],
-  [["post_office"], "✉", "#c0392b"], [["police", "fire_station"], "🚓", "#1a4f8b"], [["townhall", "courthouse", "embassy", "community_centre"], "🏛", "#555"],
-  [["sports_centre", "stadium", "pitch", "fitness_centre", "golf_course"], "⚽", "#3c8d40"], [["peak", "volcano", "saddle"], "⛰", "#7a5c3a"],
+  [["restaurant", "fast_food", "food_court"], "🍴", "#d9822b", "food"], [["cafe", "ice_cream"], "☕", "#a0612e", "cafe"], [["bar", "pub", "biergarten", "nightclub"], "🍺", "#b8860b", "bar"],
+  [["hotel", "hostel", "guest_house", "motel", "camp_site", "alpine_hut"], "🛏", "#3f6fb5", "hotel"], [["museum", "gallery", "arts_centre"], "🏛", "#7b5ea7", "museum"],
+  [["theatre", "cinema"], "🎭", "#7b5ea7", "theatre"], [["attraction", "viewpoint", "artwork", "monument", "memorial", "castle", "ruins", "archaeological_site"], "📷", "#7b5ea7", "sight"],
+  [["place_of_worship", "church", "cathedral", "chapel"], "⛪", "#6b6b6b", "worship"], [["school", "kindergarten", "university", "college"], "🎓", "#8a6d3b", "school"],
+  [["library"], "📚", "#8a6d3b", "library"], [["hospital", "clinic", "doctors"], "🏥", "#c0392b", "hospital"], [["pharmacy"], "💊", "#27ae60", "pharmacy"], [["dentist", "veterinary"], "⚕", "#c0392b", "health"],
+  [["supermarket", "convenience", "marketplace"], "🛒", "#2e86c1", "grocery"], [["clothes", "shoes", "shop", "department_store", "mall", "books", "bakery", "butcher", "florist", "hairdresser", "jewelry", "electronics", "hardware", "gift"], "🛍", "#2e86c1", "shop"],
+  [["park", "garden", "playground", "nature_reserve", "forest"], "🌳", "#3c8d40", "park"], [["beach", "marina", "swimming_pool"], "🏖", "#1f8fb3", "beach"],
+  [["station", "train_station", "halt", "subway_station", "tram_stop"], "🚉", "#34495e", "station"], [["bus_stop", "bus_station"], "🚌", "#34495e", "bus"], [["aerodrome", "airport", "ferry_terminal"], "✈", "#34495e", "transport"],
+  [["parking", "parking_garage"], "🅿", "#2c6ec2", "parking"], [["fuel", "charging_station"], "⛽", "#555", "fuel"], [["bank", "atm", "bureau_de_change"], "🏦", "#555", "bank"],
+  [["post_office"], "✉", "#c0392b", "post"], [["police", "fire_station"], "🚓", "#1a4f8b", "police"], [["townhall", "courthouse", "embassy", "community_centre"], "🏛", "#555", "townhall"],
+  [["sports_centre", "stadium", "pitch", "fitness_centre", "golf_course"], "⚽", "#3c8d40", "sport"], [["peak", "volcano", "saddle"], "⛰", "#7a5c3a", "peak"],
 ];
-const POI_OF = new Map(POI.flatMap(([kinds, e, c]) => kinds.map(k => [k, [e, c]])));
+const POI_OF = new Map(POI.flatMap(([kinds, e, c, g]) => kinds.map(k => [k, [e, c, g]])));
 function poiIcon(id) {
-  const [emoji, color] = POI_OF.get(id.slice(4)) || ["•", "#8c8277"];
-  const s = 2, size = 22 * s, c = document.createElement("canvas");
+  const known = POI_OF.get(id.slice(4));
+  const s = 2, c = document.createElement("canvas");
+  // Categoria sconosciuta: solo un pallino, per non riempire la mappa di cerchi vuoti.
+  if (!known) {
+    const d = 8 * s;
+    c.width = c.height = d;
+    const g = c.getContext("2d");
+    g.beginPath(); g.arc(d / 2, d / 2, d / 2 - s, 0, Math.PI * 2);
+    g.fillStyle = "#9b8f80"; g.fill(); g.lineWidth = s; g.strokeStyle = "#fff"; g.stroke();
+    return { width: d, height: d, data: g.getImageData(0, 0, d, d).data };
+  }
+  const [emoji, color] = known, size = 22 * s;
   c.width = c.height = size;
   const g = c.getContext("2d");
   g.beginPath(); g.arc(size / 2, size / 2, size / 2 - s, 0, Math.PI * 2);
@@ -127,7 +139,8 @@ function poiPopup(e) {
   const f = e.features[0], p = f.properties;
   const name = p["name:" + T.lang] || p.name;
   if (!name) return;
-  const kind = String(p.kind || "").replace(/_/g, " ");
+  const group = (POI_OF.get(p.kind) || [])[2];
+  const kind = (group && T.poi[group]) || String(p.kind || "").replace(/_/g, " ");
   new maplibregl.Popup({ offset: 14 }).setLngLat(f.geometry.coordinates)
     .setHTML(`<b>${esc(name)}</b><br><span class="mk">${esc(kind)}</span><br><a href="/search?q=${encodeURIComponent(name)}">${esc(T.web)}</a>`)
     .addTo(map);
@@ -152,7 +165,7 @@ async function start() {
   const style = await (await fetch("/mappe/stile.json")).json();
   style.glyphs = abs(style.glyphs);
   style.sources.osm.tiles = style.sources.osm.tiles.map(abs);
-  for (const k of ["sat", "dem"]) if (style.sources[k]) style.sources[k].tiles = style.sources[k].tiles.map(abs);
+  for (const k of ["sat", "dem", "dem-hs"]) if (style.sources[k]) style.sources[k].tiles = style.sources[k].tiles.map(abs);
   // Confini: il riquadro dei pacchetti scaricati, con un po' di margine.
   const b = (style.metadata || {})["scandaglio:bounds"];
   const pad = b ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.15 : 0;

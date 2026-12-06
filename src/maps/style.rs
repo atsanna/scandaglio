@@ -127,7 +127,9 @@ pub fn add_satellite(style: &mut Value, max_zoom: u8) {
 pub fn add_terrain(style: &mut Value, max_zoom: u8) {
     style["sources"]["dem"] = json!({"type": "raster-dem", "tiles": ["/mappe/dem/{z}/{x}/{y}"], "tileSize": 256, "maxzoom": max_zoom,
         "encoding": "terrarium", "attribution": super::terrain::ATTRIBUTION});
-    let layer = json!({"id": "hillshade", "type": "hillshade", "source": "dem", "layout": {"visibility": "none"},
+    // L'ombreggiatura usa una sorgente a parte (stesse tile): MapLibre rende meglio così.
+    style["sources"]["dem-hs"] = style["sources"]["dem"].clone();
+    let layer = json!({"id": "hillshade", "type": "hillshade", "source": "dem-hs", "layout": {"visibility": "none"},
         "paint": {"hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#5a5244", "hillshade-highlight-color": "#ffffff"}});
     if let Some(layers) = style["layers"].as_array_mut() {
         let at = layers.iter().position(|l| l["id"] == "water").unwrap_or(1);
