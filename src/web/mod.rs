@@ -66,6 +66,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/segnala", get(report::report_page).post(report::report_submit))
         .route("/mappe", get(maps::maps_page))
         .route("/mappe/cerca", get(maps::maps_search))
+        .route("/mappe/vicino", get(maps::maps_near))
         .route("/meteo", get(weather::weather))
         .route("/mappe/stile.json", get(maps::maps_style))
         .route("/mappe/tile/{z}/{x}/{y}", get(maps::maps_tile))

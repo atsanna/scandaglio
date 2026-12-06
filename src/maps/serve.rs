@@ -144,8 +144,9 @@ pub fn search_addresses(data: &Path, q: &str, limit: usize) -> Result<Vec<Place>
     }
     for n in [1, 2] {
         let Some((street, city)) = super::addresses::without_last_words(q, n) else { continue };
-        let towns = search(data, &city, "", 5)?;
-        let town = towns.into_iter().find(|t| t.name.eq_ignore_ascii_case(&city) && matches!(t.kind.chars().next(), Some('P' | 'A')));
+        // La città scritta in qualsiasi lingua (Roma, Rome): basta che la ricerca dei luoghi la trovi.
+        let towns = search(data, &city, "", "", 5)?;
+        let town = towns.into_iter().find(|t| matches!(t.kind.chars().next(), Some('P' | 'A')));
         if let Some(t) = town {
             let near = run(&street, Some((t.lat, t.lon)))?;
             if !near.is_empty() {
@@ -156,12 +157,48 @@ pub fn search_addresses(data: &Path, q: &str, limit: usize) -> Result<Vec<Place>
     Ok(vec![])
 }
 
+/// Il comune di un punto (per la ricerca sul web di un punto di interesse).
+pub fn nearest_town(data: &Path, lat: f64, lon: f64, lang: &str) -> Result<Option<String>> {
+    let path = super::dir(data).join("places.db");
+    Ok(with(&path, |c| places::nearest_town(c, lat, lon, lang))?.flatten())
+}
+
+/// Punti di interesse dei pacchetti scaricati («distributore esso la caletta»):
+/// tutte le parole insieme, o le ultime una o due come località e il resto intorno.
+pub fn search_pois(data: &Path, q: &str, limit: usize) -> Result<Vec<Place>> {
+    let list = packages::downloaded(data);
+    let run = |q: &str, near: Option<(f64, f64)>| -> Result<Vec<Place>> {
+        let mut out = Vec::new();
+        for p in &list {
+            if let Some(mut v) = with(&super::addresses::file(data, p.code), |c| super::pois::search(c, q, limit, near))? {
+                out.append(&mut v);
+            }
+        }
+        out.truncate(limit);
+        Ok(out)
+    };
+    let found = run(q, None)?;
+    if !found.is_empty() {
+        return Ok(found);
+    }
+    for n in [1, 2] {
+        let Some((what, town)) = super::addresses::without_last_words(q, n) else { continue };
+        if let Some(t) = search(data, &town, "", "", 5)?.into_iter().find(|t| matches!(t.kind.chars().next(), Some('P' | 'A'))) {
+            let near = run(&what, Some((t.lat, t.lon)))?;
+            if !near.is_empty() {
+                return Ok(near);
+            }
+        }
+    }
+    Ok(vec![])
+}
+
 /// Luoghi dei soli paesi dei pacchetti scaricati.
-pub fn search(data: &Path, q: &str, country: &str, limit: usize) -> Result<Vec<Place>> {
+pub fn search(data: &Path, q: &str, country: &str, lang: &str, limit: usize) -> Result<Vec<Place>> {
     let allowed = packages::countries(&packages::downloaded(data));
     if allowed.is_empty() {
         return Ok(vec![]);
     }
     let path = super::dir(data).join("places.db");
-    Ok(with(&path, |c| places::search(c, q, country, &allowed, limit))?.unwrap_or_default())
+    Ok(with(&path, |c| places::search(c, q, country, lang, &allowed, limit))?.unwrap_or_default())
 }

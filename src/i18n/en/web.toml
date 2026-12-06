@@ -469,6 +469,8 @@ match = "{pct}% similar"
 search_in = "Search this site"
 
 [maps]
+bpoi = "Points of interest"
+bpoi_title = "Shops, restaurants, churches, museums and other points of interest"
 bnum = "Nos."
 bnum_title = "House numbers"
 wx_wind = "wind {v} km/h"

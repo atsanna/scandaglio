@@ -82,15 +82,19 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
             "paint": {"text-color": "#4f7fa3", "text-halo-color": "#cfe3ef", "text-halo-width": 1}}),
         // Punti di interesse: icona per categoria (disegnata dalla pagina, «poi-<kind>»)
         // e nome sotto; un clic apre il riquadro con la ricerca sul web.
+        // Solo i punti con un nome, più pochi servizi utili anche senza (parcheggi,
+        // bancomat, carburante…): niente panchine, alberi, attraversamenti, lampioni.
         json!({"id": "pois", "type": "symbol", "source": "osm", "source-layer": "pois", "minzoom": 15,
-            "layout": {"icon-image": ["concat", "poi-", ["get", "kind"]], "icon-size": 1, "icon-padding": 2,
-                "text-field": name, "text-font": [REGULAR], "text-size": 11, "text-anchor": "top", "text-offset": [0, 1.1], "text-max-width": 8,
+            "filter": ["any", ["has", "name"], ["in", ["get", "kind"], ["literal", ["parking", "atm", "fuel", "charging_station", "pharmacy", "bus_stop", "toilets"]]]],
+            "layout": {"visibility": "none", "icon-image": ["concat", "poi-", ["get", "kind"]], "icon-size": 1, "icon-padding": 2, "icon-anchor": "bottom",
+                "text-field": name, "text-font": [MEDIUM], "text-size": 12, "text-anchor": "top", "text-offset": [0, 0.2], "text-max-width": 9,
                 "text-optional": true, "symbol-sort-key": ["get", "min_zoom"]},
-            "paint": {"text-color": "#6f6458", "text-halo-color": "#ffffff", "text-halo-width": 1.2}}),
+            "paint": {"text-color": "#241e18", "text-halo-color": "#ffffff", "text-halo-width": 2, "text-halo-blur": 0.3}}),
         // Numeri civici: spenti, si accendono col pulsante «Civici».
         json!({"id": "housenumbers", "type": "symbol", "source": "osm", "source-layer": "buildings", "minzoom": 16, "filter": ["has", "addr_housenumber"],
-            "layout": {"visibility": "none", "text-field": ["get", "addr_housenumber"], "text-font": [REGULAR], "text-size": 10},
-            "paint": {"text-color": "#8c8277", "text-halo-color": "#ffffff", "text-halo-width": 1}}),
+            "layout": {"visibility": "none", "text-field": ["get", "addr_housenumber"], "text-font": [MEDIUM],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 16, 12, 19, 16], "text-allow-overlap": true, "text-padding": 0},
+            "paint": {"text-color": "#1f1a15", "text-halo-color": "#ffffff", "text-halo-width": 2.2, "text-halo-blur": 0.3}}),
         json!({"id": "places", "type": "symbol", "source": "osm", "source-layer": "places",
             "layout": {"text-field": name, "text-font": ["case", ["==", ["get", "kind"], "country"], ["literal", [MEDIUM]], ["literal", [REGULAR]]],
                 "text-size": ["case", ["==", ["get", "kind"], "country"], 14, ["==", ["get", "kind"], "region"], 12,

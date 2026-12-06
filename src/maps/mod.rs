@@ -7,6 +7,7 @@ pub mod extract;
 pub mod fetch;
 pub mod packages;
 pub mod places;
+pub mod pois;
 pub mod addresses;
 pub mod satellite;
 pub mod pmtiles;

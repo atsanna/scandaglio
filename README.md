@@ -196,6 +196,17 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   GB su disco, più di un'ora; `scandaglio mappe satellite` fa solo questa parte.
   Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le ortofoto
   nazionali (PCN, AGEA) non si possono salvare né ospitare: non si usano.
+- **Punti di interesse cercabili**: dallo stesso file OSM degli indirizzi si
+  tengono i punti con un nome o una marca e una categoria (amenity, shop, tourism,
+  leisure, historic, office, craft, healthcare), con parole di ricerca della
+  categoria nelle sei lingue: «distributore esso la caletta» trova il distributore
+  Esso (fuel → distributore, benzina, carburante, Tankstelle…). Se le parole non
+  bastano, le ultime una o due si provano come località di GeoNames e il resto si
+  cerca entro circa 15 km. Il nome esatto di un luogo viene prima dei punti di
+  interesse.
+- **Nomi nella lingua dell'interfaccia**: con i luoghi si importano anche i nomi
+  alternativi di GeoNames per paese (Roma, Rome, Rom…), usati nei risultati e nel
+  comune aggiunto a «Cerca sul web».
 - **Indirizzi** (`maps.addresses`): con un numero civico nella ricerca («via Roma
   10 Cagliari», «corso Vittorio Emanuele 23/b») la scheda Mappe trova prima gli
   indirizzi, poi i luoghi. Vengono dagli estratti OpenStreetMap per paese di
@@ -206,17 +217,17 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   ricerca intera non trova niente (un quarto degli indirizzi OSM non ha la città),
   le ultime parole si provano come città di GeoNames e la via si cerca entro circa
   15 km. `scandaglio mappe indirizzi` fa solo questa parte.
-- **Vista 3D**: il pulsante **3D** inclina la mappa, alza gli edifici con l'altezza
+- **Vista 3D**: il pulsante **Edifici 3D** inclina la mappa, alza gli edifici con l'altezza
   dei dati OSM (8 m se manca) e, se il terreno è scaricato (`maps.terrain`), mette in
   rilievo montagne e colline con gli edifici appoggiati sopra e l'ombreggiatura del
   rilievo. Il terreno viene dalle «Terrain Tiles» di AWS Open Data (EU-DEM
   Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA, attribuzione sulla mappa) fino a
   `maps.terrain_max_zoom` (11, circa 75 m per pixel), in `tiles/dem-<PAESE>.mbtiles`;
   `scandaglio mappe terreno` fa solo questa parte.
-- **Civici**: il pulsante **Civici** mostra i numeri civici degli edifici (dallo zoom 16).
-- **Punti di interesse**: dallo zoom 15 un'icona per categoria (ristoranti, bar,
+- **Civici**: il pulsante **Civici** mostra i numeri civici (dallo zoom 16, in evidenza e sempre visibili).
+- **Punti di interesse**: col pulsante **Punti di interesse** (spenti all'apertura), dallo zoom 15 uno spillo per categoria (ristoranti, bar,
   alberghi, musei, chiese, scuole, ospedali, farmacie, negozi, parchi, stazioni,
-  parcheggi…) col nome; un clic apre un riquadro con il tipo e «Cerca sul web».
+  parcheggi…) col nome, che compare anche passandoci sopra col mouse; un clic apre un riquadro con il tipo e «Cerca sul web», che cerca nome e comune («Pantheon Roma»). Panchine, alberi, attraversamenti e altro arredo urbano senza nome non si mostrano.
 - **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.
 - Etichette nella lingua dell'interfaccia (`name:it`, `name:en`…) con ripiego sul
   nome locale. Il browser deve avere WebGL attivo.

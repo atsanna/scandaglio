@@ -60,21 +60,33 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
          CREATE TABLE addr (id INTEGER PRIMARY KEY, street TEXT NOT NULL, number TEXT NOT NULL, city TEXT NOT NULL, postcode TEXT NOT NULL, lat REAL, lon REAL);
          CREATE TABLE pending (node INTEGER NOT NULL, street TEXT, number TEXT, city TEXT, postcode TEXT);",
     )?;
+    super::pois::create(&db)?;
     // Prima passata: indirizzi dei nodi (con le coordinate) e degli edifici (col primo nodo).
     let tx = db.transaction()?;
     {
         let mut node = tx.prepare("INSERT INTO addr (street, number, city, postcode, lat, lon) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
         let mut way = tx.prepare("INSERT INTO pending VALUES (?1, ?2, ?3, ?4, ?5)")?;
+        let mut poi = tx.prepare("INSERT INTO poi (name, kind, brand, city, lat, lon) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+        let mut poi_way = tx.prepare("INSERT INTO pending_poi VALUES (?1, ?2, ?3, ?4, ?5)")?;
         let mut err = None;
         ElementReader::from_path(pbf)?.for_each(|e| {
-            let r = match e {
+            let r = match &e {
                 Element::Node(n) => addr(n.tags()).map(|a| node.execute(params![a.street, a.number, a.city, a.postcode, n.lat(), n.lon()])),
                 Element::DenseNode(n) => addr(n.tags()).map(|a| node.execute(params![a.street, a.number, a.city, a.postcode, n.lat(), n.lon()])),
                 Element::Way(w) => addr(w.tags()).and_then(|a| w.refs().next().map(|first| way.execute(params![first, a.street, a.number, a.city, a.postcode]))),
                 Element::Relation(_) => None,
             };
-            if let Some(Err(e)) = r {
-                err.get_or_insert(e);
+            // Punti di interesse: nodi con le loro coordinate, edifici col primo nodo.
+            let p = match &e {
+                Element::Node(n) => super::pois::from_tags(n.tags()).map(|(nm, k, b, c)| poi.execute(params![nm, k, b, c, n.lat(), n.lon()])),
+                Element::DenseNode(n) => super::pois::from_tags(n.tags()).map(|(nm, k, b, c)| poi.execute(params![nm, k, b, c, n.lat(), n.lon()])),
+                Element::Way(w) => super::pois::from_tags(w.tags()).and_then(|(nm, k, b, c)| w.refs().next().map(|first| poi_way.execute(params![first, nm, k, b, c]))),
+                Element::Relation(_) => None,
+            };
+            for r in [r, p].into_iter().flatten() {
+                if let Err(e) = r {
+                    err.get_or_insert(e);
+                }
             }
         })?;
         if let Some(e) = err {
@@ -82,7 +94,7 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
         }
     }
     tx.commit()?;
-    let wanted: HashSet<i64> = db.prepare("SELECT node FROM pending")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let wanted: HashSet<i64> = db.prepare("SELECT node FROM pending UNION SELECT node FROM pending_poi")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     info!("indirizzi: {} edifici con indirizzo, cerco le coordinate", wanted.len());
     // Seconda passata: le coordinate dei nodi che servono agli edifici.
     let mut coords: HashMap<i64, (f64, f64)> = HashMap::with_capacity(wanted.len());
@@ -106,8 +118,19 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
                 ins.execute(params![street, number, city, postcode, lat, lon])?;
             }
         }
+        let mut ins = tx.prepare("INSERT INTO poi (name, kind, brand, city, lat, lon) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+        let mut sel = tx.prepare("SELECT node, name, kind, brand, city FROM pending_poi")?;
+        let rows = sel.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?)))?;
+        for row in rows {
+            let (node, name, kind, brand, city) = row?;
+            if let Some((lat, lon)) = coords.get(&node) {
+                ins.execute(params![name, kind, brand, city, lat, lon])?;
+            }
+        }
     }
     tx.commit()?;
+    let pois = super::pois::finish(&db)?;
+    info!("indirizzi: {pois} punti di interesse");
     db.execute_batch(
         "DROP TABLE pending;
          CREATE VIRTUAL TABLE addr_fts USING fts5(street, city, postcode, content='addr', content_rowid='id', tokenize='unicode61 remove_diacritics 2');

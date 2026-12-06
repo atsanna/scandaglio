@@ -42,9 +42,12 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
     let ready = !crate::maps::packages::downloaded(&app.data).is_empty();
     let kinds: Vec<String> = CLASSES.chars().map(|c| format!(r#""{c}":"{}""#, esc(l.t(&format!("maps.kind.{c}"))))).collect();
     let texts = format!(
-        r#"{{"lang":"{}","poi":{},"num":"{}","numt":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
+        r#"{{"lang":"{}","poi":{},"poib":"{}","poit":"{}","num":"{}","numt":"{}","sat":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
         l.code(),
-        esc(&serde_json::Value::Object(POI_GROUPS.iter().map(|k| (k.to_string(), serde_json::Value::from(l.t(&format!("maps.poi.{k}"))))).collect()).to_string()),
+        // JSON già valido: l'attributo data-t intero viene poi messo in HTML una volta sola.
+        serde_json::Value::Object(POI_GROUPS.iter().map(|k| (k.to_string(), serde_json::Value::from(l.t(&format!("maps.poi.{k}"))))).collect()),
+        esc(l.t("maps.bpoi")),
+        esc(l.t("maps.bpoi_title")),
         esc(l.t("maps.bnum")),
         esc(l.t("maps.bnum_title")),
         esc(l.t("maps.sat")),
@@ -83,7 +86,18 @@ pub(crate) async fn maps_search(State(app): State<Arc<AppState>>, headers: Heade
     // Con un numero civico prima gli indirizzi, poi i luoghi.
     let res = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<crate::maps::places::Place>> {
         let mut list = crate::maps::serve::search_addresses(&data, &q, 8)?;
-        list.extend(crate::maps::serve::search(&data, &q, country(l), 12 - list.len().min(8))?);
+        let places = crate::maps::serve::search(&data, &q, country(l), l.code(), 12)?;
+        let pois = crate::maps::serve::search_pois(&data, &q, 6)?;
+        // Il nome esatto di un luogo («la caletta») viene prima dei punti di interesse.
+        let exact = places.first().is_some_and(|p| p.name.eq_ignore_ascii_case(q.trim()));
+        if exact {
+            list.extend(places);
+            list.extend(pois);
+        } else {
+            list.extend(pois);
+            list.extend(places);
+        }
+        list.truncate(14);
         Ok(list)
     })
     .await;
@@ -91,6 +105,20 @@ pub(crate) async fn maps_search(State(app): State<Arc<AppState>>, headers: Heade
         Ok(Ok(list)) => Json(list).into_response(),
         _ => (StatusCode::INTERNAL_SERVER_ERROR, "[]").into_response(),
     }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Near {
+    lat: f64,
+    lon: f64,
+}
+
+/// Il comune più vicino a un punto: {"town": "Roma"} (o null).
+pub(crate) async fn maps_near(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(n): Query<Near>) -> Response {
+    let data = app.data.clone();
+    let lang = Prefs::from_headers(&headers).l.code();
+    let town = tokio::task::spawn_blocking(move || crate::maps::serve::nearest_town(&data, n.lat, n.lon, lang).ok().flatten()).await.ok().flatten();
+    ([(header::CACHE_CONTROL, "public, max-age=86400")], Json(serde_json::json!({ "town": town }))).into_response()
 }
 
 pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Response {
@@ -199,7 +227,7 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
     if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || crate::maps::packages::downloaded(data).is_empty() {
         return None;
     }
-    let found = crate::maps::serve::search(data, q.trim(), country(l), 1).ok()?.into_iter().next()?;
+    let found = crate::maps::serve::search(data, q.trim(), country(l), l.code(), 1).ok()?.into_iter().next()?;
     let class = found.kind.chars().next().unwrap_or('S');
     if !found.name.eq_ignore_ascii_case(q.trim()) && found.name.to_lowercase() != q.trim().to_lowercase() || !"PAHTL".contains(class) {
         return None;

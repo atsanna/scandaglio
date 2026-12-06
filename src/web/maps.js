@@ -5,7 +5,12 @@ const panel = document.getElementById("mp"), form = document.getElementById("mf"
 const abs = u => location.origin + u;
 let map = null, markers = [];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const kind = k => T.kinds[(k || "")[0]] || "";
+// Tipo da mostrare: per i punti di interesse («S.fuel») la loro categoria tradotta.
+const kind = k => {
+  k = k || "";
+  const g = k.startsWith("S.") && typeof POI_OF !== "undefined" ? (POI_OF.get(k.slice(2)) || [])[2] : null;
+  return (g && T.poi[g]) || T.kinds[k[0]] || "";
+};
 const num = n => n.toLocaleString(T.lang);
 
 const narrow = () => matchMedia("(max-width: 600px)").matches;
@@ -63,7 +68,7 @@ async function find(q) {
 function threeD() {
   const div = document.createElement("div");
   div.className = "maplibregl-ctrl maplibregl-ctrl-group";
-  div.innerHTML = `<button type="button" class="b3d" title="${esc(T.b3d)}" aria-pressed="false">3D</button>`;
+  div.innerHTML = `<button type="button" class="bsat" title="${esc(T.b3d)}" aria-pressed="false">${esc(T.b3d)}</button>`;
   const b = div.firstChild;
   b.onclick = () => {
     const on = b.getAttribute("aria-pressed") !== "true";
@@ -78,6 +83,21 @@ function threeD() {
     // Senza terreno ha senso solo vicino agli edifici; col terreno lo zoom resta dov'è.
     const zoom = on && !map.getSource("dem") ? Math.max(map.getZoom(), 16) : map.getZoom();
     map.easeTo({ pitch: on ? 60 : 0, zoom, bearing: on ? map.getBearing() : 0 });
+  };
+  return { onAdd: () => div, onRemove: () => div.remove() };
+}
+
+// Pulsante Punti di interesse: icone di negozi, ristoranti, chiese… (dallo zoom 15).
+function pointsOfInterest() {
+  const div = document.createElement("div");
+  div.className = "maplibregl-ctrl maplibregl-ctrl-group";
+  div.innerHTML = `<button type="button" class="bsat" title="${esc(T.poit)}" aria-pressed="false">${esc(T.poib)}</button>`;
+  const b = div.firstChild;
+  b.onclick = () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on);
+    map.setLayoutProperty("pois", "visibility", on ? "visible" : "none");
+    if (on && map.getZoom() < 15) map.easeTo({ zoom: 16 });
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
@@ -115,23 +135,28 @@ const POI_OF = new Map(POI.flatMap(([kinds, e, c, g]) => kinds.map(k => [k, [e, 
 function poiIcon(id) {
   const known = POI_OF.get(id.slice(4));
   const s = 2, c = document.createElement("canvas");
-  // Categoria sconosciuta: solo un pallino, per non riempire la mappa di cerchi vuoti.
+  // Categoria sconosciuta (ma col nome): un pallino, ancorato in basso come gli spilli.
   if (!known) {
     const d = 8 * s;
-    c.width = c.height = d;
+    c.width = d; c.height = d;
     const g = c.getContext("2d");
     g.beginPath(); g.arc(d / 2, d / 2, d / 2 - s, 0, Math.PI * 2);
     g.fillStyle = "#9b8f80"; g.fill(); g.lineWidth = s; g.strokeStyle = "#fff"; g.stroke();
     return { width: d, height: d, data: g.getImageData(0, 0, d, d).data };
   }
-  const [emoji, color] = known, size = 22 * s;
-  c.width = c.height = size;
+  // Spillo: cerchio bianco bordato del colore della categoria, icona dentro, asta
+  // sottile fino al punto; nel 3D resta dritto sopra gli edifici.
+  const [emoji, color] = known, w = 24 * s, h = 34 * s, r = 11 * s;
+  c.width = w; c.height = h;
   const g = c.getContext("2d");
-  g.beginPath(); g.arc(size / 2, size / 2, size / 2 - s, 0, Math.PI * 2);
-  g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2 * s; g.strokeStyle = color; g.stroke();
-  g.font = `${13 * s}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillStyle = color; g.fillText(emoji, size / 2, size / 2 + s);
-  return { width: size, height: size, data: g.getImageData(0, 0, size, size).data };
+  g.strokeStyle = color; g.lineWidth = 2 * s;
+  g.beginPath(); g.moveTo(w / 2, 2 * r); g.lineTo(w / 2, h - 2 * s); g.stroke();
+  g.beginPath(); g.arc(w / 2, h - 2 * s, 1.6 * s, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+  g.beginPath(); g.arc(w / 2, r + s, r, 0, Math.PI * 2);
+  g.fillStyle = "#fff"; g.fill(); g.stroke();
+  g.font = `${12 * s}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = color; g.fillText(emoji, w / 2, r + 2 * s);
+  return { width: w, height: h, data: g.getImageData(0, 0, w, h).data };
 }
 
 // Riquadro di un punto di interesse: nome, tipo, ricerca sul web.
@@ -141,9 +166,15 @@ function poiPopup(e) {
   if (!name) return;
   const group = (POI_OF.get(p.kind) || [])[2];
   const kind = (group && T.poi[group]) || String(p.kind || "").replace(/_/g, " ");
-  new maplibregl.Popup({ offset: 14 }).setLngLat(f.geometry.coordinates)
+  const [lon, lat] = f.geometry.coordinates;
+  const pop = new maplibregl.Popup({ offset: 14 }).setLngLat([lon, lat])
     .setHTML(`<b>${esc(name)}</b><br><span class="mk">${esc(kind)}</span><br><a href="/search?q=${encodeURIComponent(name)}">${esc(T.web)}</a>`)
     .addTo(map);
+  // La ricerca sul web porta anche il comune («Pantheon Roma»), se si trova.
+  fetch(`/mappe/vicino?lat=${lat}&lon=${lon}`).then(r => r.ok ? r.json() : {}).then(v => {
+    const a = pop.getElement() && pop.getElement().querySelector("a");
+    if (a && v.town && !name.toLowerCase().includes(v.town.toLowerCase())) a.href = "/search?q=" + encodeURIComponent(name + " " + v.town);
+  }).catch(() => {});
 }
 
 // Pulsante Satellite: immagini WorldCover sotto strade ed etichette.
@@ -185,10 +216,18 @@ async function start() {
   map.addControl(new maplibregl.ScaleControl(), "bottom-left");
   map.addControl(threeD(), "bottom-right");
   map.addControl(houseNumbers(), "bottom-right");
+  map.addControl(pointsOfInterest(), "bottom-right");
   map.on("styleimagemissing", e => { if (e.id.startsWith("poi-") && !map.hasImage(e.id)) map.addImage(e.id, poiIcon(e.id), { pixelRatio: 2 }); });
   map.on("click", "pois", poiPopup);
-  map.on("mouseenter", "pois", () => { map.getCanvas().style.cursor = "pointer"; });
-  map.on("mouseleave", "pois", () => { map.getCanvas().style.cursor = ""; });
+  // Al passaggio del mouse, il nome del punto in un fumetto leggero.
+  const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: [0, -30], className: "poitip" });
+  map.on("mousemove", "pois", e => {
+    const p = e.features[0].properties, name = p["name:" + T.lang] || p.name;
+    map.getCanvas().style.cursor = "pointer";
+    if (!name) { tip.remove(); return; }
+    tip.setLngLat(e.features[0].geometry.coordinates).setText(name).addTo(map);
+  });
+  map.on("mouseleave", "pois", () => { map.getCanvas().style.cursor = ""; tip.remove(); });
   if (style.sources.sat) {
     map.addControl(satellite(), "bottom-right");
   }
