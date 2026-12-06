@@ -26,13 +26,13 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `index --nuove` | aggiorna l'indice senza ricostruirlo: aggiunge le pagine nuove o riscaricate, toglie quelle uscite dall'archivio (secondi invece di minuti; PageRank e duplicati restano quelli dell'ultima ricostruzione) |
 | `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità |
 | `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
-| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) |
+| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) e, con `rerank.enabled`, il reranker (altri 470 MB); `modello semantico` o `modello reranker` per uno solo |
 | `liste` | scarica la lista UT1 dei siti per adulti per SafeSearch |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
 | `mappe` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--rifai` riscarica anche i presenti; `mappe tile`, `mappe luoghi`, `mappe file` per una parte sola |
 | `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
 | `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
-| `search …` | ricerca dalla riga di comando |
+| `search …` | ricerca dalla riga di comando, con semantica e reranker come il server |
 | `init` | crea configurazione e semi accanto all'eseguibile se mancano |
 
 Il server pubblico carica da solo, entro 5 secondi e senza riavvio, un indice
@@ -52,6 +52,7 @@ siti segnalati. Misure su questo computer (i9-9880H, 61 GB di RAM):
 | indicizzazione | 7,5 minuti per 876.000 pagine, circa 550 MB di memoria |
 | vettori semantici | 13–20 al secondo: circa 14 ore la prima volta, poi solo le pagine nuove |
 | ricerca | 0,25–0,5 s (0,6 ms se già in cache) |
+| reranker sul processore | 30 risultati in circa 0,8–1 s con brani da 64 token, 1,6–2 s con 128 (misurato col processore già carico) |
 
 ## Configurazione
 
@@ -71,6 +72,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
 | `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti | subito |
 | `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
+| `[rerank]` | reranker: acceso/spento, modello, risultati riletti, token del brano, lotto, peso, tempo massimo, riordini in parallelo | subito; il modello nuovo al riavvio |
 | `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
 | `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
 | `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
@@ -338,6 +340,29 @@ risultati al fornitore scelto.
 ha un vettore di significato: i risultati si riordinano tenendone conto, e se
 nessuna pagina contiene le parole cercate compaiono pagine affini.
 
+**Reranker** (sezione `[rerank]`, spento di default). Dopo la ricerca, un
+modello cross-encoder multilingue
+([cross-encoder/mmarco-mMiniLMv2-L12-H384-v1](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1),
+licenza Apache-2.0, circa 470 MB, `scandaglio modello reranker`) legge insieme
+la domanda e ciascuno dei primi `top_n` risultati (titolo e inizio del testo,
+`passage_tokens` token) e dà a ognuno un giudizio di pertinenza. Il giudizio
+(portato fra 0 e 1) si mescola alla posizione che il risultato aveva, col peso
+`weight`: le pagine che il modello trova davvero pertinenti salgono, quelle
+che giudica estranee scendono, e quando non è sicuro l'ordine resta quasi
+quello di prima. Il modello si carica una volta sola, al primo uso (o
+all'avvio del server), sulla scheda grafica se `[gpu]` lo permette, altrimenti
+sul processore. Il calcolo procede a lotti di `batch` risultati su un thread a
+parte, al massimo per `budget_ms` millisecondi: se il tempo finisce si
+riordinano solo i lotti già valutati, e se il modello manca, è occupato da
+`max_parallel` ricerche o non risponde, i risultati escono nell'ordine di
+prima. Sul processore costa circa un secondo per ricerca con i valori
+predefiniti (30 risultati, brani da 64 token): per questo è spento; con 20
+risultati il tempo scende di un terzo. `RUST_LOG=scandaglio=trace` mostra il
+giudizio del modello su ogni risultato. Altri modelli XLM-RoBERTa (per esempio
+`BAAI/bge-reranker-base` o `BAAI/bge-reranker-v2-m3`, più grandi e adatti alla
+scheda grafica) si scelgono con `rerank.model`, si scaricano con lo stesso
+comando e valgono dal riavvio.
+
 API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`), `/suggest?q=…`.
 
 ## Come funziona
@@ -354,8 +379,8 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `import/` | file WET di Common Crawl: lettura in streaming, scaricamento, quota per lingua |
 | `parse/` | testo, date, charset, schema.org, immagini, feed, PDF/DOCX/ODT |
 | `index/` | catalogo leggero, PageRank, quasi-duplicati, scrittura a blocchi |
-| `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, doppioni tradotti, pagina dei risultati |
-| `semantic/` | modello, vettori, calcolo a bassa priorità con salvataggi periodici |
+| `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
+| `semantic/` | modelli (vettori e cross-encoder del reranker), scaricamento, calcolo dei vettori a bassa priorità con salvataggi periodici |
 | `ai/` | prompt, streaming Anthropic e OpenAI, Markdown sicuro |
 | `web/` | server pubblico: pagine, panoramica AI, cache, limite per IP, HTTPS |
 | `admin/` | amministrazione: una pagina per file |
