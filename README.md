@@ -194,8 +194,25 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   trasparenti dove non ci sono dati. Il pulsante **Satellite** della mappa le mostra
   sotto strade ed etichette (vista ibrida). Per l'Italia circa 30 GB letti, alcuni
   GB su disco, più di un'ora; `scandaglio mappe satellite` fa solo questa parte.
-  Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le ortofoto
-  nazionali (PCN, AGEA) non si possono salvare né ospitare: non si usano.
+  Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le vecchie
+  ortofoto del PCN non si possono salvare né ospitare: non si usano.
+- **Ortofoto AGEA** (foto aeree dei voli 2022–2024, originali a 20 cm): dal 26
+  agosto 2026 sono in CC BY 4.0 (note legali del GeoPortale AGEA, «dati di elevato
+  valore» del regolamento UE 2023/138). Si preparano con `tools/ortofoto.py` dalla
+  copia nazionale di MindEarth su source.coop (Zarr v3 in Web Mercator, livello 0 =
+  zoom 18, scaricabile senza credenziali), senza pesare sui server AGEA: lo script
+  taglia le tile WebP dello zoom massimo nel riquadro chiesto, salta il mare e
+  costruisce gli zoom più bassi rimpicciolendole. Va su una macchina con molti
+  processori (pacchetti `zarr>=3 obstore numpy pillow`), poi il file si copia in
+  `tiles/orto-<PAESE>.mbtiles`:
+
+      python3 tools/ortofoto.py orto-IT.mbtiles 13.74 39.98 15.81 41.51 --zmax 17 --zmin 12
+
+  Il server le mostra col pulsante Satellite, sopra le immagini satellitari e solo
+  nel riquadro che coprono (altrove, e sotto lo zoom 12, resta WorldCover), con
+  l'attribuzione ad AGEA. Campania allo zoom 17: circa 1100 blocchi, un'ora su 32
+  processori. Nitidezza reale 40–60 cm (la copia viene dalle tile pubbliche AGEA);
+  anni diversi per regione, quindi cuciture di colore; Basilicata più sfocata.
 - **Punti di interesse cercabili**: dallo stesso file OSM degli indirizzi si
   tengono i punti con un nome o una marca e una categoria (amenity, shop, tourism,
   leisure, historic, office, craft, healthcare), con parole di ricerca della

@@ -104,7 +104,7 @@ function reliefToggle() {
 function labelsToggle() {
   const div = document.createElement("div");
   div.innerHTML = `<button type="button" aria-pressed="true">${esc(T.labels)}</button>`;
-  const b = div.firstChild, own = new Set(["pois", "housenumbers", "buildings-3d", "hillshade"]);
+  const b = div.firstChild, own = new Set(["ortho", "pois", "housenumbers", "buildings-3d", "hillshade"]);
   b.onclick = () => {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
@@ -136,9 +136,12 @@ function layerPicker(style) {
   html += `<div class="lp-items">${items.map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="false"><i>${ICONS[k]}</i><span>${esc(label)}</span></button>`).join("")}</div>`;
   box.innerHTML = html;
   box.querySelector('[data-k="labels"]')?.setAttribute("aria-pressed", "true");
+  // Un clic arrivato mentre la mappa carica ancora lo stile aspetta che sia pronta:
+  // cambiare i livelli prima darebbe errore e lascerebbe il pulsante «acceso» a vuoto.
+  const ready = f => map.isStyleLoaded() ? f() : map.once("idle", f);
   for (const [k, , ctl] of items) {
     const real = ctl.onAdd().firstChild, item = box.querySelector(`[data-k="${k}"]`);
-    item.onclick = () => { real.click(); item.setAttribute("aria-pressed", real.getAttribute("aria-pressed")); };
+    item.onclick = () => ready(() => { real.click(); item.setAttribute("aria-pressed", real.getAttribute("aria-pressed")); });
   }
   const sat = box.querySelector(".lp-sat");
   if (sat) {
@@ -146,7 +149,9 @@ function layerPicker(style) {
     // Anteprima: la tile satellitare al centro della mappa (dallo zoom da cui ci sono immagini).
     const thumb = () => {
       const on = real.getAttribute("aria-pressed") === "true";
-      const src = map.getSource("sat"), z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 14, Math.round(map.getZoom())));
+      const src = map.getSource("sat");
+      if (!src) return;
+      const z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 14, Math.round(map.getZoom())));
       const c = map.getCenter(), n = 2 ** z, x = Math.floor((c.lng + 180) / 360 * n);
       const r = c.lat * Math.PI / 180, y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
       sat.style.backgroundImage = on ? "" : `url(/mappe/sat/${z}/${x}/${y})`;
@@ -156,9 +161,11 @@ function layerPicker(style) {
     sat.onclick = () => {
       // Al tocco (niente passaggio del mouse) il primo tocco apre il pannello.
       if (!box.classList.contains("open") && matchMedia("(hover: none)").matches) { box.classList.add("open"); return; }
-      real.click();
-      sat.setAttribute("aria-pressed", real.getAttribute("aria-pressed"));
-      thumb();
+      ready(() => {
+        real.click();
+        sat.setAttribute("aria-pressed", real.getAttribute("aria-pressed"));
+        thumb();
+      });
     };
     map.on("moveend", thumb);
     map.once("load", thumb);
@@ -291,6 +298,8 @@ function satellite() {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
     map.setLayoutProperty("satellite", "visibility", on ? "visible" : "none");
+    // Le ortofoto (foto aeree, dove ci sono) vanno e vengono col satellite.
+    if (map.getLayer("ortho")) map.setLayoutProperty("ortho", "visibility", on ? "visible" : "none");
     // Fuori dalle immagini (mare aperto) lo sfondo prende il colore del mare del satellite.
     if (on) seaColors = [map.getPaintProperty("background", "background-color"), map.getPaintProperty("water", "fill-color")];
     map.setPaintProperty("background", "background-color", on ? SAT_SEA : seaColors[0]);

@@ -6,6 +6,7 @@ pub mod assets;
 pub mod extract;
 pub mod fetch;
 pub mod packages;
+pub mod ortho;
 pub mod places;
 pub mod pois;
 pub mod addresses;

@@ -71,6 +71,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/mappe/stile.json", get(maps::maps_style))
         .route("/mappe/tile/{z}/{x}/{y}", get(maps::maps_tile))
         .route("/mappe/sat/{z}/{x}/{y}", get(maps::maps_sat))
+        .route("/mappe/orto/{z}/{x}/{y}", get(maps::maps_ortho))
         .route("/mappe/dem/{z}/{x}/{y}", get(maps::maps_dem))
         .route("/mappe/lib/{file}", get(maps::maps_lib))
         .route("/mappe/font/{stack}/{range}", get(maps::maps_font))

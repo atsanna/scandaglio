@@ -58,12 +58,12 @@ pub fn tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<(Vec<u8>, bool)
     read_tile(&packages::file(data, packages::WORLD), z, x, y)
 }
 
-/// Una tile satellitare (WEBP) dai pacchetti che la toccano. MBTiles numera le
-/// righe dal basso (schema TMS).
-pub fn sat_tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+/// Una tile dagli archivi MBTiles di un tipo (satellite, terreno, ortofoto) dei
+/// pacchetti che la toccano. MBTiles numera le righe dal basso (schema TMS).
+fn package_tile(data: &Path, z: u8, x: u32, y: u32, file: fn(&Path, &str) -> PathBuf) -> Result<Option<Vec<u8>>> {
     let row = (1u32 << z) - 1 - y;
     for p in packages::downloaded(data).into_iter().filter(|p| covers(p, z, x, y)) {
-        let t = with(&super::satellite::file(data, p.code), |c| {
+        let t = with(&file(data, p.code), |c| {
             Ok(c.prepare_cached("SELECT tile_data FROM tiles WHERE zoom_level = ?1 AND tile_column = ?2 AND tile_row = ?3")?
                 .query_row(rusqlite::params![z, x, row], |r| r.get::<_, Vec<u8>>(0))
                 .optional()?)
@@ -74,49 +74,61 @@ pub fn sat_tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
         }
     }
     Ok(None)
+}
+
+/// Un valore dei metadati di un archivio MBTiles (None se manca l'archivio o la voce).
+fn meta(path: &Path, key: &str) -> Option<String> {
+    with(path, |c| Ok(c.query_row("SELECT value FROM metadata WHERE name = ?1", [key], |r| r.get::<_, String>(0)).optional()?)).ok().flatten().flatten()
+}
+
+/// Zoom minimo e massimo degli archivi di un tipo scaricati (None se non ce ne sono).
+fn package_zooms(data: &Path, file: fn(&Path, &str) -> PathBuf) -> Option<(u8, u8)> {
+    let list = packages::downloaded(data);
+    let zoom = |p: &Package, k: &str| meta(&file(data, p.code), k).and_then(|v| v.parse::<u8>().ok());
+    let max = list.iter().filter_map(|p| zoom(p, "maxzoom")).max()?;
+    let min = list.iter().filter_map(|p| zoom(p, "minzoom")).min().unwrap_or(0);
+    Some((min, max))
+}
+
+/// Una tile satellitare (WEBP) dai pacchetti che la toccano.
+pub fn sat_tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+    package_tile(data, z, x, y, super::satellite::file)
+}
+
+/// Una tile di ortofoto (WEBP) dai pacchetti che la toccano.
+pub fn ortho_tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+    package_tile(data, z, x, y, super::ortho::file)
 }
 
 /// Una tile di elevazione (PNG Terrarium) dai pacchetti che la toccano.
 pub fn dem_tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
-    let row = (1u32 << z) - 1 - y;
-    for p in packages::downloaded(data).into_iter().filter(|p| covers(p, z, x, y)) {
-        let t = with(&super::terrain::file(data, p.code), |c| {
-            Ok(c.prepare_cached("SELECT tile_data FROM tiles WHERE zoom_level = ?1 AND tile_column = ?2 AND tile_row = ?3")?
-                .query_row(rusqlite::params![z, x, row], |r| r.get::<_, Vec<u8>>(0))
-                .optional()?)
-        })?
-        .flatten();
-        if t.is_some() {
-            return Ok(t);
-        }
-    }
-    Ok(None)
+    package_tile(data, z, x, y, super::terrain::file)
 }
 
 /// Zoom massimo del terreno scaricato (None se non c'è).
 pub fn dem_info(data: &Path) -> Option<u8> {
-    packages::downloaded(data)
-        .iter()
-        .filter_map(|p| with(&super::terrain::file(data, p.code), |c| Ok(c.query_row("SELECT value FROM metadata WHERE name = 'maxzoom'", [], |r| r.get::<_, String>(0)).optional()?)).ok().flatten().flatten())
-        .filter_map(|v| v.parse().ok())
-        .max()
+    package_zooms(data, super::terrain::file).map(|(_, max)| max)
 }
 
 /// Zoom minimo e massimo delle immagini satellitari scaricate (None se non ce ne
 /// sono). Un archivio parziale (solo lo zoom 14, mentre la conversione finisce)
 /// ha il minimo alto: sotto non si vede.
 pub fn sat_info(data: &Path) -> Option<(u8, u8)> {
-    let meta = |p: &Package, k: &str| -> Option<u8> {
-        with(&super::satellite::file(data, p.code), |c| Ok(c.query_row("SELECT value FROM metadata WHERE name = ?1", [k], |r| r.get::<_, String>(0)).optional()?))
-            .ok()
-            .flatten()
-            .flatten()
-            .and_then(|v| v.parse().ok())
-    };
-    let list = packages::downloaded(data);
-    let max = list.iter().filter_map(|p| meta(p, "maxzoom")).max()?;
-    let min = list.iter().filter_map(|p| meta(p, "minzoom")).min().unwrap_or(0);
-    Some((min, max))
+    package_zooms(data, super::satellite::file)
+}
+
+/// Zoom minimo, massimo e riquadro coperto (unione) delle ortofoto preparate.
+pub fn ortho_info(data: &Path) -> Option<(u8, u8, [f64; 4])> {
+    let (min, max) = package_zooms(data, super::ortho::file)?;
+    let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    for p in packages::downloaded(data) {
+        let Some(v) = meta(&super::ortho::file(data, p.code), "bounds") else { continue };
+        let n: Vec<f64> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+        if n.len() == 4 {
+            b = [b[0].min(n[0]), b[1].min(n[1]), b[2].max(n[2]), b[3].max(n[3])];
+        }
+    }
+    (b[0] <= b[2]).then_some((min, max, b))
 }
 
 /// Zoom massimo e riquadro dei pacchetti scaricati, per lo stile della mappa.

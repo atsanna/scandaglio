@@ -137,6 +137,9 @@ pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: Header
     }
     if let Some((min, max)) = crate::maps::serve::sat_info(&app.data) {
         crate::maps::style::add_satellite(&mut style, min, max);
+        if let Some((min, max, b)) = crate::maps::serve::ortho_info(&app.data) {
+            crate::maps::style::add_ortho(&mut style, min, max, b);
+        }
     }
     if let Some(z) = crate::maps::serve::dem_info(&app.data) {
         crate::maps::style::add_terrain(&mut style, z);
@@ -166,6 +169,16 @@ pub(crate) async fn maps_sat(State(app): State<Arc<AppState>>, Path((z, x, y)): 
     let data = app.data.clone();
     let cache = (header::CACHE_CONTROL, "public, max-age=86400");
     match tokio::task::spawn_blocking(move || crate::maps::serve::sat_tile(&data, z, x, y)).await {
+        Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/webp"), cache], bytes).into_response(),
+        Ok(Ok(None)) => (StatusCode::NO_CONTENT, [cache]).into_response(),
+        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub(crate) async fn maps_ortho(State(app): State<Arc<AppState>>, Path((z, x, y)): Path<(u8, u32, u32)>) -> Response {
+    let data = app.data.clone();
+    let cache = (header::CACHE_CONTROL, "public, max-age=86400");
+    match tokio::task::spawn_blocking(move || crate::maps::serve::ortho_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/webp"), cache], bytes).into_response(),
         Ok(Ok(None)) => (StatusCode::NO_CONTENT, [cache]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),

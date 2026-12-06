@@ -126,6 +126,18 @@ pub fn add_satellite(style: &mut Value, min_zoom: u8, max_zoom: u8) {
     }
 }
 
+/// Aggiunge le ortofoto (spente) subito sopra le immagini satellitari, solo nel
+/// riquadro che coprono: altrove, e sotto il loro zoom minimo, resta il satellite.
+pub fn add_ortho(style: &mut Value, min_zoom: u8, max_zoom: u8, bounds: [f64; 4]) {
+    style["sources"]["orto"] = json!({"type": "raster", "tiles": ["/mappe/orto/{z}/{x}/{y}"], "tileSize": 256, "minzoom": min_zoom, "maxzoom": max_zoom,
+        "bounds": bounds, "attribution": super::ortho::ATTRIBUTION});
+    let layer = json!({"id": "ortho", "type": "raster", "source": "orto", "minzoom": min_zoom, "layout": {"visibility": "none"}});
+    if let Some(layers) = style["layers"].as_array_mut() {
+        let at = layers.iter().position(|l| l["id"] == "satellite").map_or(layers.len(), |i| i + 1);
+        layers.insert(at, layer);
+    }
+}
+
 /// Aggiunge il modello del terreno (spento): sorgente raster-dem in formato
 /// Terrarium e un livello di ombreggiatura; il pulsante 3D accende entrambi.
 pub fn add_terrain(style: &mut Value, max_zoom: u8) {
