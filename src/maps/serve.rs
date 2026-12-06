@@ -102,13 +102,21 @@ pub fn dem_info(data: &Path) -> Option<u8> {
         .max()
 }
 
-/// Zoom massimo delle immagini satellitari scaricate (None se non ce ne sono).
-pub fn sat_info(data: &Path) -> Option<u8> {
-    packages::downloaded(data)
-        .iter()
-        .filter_map(|p| with(&super::satellite::file(data, p.code), |c| Ok(c.query_row("SELECT value FROM metadata WHERE name = 'maxzoom'", [], |r| r.get::<_, String>(0)).optional()?)).ok().flatten().flatten())
-        .filter_map(|v| v.parse().ok())
-        .max()
+/// Zoom minimo e massimo delle immagini satellitari scaricate (None se non ce ne
+/// sono). Un archivio parziale (solo lo zoom 14, mentre la conversione finisce)
+/// ha il minimo alto: sotto non si vede.
+pub fn sat_info(data: &Path) -> Option<(u8, u8)> {
+    let meta = |p: &Package, k: &str| -> Option<u8> {
+        with(&super::satellite::file(data, p.code), |c| Ok(c.query_row("SELECT value FROM metadata WHERE name = ?1", [k], |r| r.get::<_, String>(0)).optional()?))
+            .ok()
+            .flatten()
+            .flatten()
+            .and_then(|v| v.parse().ok())
+    };
+    let list = packages::downloaded(data);
+    let max = list.iter().filter_map(|p| meta(p, "maxzoom")).max()?;
+    let min = list.iter().filter_map(|p| meta(p, "minzoom")).min().unwrap_or(0);
+    Some((min, max))
 }
 
 /// Zoom massimo e riquadro dei pacchetti scaricati, per lo stile della mappa.

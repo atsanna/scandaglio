@@ -187,6 +187,9 @@ function satellite() {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
     map.setLayoutProperty("satellite", "visibility", on ? "visible" : "none");
+    // Con un archivio che parte da uno zoom alto (conversione non finita) ci si avvicina.
+    const min = (map.getSource("sat") || {}).minzoom || 0;
+    if (on && map.getZoom() < min) map.easeTo({ zoom: min });
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }

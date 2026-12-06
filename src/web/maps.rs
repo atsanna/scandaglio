@@ -132,8 +132,8 @@ pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: Header
     if let Some((_, b)) = info {
         style["metadata"] = serde_json::json!({ "scandaglio:bounds": b });
     }
-    if let Some(z) = crate::maps::serve::sat_info(&app.data) {
-        crate::maps::style::add_satellite(&mut style, z);
+    if let Some((min, max)) = crate::maps::serve::sat_info(&app.data) {
+        crate::maps::style::add_satellite(&mut style, min, max);
     }
     if let Some(z) = crate::maps::serve::dem_info(&app.data) {
         crate::maps::style::add_terrain(&mut style, z);
