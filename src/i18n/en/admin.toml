@@ -218,6 +218,9 @@ pubblico = "public"
 amministrazione = "admin"
 
 [admin.job]
+backup = "backup"
+restore = "restore from backup"
+restore_index = "restore from backup and index"
 kiwix = "Kiwix content"
 eval = "ranking evaluation"
 crawl_suggest = "crawl of suggestions"
@@ -294,6 +297,7 @@ save = "Save configuration"
 save_note = "Values are checked before saving."
 
 [admin.msg]
+backup_missing = "Backup not found"
 kiwix_catalog = "Kiwix catalogue not read: {e}"
 profile_saved = "Profile «{key}» saved"
 profile_deleted = "Profile deleted"
@@ -375,6 +379,10 @@ when = "immediately"
 [admin.cfgsec.import]
 title = "Common Crawl import"
 when = "from the next import"
+
+[admin.cfgsec.backup]
+title = "Backup and restore"
+when = "from the next backup"
 
 [admin.cfgsec.kiwix]
 title = "Kiwix content"
@@ -492,6 +500,11 @@ max_files = 'Maximum WET files imported with "scandaglio importa tutti".'
 min_text_chars = "Minimum text characters to import a page."
 max_lang_share = "Maximum share of a single language among imported pages (0 to 1)."
 keep_files = "Keep WET files after import (about 60 MB each); false = delete them."
+
+[admin.cfg.backup]
+dir = "Backup (scandaglio backup): the crawler archive and the administration settings (consistent copies even while the engine is working), the configuration and the state files, in a single compressed archive. Backup folder, relative to the configuration folder."
+keep = "Backups to keep: older ones are deleted (0 = all)."
+full = "Full backup: also index, vectors, quality and similar sites, to restart without rebuilding anything (much larger). Maps, models and Kiwix files are never included: they are downloaded again."
 
 [admin.cfg.kiwix]
 packages = 'Kiwix packages to import (scandaglio kiwix): Wikipedia and the other Wikimedia projects as ZIM files, one per line with name and flavour, for example "wikipedia_en_all_nopic". They are chosen from the catalogue in Crawl and index. Articles come in with their real address and do not count towards the page limit.'
@@ -778,6 +791,7 @@ job_refresh = "Refresh and index"
 job_vectors = "Semantic vectors"
 job_maps = "Map packages"
 job_lists = "SafeSearch and tracker lists"
+job_backup = "Backup"
 job_quality = "Text quality"
 
 [admin.cfgsec.schedule]
@@ -791,6 +805,7 @@ refresh_at = "Refresh: rechecks old pages, reads feeds, cleans up; then updates 
 vectors_at = "Semantic vectors of new or changed pages (background lane)."
 maps_at = "Map packages downloaded again from the latest build (background lane)."
 lists_at = "Lists: SafeSearch adult sites and third-party trackers."
+backup_at = "Backup (background lane), full if backup.full."
 quality_at = "Text quality scores from the semantic vectors (background lane): they are already redone after every vector computation, this is useful after changing the head."
 
 [admin.disk]
@@ -1023,3 +1038,22 @@ pr_vikidia = "Vikidia"
 pr_stack_exchange = "Stack Exchange (questions and answers)"
 pr_devdocs = "DevDocs (technical documentation)"
 pr_zimit = "Archived websites (zimit)"
+
+# Scheda «Backup» in Crawl e indice.
+[admin.backup]
+title = "Backup"
+lead = "The crawler archive and the administration settings (consistent copies even while the engine is working), the configuration and the state files, in a single compressed file with the fingerprint of every file. The full one also contains index, vectors, quality and similar sites. Maps, models and Kiwix files are not included: they are downloaded again."
+where = "Folder: {dir} · the last {keep} are kept (backup.dir and backup.keep in Configuration; scheduling is in Schedule)."
+none = "No backups yet."
+col_when = "When"
+col_size = "Size"
+col_kind = "Kind"
+kind_full = "full"
+kind_base = "archive and settings"
+verify = "Verify"
+restore = "Restore"
+confirm = "Restore this backup? Current files are not deleted: they go to a prima-del-ripristino folder next to the data. If the backup has no index, the index is rebuilt afterwards."
+full = "Full (also index and vectors, much larger)"
+now = "Back up now"
+busy = "a job is running in the background lane"
+restore_note = "Verify checks fingerprints and database integrity without touching anything. Restore verifies first, then puts the files back; afterwards restart the server and the administration (docker compose restart) so they read the restored files."

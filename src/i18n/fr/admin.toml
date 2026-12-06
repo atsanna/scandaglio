@@ -218,6 +218,9 @@ pubblico = "public"
 amministrazione = "administration"
 
 [admin.job]
+backup = "sauvegarde"
+restore = "restauration"
+restore_index = "restauration et index"
 kiwix = "contenus Kiwix"
 eval = "évaluation du classement"
 crawl_suggest = "crawl des signalements"
@@ -294,6 +297,7 @@ save = "Enregistrer la configuration"
 save_note = "Les valeurs sont vérifiées avant l'enregistrement."
 
 [admin.msg]
+backup_missing = "Sauvegarde introuvable"
 kiwix_catalog = "Catalogue Kiwix non lu : {e}"
 profile_saved = "Profil « {key} » enregistré"
 profile_deleted = "Profil supprimé"
@@ -375,6 +379,10 @@ when = "immédiatement"
 [admin.cfgsec.import]
 title = "Import depuis Common Crawl"
 when = "dès le prochain import"
+
+[admin.cfgsec.backup]
+title = "Sauvegarde et restauration"
+when = "dès la prochaine sauvegarde"
 
 [admin.cfgsec.kiwix]
 title = "Contenus Kiwix"
@@ -492,6 +500,11 @@ max_files = 'Fichiers WET importés au maximum avec "scandaglio importa tutti".'
 min_text_chars = "Caractères de texte minimum pour importer une page."
 max_lang_share = "Part maximale d'une seule langue parmi les pages importées (de 0 à 1)."
 keep_files = "Garder les fichiers WET après l'import (environ 60 Mo chacun) ; false = les supprimer."
+
+[admin.cfg.backup]
+dir = "Sauvegarde (scandaglio backup) : l'archive du crawler et les réglages de l'administration (copies cohérentes même pendant que le moteur travaille), la configuration et les fichiers d'état, dans une seule archive compressée. Dossier des sauvegardes, relatif à celui de la configuration."
+keep = "Sauvegardes à garder : les plus anciennes sont supprimées (0 = toutes)."
+full = "Sauvegarde complète : aussi l'index, les vecteurs, la qualité et les sites similaires, pour repartir sans rien reconstruire (beaucoup plus grande). Cartes, modèles et fichiers Kiwix n'y entrent jamais : on les retélécharge."
 
 [admin.cfg.kiwix]
 packages = "Paquets Kiwix à importer (scandaglio kiwix) : Wikipédia et les autres projets Wikimédia en fichiers ZIM, un par ligne avec le nom et la version, par exemple « wikipedia_fr_all_nopic ». On les choisit dans le catalogue, dans Crawl et index. Les articles entrent avec leur vraie adresse et ne comptent pas dans la limite de pages."
@@ -778,6 +791,7 @@ job_refresh = "Mise à jour et index"
 job_vectors = "Vecteurs sémantiques"
 job_maps = "Paquets de cartes"
 job_lists = "Listes SafeSearch et traceurs"
+job_backup = "Sauvegarde"
 job_quality = "Qualité des textes"
 
 [admin.cfgsec.schedule]
@@ -791,6 +805,7 @@ refresh_at = "Mise à jour : revérifie les anciennes pages, lit les flux, fait 
 vectors_at = "Vecteurs sémantiques des pages nouvelles ou modifiées (file en arrière-plan)."
 maps_at = "Paquets de cartes retéléchargés depuis la version la plus récente (file en arrière-plan)."
 lists_at = "Listes : SafeSearch des sites pour adultes et traceurs tiers."
+backup_at = "Sauvegarde (voie en arrière-plan), complète si backup.full."
 quality_at = "Notes de qualité des textes à partir des vecteurs sémantiques (file en arrière-plan) : elles se refont déjà après chaque calcul des vecteurs, utile après un changement de tête."
 
 [admin.disk]
@@ -1023,3 +1038,22 @@ pr_vikidia = "Vikidia"
 pr_stack_exchange = "Stack Exchange (questions et réponses)"
 pr_devdocs = "DevDocs (documentation technique)"
 pr_zimit = "Sites archivés (zimit)"
+
+# Scheda «Backup» in Crawl e indice.
+[admin.backup]
+title = "Sauvegarde"
+lead = "L'archive du crawler et les réglages de l'administration (copies cohérentes même pendant que le moteur travaille), la configuration et les fichiers d'état, dans un seul fichier compressé avec l'empreinte de chaque fichier. La sauvegarde complète contient aussi l'index, les vecteurs, la qualité et les sites similaires. Cartes, modèles et fichiers Kiwix n'y entrent pas : on les retélécharge."
+where = "Dossier : {dir} · on garde les {keep} dernières (backup.dir et backup.keep dans Configuration ; la planification est dans Planification)."
+none = "Aucune sauvegarde pour l'instant."
+col_when = "Quand"
+col_size = "Taille"
+col_kind = "Type"
+kind_full = "complète"
+kind_base = "archive et réglages"
+verify = "Vérifier"
+restore = "Restaurer"
+confirm = "Restaurer cette sauvegarde ? Les fichiers actuels ne sont pas supprimés : ils vont dans un dossier prima-del-ripristino à côté des données. Si la sauvegarde n'a pas d'index, l'index est reconstruit ensuite."
+full = "Complète (aussi index et vecteurs, beaucoup plus grande)"
+now = "Sauvegarder maintenant"
+busy = "un travail est en cours dans la voie en arrière-plan"
+restore_note = "Vérifier contrôle les empreintes et l'intégrité des bases sans rien toucher. Restaurer vérifie d'abord, puis remet les fichiers ; ensuite redémarrez le serveur et l'administration (docker compose restart) pour qu'ils lisent les fichiers restaurés."

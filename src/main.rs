@@ -7,6 +7,7 @@
 //!   scandaglio valuta   misura l'ordinamento sull'insieme di prova
 
 mod admin;
+mod backup;
 mod ai;
 mod answers;
 mod bangs;
@@ -103,6 +104,19 @@ enum Cmd {
         /// Pagine massime in archivio (predefinito: crawl.max_pages)
         #[arg(long)]
         max_pages: Option<usize>,
+    },
+    /// Backup di archivio, impostazioni, configurazione e file di stato in backup.dir (con --completo anche l'indice)
+    Backup {
+        /// Anche indice, vettori, qualità e siti simili (predefinito: backup.full)
+        #[arg(long)]
+        completo: bool,
+    },
+    /// Verifica un backup e, con --si, lo ripristina (i file attuali restano da parte)
+    Ripristina {
+        file: PathBuf,
+        /// Ripristina davvero (senza: solo verifica)
+        #[arg(long)]
+        si: bool,
     },
     /// Importa i pacchetti di Kiwix scelti (Wikipedia e altri progetti Wikimedia) e toglie quelli non più scelti
     Kiwix,
@@ -228,7 +242,7 @@ async fn main() -> Result<()> {
     config::set_current(cfg.clone());
     // I lavori che scrivono nell'archivio o nell'indice girano uno alla volta.
     let _writer = match &cli.cmd {
-        Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Importa { .. } | Cmd::Kiwix | Cmd::Compatta | Cmd::Index { .. } => {
+        Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Importa { .. } | Cmd::Kiwix | Cmd::Compatta | Cmd::Index { .. } | Cmd::Ripristina { si: true, .. } => {
             Some(lock::Lock::take(&data, lock::WRITER, "lavoro rifiutato")?)
         }
         _ => None,
@@ -257,6 +271,16 @@ async fn main() -> Result<()> {
         Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
         Cmd::Importa { sorgente, max_pages } => import::run(&data, &sorgente, max_pages.unwrap_or(cfg.crawl.max_pages)).await,
         Cmd::Kiwix => kiwix::run(&data).await,
+        Cmd::Backup { completo } => {
+            let _lock = lock::Lock::take(&data, "backup.lock", "backup")?;
+            let (data, base, cfg_file) = (data.clone(), base.clone(), config_path.clone());
+            let full = completo || cfg.backup.full;
+            tokio::task::spawn_blocking(move || backup::create(&data, &base, cfg_file.as_deref(), &backup::dir(&base), full).map(|_| ())).await?
+        }
+        Cmd::Ripristina { file, si } => {
+            let (data, base) = (data.clone(), base.clone());
+            tokio::task::spawn_blocking(move || backup::restore(&data, &base, &file, si)).await?
+        }
         Cmd::Compatta => {
             let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.queue_per_host, cfg.crawl.max_frontier)?;
             tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");

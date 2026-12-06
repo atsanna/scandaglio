@@ -218,6 +218,9 @@ pubblico = "öffentlich"
 amministrazione = "Verwaltung"
 
 [admin.job]
+backup = "Sicherung"
+restore = "Wiederherstellung"
+restore_index = "Wiederherstellung und Index"
 kiwix = "Kiwix-Inhalte"
 eval = "Bewertung der Rangfolge"
 crawl_suggest = "Crawl der Meldungen"
@@ -294,6 +297,7 @@ save = "Konfiguration speichern"
 save_note = "Die Werte werden vor dem Speichern geprüft."
 
 [admin.msg]
+backup_missing = "Sicherung nicht gefunden"
 kiwix_catalog = "Kiwix-Katalog nicht gelesen: {e}"
 profile_saved = "Profil „{key}“ gespeichert"
 profile_deleted = "Profil gelöscht"
@@ -375,6 +379,10 @@ when = "sofort"
 [admin.cfgsec.import]
 title = "Import aus Common Crawl"
 when = "ab dem nächsten Import"
+
+[admin.cfgsec.backup]
+title = "Sicherung und Wiederherstellung"
+when = "ab der nächsten Sicherung"
 
 [admin.cfgsec.kiwix]
 title = "Kiwix-Inhalte"
@@ -492,6 +500,11 @@ max_files = 'Höchstzahl der mit "scandaglio importa tutti" importierten WET-Dat
 min_text_chars = "Mindestzahl an Textzeichen, um eine Seite zu importieren."
 max_lang_share = "Höchstanteil einer einzelnen Sprache an den importierten Seiten (0 bis 1)."
 keep_files = "WET-Dateien nach dem Import behalten (je etwa 60 MB); false = löschen."
+
+[admin.cfg.backup]
+dir = "Sicherung (scandaglio backup): das Crawler-Archiv und die Einstellungen der Verwaltung (konsistente Kopien auch während die Suchmaschine arbeitet), die Konfiguration und die Statusdateien in einem einzigen komprimierten Archiv. Ordner der Sicherungen, relativ zum Ordner der Konfiguration."
+keep = "Aufzubewahrende Sicherungen: ältere werden gelöscht (0 = alle)."
+full = "Vollständige Sicherung: auch Index, Vektoren, Qualität und ähnliche Websites, um ohne Neuaufbau weiterzumachen (viel größer). Karten, Modelle und Kiwix-Dateien sind nie enthalten: sie werden neu heruntergeladen."
 
 [admin.cfg.kiwix]
 packages = "Zu importierende Kiwix-Pakete (scandaglio kiwix): Wikipedia und die anderen Wikimedia-Projekte als ZIM-Dateien, eines pro Zeile mit Name und Variante, zum Beispiel „wikipedia_de_all_nopic“. Sie werden im Katalog unter Crawl und Index ausgewählt. Die Artikel kommen mit ihrer echten Adresse und zählen nicht zum Seitenlimit."
@@ -778,6 +791,7 @@ job_refresh = "Aktualisierung und Index"
 job_vectors = "Semantische Vektoren"
 job_maps = "Kartenpakete"
 job_lists = "SafeSearch- und Tracker-Listen"
+job_backup = "Sicherung"
 job_quality = "Textqualität"
 
 [admin.cfgsec.schedule]
@@ -791,6 +805,7 @@ refresh_at = "Aktualisierung: prüft alte Seiten erneut, liest Feeds, räumt auf
 vectors_at = "Semantische Vektoren neuer oder geänderter Seiten (Hintergrundspur)."
 maps_at = "Kartenpakete erneut aus dem neuesten Build heruntergeladen (Hintergrundspur)."
 lists_at = "Listen: SafeSearch-Seiten für Erwachsene und Tracker von Drittanbietern."
+backup_at = "Sicherung (Hintergrundspur), vollständig bei backup.full."
 quality_at = "Textqualitätsbewertungen aus den semantischen Vektoren (Hintergrundspur): sie werden schon nach jeder Vektorberechnung neu erstellt, nützlich nach einem Wechsel des Kopfes."
 
 [admin.disk]
@@ -1023,3 +1038,22 @@ pr_vikidia = "Vikidia"
 pr_stack_exchange = "Stack Exchange (Fragen und Antworten)"
 pr_devdocs = "DevDocs (technische Dokumentation)"
 pr_zimit = "Archivierte Websites (zimit)"
+
+# Scheda «Backup» in Crawl e indice.
+[admin.backup]
+title = "Sicherung"
+lead = "Das Crawler-Archiv und die Einstellungen der Verwaltung (konsistente Kopien auch während die Suchmaschine arbeitet), die Konfiguration und die Statusdateien in einer einzigen komprimierten Datei mit dem Fingerabdruck jeder Datei. Die vollständige enthält auch Index, Vektoren, Qualität und ähnliche Websites. Karten, Modelle und Kiwix-Dateien sind nicht enthalten: sie werden neu heruntergeladen."
+where = "Ordner: {dir} · die letzten {keep} werden behalten (backup.dir und backup.keep in der Konfiguration; die Planung steht unter Planung)."
+none = "Noch keine Sicherungen."
+col_when = "Wann"
+col_size = "Größe"
+col_kind = "Art"
+kind_full = "vollständig"
+kind_base = "Archiv und Einstellungen"
+verify = "Prüfen"
+restore = "Wiederherstellen"
+confirm = "Diese Sicherung wiederherstellen? Die aktuellen Dateien werden nicht gelöscht: sie kommen in einen Ordner prima-del-ripristino neben den Daten. Enthält die Sicherung keinen Index, wird er danach neu aufgebaut."
+full = "Vollständig (auch Index und Vektoren, viel größer)"
+now = "Jetzt sichern"
+busy = "in der Hintergrundspur läuft eine Aufgabe"
+restore_note = "Prüfen kontrolliert Fingerabdrücke und Datenbankintegrität, ohne etwas zu ändern. Wiederherstellen prüft zuerst und legt dann die Dateien zurück; danach Server und Verwaltung neu starten (docker compose restart), damit sie die wiederhergestellten Dateien lesen."

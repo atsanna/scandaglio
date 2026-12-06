@@ -32,6 +32,7 @@ pub struct Config {
     pub quality: QualitySection,
     pub import: ImportSection,
     pub kiwix: KiwixSection,
+    pub backup: BackupSection,
     pub ui: UiSection,
     pub gpu: GpuSection,
     pub mcp: McpSection,

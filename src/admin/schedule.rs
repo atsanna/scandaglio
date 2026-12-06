@@ -22,13 +22,14 @@ pub struct Planned {
     then: Then,
 }
 
-pub const PLANNED: [Planned; 6] = [
+pub const PLANNED: [Planned; 7] = [
     Planned { key: "crawl", lane: Lane::Main, label: "crawl", args: &["crawl"], then: Then::IndexAdd },
     Planned { key: "refresh", lane: Lane::Main, label: "refresh", args: &["aggiorna"], then: Then::IndexAdd },
     Planned { key: "vectors", lane: Lane::Background, label: "vectors", args: &["vettori"], then: Then::Nothing },
     Planned { key: "quality", lane: Lane::Background, label: "quality", args: &["qualita"], then: Then::Nothing },
     Planned { key: "maps", lane: Lane::Background, label: "maps", args: &["mappe", "--rifai"], then: Then::Nothing },
     Planned { key: "lists", lane: Lane::Main, label: "lists", args: &["liste"], then: Then::Nothing },
+    Planned { key: "backup", lane: Lane::Background, label: "backup", args: &["backup"], then: Then::Nothing },
 ];
 
 /// Ora e giorni di un lavoro dalla configurazione; None se non è pianificato.
@@ -41,6 +42,7 @@ pub fn when(key: &str) -> Option<(NaiveTime, Vec<String>)> {
         "quality" => (s.quality_at, s.quality_days),
         "maps" => (s.maps_at, s.maps_days),
         "lists" => (s.lists_at, s.lists_days),
+        "backup" => (s.backup_at, s.backup_days),
         _ => return None,
     };
     let t = NaiveTime::parse_from_str(at.trim(), "%H:%M").ok()?;

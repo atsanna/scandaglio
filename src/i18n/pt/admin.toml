@@ -218,6 +218,9 @@ pubblico = "público"
 amministrazione = "administração"
 
 [admin.job]
+backup = "cópia de segurança"
+restore = "restauro"
+restore_index = "restauro e índice"
 kiwix = "conteúdos do Kiwix"
 eval = "avaliação da classificação"
 crawl_suggest = "crawl das sugestões"
@@ -294,6 +297,7 @@ save = "Guardar a configuração"
 save_note = "Os valores são verificados antes de guardar."
 
 [admin.msg]
+backup_missing = "Cópia não encontrada"
 kiwix_catalog = "Catálogo do Kiwix não lido: {e}"
 profile_saved = "Perfil «{key}» guardado"
 profile_deleted = "Perfil eliminado"
@@ -375,6 +379,10 @@ when = "imediatamente"
 [admin.cfgsec.import]
 title = "Importação do Common Crawl"
 when = "a partir da próxima importação"
+
+[admin.cfgsec.backup]
+title = "Cópia de segurança e restauro"
+when = "a partir da próxima cópia"
 
 [admin.cfgsec.kiwix]
 title = "Conteúdos do Kiwix"
@@ -492,6 +500,11 @@ max_files = 'Ficheiros WET importados no máximo com "scandaglio importa tutti".
 min_text_chars = "Caracteres mínimos de texto para importar uma página."
 max_lang_share = "Quota máxima de um só idioma nas páginas importadas (de 0 a 1)."
 keep_files = "Manter os ficheiros WET após a importação (cerca de 60 MB cada); false = apagá-los."
+
+[admin.cfg.backup]
+dir = "Cópia de segurança (scandaglio backup): o arquivo do rastreador e as definições da administração (cópias coerentes mesmo enquanto o motor trabalha), a configuração e os ficheiros de estado, num só arquivo comprimido. Pasta das cópias, relativa à da configuração."
+keep = "Cópias a manter: as mais antigas são apagadas (0 = todas)."
+full = "Cópia completa: também índice, vetores, qualidade e sites semelhantes, para recomeçar sem reconstruir nada (muito maior). Mapas, modelos e ficheiros do Kiwix nunca entram: voltam a ser descarregados."
 
 [admin.cfg.kiwix]
 packages = "Pacotes do Kiwix a importar (scandaglio kiwix): a Wikipédia e os outros projetos Wikimedia em ficheiros ZIM, um por linha com o nome e a versão, por exemplo «wikipedia_pt_all_nopic». Escolhem-se no catálogo em Rastreamento e índice. Os artigos entram com o seu endereço real e não contam no limite de páginas."
@@ -778,6 +791,7 @@ job_refresh = "Atualização e índice"
 job_vectors = "Vetores semânticos"
 job_maps = "Pacotes de mapas"
 job_lists = "Listas SafeSearch e rastreadores"
+job_backup = "Cópia de segurança"
 job_quality = "Qualidade dos textos"
 
 [admin.cfgsec.schedule]
@@ -791,6 +805,7 @@ refresh_at = "Atualização: volta a verificar as páginas antigas, lê os feeds
 vectors_at = "Vetores semânticos das páginas novas ou alteradas (faixa em segundo plano)."
 maps_at = "Pacotes de mapas transferidos de novo da versão mais recente (faixa em segundo plano)."
 lists_at = "Listas: SafeSearch de sites para adultos e rastreadores de terceiros."
+backup_at = "Cópia de segurança (via em segundo plano), completa se backup.full."
 quality_at = "Pontuações de qualidade dos textos a partir dos vetores semânticos (via em segundo plano): já se refazem depois de cada cálculo dos vetores, serve depois de uma mudança de cabeça."
 
 [admin.disk]
@@ -1023,3 +1038,22 @@ pr_vikidia = "Vikidia"
 pr_stack_exchange = "Stack Exchange (perguntas e respostas)"
 pr_devdocs = "DevDocs (documentação técnica)"
 pr_zimit = "Sites arquivados (zimit)"
+
+# Scheda «Backup» in Crawl e indice.
+[admin.backup]
+title = "Cópia de segurança"
+lead = "O arquivo do rastreador e as definições da administração (cópias coerentes mesmo enquanto o motor trabalha), a configuração e os ficheiros de estado, num só ficheiro comprimido com a impressão de cada ficheiro. A completa contém também índice, vetores, qualidade e sites semelhantes. Mapas, modelos e ficheiros do Kiwix não entram: voltam a ser descarregados."
+where = "Pasta: {dir} · mantêm-se as últimas {keep} (backup.dir e backup.keep em Configuração; o agendamento está em Agendamento)."
+none = "Ainda não há cópias."
+col_when = "Quando"
+col_size = "Tamanho"
+col_kind = "Tipo"
+kind_full = "completa"
+kind_base = "arquivo e definições"
+verify = "Verificar"
+restore = "Restaurar"
+confirm = "Restaurar esta cópia? Os ficheiros atuais não são apagados: vão para uma pasta prima-del-ripristino junto aos dados. Se a cópia não tiver índice, depois o índice é reconstruído."
+full = "Completa (também índice e vetores, muito maior)"
+now = "Fazer uma cópia agora"
+busy = "há um trabalho em curso na via em segundo plano"
+restore_note = "Verificar controla as impressões e a integridade das bases de dados sem mexer em nada. Restaurar verifica primeiro e depois repõe os ficheiros; no fim reinicia o servidor e a administração (docker compose restart) para que leiam os ficheiros restaurados."

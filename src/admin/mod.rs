@@ -16,6 +16,7 @@ mod gpu_card;
 mod format;
 mod jobs;
 mod layout;
+mod backup_card;
 mod kiwix_card;
 mod maps_card;
 mod overview;
@@ -179,6 +180,9 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori/ferma", post(jobs::stop))
         .route("/lavori/mappe", post(maps_card::save))
         .route("/lavori/kiwix", post(kiwix_card::save))
+        .route("/lavori/backup", post(backup_card::now))
+        .route("/lavori/backup/verifica", post(backup_card::verify))
+        .route("/lavori/backup/ripristina", post(backup_card::restore))
         .route("/lavori/kiwix/catalogo", post(kiwix_card::load_catalog))
         .route("/lavori/pianificazione", post(schedule_card::save))
         .route("/lingua", get(ui::set_lang))

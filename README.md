@@ -185,6 +185,40 @@ Se non viene archiviata, sotto la segnalazione compare il motivo: la pagina
 chiede `noindex`, il sito non risponde, risposta HTTP diversa da 200, errore
 DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
 
+## Backup e ripristino
+
+`scandaglio backup` salva in un solo file (`backup/scandaglio-AAAAMMGG-HHMMSS.tar.zst`,
+accanto alla configurazione; `backup.dir`) ciò che non si ricostruisce:
+
+- l'archivio del crawler (`crawl.db`) e le impostazioni dell'amministrazione
+  (`settings.db`), copiati con `VACUUM INTO` di SQLite: copie coerenti e
+  compattate anche mentre il crawler scrive;
+- la configurazione (`scandaglio.toml`, `scandaglio.docker.toml`, `seeds.txt`) e
+  i file di stato (`valutazione.toml` e le esecuzioni della valutazione,
+  `profili.toml`, `pianificazione.json`, voti alla panoramica AI, stato di Kiwix,
+  file WET importati);
+- con `--completo` (o `backup.full = true`) anche indice, vettori, qualità e
+  siti simili, per ripartire senza ricalcoli.
+
+Mappe, modelli e file di Kiwix non entrano: si riscaricano. Un manifesto dentro
+l'archivio ha dimensione e impronta SHA-256 di ogni file; si tengono gli ultimi
+`backup.keep` backup (7). Si pianifica come gli altri lavori (`schedule.backup_at`,
+`schedule.backup_days`).
+
+`scandaglio ripristina <file>` estrae il backup in una cartella di lavoro e lo
+**verifica** (impronte di tutti i file, `PRAGMA quick_check` dei database) senza
+toccare nulla; con `--si` poi rimette i file al loro posto. Quelli che c'erano
+non si cancellano: vanno in `prima-del-ripristino-<data>/` accanto ai dati. Il
+ripristino prende il lucchetto dei lavori che scrivono (non parte se ne gira
+uno); se il backup non conteneva l'indice va ricostruito (`scandaglio index`,
+poi `scandaglio vettori`); alla fine si riavviano server e amministrazione
+(`docker compose restart`) perché leggano i file ripristinati.
+
+Nell'amministrazione, **Crawl e indice → Backup**: elenco dei backup con data,
+dimensione e tipo, «Fai un backup adesso» (anche completo), e per ognuno
+«Verifica» e «Ripristina» (con conferma; dopo il ripristino parte da sola la
+ricostruzione dell'indice se serve).
+
 ## Contenuti di Kiwix (Wikipedia offline)
 
 Wikipedia e gli altri progetti Wikimedia (Wikivoyage, Wikizionario, Wikiquote,

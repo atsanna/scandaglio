@@ -223,6 +223,9 @@ amministrazione = "amministrazione"
 
 # Nomi dei lavori.
 [admin.job]
+backup = "backup"
+restore = "ripristino da backup"
+restore_index = "ripristino da backup e indice"
 kiwix = "contenuti di Kiwix"
 eval = "valutazione dell'ordinamento"
 crawl_suggest = "crawl delle segnalazioni"
@@ -300,6 +303,7 @@ save_note = "I valori vengono controllati prima di salvare."
 
 # Messaggi di esito (?ok= e ?err=).
 [admin.msg]
+backup_missing = "Backup non trovato"
 kiwix_catalog = "Catalogo di Kiwix non letto: {e}"
 profile_saved = "Profilo «{key}» salvato"
 profile_deleted = "Profilo eliminato"
@@ -382,6 +386,10 @@ when = "subito"
 [admin.cfgsec.import]
 title = "Import da Common Crawl"
 when = "dal prossimo import"
+
+[admin.cfgsec.backup]
+title = "Backup e ripristino"
+when = "dal prossimo backup"
 
 [admin.cfgsec.kiwix]
 title = "Contenuti di Kiwix"
@@ -501,6 +509,11 @@ max_files = 'File WET importati al massimo con "scandaglio importa tutti".'
 min_text_chars = "Caratteri minimi di testo per importare una pagina."
 max_lang_share = "Quota massima di una sola lingua fra le pagine importate (da 0 a 1)."
 keep_files = "Tieni i file WET dopo l'import (circa 60 MB l'uno); false = cancellali."
+
+[admin.cfg.backup]
+dir = "Backup (scandaglio backup): l'archivio del crawler e le impostazioni dell'amministrazione (copie coerenti anche mentre il motore lavora), la configurazione e i file di stato, in un solo archivio compresso. Cartella dei backup, relativa a quella della configurazione."
+keep = "Backup da tenere: i più vecchi si cancellano (0 = tutti)."
+full = "Backup completo: anche indice, vettori, qualità e siti simili, per ripartire senza ricostruire nulla (molto più grande). Mappe, modelli e file di Kiwix non entrano mai: si riscaricano."
 
 [admin.cfg.kiwix]
 packages = 'Pacchetti di Kiwix da importare (scandaglio kiwix): Wikipedia e gli altri progetti Wikimedia in file ZIM, uno per riga col nome e la versione, per esempio "wikipedia_it_all_nopic". Si scelgono dal catalogo in Crawl e indice. Le voci entrano con il loro indirizzo vero e non contano nel limite di pagine.'
@@ -788,6 +801,7 @@ job_refresh = "Aggiornamento e indice"
 job_vectors = "Vettori semantici"
 job_maps = "Pacchetti di mappe"
 job_lists = "Liste SafeSearch e tracker"
+job_backup = "Backup"
 job_quality = "Qualità dei testi"
 
 [admin.cfgsec.schedule]
@@ -801,6 +815,7 @@ refresh_at = "Aggiornamento: ricontrolla le pagine vecchie, legge i feed, fa pul
 vectors_at = "Vettori semantici delle pagine nuove o cambiate (corsia in background)."
 maps_at = "Pacchetti di mappe riscaricati dalla build più recente (corsia in background)."
 lists_at = "Liste: SafeSearch dei siti per adulti e tracker di terze parti."
+backup_at = "Backup (corsia in background), completo se backup.full."
 quality_at = "Punteggi di qualità dei testi dai vettori semantici (corsia in background): si rifanno già dopo ogni calcolo dei vettori, servono dopo un cambio di testa."
 
 [admin.disk]
@@ -1033,3 +1048,22 @@ pr_vikidia = "Vikidia"
 pr_stack_exchange = "Stack Exchange (domande e risposte)"
 pr_devdocs = "DevDocs (documentazione tecnica)"
 pr_zimit = "Siti archiviati (zimit)"
+
+# Scheda «Backup» in Crawl e indice.
+[admin.backup]
+title = "Backup"
+lead = "L'archivio del crawler e le impostazioni dell'amministrazione (copie coerenti anche mentre il motore lavora), la configurazione e i file di stato, in un solo file compresso con l'impronta di ogni file. Il completo contiene anche indice, vettori, qualità e siti simili. Mappe, modelli e file di Kiwix non entrano: si riscaricano."
+where = "Cartella: {dir} · si tengono gli ultimi {keep} (backup.dir e backup.keep in Configurazione; la pianificazione è in Pianificazione)."
+none = "Nessun backup ancora."
+col_when = "Quando"
+col_size = "Dimensione"
+col_kind = "Tipo"
+kind_full = "completo"
+kind_base = "archivio e impostazioni"
+verify = "Verifica"
+restore = "Ripristina"
+confirm = "Ripristinare questo backup? I file attuali non si cancellano: vanno in una cartella prima-del-ripristino accanto ai dati. Se il backup non contiene l'indice, poi l'indice si ricostruisce."
+full = "Completo (anche indice e vettori, molto più grande)"
+now = "Fai un backup adesso"
+busy = "c'è un lavoro in corso nella corsia in background"
+restore_note = "Verifica controlla le impronte e l'integrità dei database senza toccare nulla. Ripristina prima verifica, poi rimette i file; al termine riavvia il server e l'amministrazione (docker compose restart) perché leggano i file ripristinati."

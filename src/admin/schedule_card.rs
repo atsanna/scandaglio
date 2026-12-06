@@ -16,6 +16,7 @@ fn raw(key: &str) -> (String, Vec<String>) {
         "vectors" => (s.vectors_at, s.vectors_days),
         "quality" => (s.quality_at, s.quality_days),
         "maps" => (s.maps_at, s.maps_days),
+        "backup" => (s.backup_at, s.backup_days),
         _ => (s.lists_at, s.lists_days),
     };
     (at.trim().to_string(), days.iter().map(|d| d.trim().to_lowercase()).collect())

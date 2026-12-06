@@ -179,6 +179,15 @@ pub struct ImportSection {
     pub keep_files: bool,
 }
 
+/// Backup e ripristino (scandaglio backup, scandaglio ripristina).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct BackupSection {
+    pub dir: String,
+    pub keep: usize,
+    pub full: bool,
+}
+
 /// Contenuti di Kiwix (scandaglio kiwix): Wikipedia e gli altri progetti Wikimedia in file ZIM.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -253,6 +262,8 @@ pub struct ScheduleSection {
     pub maps_days: Vec<String>,
     pub lists_at: String,
     pub lists_days: Vec<String>,
+    pub backup_at: String,
+    pub backup_days: Vec<String>,
 }
 
 /// Server MCP (scandaglio mcp).
@@ -306,6 +317,7 @@ from_template!(
     QualitySection => quality,
     ImportSection => import,
     KiwixSection => kiwix,
+    BackupSection => backup,
     ServerSection => server,
     UiSection => ui,
     GpuSection => gpu,

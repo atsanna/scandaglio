@@ -410,6 +410,21 @@ max_lang_share = 0.35
 # Tieni i file WET dopo l'import (circa 60 MB l'uno); false = cancellali.
 keep_files = false
 
+[backup]
+# Backup (scandaglio backup): l'archivio del crawler e le impostazioni
+# dell'amministrazione (copie coerenti anche mentre il motore lavora), la
+# configurazione e i file di stato, in un solo archivio compresso. Cartella dei
+# backup, relativa a quella della configurazione.
+dir = "backup"
+
+# Backup da tenere: i più vecchi si cancellano (0 = tutti).
+keep = 7
+
+# Backup completo: anche indice, vettori, qualità e siti simili, per ripartire
+# senza ricostruire nulla (molto più grande). Mappe, modelli e file di Kiwix non
+# entrano mai: si riscaricano.
+full = false
+
 [kiwix]
 # Pacchetti di Kiwix da importare (scandaglio kiwix): Wikipedia e gli altri
 # progetti Wikimedia in file ZIM, uno per riga col nome e la versione, per
@@ -537,6 +552,10 @@ maps_days = []
 # Liste: SafeSearch dei siti per adulti e tracker di terze parti.
 lists_at = ""
 lists_days = []
+
+# Backup (corsia in background), completo se backup.full.
+backup_at = ""
+backup_days = []
 
 [maps]
 # Scheda Mappe: tile vettoriali OpenStreetMap (© OpenStreetMap contributors,
