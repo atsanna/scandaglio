@@ -397,6 +397,24 @@ max_lang_share = 0.35
 # Tieni i file WET dopo l'import (circa 60 MB l'uno); false = cancellali.
 keep_files = false
 
+[kiwix]
+# Pacchetti di Kiwix da importare (scandaglio kiwix): Wikipedia e gli altri
+# progetti Wikimedia in file ZIM, uno per riga col nome e la versione, per
+# esempio "wikipedia_it_all_nopic". Si scelgono dal catalogo in Crawl e indice.
+# Le voci entrano con il loro indirizzo vero e non contano nel limite di pagine.
+packages = []
+
+# Catalogo dei pacchetti (OPDS di Kiwix).
+catalog = "https://opds.library.kiwix.org/catalog/v2"
+
+# Caratteri minimi di testo perché una voce entri nell'indice.
+min_text_chars = 200
+
+# Tieni i file ZIM dopo l'import: servono per «Leggi offline» (le voci lette
+# dal file, senza internet) e per rifare l'import senza riscaricarli; false =
+# cancellali e risparmia spazio, ma il link «Leggi offline» sparisce.
+keep_files = true
+
 [gpu]
 # Scheda grafica per calcolare i vettori semantici: "auto" (la usa se c'è e
 # funziona, altrimenti il processore), "gpu" (quella indicata da device) o "cpu".

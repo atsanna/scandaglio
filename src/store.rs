@@ -166,6 +166,13 @@ pub fn open(path: &Path) -> Result<Connection> {
             c.execute_batch(&format!("ALTER TABLE pages ADD COLUMN {col} {decl};"))?;
         }
     }
+    // Origine degli indirizzi entrati da un pacchetto Kiwix ("kiwix:<pacchetto>"):
+    // stanno nell'archivio e nell'indice, ma non contano nei limiti del crawler e
+    // non si ricontrollano sul sito (si aggiornano col pacchetto nuovo).
+    let has_origin: bool = c.prepare("SELECT 1 FROM pragma_table_info('urls') WHERE name = 'origin'")?.exists([])?;
+    if !has_origin {
+        c.execute_batch("ALTER TABLE urls ADD COLUMN origin TEXT;")?;
+    }
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS removed(
              url TEXT NOT NULL, host TEXT NOT NULL, reason TEXT NOT NULL, at INTEGER NOT NULL);
@@ -187,7 +194,8 @@ pub fn open(path: &Path) -> Result<Connection> {
          CREATE INDEX IF NOT EXISTS pages_lang ON pages(url_id, lang, fetched_at);
          CREATE TABLE IF NOT EXISTS skips(url_id INTEGER PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL);
          CREATE INDEX IF NOT EXISTS pages_failing ON pages(fail_count) WHERE fail_count > 0;
-         CREATE INDEX IF NOT EXISTS pages_trackers ON pages(trackers, tracker_hosts) WHERE trackers >= 0;",
+         CREATE INDEX IF NOT EXISTS pages_trackers ON pages(trackers, tracker_hosts) WHERE trackers >= 0;
+         CREATE INDEX IF NOT EXISTS urls_origin ON urls(origin) WHERE origin IS NOT NULL;",
     )?;
     Ok(c)
 }
@@ -197,24 +205,29 @@ pub struct UrlRow {
     pub url: String,
     pub depth: u32,
     pub status: i64,
+    /// Entrato da un pacchetto Kiwix: noto al crawler, ma fuori dai suoi conti.
+    pub external: bool,
 }
 
 /// Stato salvato, per riprendere un crawl interrotto.
 pub fn load_state(c: &Connection) -> Result<(Vec<UrlRow>, usize)> {
-    let mut st = c.prepare("SELECT id, url, depth, status FROM urls ORDER BY id")?;
+    let mut st = c.prepare("SELECT id, url, depth, status, origin IS NOT NULL FROM urls ORDER BY id")?;
     let rows = st
         .query_map([], |r| {
-            Ok(UrlRow { id: r.get(0)?, url: r.get(1)?, depth: r.get(2)?, status: r.get(3)? })
+            Ok(UrlRow { id: r.get(0)?, url: r.get(1)?, depth: r.get(2)?, status: r.get(3)?, external: r.get(4)? })
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let stored: i64 = c.query_row("SELECT count(*) FROM pages", [], |r| r.get(0))?;
+    // Le pagine dei pacchetti Kiwix non contano nel limite di pagine.
+    let all: i64 = c.query_row("SELECT count(*) FROM pages", [], |r| r.get(0))?;
+    let external: i64 = c.query_row("SELECT count(*) FROM urls WHERE origin IS NOT NULL AND status = ?1", [ST_STORED], |r| r.get(0))?;
+    let stored = all - external;
     Ok((rows, stored as usize))
 }
 
 /// Pagine archiviate per sito e lingua, per riprendere le quote per lingua.
 pub fn load_lang_stats(c: &Connection) -> Result<Vec<(String, String, i64)>> {
     let mut st = c.prepare(
-        "SELECT u.host, p.lang, count(*) FROM pages p JOIN urls u ON u.id = p.url_id GROUP BY u.host, p.lang",
+        "SELECT u.host, p.lang, count(*) FROM pages p JOIN urls u ON u.id = p.url_id WHERE u.origin IS NULL GROUP BY u.host, p.lang",
     )?;
     let rows = st
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?

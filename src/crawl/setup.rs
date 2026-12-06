@@ -77,6 +77,11 @@ pub(crate) fn prepare(
     for r in rows {
         row_status.insert(r.id, r.status);
         c.seen.insert(r.url.clone(), r.id);
+        // Pagina di un pacchetto Kiwix: nota (un link non la riscarica), fuori dai conti del sito.
+        if r.external {
+            c.fetched_final.insert(r.url);
+            continue;
+        }
         let Ok(url) = Url::parse(&r.url) else { continue };
         let host = urlnorm::host_key(&url);
         c.host_mut(&host).known += 1;

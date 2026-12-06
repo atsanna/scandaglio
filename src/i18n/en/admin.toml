@@ -218,6 +218,7 @@ pubblico = "public"
 amministrazione = "admin"
 
 [admin.job]
+kiwix = "Kiwix content"
 eval = "ranking evaluation"
 crawl_suggest = "crawl of suggestions"
 index_add = "index update"
@@ -293,6 +294,7 @@ save = "Save configuration"
 save_note = "Values are checked before saving."
 
 [admin.msg]
+kiwix_catalog = "Kiwix catalogue not read: {e}"
 profile_saved = "Profile «{key}» saved"
 profile_deleted = "Profile deleted"
 profile_eval_started = "Profile evaluation started: the results appear on the Evaluation page when it finishes (a few minutes)"
@@ -373,6 +375,10 @@ when = "immediately"
 [admin.cfgsec.import]
 title = "Common Crawl import"
 when = "from the next import"
+
+[admin.cfgsec.kiwix]
+title = "Kiwix content"
+when = "from the next Kiwix import"
 
 [admin.cfgsec.ai]
 title = "AI answer"
@@ -484,6 +490,12 @@ max_files = 'Maximum WET files imported with "scandaglio importa tutti".'
 min_text_chars = "Minimum text characters to import a page."
 max_lang_share = "Maximum share of a single language among imported pages (0 to 1)."
 keep_files = "Keep WET files after import (about 60 MB each); false = delete them."
+
+[admin.cfg.kiwix]
+packages = 'Kiwix packages to import (scandaglio kiwix): Wikipedia and the other Wikimedia projects as ZIM files, one per line with name and flavour, for example "wikipedia_en_all_nopic". They are chosen from the catalogue in Crawl and index. Articles come in with their real address and do not count towards the page limit.'
+catalog = "Package catalogue (Kiwix OPDS)."
+min_text_chars = "Minimum characters of text for an article to enter the index."
+keep_files = "Keep the ZIM files after the import: they are needed for «Read offline» (articles read from the file, without internet) and to redo the import without downloading them again; false = delete them and save space, but the «Read offline» link disappears."
 
 [admin.cfg.ai]
 timeout_secs = "Maximum seconds to wait without receiving anything from the model: the connection or a pause between one piece of the answer and the next. A long answer that keeps arriving is not interrupted."
@@ -970,3 +982,36 @@ question = "Question"
 sources = "Cited sources"
 add = "Add to evaluation"
 map = "Maps"
+
+# Scheda «Contenuti di Kiwix» in Crawl e indice.
+[admin.kiwix]
+title = "Kiwix content"
+lead = "Wikipedia and the other Wikimedia projects as ZIM files from the Kiwix catalogue: articles enter the index with their real address, do not count towards the page limit and can also be read offline from the file. Saving downloads new packages or newer versions, removes those no longer chosen and updates the index. English Wikipedia without pictures: about 53 GB and several hours of import."
+no_catalog = "The Kiwix catalogue has not been read yet."
+load_catalog = "Read the catalogue"
+f_lang = "Language"
+f_project = "Project"
+filter = "Show"
+label = "Packages to keep (Ctrl or Shift to choose more than one)"
+summary = "{n} packages chosen, {size} · {pages} pages imported"
+catalog_date = "catalogue of {time}"
+save = "Save and import"
+busy = "a job is running in the main lane"
+st_have = "imported ({v}), {n} pages"
+st_newer = "new version {new} (imported {old})"
+st_new = "to import"
+st_missing = "no longer in the catalogue"
+articles = "{n} entries"
+fl_nopic = "no pictures"
+fl_mini = "introductions only"
+fl_maxi = "with pictures"
+fl_full = "complete"
+pr_wikipedia = "Wikipedia"
+pr_wikivoyage = "Wikivoyage"
+pr_wiktionary = "Wiktionary"
+pr_wikiquote = "Wikiquote"
+pr_wikisource = "Wikisource"
+pr_wikibooks = "Wikibooks"
+pr_wikinews = "Wikinews"
+pr_wikiversity = "Wikiversity"
+pr_vikidia = "Vikidia"

@@ -48,7 +48,7 @@ fn load_archive(db: &Path) -> Result<Archive> {
         seen.insert(key(&r.get::<_, String>(0)?));
     }
     let by_lang: HashMap<String, usize> = conn
-        .prepare("SELECT lang, count(*) FROM pages GROUP BY lang")?
+        .prepare("SELECT p.lang, count(*) FROM pages p JOIN urls u ON u.id = p.url_id WHERE u.origin IS NULL GROUP BY p.lang")?
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as usize)))?
         .collect::<Result<_, _>>()?;
     let stored = by_lang.values().sum();

@@ -177,6 +177,16 @@ pub struct ImportSection {
     pub keep_files: bool,
 }
 
+/// Contenuti di Kiwix (scandaglio kiwix): Wikipedia e gli altri progetti Wikimedia in file ZIM.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct KiwixSection {
+    pub packages: Vec<String>,
+    pub catalog: String,
+    pub min_text_chars: usize,
+    pub keep_files: bool,
+}
+
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct ServerSection {
@@ -293,6 +303,7 @@ from_template!(
     ProfilesSection => profiles,
     QualitySection => quality,
     ImportSection => import,
+    KiwixSection => kiwix,
     ServerSection => server,
     UiSection => ui,
     GpuSection => gpu,

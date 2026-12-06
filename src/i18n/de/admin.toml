@@ -218,6 +218,7 @@ pubblico = "öffentlich"
 amministrazione = "Verwaltung"
 
 [admin.job]
+kiwix = "Kiwix-Inhalte"
 eval = "Bewertung der Rangfolge"
 crawl_suggest = "Crawl der Meldungen"
 index_add = "Index-Aktualisierung"
@@ -293,6 +294,7 @@ save = "Konfiguration speichern"
 save_note = "Die Werte werden vor dem Speichern geprüft."
 
 [admin.msg]
+kiwix_catalog = "Kiwix-Katalog nicht gelesen: {e}"
 profile_saved = "Profil „{key}“ gespeichert"
 profile_deleted = "Profil gelöscht"
 profile_eval_started = "Bewertung des Profils gestartet: Die Ergebnisse erscheinen auf der Seite Bewertung, wenn sie fertig ist (einige Minuten)"
@@ -373,6 +375,10 @@ when = "sofort"
 [admin.cfgsec.import]
 title = "Import aus Common Crawl"
 when = "ab dem nächsten Import"
+
+[admin.cfgsec.kiwix]
+title = "Kiwix-Inhalte"
+when = "ab dem nächsten Kiwix-Import"
 
 [admin.cfgsec.ai]
 title = "KI-Antwort"
@@ -484,6 +490,12 @@ max_files = 'Höchstzahl der mit "scandaglio importa tutti" importierten WET-Dat
 min_text_chars = "Mindestzahl an Textzeichen, um eine Seite zu importieren."
 max_lang_share = "Höchstanteil einer einzelnen Sprache an den importierten Seiten (0 bis 1)."
 keep_files = "WET-Dateien nach dem Import behalten (je etwa 60 MB); false = löschen."
+
+[admin.cfg.kiwix]
+packages = "Zu importierende Kiwix-Pakete (scandaglio kiwix): Wikipedia und die anderen Wikimedia-Projekte als ZIM-Dateien, eines pro Zeile mit Name und Variante, zum Beispiel „wikipedia_de_all_nopic“. Sie werden im Katalog unter Crawl und Index ausgewählt. Die Artikel kommen mit ihrer echten Adresse und zählen nicht zum Seitenlimit."
+catalog = "Paketkatalog (OPDS von Kiwix)."
+min_text_chars = "Mindestzahl an Textzeichen, damit ein Artikel in den Index kommt."
+keep_files = "ZIM-Dateien nach dem Import behalten: sie werden für „Offline lesen“ gebraucht (Artikel direkt aus der Datei, ohne Internet) und um den Import ohne erneuten Download zu wiederholen; false = löschen und Platz sparen, aber der Link „Offline lesen“ verschwindet."
 
 [admin.cfg.ai]
 timeout_secs = "Höchstens so viele Sekunden Wartezeit, ohne etwas vom Modell zu erhalten: die Verbindung oder eine Pause zwischen zwei Teilen der Antwort. Eine lange Antwort, die weiter eintrifft, wird nicht abgebrochen."
@@ -970,3 +982,36 @@ question = "Frage"
 sources = "Zitierte Quellen"
 add = "Zur Auswertung hinzufügen"
 map = "Karten"
+
+# Scheda «Contenuti di Kiwix» in Crawl e indice.
+[admin.kiwix]
+title = "Kiwix-Inhalte"
+lead = "Wikipedia und die anderen Wikimedia-Projekte als ZIM-Dateien aus dem Kiwix-Katalog: die Artikel kommen mit ihrer echten Adresse in den Index, zählen nicht zum Seitenlimit und lassen sich auch offline aus der Datei lesen. Beim Speichern werden neue oder neuere Pakete heruntergeladen, nicht mehr gewählte entfernt und der Index aktualisiert. Deutsche Wikipedia ohne Bilder: etwa 19 GB."
+no_catalog = "Der Kiwix-Katalog wurde noch nicht gelesen."
+load_catalog = "Katalog lesen"
+f_lang = "Sprache"
+f_project = "Projekt"
+filter = "Anzeigen"
+label = "Zu behaltende Pakete (Strg oder Umschalt für mehrere)"
+summary = "{n} Pakete gewählt, {size} · {pages} Seiten importiert"
+catalog_date = "Katalog vom {time}"
+save = "Speichern und importieren"
+busy = "in der Hauptspur läuft eine Aufgabe"
+st_have = "importiert ({v}), {n} Seiten"
+st_newer = "neue Version {new} (importiert {old})"
+st_new = "zu importieren"
+st_missing = "nicht mehr im Katalog"
+articles = "{n} Einträge"
+fl_nopic = "ohne Bilder"
+fl_mini = "nur Einleitungen"
+fl_maxi = "mit Bildern"
+fl_full = "vollständig"
+pr_wikipedia = "Wikipedia"
+pr_wikivoyage = "Wikivoyage"
+pr_wiktionary = "Wiktionary"
+pr_wikiquote = "Wikiquote"
+pr_wikisource = "Wikisource"
+pr_wikibooks = "Wikibooks"
+pr_wikinews = "Wikinews"
+pr_wikiversity = "Wikiversity"
+pr_vikidia = "Vikidia"

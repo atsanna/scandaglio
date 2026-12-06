@@ -360,3 +360,6 @@ aside .panel.aio-side{position:static}
 .layerpick .lp-items button[aria-pressed="true"] span { color: #1a73e8; font-weight: 600; }
 .layerpick .lp-items button:hover i { background: #e8eef7; }
 @media (max-width: 600px) { .layerpick .lp-sat { width: 56px; height: 56px; } .layerpick .lp-items button { width: 52px; font-size: 10px; } .layerpick .lp-items button i { width: 32px; height: 32px; } }
+/* «Leggi offline»: voce di un pacchetto Kiwix letta dal file. */
+.hit .offline{margin:2px 0 0;font-size:13px}
+.hit .offline a{color:var(--link)}

@@ -44,6 +44,9 @@ fn tail(path: &PathBuf, lines: usize) -> String {
 pub struct PageParams {
     ok: Option<String>,
     err: Option<String>,
+    /// Filtri del catalogo di Kiwix: lingua (ISO 639-3) e progetto.
+    kl: Option<String>,
+    kp: Option<String>,
 }
 
 fn job_name(l: L, label: &str) -> &'static str {
@@ -209,6 +212,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     }
     h.push_str(&crate::admin::schedule_card::card(&state, l));
     h.push_str(&crate::admin::maps_card::card(&state, l, jobs.background.is_some()));
+    h.push_str(&crate::admin::kiwix_card::card(&state, l, jobs.main.is_some(), p.kl.as_deref(), p.kp.as_deref()));
     if !jobs.history.is_empty() {
         h.push_str(&history_card(l, &jobs.history));
     }

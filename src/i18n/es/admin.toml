@@ -218,6 +218,7 @@ pubblico = "público"
 amministrazione = "administración"
 
 [admin.job]
+kiwix = "contenidos de Kiwix"
 eval = "evaluación de la clasificación"
 crawl_suggest = "rastreo de sugerencias"
 index_add = "actualización del índice"
@@ -293,6 +294,7 @@ save = "Guardar la configuración"
 save_note = "Los valores se comprueban antes de guardar."
 
 [admin.msg]
+kiwix_catalog = "Catálogo de Kiwix no leído: {e}"
 profile_saved = "Perfil «{key}» guardado"
 profile_deleted = "Perfil eliminado"
 profile_eval_started = "Evaluación del perfil iniciada: los resultados aparecen en la página Evaluación cuando termine (unos minutos)"
@@ -373,6 +375,10 @@ when = "de inmediato"
 [admin.cfgsec.import]
 title = "Importación de Common Crawl"
 when = "desde la próxima importación"
+
+[admin.cfgsec.kiwix]
+title = "Contenidos de Kiwix"
+when = "desde la próxima importación de Kiwix"
 
 [admin.cfgsec.ai]
 title = "Respuesta de IA"
@@ -484,6 +490,12 @@ max_files = 'Archivos WET importados como máximo con "scandaglio importa tutti"
 min_text_chars = "Caracteres mínimos de texto para importar una página."
 max_lang_share = "Cuota máxima de un solo idioma en las páginas importadas (de 0 a 1)."
 keep_files = "Conservar los archivos WET tras la importación (unos 60 MB cada uno); false = borrarlos."
+
+[admin.cfg.kiwix]
+packages = "Paquetes de Kiwix que importar (scandaglio kiwix): Wikipedia y los demás proyectos Wikimedia en archivos ZIM, uno por línea con el nombre y la versión, por ejemplo «wikipedia_es_all_nopic». Se eligen del catálogo en Rastreo e índice. Los artículos entran con su dirección real y no cuentan en el límite de páginas."
+catalog = "Catálogo de paquetes (OPDS de Kiwix)."
+min_text_chars = "Caracteres mínimos de texto para que un artículo entre en el índice."
+keep_files = "Conservar los archivos ZIM tras la importación: sirven para «Leer sin conexión» (los artículos leídos del archivo, sin internet) y para repetir la importación sin volver a descargarlos; false = borrarlos y ahorrar espacio, pero el enlace «Leer sin conexión» desaparece."
 
 [admin.cfg.ai]
 timeout_secs = "Segundos de espera como máximo sin recibir nada del modelo: la conexión o una pausa entre un fragmento de la respuesta y el siguiente. Una respuesta larga que sigue llegando no se interrumpe."
@@ -970,3 +982,36 @@ question = "Pregunta"
 sources = "Fuentes citadas"
 add = "Añadir a la evaluación"
 map = "Mapas"
+
+# Scheda «Contenuti di Kiwix» in Crawl e indice.
+[admin.kiwix]
+title = "Contenidos de Kiwix"
+lead = "Wikipedia y los demás proyectos Wikimedia en archivos ZIM del catálogo de Kiwix: los artículos entran en el índice con su dirección real, no cuentan en el límite de páginas y también se leen sin conexión desde el archivo. Al guardar se descargan los paquetes nuevos o con versión más reciente, se quitan los que ya no se eligen y se actualiza el índice. Wikipedia en español sin imágenes: unos 13 GB."
+no_catalog = "El catálogo de Kiwix aún no se ha leído."
+load_catalog = "Leer el catálogo"
+f_lang = "Idioma"
+f_project = "Proyecto"
+filter = "Mostrar"
+label = "Paquetes que conservar (Ctrl o Mayús para elegir varios)"
+summary = "{n} paquetes elegidos, {size} · {pages} páginas importadas"
+catalog_date = "catálogo del {time}"
+save = "Guardar e importar"
+busy = "hay un trabajo en curso en el carril principal"
+st_have = "importado ({v}), {n} páginas"
+st_newer = "versión nueva {new} (importada {old})"
+st_new = "por importar"
+st_missing = "ya no está en el catálogo"
+articles = "{n} entradas"
+fl_nopic = "sin imágenes"
+fl_mini = "solo introducciones"
+fl_maxi = "con imágenes"
+fl_full = "completo"
+pr_wikipedia = "Wikipedia"
+pr_wikivoyage = "Wikiviajes"
+pr_wiktionary = "Wikcionario"
+pr_wikiquote = "Wikiquote"
+pr_wikisource = "Wikisource"
+pr_wikibooks = "Wikilibros"
+pr_wikinews = "Wikinoticias"
+pr_wikiversity = "Wikiversidad"
+pr_vikidia = "Vikidia"

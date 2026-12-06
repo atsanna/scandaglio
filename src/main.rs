@@ -17,6 +17,7 @@ mod eval;
 mod i18n;
 mod gpu;
 mod import;
+mod kiwix;
 mod lock;
 mod maps;
 mod mcp;
@@ -102,6 +103,8 @@ enum Cmd {
         #[arg(long)]
         max_pages: Option<usize>,
     },
+    /// Importa i pacchetti di Kiwix scelti (Wikipedia e altri progetti Wikimedia) e toglie quelli non più scelti
+    Kiwix,
     /// Scarica o aggiorna i dati delle mappe: tile, luoghi, file (senza argomento: tutto)
     Mappe {
         /// Solo una parte: tile, satellite, terreno, indirizzi, luoghi o file
@@ -224,7 +227,7 @@ async fn main() -> Result<()> {
     config::set_current(cfg.clone());
     // I lavori che scrivono nell'archivio o nell'indice girano uno alla volta.
     let _writer = match &cli.cmd {
-        Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Importa { .. } | Cmd::Compatta | Cmd::Index { .. } => {
+        Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Importa { .. } | Cmd::Kiwix | Cmd::Compatta | Cmd::Index { .. } => {
             Some(lock::Lock::take(&data, lock::WRITER, "lavoro rifiutato")?)
         }
         _ => None,
@@ -248,6 +251,7 @@ async fn main() -> Result<()> {
         }
         Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
         Cmd::Importa { sorgente, max_pages } => import::run(&data, &sorgente, max_pages.unwrap_or(cfg.crawl.max_pages)).await,
+        Cmd::Kiwix => kiwix::run(&data).await,
         Cmd::Compatta => {
             let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.queue_per_host, cfg.crawl.max_frontier)?;
             tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");

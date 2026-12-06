@@ -64,6 +64,7 @@ lang_word = "music"
 lang_only = "only pages in one language ({lang})"
 
 [results]
+offline = "Read offline"
 similar_sites = "Similar sites"
 more_options = "More options for this result"
 cached = "Cached"

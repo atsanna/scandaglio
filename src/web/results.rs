@@ -58,8 +58,10 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
             l.f("results.more_from", &[("host", &esc(host))])
         );
         let date = h.published.map(|t| format!(r#"<span class="date">{}</span> — "#, fmt_date(t, l))).unwrap_or_default();
+        // Voce di un pacchetto Kiwix col file tenuto: si legge anche dal file, senza internet.
+        let offline = super::offline::link(&h.url).map(|u| format!(r#"<p class="offline"><a href="{}">{}</a></p>"#, esc(&u), l.t("results.offline"))).unwrap_or_default();
         r.push_str(&format!(
-            r#"<article class="hit"><div class="crumb">{}<span class="path"><span class="host">{}</span>{path}</span>{lang}{menu}</div><h3><a href="{}"{target}>{}</a></h3>{}<p class="snip">{date}{}</p>{}{}</article>"#,
+            r#"<article class="hit"><div class="crumb">{}<span class="path"><span class="host">{}</span>{path}</span>{lang}{menu}</div><h3><a href="{}"{target}>{}</a></h3>{}<p class="snip">{date}{}</p>{offline}{}{}</article>"#,
             monogram(&h.host),
             esc(host),
             esc(&h.url),

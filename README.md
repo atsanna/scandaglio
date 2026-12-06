@@ -168,6 +168,46 @@ Se non viene archiviata, sotto la segnalazione compare il motivo: la pagina
 chiede `noindex`, il sito non risponde, risposta HTTP diversa da 200, errore
 DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
 
+## Contenuti di Kiwix (Wikipedia offline)
+
+Wikipedia e gli altri progetti Wikimedia (Wikivoyage, Wikizionario, Wikiquote,
+Wikisource, Wikibooks, Wikinotizie, Wikiversità, Vikidia) si possono importare
+dai file ZIM di [Kiwix](https://kiwix.org), invece di scaricarli pagina per
+pagina: il crawler si ferma a 200 pagine per sito e Wikimedia chiede di non
+fare crawling massivo. Nell'amministrazione, **Crawl e indice → Contenuti di
+Kiwix**: «Leggi il catalogo» legge il catalogo OPDS di Kiwix (poi si rilegge da
+solo una volta al giorno, in `data/kiwix/catalogo.json`); due menu filtrano per
+lingua e progetto e nell'elenco si scelgono i pacchetti, con versione
+(«senza immagini», «solo introduzioni», «con immagini»), dimensione, voci e data.
+«Salva e importa» scrive `kiwix.packages` e avvia `scandaglio kiwix`, poi
+l'aggiornamento dell'indice e i vettori:
+
+- scarica i pacchetti nuovi o con una versione più recente da un mirror vicino,
+  con ripresa, e verifica l'impronta SHA-256 pubblicata nel metalink;
+- importa le voci (non i rinvii) con il loro indirizzo vero
+  (`https://it.wikipedia.org/wiki/Roma`), il testo letto dallo stesso parser
+  delle pagine scaricate e, al posto della descrizione che Wikimedia non ha,
+  l'inizio del testo; le voci sparite nella versione nuova escono;
+- toglie le pagine dei pacchetti non più scelti.
+
+Le pagine dei pacchetti hanno l'origine `kiwix:<pacchetto>` (`urls.origin`):
+stanno nell'archivio e nell'indice ma **non contano** nel limite di pagine, nella
+quota per lingua né nel limite per sito, e «aggiorna» non le ricontrolla sui
+siti (si aggiornano col pacchetto nuovo). Una voce già trovata dal crawler
+diventa del pacchetto, senza doppioni. Lo stato dei pacchetti importati è in
+`data/kiwix/stato.json`.
+
+**Leggi offline**: con `kiwix.keep_files = true` (di serie) i file ZIM restano in
+`data/kiwix/` e nei risultati le voci dei pacchetti hanno il link «Leggi offline»,
+che apre la voce letta dal file all'indirizzo `/offline/<pacchetto>/<voce>`, con
+il suo stile e i link interni, senza internet e senza richieste ad altri siti.
+
+Dimensioni (catalogo di dicembre 2026): Wikipedia italiana senza immagini 10,8 GB
+(circa un'ora di import a 460 voci al secondo), solo introduzioni 3,5 GB;
+Wikivoyage italiano 0,1 GB; Wikipedia inglese senza immagini 52,7 GB. Lettura
+dei file con il crate `zim` (Rust puro, zstd e xz); si importano solo i file
+fatti con mwoffliner, cioè i progetti Wikimedia.
+
 ## Mappe
 
 La scheda **Mappe** (`/mappe`) cerca luoghi e li mostra su una mappa vettoriale,

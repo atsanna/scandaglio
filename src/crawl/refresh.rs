@@ -20,7 +20,7 @@ pub(crate) fn load_stale(conn: &Connection, days: u64, limit: usize) -> Result<V
     let before = chrono::Utc::now().timestamp() - (days as i64) * 86_400;
     let mut st = conn.prepare(
         "SELECT u.id, u.url, u.depth, p.fetched_at FROM pages p JOIN urls u ON u.id = p.url_id
-         WHERE p.fetched_at < ?1 ORDER BY p.fetched_at LIMIT ?2",
+         WHERE p.fetched_at < ?1 AND u.origin IS NULL ORDER BY p.fetched_at LIMIT ?2",
     )?;
     let rows = st.query_map(params![before, limit as i64], |r| {
         Ok(Stale { id: r.get(0)?, url: r.get(1)?, depth: r.get(2)?, fetched_at: r.get(3)? })

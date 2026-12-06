@@ -23,6 +23,7 @@ mod search_cache;
 mod settings;
 mod similar_sites;
 mod state;
+mod offline;
 mod thumbs;
 mod tools;
 mod util;
@@ -42,6 +43,7 @@ use tower_http::compression::predicate::{DefaultPredicate, Predicate};
 use tower_http::compression::CompressionLayer;
 
 pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
+    offline::set_data(&state.data);
     spawn_watcher(state.clone());
     let warm = state.engine();
     tokio::task::spawn_blocking(move || warm.warm_up());
@@ -72,6 +74,9 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/mappe/tile/{z}/{x}/{y}", get(maps::maps_tile))
         .route("/mappe/sat/{z}/{x}/{y}", get(maps::maps_sat))
         .route("/mappe/orto/{z}/{x}/{y}", get(maps::maps_ortho))
+        .route("/offline/{pkg}", get(offline::home))
+        .route("/offline/{pkg}/", get(offline::home))
+        .route("/offline/{pkg}/{*path}", get(offline::page))
         .route("/mappe/dem/{z}/{x}/{y}", get(maps::maps_dem))
         .route("/mappe/lib/{file}", get(maps::maps_lib))
         .route("/mappe/font/{stack}/{range}", get(maps::maps_font))

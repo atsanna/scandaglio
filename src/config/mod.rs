@@ -31,6 +31,7 @@ pub struct Config {
     pub profiles: ProfilesSection,
     pub quality: QualitySection,
     pub import: ImportSection,
+    pub kiwix: KiwixSection,
     pub ui: UiSection,
     pub gpu: GpuSection,
     pub mcp: McpSection,

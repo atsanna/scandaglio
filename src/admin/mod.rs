@@ -16,6 +16,7 @@ mod gpu_card;
 mod format;
 mod jobs;
 mod layout;
+mod kiwix_card;
 mod maps_card;
 mod overview;
 mod profiles;
@@ -177,6 +178,8 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori/avvia", post(jobs::start))
         .route("/lavori/ferma", post(jobs::stop))
         .route("/lavori/mappe", post(maps_card::save))
+        .route("/lavori/kiwix", post(kiwix_card::save))
+        .route("/lavori/kiwix/catalogo", post(kiwix_card::load_catalog))
         .route("/lavori/pianificazione", post(schedule_card::save))
         .route("/lingua", get(ui::set_lang))
         .with_state(state.clone());
@@ -211,6 +214,10 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
     tokio::spawn(async move {
         loop {
             crate::maps::updates::refresh_if_old(&upd).await;
+            // Catalogo di Kiwix di oggi, se lo si usa (per le versioni nuove dei pacchetti scelti).
+            if crate::kiwix::Catalog::load(&upd).is_some() {
+                let _ = crate::kiwix::Catalog::fresh(&upd, &crate::config::current().kiwix.catalog).await;
+            }
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
         }
     });

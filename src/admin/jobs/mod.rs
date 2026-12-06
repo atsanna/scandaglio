@@ -96,6 +96,7 @@ fn log_stem(label: &str) -> &'static str {
         "quality" => "qualita",
         "lists" => "lista",
         "maps" => "mappe",
+        "kiwix" => "kiwix",
         "import" | "import_index" => "import",
         "refresh" | "refresh_index" => "aggiornamento",
         "eval" => "valutazione",
