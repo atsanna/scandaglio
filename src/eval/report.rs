@@ -56,7 +56,8 @@ pub fn print(run: &Run) {
             println!("  {:.3}  {} ({})  → {}", q.scores.unwrap().ndcg, q.text, q.lang, cut(&top, 80));
         }
     };
-    show("Le 5 migliori", &judged[..judged.len().min(5)]);
+    let perfect = judged.iter().filter(|q| q.scores.unwrap().ndcg >= 0.9995).count();
+    show(&format!("Le 5 migliori, in ordine alfabetico a parità ({perfect} a 1.000)"), &judged[..judged.len().min(5)]);
     let worst: Vec<&QueryRun> = judged.iter().rev().take(5).copied().collect();
     show("Le 5 peggiori", &worst);
     let none: Vec<&QueryRun> = first.queries.iter().filter(|q| q.scores.is_none()).collect();

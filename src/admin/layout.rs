@@ -11,7 +11,7 @@ const PUBLIC_CSS: &str = include_str!("../web/style.css");
 const ADMIN_CSS: &str = include_str!("admin.css");
 
 /// Voci della barra laterale: indirizzo e chiave del titolo.
-const NAV: [(&str, &str); 8] = [
+const NAV: [(&str, &str); 9] = [
     ("/", "admin.nav.overview"),
     ("/siti", "admin.nav.sites"),
     ("/pesi", "admin.nav.boosts"),
@@ -19,6 +19,7 @@ const NAV: [(&str, &str); 8] = [
     ("/pulizia", "admin.nav.cleanup"),
     ("/scorciatoie", "admin.nav.bangs"),
     ("/lavori", "admin.nav.jobs"),
+    ("/valutazione", "admin.nav.assess"),
     ("/configurazione", "admin.nav.config"),
 ];
 

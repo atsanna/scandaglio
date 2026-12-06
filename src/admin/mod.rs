@@ -3,6 +3,7 @@
 //! Ascolta solo su indirizzi locali (salvo `admin.allow_remote`) e comunica col
 //! server pubblico solo attraverso i file nella cartella dei dati.
 
+mod assess;
 mod bangs_page;
 mod boosts;
 mod choices;
@@ -155,6 +156,10 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/pulizia", get(cleanup::page).post(cleanup::act))
         .route("/scorciatoie", get(bangs_page::page).post(bangs_page::save))
         .route("/scorciatoie/elimina", post(bangs_page::delete))
+        .route("/valutazione", get(assess::page))
+        .route("/valutazione/avvia", post(assess::start))
+        .route("/valutazione/salva", post(assess::save))
+        .route("/valutazione/elimina", post(assess::delete))
         .route("/configurazione", get(configuration::page).post(configuration::save))
         .route("/lavori", get(jobs::page))
         .route("/lavori/avvia", post(jobs::start))
