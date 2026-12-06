@@ -35,6 +35,7 @@ pub struct AppState {
 struct Stamps {
     index: Option<SystemTime>,
     vectors: Option<SystemTime>,
+    sites: Option<SystemTime>,
     config: Option<SystemTime>,
 }
 
@@ -73,6 +74,7 @@ impl AppState {
         Stamps {
             index: modified(&self.data.join("index").join(BUILD_INFO)),
             vectors: modified(&self.data.join(crate::semantic::vectors::FILE)),
+            sites: modified(&self.data.join(crate::semantic::sites::FILE)),
             config: self.config_path.as_deref().and_then(modified),
         }
     }
@@ -134,7 +136,7 @@ fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
         }
     }
     reopen |= now.index.is_some() && now.index != old.index;
-    reopen |= now.vectors != old.vectors;
+    reopen |= now.vectors != old.vectors || now.sites != old.sites;
     if reopen {
         let e = open_engine(&state.data)?;
         info!("motore riaperto: {} documenti", e.stats().docs);
