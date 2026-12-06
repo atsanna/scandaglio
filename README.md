@@ -206,7 +206,14 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   processori (pacchetti `zarr>=3 obstore numpy pillow`), poi il file si copia in
   `tiles/orto-<PAESE>.mbtiles`:
 
-      python3 tools/ortofoto.py orto-IT.mbtiles 13.74 39.98 15.81 41.51 --zmax 17 --zmin 0 --pota sat-IT.mbtiles
+      # su aiserver, una regione alla volta nello stesso archivio di lavoro:
+      python3 tools/ortofoto.py lavoro.mbtiles 11.44 40.78 14.03 42.84 --delta delta-lazio.mbtiles
+      # qui, dopo aver copiato il delta in tiles/:
+      python3 tools/ortofoto.py orto-IT.mbtiles --unisci delta-lazio.mbtiles --pota sat-IT.mbtiles
+
+  I blocchi seguono una griglia comune a tutte le regioni, quindi le parti già fatte
+  da una regione vicina si saltano; gli zoom bassi si rifanno solo dove cambia
+  qualcosa e il delta contiene solo le tile nuove o rifatte.
 
   Alla fine lo script **verifica gli zoom**: ognuno fra il minimo e il massimo deve
   esserci, con una tile per ogni gruppo di figlie dello zoom sopra; conta anche le
@@ -214,8 +221,7 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   torna, e allora l'archivio non va installato. Con `--pota` toglie poi dal
   satellite WorldCover le tile coperte per intero da un'ortofoto dello stesso zoom:
   restano il mare aperto, i bordi e le zone non ancora coperte (si recuperano con
-  `scandaglio mappe satellite`). `--senza-scaricare --da 7` rifà solo i livelli
-  bassi da un archivio già pronto. Il server mostra le ortofoto col pulsante
+  `scandaglio mappe satellite`). Il server mostra le ortofoto col pulsante
   Satellite, dallo zoom 0, sopra WorldCover e solo nel riquadro che coprono; da
   lontano il mare aperto prende un solo colore scuro (i fotogrammi lungo la costa
   lascerebbero riquadri più chiari), da vicino si vede il mare vero. Funziona anche
