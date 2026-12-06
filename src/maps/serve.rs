@@ -58,6 +58,33 @@ pub fn tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<(Vec<u8>, bool)
     read_tile(&packages::file(data, packages::WORLD), z, x, y)
 }
 
+/// Una tile satellitare (WEBP) dai pacchetti che la toccano. MBTiles numera le
+/// righe dal basso (schema TMS).
+pub fn sat_tile(data: &Path, z: u8, x: u32, y: u32) -> Result<Option<Vec<u8>>> {
+    let row = (1u32 << z) - 1 - y;
+    for p in packages::downloaded(data).into_iter().filter(|p| covers(p, z, x, y)) {
+        let t = with(&super::satellite::file(data, p.code), |c| {
+            Ok(c.prepare_cached("SELECT tile_data FROM tiles WHERE zoom_level = ?1 AND tile_column = ?2 AND tile_row = ?3")?
+                .query_row(rusqlite::params![z, x, row], |r| r.get::<_, Vec<u8>>(0))
+                .optional()?)
+        })?
+        .flatten();
+        if t.is_some() {
+            return Ok(t);
+        }
+    }
+    Ok(None)
+}
+
+/// Zoom massimo delle immagini satellitari scaricate (None se non ce ne sono).
+pub fn sat_info(data: &Path) -> Option<u8> {
+    packages::downloaded(data)
+        .iter()
+        .filter_map(|p| with(&super::satellite::file(data, p.code), |c| Ok(c.query_row("SELECT value FROM metadata WHERE name = 'maxzoom'", [], |r| r.get::<_, String>(0)).optional()?)).ok().flatten().flatten())
+        .filter_map(|v| v.parse().ok())
+        .max()
+}
+
 /// Zoom massimo e riquadro dei pacchetti scaricati, per lo stile della mappa.
 pub fn info(data: &Path) -> Option<(u8, [f64; 4])> {
     let list = packages::downloaded(data);

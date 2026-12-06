@@ -637,11 +637,14 @@ title = "Mapas"
 when = "de inmediato para la página Mapas; área y archivos en la próxima descarga"
 
 [admin.cfg.maps]
+satellite = "Imágenes de satélite de los paquetes: el mosaico Sentinel-2 2021 de ESA WorldCover (10 m, hasta el zoom 14, CC BY 4.0), leído del bucket público y convertido con GDAL (gdal-bin). Para Italia unos 30 GB leídos y algunos GB en disco, más de una hora de trabajo."
 packages = "Paquetes que descargar, uno por país (IT, FR, DE…): dentro de sus fronteras el detalle llega a max_zoom, el resto del mundo hasta world_max_zoom. El mapa y la búsqueda de lugares se limitan a los paquetes descargados."
 enabled = "Pestaña Mapas: mosaicos vectoriales de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) extraídos del planet de Protomaps, lugares de GeoNames (CC BY 4.0), MapLibre GL JS: todo descargado en data/mappe con «scandaglio mappe» (o desde la administración) y servido por nuestro servidor."
 planet = "Archivo PMTiles del que extraer; vacío = la última versión de Protomaps."
 
 [admin.maps]
+sat = "También las imágenes de satélite (ESA WorldCover, Sentinel-2 2021, 10 m; más de una hora para Italia)"
+st_sat = ", satélite {size}"
 title = "Paquetes de mapas"
 lead = "Un paquete por país: dentro de sus fronteras el mapa llega al máximo detalle (zoom {max}), fuera queda el mundo con zoom bajo (hasta {world}). El mapa y la búsqueda de lugares se limitan a los paquetes descargados. Italia ocupa unos 5 GB."
 label = "Países que conservar (Ctrl o Mayús para elegir varios)"

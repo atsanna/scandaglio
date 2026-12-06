@@ -457,6 +457,7 @@ match = "{pct}% de semelhança"
 search_in = "Pesquisar no site"
 
 [maps]
+sat = "Satélite"
 b3d = "Edifícios em 3D"
 inhabitants = "habitantes"
 webgl = "Este navegador não consegue desenhar o mapa: é preciso o WebGL (aceleração gráfica) ativo."

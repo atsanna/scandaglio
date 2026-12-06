@@ -35,7 +35,8 @@ pub fn card(state: &AdminState, l: L, busy: bool) -> String {
             (None, true) => l.t("admin.maps.st_new").to_string(),
             (None, false) => String::new(),
         };
-        let label = format!("{} ({}){}", l.t(&format!("country.{}", p.code)), p.code, if status.is_empty() { String::new() } else { format!(" — {status}") });
+        let sat = size(&crate::maps::satellite::file(data, p.code)).map(|b| l.f("admin.maps.st_sat", &[("size", &bytes(b, l))])).unwrap_or_default();
+        let label = format!("{} ({}){}{sat}", l.t(&format!("country.{}", p.code)), p.code, if status.is_empty() { String::new() } else { format!(" — {status}") });
         opts.push_str(&format!(r#"<option value="{}"{}>{}</option>"#, p.code, if on { " selected" } else { "" }, esc(&label)));
     }
     let world = size(&packages::file(data, packages::WORLD)).map_or_else(|| l.t("admin.maps.st_new").to_string(), |b| bytes(b, l));
@@ -50,6 +51,7 @@ pub fn card(state: &AdminState, l: L, busy: bool) -> String {
 <form class="stack-form" method="post" action="/lavori/mappe">{}
 <label for="maps-packages">{}</label><input type="hidden" name="p" value=""><select id="maps-packages" name="p" multiple size="10">{opts}</select>
 <p class="muted small">{}</p>
+<label class="check"><input type="checkbox" name="sat" value="1"{}> {}</label>
 <label class="check"><input type="checkbox" name="rifai" value="1"> {}</label>
 {button}</form></section>"#,
         l.t("admin.maps.title"),
@@ -57,6 +59,8 @@ pub fn card(state: &AdminState, l: L, busy: bool) -> String {
         token_field(state),
         l.t("admin.maps.label"),
         l.f("admin.maps.status", &[("world", &world), ("places", &places)]),
+        if cfg.maps.satellite { " checked" } else { "" },
+        l.t("admin.maps.sat"),
         l.t("admin.maps.refresh"),
     )
 }
@@ -70,7 +74,8 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
     let path = state.config_file();
     let saved = (|| -> anyhow::Result<()> {
         let old = std::fs::read_to_string(&path).unwrap_or_default();
-        let new = form::apply(&old, &HashMap::from([("maps.packages".to_string(), codes.join("\n"))]))?;
+        let sat = if get("sat").is_empty() { "false" } else { "true" };
+        let new = form::apply(&old, &HashMap::from([("maps.packages".to_string(), codes.join("\n")), ("maps.satellite".to_string(), sat.to_string())]))?;
         if new != old {
             form::write(&path, &new)?;
             state.reload_config();

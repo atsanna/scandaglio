@@ -69,6 +69,20 @@ function threeD() {
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
+// Pulsante Satellite: immagini WorldCover sotto strade ed etichette.
+function satellite() {
+  const div = document.createElement("div");
+  div.className = "maplibregl-ctrl maplibregl-ctrl-group";
+  div.innerHTML = `<button type="button" class="bsat" title="${esc(T.sat)}" aria-pressed="false">${esc(T.sat)}</button>`;
+  const b = div.firstChild;
+  b.onclick = () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on);
+    map.setLayoutProperty("satellite", "visibility", on ? "visible" : "none");
+  };
+  return { onAdd: () => div, onRemove: () => div.remove() };
+}
+
 async function start() {
   if (!window.maplibregl) return;
   const style = await (await fetch("/mappe/stile.json")).json();
@@ -92,6 +106,10 @@ async function start() {
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
   map.addControl(new maplibregl.ScaleControl(), "bottom-left");
   map.addControl(threeD(), "bottom-right");
+  if (style.sources.sat) {
+    style.sources.sat.tiles = style.sources.sat.tiles.map(abs);
+    map.addControl(satellite(), "bottom-right");
+  }
   form.addEventListener("submit", e => { e.preventDefault(); find(input.value); });
   if (input.value.trim()) map.once("load", () => find(input.value));
 }

@@ -171,6 +171,17 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   San Marino e Vaticano con l'Italia), con ricerca a testo completo su nomi, nomi
   senza accenti e nomi alternativi; prima le corrispondenze esatte, il paese della
   lingua dell'interfaccia, le città più abitate.
+- **Satellite** (`maps.satellite`, o la casella nella scheda dei pacchetti): il
+  mosaico Sentinel-2 2021 di ESA WorldCover (10 m, fino allo zoom 14, CC BY 4.0),
+  letto a intervalli dal bucket pubblico `esa-worldcover-s2` e convertito con GDAL
+  (`gdal-bin`, già nell'immagine Docker) in `tiles/sat-<PAESE>.mbtiles`, tile WEBP
+  trasparenti dove non ci sono dati. Il pulsante **Satellite** della mappa le mostra
+  sotto strade ed etichette (vista ibrida). Per l'Italia circa 30 GB letti, alcuni
+  GB su disco, più di un'ora; `scandaglio mappe satellite` fa solo questa parte.
+  Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le ortofoto
+  nazionali (PCN, AGEA) non si possono salvare né ospitare: non si usano.
+- **Edifici in 3D**: il pulsante **3D** inclina la mappa e alza gli edifici con
+  l'altezza dei dati OSM (8 m se manca); agli zoom più alti compaiono i numeri civici.
 - **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.
 - Etichette nella lingua dell'interfaccia (`name:it`, `name:en`…) con ripiego sul
   nome locale. Il browser deve avere WebGL attivo.
@@ -186,7 +197,8 @@ un lago o un monte dei pacchetti scaricati, a destra dei risultati compare una
 piccola mappa col segnaposto, il tipo di luogo e gli abitanti; un clic apre la
 scheda Mappe.
 Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
-Protomaps, GeoNames (CC BY 4.0); MapLibre è sotto licenza BSD-3-Clause.
+Protomaps, GeoNames (CC BY 4.0), © ESA WorldCover project / Contains modified
+Copernicus Sentinel data (2021) per le immagini satellitari; MapLibre è sotto licenza BSD-3-Clause.
 
 ## Docker e Traefik
 

@@ -1,0 +1,100 @@
+//! Immagini satellitari dei pacchetti: il mosaico Sentinel-2 2021 di ESA
+//! WorldCover (10 m, CC BY 4.0, «© ESA WorldCover project / Contains modified
+//! Copernicus Sentinel data (2021)»), letto a intervalli dal bucket pubblico con
+//! GDAL, riproiettato in tile WEBP (con trasparenza dove non ci sono dati) e
+//! salvato in tiles/sat-<PAESE>.mbtiles. Serve GDAL installato (gdal-bin).
+
+use super::packages::Package;
+use anyhow::{bail, Context, Result};
+use std::path::{Path, PathBuf};
+use tokio::process::Command;
+use tracing::info;
+
+const BUCKET: &str = "https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com";
+const PREFIX: &str = "rgbnir/2021";
+pub const ATTRIBUTION: &str = "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021)";
+
+pub fn file(data: &Path, code: &str) -> PathBuf {
+    super::packages::tiles_dir(data).join(format!("sat-{code}.mbtiles"))
+}
+
+/// Nome della cella 1°×1° col vertice sud-ovest in (lat, lon): N41E012, S05W070.
+fn cell(lat: i32, lon: i32) -> String {
+    format!("{}{:02}{}{:03}", if lat >= 0 { 'N' } else { 'S' }, lat.abs(), if lon >= 0 { 'E' } else { 'W' }, lon.abs())
+}
+
+/// I file del bucket che toccano il riquadro del pacchetto (le celle di solo mare non esistono).
+async fn cells(client: &reqwest::Client, p: &Package) -> Result<Vec<String>> {
+    let [w, s, e, n] = p.bbox;
+    let mut out = Vec::new();
+    for lat in (s.floor() as i32)..=(n.ceil() as i32 - 1) {
+        let band = cell(lat, 0)[..3].to_string();
+        let url = format!("{BUCKET}/?list-type=2&prefix={PREFIX}/{band}/&max-keys=1000");
+        let xml = client.get(&url).send().await?.error_for_status()?.text().await?;
+        for key in xml.split("<Key>").skip(1).filter_map(|k| k.split("</Key>").next()) {
+            let wanted = ((w.floor() as i32)..=(e.ceil() as i32 - 1)).any(|lon| key.contains(&format!("_{}_", cell(lat, lon))));
+            if wanted && key.ends_with(".tif") {
+                out.push(format!("/vsicurl/{BUCKET}/{key}"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+async fn run(args: &[&str]) -> Result<()> {
+    let status = Command::new(args[0])
+        .args(&args[1..])
+        .env("GDAL_HTTP_MAX_RETRY", "8")
+        .env("GDAL_HTTP_RETRY_DELAY", "3")
+        .env("GDAL_CACHEMAX", "1024")
+        .env("GDAL_NUM_THREADS", "ALL_CPUS")
+        .env("VSI_CACHE", "TRUE")
+        .env("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
+        .status()
+        .await
+        .with_context(|| format!("{} non avviato: serve GDAL (gdal-bin)", args[0]))?;
+    if !status.success() {
+        bail!("{} terminato con errore ({status})", args[0]);
+    }
+    Ok(())
+}
+
+/// Costruisce sat-<PAESE>.mbtiles; il file nuovo sostituisce il vecchio solo alla fine.
+pub async fn build(data: &Path, p: &Package) -> Result<()> {
+    let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
+    let list = cells(&client, p).await?;
+    if list.is_empty() {
+        bail!("nessuna immagine WorldCover per {}", p.code);
+    }
+    info!("satellite {}: {} celle WorldCover", p.code, list.len());
+    let dest = file(data, p.code);
+    let work = dest.with_extension("lavoro");
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work)?;
+    let w = |name: &str| work.join(name).to_string_lossy().into_owned();
+    let (src, byte, merc, out) = (w("src.vrt"), w("byte.vrt"), w("merc.vrt"), w("sat.mbtiles"));
+    let te: Vec<String> = p.bbox.iter().map(|v| v.to_string()).collect();
+    let mut args = vec!["gdalbuildvrt", "-q", "-te", &te[0], &te[1], &te[2], &te[3], "-b", "1", "-b", "2", "-b", "3", "-srcnodata", "0", "-vrtnodata", "0", &src];
+    args.extend(list.iter().map(String::as_str));
+    run(&args).await?;
+    // Riflettanza 0–0,25 in 1–255 con un po' di gamma: colori naturali; 0 resta «nessun dato».
+    run(&["gdal_translate", "-q", "-of", "VRT", "-ot", "Byte", "-scale", "0", "2500", "1", "255", "-exponent", "0.75", "-a_nodata", "0", &src, &byte]).await?;
+    run(&["gdalwarp", "-q", "-of", "VRT", "-t_srs", "EPSG:3857", "-r", "bilinear", "-srcnodata", "0", "-dstalpha", &byte, &merc]).await?;
+    info!("satellite {}: tile a piena risoluzione", p.code);
+    run(&["gdal_translate", "-q", "-of", "MBTILES", "-co", "TILE_FORMAT=WEBP", "-co", "QUALITY=75", "-co", &format!("NAME=WorldCover {}", p.code), &merc, &out]).await?;
+    info!("satellite {}: zoom più bassi", p.code);
+    run(&["gdaladdo", "-q", "-r", "average", &out]).await?;
+    std::fs::rename(&out, &dest)?;
+    std::fs::remove_dir_all(&work)?;
+    info!("satellite {}: {} MB", p.code, std::fs::metadata(&dest).map(|m| m.len() >> 20).unwrap_or(0));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn nomi_delle_celle() {
+        assert_eq!(super::cell(41, 12), "N41E012");
+        assert_eq!(super::cell(-5, -70), "S05W070");
+    }
+}

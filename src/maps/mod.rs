@@ -6,6 +6,7 @@ pub mod assets;
 pub mod extract;
 pub mod packages;
 pub mod places;
+pub mod satellite;
 pub mod pmtiles;
 pub mod serve;
 pub mod style;
@@ -80,6 +81,24 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
             if !selected.iter().any(|s| s.code == p.code) {
                 std::fs::remove_file(packages::file(data, p.code))?;
                 info!("mappe: tolto il pacchetto {}", p.code);
+            }
+        }
+    }
+    // Immagini satellitari (maps.satellite): solo su richiesta, è il passo più lungo.
+    if (want("satellite") && only.is_some()) || (only.is_none() && m.satellite) {
+        for p in &selected {
+            if refresh || !satellite::file(data, p.code).exists() {
+                satellite::build(data, p).await?;
+            }
+        }
+    }
+    if want("tile") || want("satellite") {
+        for p in packages::CATALOG {
+            let f = satellite::file(data, p.code);
+            let dropped = !selected.iter().any(|s| s.code == p.code) || (!m.satellite && only.is_none());
+            if f.exists() && dropped {
+                std::fs::remove_file(&f)?;
+                info!("mappe: tolte le immagini satellitari di {}", p.code);
             }
         }
     }

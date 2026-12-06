@@ -106,3 +106,15 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
         "layers": layers
     })
 }
+
+/// Aggiunge le immagini satellitari (spente): sopra i riempimenti, sotto strade ed
+/// etichette, così con il pulsante Satellite la mappa diventa «ibrida».
+pub fn add_satellite(style: &mut Value, max_zoom: u8) {
+    style["sources"]["sat"] = json!({"type": "raster", "tiles": ["/mappe/sat/{z}/{x}/{y}"], "tileSize": 256, "maxzoom": max_zoom,
+        "attribution": super::satellite::ATTRIBUTION});
+    let layer = json!({"id": "satellite", "type": "raster", "source": "sat", "layout": {"visibility": "none"}});
+    if let Some(layers) = style["layers"].as_array_mut() {
+        let at = layers.iter().position(|l| l["id"] == "boundaries-region").unwrap_or(layers.len());
+        layers.insert(at, layer);
+    }
+}

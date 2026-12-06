@@ -64,6 +64,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/mappe/cerca", get(maps::maps_search))
         .route("/mappe/stile.json", get(maps::maps_style))
         .route("/mappe/tile/{z}/{x}/{y}", get(maps::maps_tile))
+        .route("/mappe/sat/{z}/{x}/{y}", get(maps::maps_sat))
         .route("/mappe/lib/{file}", get(maps::maps_lib))
         .route("/mappe/font/{stack}/{range}", get(maps::maps_font))
         .layer(axum::middleware::from_fn_with_state(state.clone(), guard::rate_limit))

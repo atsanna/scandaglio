@@ -637,11 +637,14 @@ title = "Maps"
 when = "immediately for the Maps page; area and files at the next download"
 
 [admin.cfg.maps]
+satellite = "Satellite imagery of the packages: the 2021 Sentinel-2 mosaic of ESA WorldCover (10 m, up to zoom 14, CC BY 4.0), read from the public bucket and converted with GDAL (gdal-bin). For Italy about 30 GB read and a few GB on disk, more than an hour of work."
 packages = "Packages to download, one per country (IT, FR, DE…): within their borders detail goes up to max_zoom, the rest of the world up to world_max_zoom. The map and place search are limited to the downloaded packages."
 enabled = "Maps tab: OpenStreetMap vector tiles (© OpenStreetMap contributors, ODbL) extracted from the Protomaps planet, places from GeoNames (CC BY 4.0), MapLibre GL JS: all downloaded into data/mappe with «scandaglio mappe» (or from the admin) and served by our server."
 planet = "PMTiles archive to extract from; empty = the latest Protomaps build."
 
 [admin.maps]
+sat = "Satellite imagery too (ESA WorldCover, Sentinel-2 2021, 10 m; over an hour for Italy)"
+st_sat = ", satellite {size}"
 title = "Map packages"
 lead = "One package per country: within its borders the map reaches full detail (zoom {max}), outside only the low-zoom world remains (up to {world}). The map and place search are limited to the downloaded packages. Italy takes about 5 GB."
 label = "Countries to keep (Ctrl or Shift to choose more than one)"

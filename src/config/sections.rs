@@ -148,6 +148,7 @@ pub struct GpuSection {
 pub struct MapsSection {
     pub enabled: bool,
     pub packages: Vec<String>,
+    pub satellite: bool,
     pub max_zoom: u8,
     pub world_max_zoom: u8,
     pub planet: String,

@@ -349,6 +349,12 @@ enabled = true
 # dettaglio arriva a max_zoom, il resto del mondo fino a world_max_zoom. La
 # mappa e la ricerca dei luoghi si limitano ai pacchetti scaricati.
 packages = ["IT"]
+
+# Immagini satellitari dei pacchetti: mosaico Sentinel-2 2021 di ESA WorldCover
+# (10 m, fino allo zoom 14, CC BY 4.0), letto dal bucket pubblico e convertito
+# con GDAL (gdal-bin). Per l'Italia circa 30 GB letti e alcuni GB su disco, più
+# di un'ora di lavoro.
+satellite = false
 max_zoom = 15
 world_max_zoom = 6
 

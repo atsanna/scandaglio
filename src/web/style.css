@@ -283,3 +283,5 @@ aside .panel.aio-side{position:static}
 .placecard:hover { border-color: var(--muted); }
 .maplibregl-ctrl .b3d { font: 600 12px system-ui, sans-serif; color: #333; width: 29px; }
 .maplibregl-ctrl .b3d[aria-pressed="true"] { background: #d9e8f7; }
+.maplibregl-ctrl .bsat { font: 600 11px system-ui, sans-serif; color: #333; width: auto !important; padding: 0 8px; }
+.maplibregl-ctrl .bsat[aria-pressed="true"] { background: #d9e8f7; }

@@ -457,6 +457,7 @@ match = "{pct} % Ähnlichkeit"
 search_in = "In der Website suchen"
 
 [maps]
+sat = "Satellit"
 b3d = "Gebäude in 3D"
 inhabitants = "Einwohner"
 webgl = "Dieser Browser kann die Karte nicht darstellen: WebGL (Grafikbeschleunigung) muss aktiviert sein."
