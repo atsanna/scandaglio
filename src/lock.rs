@@ -1,40 +1,53 @@
-//! Blocchi fra processi sulla cartella dei dati: un file col numero del
-//! processo, tolto alla fine. Un blocco lasciato da un processo terminato si
-//! riconosce (il processo non esiste più) e si riprende.
+//! Blocchi fra processi sulla cartella dei dati: un blocco del kernel sul file
+//! (flock), che vale anche fra il computer e i container che montano la stessa
+//! cartella e si libera da solo quando il processo finisce, anche se termina
+//! male. Nel file c'è il numero del processo, solo per i messaggi.
 
 use anyhow::Result;
-use std::path::{Path, PathBuf};
+use std::fs::{File, OpenOptions, TryLockError};
+use std::io::Write;
+use std::path::Path;
 
 /// Lavori che scrivono nell'archivio o nell'indice: uno alla volta.
 pub const WRITER: &str = "lavoro.lock";
 /// Calcolo dei vettori semantici: uno alla volta.
 pub const VECTORS: &str = "vectors.lock";
 
-pub struct Lock(PathBuf);
+pub struct Lock(#[allow(dead_code)] File);
+
+fn open(path: &Path) -> std::io::Result<File> {
+    OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)
+}
+
+fn pid_in(path: &Path) -> u32 {
+    std::fs::read_to_string(path).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0)
+}
 
 impl Lock {
     /// Prende il blocco `name` in `data`, o spiega chi lo tiene.
     pub fn take(data: &Path, name: &str, what: &str) -> Result<Lock> {
         std::fs::create_dir_all(data)?;
         let path = data.join(name);
-        if let Some(pid) = std::fs::read_to_string(&path).ok().and_then(|s| s.trim().parse::<u32>().ok()) {
-            let alive = Path::new(&format!("/proc/{pid}")).exists() && pid != std::process::id();
-            anyhow::ensure!(!alive, "{what}: c'è già un lavoro in corso su questi dati (processo {pid})");
+        let mut f = open(&path)?;
+        match f.try_lock() {
+            Ok(()) => {}
+            Err(TryLockError::WouldBlock) => anyhow::bail!("{what}: c'è già un lavoro in corso su questi dati (processo {})", pid_in(&path)),
+            Err(TryLockError::Error(e)) => return Err(e.into()),
         }
-        std::fs::write(&path, std::process::id().to_string())?;
-        Ok(Lock(path))
+        f.set_len(0)?;
+        write!(f, "{}", std::process::id())?;
+        Ok(Lock(f))
     }
 
-    /// Chi tiene il blocco adesso, se qualcuno.
+    /// Chi tiene il blocco adesso, se qualcuno (il numero del processo, se si sa).
     pub fn holder(data: &Path, name: &str) -> Option<u32> {
-        let pid: u32 = std::fs::read_to_string(data.join(name)).ok()?.trim().parse().ok()?;
-        Path::new(&format!("/proc/{pid}")).exists().then_some(pid)
-    }
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        let path = data.join(name);
+        let f = File::open(&path).ok()?;
+        match f.try_lock_shared() {
+            Ok(()) => None,
+            Err(TryLockError::WouldBlock) => Some(pid_in(&path)),
+            Err(TryLockError::Error(_)) => None,
+        }
     }
 }
 
@@ -47,10 +60,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("scandaglio-lock-{}", std::process::id()));
         let a = Lock::take(&dir, "t.lock", "prova").unwrap();
         assert_eq!(Lock::holder(&dir, "t.lock"), Some(std::process::id()));
+        assert!(Lock::take(&dir, "t.lock", "prova").is_err(), "secondo blocco mentre il primo è tenuto");
         drop(a);
         assert!(Lock::holder(&dir, "t.lock").is_none());
         std::fs::write(dir.join("t.lock"), "999999999").unwrap();
-        assert!(Lock::take(&dir, "t.lock", "prova").is_ok(), "blocco di un processo morto");
+        assert!(Lock::take(&dir, "t.lock", "prova").is_ok(), "file rimasto da un processo finito");
         let _ = std::fs::remove_dir_all(dir);
     }
 }
