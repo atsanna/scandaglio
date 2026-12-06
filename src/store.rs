@@ -54,6 +54,9 @@ pub enum DbMsg {
     HostOk { host: String },
     /// Perché un indirizzo non è stato archiviato (codice[:dettaglio], vedi crawl::reasons).
     Reason { id: i64, reason: String },
+    /// Rinnovo di un sito pieno: archiviata la pagina `id` (data `date`), se il
+    /// sito supera `cap` pagine si toglie la sua pagina datata più vecchia.
+    Renew { id: i64, host: String, date: i64, cap: usize },
 }
 
 /// Testo compresso con zstd, per l'archivio.
@@ -256,6 +259,9 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                 .execute(params![chrono::Utc::now().timestamp(), id])?;
         }
         DbMsg::Gone { id, reason } => crate::cleanup::remove_page(tx, id, &reason)?,
+        DbMsg::Renew { id, host, date, cap } => {
+            crate::crawl::renew::evict(tx, id, &host, date, cap)?;
+        }
         DbMsg::PageFail { id, spacing, threshold } => crate::cleanup::page_failed(tx, id, spacing, threshold)?,
         DbMsg::HostFail { host, spacing, threshold } => crate::cleanup::host_failed(tx, &host, spacing, threshold)?,
         DbMsg::HostOk { host } => {

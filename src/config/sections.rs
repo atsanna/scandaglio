@@ -34,6 +34,13 @@ pub struct CrawlSection {
     pub max_frontier: usize,
     pub prefer_recent: bool,
     pub max_age_days: u64,
+    pub renew_full_sites: bool,
+    pub renew_min_gap_days: u64,
+    pub renew_per_host: usize,
+    pub suggested_feeds: bool,
+    pub feed_paths: Vec<String>,
+    pub feed_max_per_site: usize,
+    pub feed_max_items: usize,
 }
 
 impl CrawlSection {

@@ -176,6 +176,7 @@ not_indexable = "já não é uma página indexável"
 gone = "já não existe ({code})"
 unreachable = "inacessível ({n} tentativas)"
 response = "resposta {code}"
+replaced = "substituída por uma mais recente"
 
 [admin.stored.run]
 in_corso = "em curso"
@@ -369,8 +370,15 @@ lang_quota_warmup = "A quota por idioma aplica-se após este número de páginas
 sitemap_max_urls = "Endereços lidos no máximo dos sitemaps de um site, e ficheiros sitemap por site."
 queue_per_host = "Endereços guardados em reserva por site além de max_per_host: quando um site conhece max_per_host + queue_per_host, os seus links novos são descartados. Limita a memória e o arquivo quando as páginas são milhões."
 max_frontier = "Máximo de endereços na fila no total (todos os sites): acima disso, os novos links são descartados, exceto os de sites sugeridos. Sem esse limite, com centenas de milhares de sites a fila chega a dezenas de milhões de endereços."
-prefer_recent = "Páginas mais recentes primeiro: sitemaps ordenados por data (lastmod, primeiro os de notícias), e na fila as páginas com data no endereço (/2024/05/31/) à frente das mais antigas."
+prefer_recent = "Páginas mais recentes primeiro: sitemaps ordenados por data (lastmod, primeiro os de notícias), e na fila as páginas com data (no endereço, /2024/05/31/, ou do sitemap e dos feeds) à frente das mais antigas."
 max_age_days = "Descarta as páginas mais antigas que estes dias, pela data do sitemap ou do endereço; as que não têm data são baixadas mesmo assim. 0 = sem limite."
+renew_full_sites = "Renovação dos sites cheios (só com prefer_recent): um site que já tem max_per_host páginas aceita uma página nova se a sua data (sitemap, feed, endereço ou data de publicação na página) for mais recente que a sua página datada mais antiga; arquivada a nova, a mais antiga sai do arquivo e, na próxima atualização, do índice. As páginas sem data nunca saem."
+renew_min_gap_days = "Quantos dias, no mínimo, a página nova deve ser mais recente que a página que substitui: evita trocar páginas quase da mesma idade."
+renew_per_host = "Substituições tentadas no máximo por site em cada crawl (as mais recentes primeiro)."
+suggested_feeds = "Feeds RSS e Atom dos sites sugeridos: na primeira visita ao site leem-se os feeds declarados na página inicial (link rel=\"alternate\") ou, se não houver, os encontrados nos caminhos de feed_paths; as suas entradas vão primeiro na fila, as mais recentes à frente, logo depois da página sugerida."
+feed_paths = "Caminhos tentados para encontrar os feeds de um site sugerido que não os declara."
+feed_max_per_site = "Feeds lidos no máximo para cada site sugerido."
+feed_max_items = "Entradas tiradas no máximo de cada feed (também nas atualizações)."
 
 [admin.cfg.refresh]
 older_than_days = "Atualização e limpeza: scandaglio aggiorna (também a partir da administração). Volta a verificar as páginas transferidas há mais destes dias."

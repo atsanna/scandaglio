@@ -77,6 +77,13 @@ fn robots_flags(content: &str) -> (bool, bool) {
     (none || c.contains("noindex"), none || c.contains("nofollow"))
 }
 
+/// Solo i feed RSS o Atom dichiarati da una pagina (per la home dei siti segnalati).
+pub fn feed_links(html: &str, url: &Url) -> Vec<Url> {
+    let doc = Html::parse_document(html);
+    let base = doc.select(&SEL_BASE).next().and_then(|e| e.attr("href")).and_then(|h| url.join(h).ok()).unwrap_or_else(|| url.clone());
+    media::feeds(&doc, &base)
+}
+
 pub fn parse(html: &str, url: &Url) -> Parsed {
     let doc = Html::parse_document(html);
     let base = doc

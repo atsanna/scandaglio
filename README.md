@@ -66,7 +66,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | Sezione | Contenuto | Quando vale |
 |---|---|---|
 | (in cima) | cartella dei dati | al riavvio |
-| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito | dal prossimo crawl |
+| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati | dal prossimo crawl |
 | `[refresh]` | età delle pagine da ricontrollare, soglie di pulizia, feed | dal prossimo aggiornamento |
 | `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
 | `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti | subito |
@@ -142,7 +142,12 @@ controlla ogni minuto) e la mette in testa alla coda; se gira un altro lavoro,
 il crawl parte appena quello finisce. Si spegne con
 `admin.auto_crawl_suggestions = false`. La
 pagina segnalata si scarica (o si riscarica), il sito si visita per primo fino a
-`max_per_host` pagine, anche oltre `max_pages`. Diventa «indicizzata» quando
+`max_per_host` pagine, anche oltre `max_pages`. Alla prima visita del sito il
+crawler cerca anche i suoi feed RSS e Atom (`crawl.suggested_feeds`, vedi «Come
+funziona»): le voci dei feed passano in coda subito dopo la pagina segnalata, così
+gli articoli più recenti arrivano per primi anche senza sitemap. Se il sito ha già
+`max_per_host` pagine, le voci più recenti possono prendere il posto delle sue
+pagine più vecchie (rinnovo dei siti pieni). Diventa «indicizzata» quando
 la pagina è archiviata; compare nei risultati dopo la successiva indicizzazione.
 Raggiunto `max_pages`, un crawl visita solo i siti segnalati e si ferma quando
 non ne restano: le segnalazioni approvate dopo aspettano il prossimo crawl
@@ -366,8 +371,46 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 **Pagine recenti per prime.** Con `crawl.prefer_recent` le sitemap si leggono
 dalla più recente (prima quelle delle notizie, poi per `lastmod`) e i loro
 indirizzi dal più nuovo; nella coda di un sito le pagine con una data
-nell'indirizzo (`/2024/05/31/`) passano davanti alle più vecchie.
+(nell'indirizzo, `/2024/05/31/`, o dalla sitemap e dai feed) passano davanti
+alle più vecchie.
 `crawl.max_age_days` scarta le pagine più vecchie di N giorni (0 = nessun limite).
+
+**Rinnovo dei siti pieni.** Un sito che ha già `max_per_host` pagine non ne
+prende di nuove; con `crawl.prefer_recent` e `crawl.renew_full_sites` (attivi per
+predefinito) una pagina più recente può però sostituirne una vecchia. Le regole:
+
+- *ammissione:* una pagina entra in un sito pieno solo se ha una data nota prima
+  di scaricarla (`lastmod` della sitemap, data della voce del feed o data
+  nell'indirizzo) e questa è più recente, di almeno `crawl.renew_min_gap_days`
+  giorni, della pagina datata più vecchia del sito. Scaricata la pagina, vale la
+  data di pubblicazione che dichiara, se c'è: se non basta più, la pagina non si
+  archivia (motivo «limite raggiunto»). Le pagine senza data non entrano;
+- *sostituzione:* archiviata la nuova, esce dall'archivio la pagina più vecchia
+  del sito fra quelle con una data (pubblicazione dichiarata, altrimenti data
+  nell'indirizzo; a parità, quella scoperta prima). Le pagine senza data (home,
+  sezioni, pagine sempre valide) non escono mai. Il sito resta a `max_per_host`
+  pagine; le pagine tolte compaiono in Pulizia con il motivo «sostituita da una
+  più recente» e spariscono dall'indice al prossimo `index --nuove`;
+- *misura:* ogni crawl tenta al più `crawl.renew_per_host` sostituzioni per sito,
+  le più recenti per prime, con le stesse regole di sempre (robots.txt,
+  `noindex`, testo minimo, pausa fra le richieste). Le candidate arrivano dai link
+  delle pagine visitate, dalle sitemap e dai feed (anche quelli letti da
+  `aggiorna`); alla ripresa di un crawl passano dal rinnovo anche gli indirizzi
+  ancora in coda dei siti pieni.
+
+Una sostituzione non fa crescere l'archivio, ma segue `max_pages` come ogni altra
+visita: raggiunto il limite, il crawl visita solo i siti segnalati, quindi si
+rinnovano solo quelli.
+
+**Feed dei siti segnalati.** Con `crawl.suggested_feeds` (attivo per predefinito),
+alla prima visita di un sito segnalato, dopo robots.txt e sitemap, il crawler legge
+la home page (se robots.txt lo permette) e ne prende i feed dichiarati
+(`<link rel="alternate">` RSS o Atom dello stesso sito); se non ce ne sono prova i
+percorsi di `crawl.feed_paths` (`/feed`, `/rss`, `/feed.xml`…). Legge al più
+`crawl.feed_max_per_site` feed e `crawl.feed_max_items` voci per feed, una
+richiesta alla volta con la pausa del sito. Le voci, le più recenti per prime,
+vanno in coda subito dopo la pagina segnalata; in un sito pieno passano dal
+rinnovo. I feed trovati restano nell'archivio e `aggiorna` li rilegge.
 
 ## Buona educazione del crawler
 
@@ -375,7 +418,8 @@ Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta
 `robots.txt` (anche `Crawl-delay`, fino a `crawl.max_crawl_delay_secs`),
 `noindex`/`nofollow` e i link `rel=nofollow`, fa una sola richiesta alla volta
 per sito con almeno `crawl.delay_ms` di pausa, e scarica al massimo
-`crawl.max_page_kb` per pagina.
+`crawl.max_page_kb` per pagina. Anche la ricerca dei feed dei siti segnalati e le
+sostituzioni nei siti pieni passano da robots.txt e dalla stessa pausa.
 
 ## Prossimi passi
 

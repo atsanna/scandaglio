@@ -103,13 +103,17 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
             refresh = refresh_target(base, content);
         }
     }
-    let feeds = doc
-        .select(&SEL_ALT)
+    Media { images, og_image, refresh, feeds: feeds(doc, base) }
+}
+
+/// Feed RSS o Atom dichiarati (link rel="alternate"), al più 3.
+pub(super) fn feeds(doc: &Html, base: &Url) -> Vec<Url> {
+    doc.select(&SEL_ALT)
         .filter(|l| l.attr("type").is_some_and(|t| t.contains("rss") || t.contains("atom")))
         .filter_map(|l| base.join(l.attr("href")?.trim()).ok())
+        .filter(|u| matches!(u.scheme(), "http" | "https"))
         .take(3)
-        .collect();
-    Media { images, og_image, refresh, feeds }
+        .collect()
 }
 
 #[cfg(test)]

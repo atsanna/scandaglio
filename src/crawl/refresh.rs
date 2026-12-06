@@ -44,7 +44,7 @@ impl Crawler {
             let h = self.host_mut(&host);
             h.suggested = true;
             h.taken = h.taken.saturating_sub(1);
-            h.queue.push_back(Job { id: s.id, url, depth: s.depth, refresh: Some(s.fetched_at) });
+            h.queue.push_back(Job { refresh: Some(s.fetched_at), ..Job::new(s.id, url, s.depth) });
             self.queued += 1;
             self.schedule(&host);
             n += 1;

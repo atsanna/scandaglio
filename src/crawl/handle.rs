@@ -12,7 +12,7 @@ use tracing::debug;
 impl Crawler {
     pub(crate) fn handle(&mut self, o: Outcome) {
         match o {
-            Outcome::Robots { host, robot, reachable, sitemap } => {
+            Outcome::Robots { host, robot, reachable, sitemap, feeds } => {
                 let min_delay = self.cfg.delay;
                 let mut dropped = 0;
                 let mut dropped_ids = Vec::new();
@@ -31,7 +31,7 @@ impl Crawler {
                     }
                 }
                 if !reachable {
-                    self.queued -= dropped;
+                    self.queued -= dropped + self.renewals.get_mut(&host).map_or(0, |r| r.clear());
                     debug!("host irraggiungibile: {host}");
                     // Restano in coda per il prossimo crawl; si annota solo il perché.
                     for id in dropped_ids {
@@ -41,11 +41,18 @@ impl Crawler {
                 self.refresh_host(&host, reachable);
                 let found = sitemap.len();
                 let depth = self.cfg.max_depth.min(1);
-                for u in sitemap {
-                    self.add_link(u, depth, None);
+                for (u, date) in sitemap {
+                    self.add_link_dated(u, depth, None, date);
                 }
                 if found > 0 {
                     debug!("{host}: {found} pagine dalle sitemap");
+                }
+                // Voci dei feed dopo le sitemap, così passano davanti a tutto
+                // (salvo la pagina segnalata). I feed restano per gli aggiornamenti.
+                for (feed, items) in feeds {
+                    let n = self.add_first(&host, items, depth);
+                    debug!("{host}: {n} pagine dal feed {feed}");
+                    let _ = self.db.send(DbMsg::Feed { url: feed.to_string(), host: host.clone() });
                 }
                 self.finish_host(&host);
             }
@@ -144,11 +151,19 @@ impl Crawler {
         let refetch = self.refetch.remove(&job.id);
         // In aggiornamento le pagine nuove (dai feed) rispettano sempre il limite.
         let room = self.stored < self.cfg.max_pages || (suggested && self.cfg.refresh.is_none());
-        if indexable && (refetch || room) {
-            if !refetch {
+        // Sostituzione in un sito pieno: vale la data di pubblicazione trovata nella
+        // pagina, se c'è, altrimenti quella con cui era stata ammessa. Prende il
+        // posto di una pagina più vecchia, quindi non fa crescere l'archivio.
+        let renew = job.renew.then(|| p.published.or(job.date));
+        let fits = match renew {
+            Some(date) => indexable && self.renew_admits(host, date),
+            None => refetch || room,
+        };
+        if indexable && fits {
+            if !refetch && renew.is_none() {
                 self.stored += 1;
             }
-            if !p.lang.is_empty() && !refetch {
+            if !p.lang.is_empty() && !refetch && renew.is_none() {
                 *self.stored_by_lang.entry(p.lang.clone()).or_default() += 1;
                 *self.host_mut(host).lang_counts.entry(p.lang.clone()).or_default() += 1;
             }
@@ -168,6 +183,9 @@ impl Crawler {
                 filetype: p.filetype.clone().unwrap_or_else(|| "html".into()),
             };
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_STORED, page: Some(rec), links });
+            if let Some(Some(date)) = renew {
+                self.renewed(host, job.id, date);
+            }
         } else {
             self.why(job.id, if p.noindex { reasons::NOINDEX } else if !indexable { reasons::SHORT } else { reasons::LIMIT });
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links });
