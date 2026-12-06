@@ -1,0 +1,100 @@
+//! Stile MapLibre per le tile Protomaps (schema v4): colori chiari, etichette nella
+//! lingua dell'interfaccia con ripiego sul nome locale. Gli indirizzi sono
+//! relativi: la pagina li completa con l'origine del sito.
+
+use serde_json::{json, Value};
+
+const REGULAR: &str = "Noto Sans Regular";
+const MEDIUM: &str = "Noto Sans Medium";
+const ITALIC: &str = "Noto Sans Italic";
+
+fn fill(id: &str, layer: &str, kinds: &[&str], color: &str, minzoom: u8) -> Value {
+    let mut l = json!({"id": id, "type": "fill", "source": "osm", "source-layer": layer, "minzoom": minzoom, "paint": {"fill-color": color}});
+    if !kinds.is_empty() {
+        l["filter"] = json!(["in", ["get", "kind"], ["literal", kinds]]);
+    }
+    l
+}
+
+/// Spessore di una strada che cresce con lo zoom: (zoom, larghezza) a coppie.
+fn width(stops: &[(f32, f32)]) -> Value {
+    let mut v = vec![json!("interpolate"), json!(["exponential", 1.6]), json!(["zoom"])];
+    for (z, w) in stops {
+        v.push(json!(z));
+        v.push(json!(w));
+    }
+    Value::Array(v)
+}
+
+fn road(id: &str, kinds: &[&str], color: &str, stops: &[(f32, f32)], minzoom: u8, tunnel: bool) -> Value {
+    json!({"id": id, "type": "line", "source": "osm", "source-layer": "roads", "minzoom": minzoom,
+        "filter": ["all", ["in", ["get", "kind"], ["literal", kinds]], ["==", ["coalesce", ["get", "is_tunnel"], false], tunnel]],
+        "layout": {"line-cap": "round", "line-join": "round"},
+        "paint": {"line-color": color, "line-width": width(stops), "line-opacity": if tunnel { 0.5 } else { 1.0 }}})
+}
+
+pub fn style(lang: &str, max_zoom: u8) -> Value {
+    let name = json!(["coalesce", ["get", format!("name:{lang}")], ["get", "name"]]);
+    let hw: &[(f32, f32)] = &[(5.0, 0.6), (10.0, 1.6), (14.0, 5.0), (18.0, 22.0)];
+    let major: &[(f32, f32)] = &[(7.0, 0.4), (11.0, 1.0), (14.0, 3.5), (18.0, 16.0)];
+    let minor: &[(f32, f32)] = &[(11.0, 0.3), (14.0, 1.6), (18.0, 10.0)];
+    let casing = |s: &[(f32, f32)]| s.iter().map(|(z, w)| (*z, w * 1.0 + if *z >= 12.0 { 1.4 } else { 0.4 })).collect::<Vec<_>>();
+    let mut layers = vec![
+        json!({"id": "background", "type": "background", "paint": {"background-color": "#cfe3ef"}}),
+        fill("earth", "earth", &[], "#f3f1ec", 0),
+        fill("landcover-forest", "landcover", &["forest"], "#dbe8cf", 0),
+        fill("landcover-grass", "landcover", &["grassland", "scrub", "farmland"], "#e8eedb", 0),
+        fill("landcover-barren", "landcover", &["barren", "glacier"], "#efede6", 0),
+        fill("landcover-urban", "landcover", &["urban_area"], "#ebe7e0", 0),
+        fill("landuse-park", "landuse", &["park", "national_park", "nature_reserve", "protected_area", "garden", "golf_course", "forest", "wood", "grass", "meadow", "recreation_ground", "playground", "pitch"], "#d6e8c8", 6),
+        fill("landuse-residential", "landuse", &["residential", "neighbourhood"], "#ece8e1", 11),
+        fill("landuse-special", "landuse", &["hospital", "school", "university", "college", "kindergarten", "cemetery", "military"], "#ebe3e3", 11),
+        fill("landuse-industrial", "landuse", &["industrial", "commercial", "retail", "railway", "aerodrome"], "#e8e4ec", 10),
+        fill("landuse-beach", "landuse", &["beach", "sand"], "#f4ecd2", 10),
+        json!({"id": "water", "type": "fill", "source": "osm", "source-layer": "water", "filter": ["==", ["geometry-type"], "Polygon"], "paint": {"fill-color": "#aad3ea"}}),
+        json!({"id": "water-lines", "type": "line", "source": "osm", "source-layer": "water", "minzoom": 9, "filter": ["==", ["geometry-type"], "LineString"],
+            "paint": {"line-color": "#aad3ea", "line-width": width(&[(9.0, 0.5), (14.0, 2.0), (18.0, 6.0)])}}),
+        json!({"id": "buildings", "type": "fill", "source": "osm", "source-layer": "buildings", "minzoom": 14, "paint": {"fill-color": "#e2ddd5", "fill-outline-color": "#d3ccc1"}}),
+        json!({"id": "boundaries-region", "type": "line", "source": "osm", "source-layer": "boundaries", "filter": ["!=", ["get", "kind"], "country"],
+            "paint": {"line-color": "#b9a8c4", "line-dasharray": [3, 2], "line-width": 0.8}}),
+        json!({"id": "boundaries-country", "type": "line", "source": "osm", "source-layer": "boundaries", "filter": ["==", ["get", "kind"], "country"],
+            "paint": {"line-color": "#9a86a8", "line-width": width(&[(2.0, 0.6), (8.0, 1.6), (14.0, 3.0)])}}),
+        road("tunnels", &["highway", "major_road", "minor_road"], "#ffffff", minor, 12, true),
+        road("roads-path", &["path"], "#c8bfb2", &[(14.0, 0.6), (18.0, 2.5)], 14, false),
+        road("roads-minor-casing", &["minor_road", "other"], "#ddd6cb", &casing(minor), 12, false),
+        road("roads-major-casing", &["major_road"], "#e0c48f", &casing(major), 9, false),
+        road("roads-highway-casing", &["highway"], "#d9915f", &casing(hw), 7, false),
+        road("roads-minor", &["minor_road", "other"], "#ffffff", minor, 11, false),
+        road("roads-major", &["major_road"], "#fde7a8", major, 7, false),
+        road("roads-highway", &["highway"], "#f6b77b", hw, 5, false),
+        json!({"id": "rail", "type": "line", "source": "osm", "source-layer": "roads", "minzoom": 9, "filter": ["==", ["get", "kind"], "rail"],
+            "paint": {"line-color": "#a8a39b", "line-dasharray": [3, 3], "line-width": width(&[(9.0, 0.5), (15.0, 1.6)])}}),
+        json!({"id": "pois", "type": "circle", "source": "osm", "source-layer": "pois", "minzoom": 15,
+            "paint": {"circle-radius": 2.5, "circle-color": "#9b8f80"}}),
+        json!({"id": "road-labels", "type": "symbol", "source": "osm", "source-layer": "roads", "minzoom": 13,
+            "layout": {"symbol-placement": "line", "text-field": name, "text-font": [REGULAR], "text-size": 11},
+            "paint": {"text-color": "#6b6359", "text-halo-color": "#ffffff", "text-halo-width": 1.4}}),
+        json!({"id": "water-labels", "type": "symbol", "source": "osm", "source-layer": "water", "filter": ["==", ["geometry-type"], "Point"],
+            "layout": {"text-field": name, "text-font": [ITALIC], "text-size": 12, "text-max-width": 7},
+            "paint": {"text-color": "#4f7fa3", "text-halo-color": "#cfe3ef", "text-halo-width": 1}}),
+        json!({"id": "poi-labels", "type": "symbol", "source": "osm", "source-layer": "pois", "minzoom": 15,
+            "layout": {"text-field": name, "text-font": [REGULAR], "text-size": 11, "text-anchor": "top", "text-offset": [0, 0.4], "text-max-width": 8, "symbol-sort-key": ["get", "min_zoom"]},
+            "paint": {"text-color": "#7a6f62", "text-halo-color": "#ffffff", "text-halo-width": 1.2}}),
+        json!({"id": "places", "type": "symbol", "source": "osm", "source-layer": "places",
+            "layout": {"text-field": name, "text-font": ["case", ["==", ["get", "kind"], "country"], ["literal", [MEDIUM]], ["literal", [REGULAR]]],
+                "text-size": ["case", ["==", ["get", "kind"], "country"], 14, ["==", ["get", "kind"], "region"], 12,
+                    ["step", ["coalesce", ["get", "population_rank"], 0], 10, 9, 11, 11, 12, 13, 14, 15, 16]],
+                "text-transform": ["case", ["==", ["get", "kind"], "region"], "uppercase", "none"],
+                "text-letter-spacing": ["case", ["==", ["get", "kind"], "region"], 0.08, 0],
+                "text-max-width": 8, "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 20]},
+            "paint": {"text-color": ["case", ["==", ["get", "kind"], "region"], "#8a7a96", "#3b3631"], "text-halo-color": "#ffffff", "text-halo-width": 1.6}}),
+    ];
+    layers.retain(|l| !l.is_null());
+    json!({
+        "version": 8,
+        "glyphs": "/mappe/font/{fontstack}/{range}.pbf",
+        "sources": {"osm": {"type": "vector", "tiles": ["/mappe/tile/{z}/{x}/{y}"], "minzoom": 0, "maxzoom": max_zoom,
+            "attribution": "<a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap</a> · <a href=\"https://protomaps.com\">Protomaps</a> · <a href=\"https://www.geonames.org\">GeoNames</a>"}},
+        "layers": layers
+    })
+}

@@ -112,6 +112,7 @@ all = "Tutti"
 images = "Immagini"
 news = "Notizie"
 video = "Video"
+maps = "Mappe"
 
 [periods]
 h = "Ultima ora"
@@ -458,3 +459,24 @@ title = "Siti simili a {host}"
 none = "Nessun sito simile: servono i vettori semantici del sito (almeno 3 pagine indicizzate) e il loro calcolo completato."
 match = "{pct}% di somiglianza"
 search_in = "Cerca nel sito"
+
+[maps]
+webgl = "Questo browser non riesce a disegnare la mappa: serve WebGL (accelerazione grafica) attivo."
+page = "Mappe"
+placeholder = "Cerca un luogo"
+none = "Nessun luogo trovato."
+population = "Abitanti"
+search_web = "Cerca sul web"
+disabled = "Le mappe non sono attive su questo motore."
+missing = "I dati delle mappe non sono ancora stati scaricati: chi gestisce il motore può farlo dall'amministrazione o con «scandaglio mappe»."
+
+[maps.kind]
+P = "Città o paese"
+A = "Area amministrativa"
+H = "Acque"
+T = "Monte o rilievo"
+L = "Parco o zona"
+S = "Edificio o luogo"
+R = "Strada"
+V = "Bosco o vegetazione"
+U = "Fondale"

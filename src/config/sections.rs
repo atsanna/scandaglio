@@ -142,6 +142,18 @@ pub struct GpuSection {
     pub min_free_mb: u64,
 }
 
+/// Mappe in locale (scandaglio mappe).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct MapsSection {
+    pub enabled: bool,
+    pub area: String,
+    pub max_zoom: u8,
+    pub world_max_zoom: u8,
+    pub planet: String,
+    pub geonames: Vec<String>,
+}
+
 /// Server MCP (scandaglio mcp).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -165,6 +177,8 @@ pub struct AdminSection {
     /// Permette un indirizzo non locale (sconsigliato: l'amministrazione non ha password).
     pub allow_remote: bool,
     pub auto_crawl_suggestions: bool,
+    pub base_path: String,
+    pub public_url: String,
 }
 
 /// `Default` di ogni sezione: quella del file di esempio.
@@ -189,6 +203,7 @@ from_template!(
     UiSection => ui,
     GpuSection => gpu,
     McpSection => mcp,
+    MapsSection => maps,
     AdminSection => admin,
     crate::ai::AiConfig => ai,
 );

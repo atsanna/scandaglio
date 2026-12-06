@@ -18,6 +18,12 @@ fn opts(l: L, key: &str, values: &[&str]) -> Vec<(String, String)> {
     values.iter().map(|v| (v.to_string(), l.try_t(&format!("admin.choice.{key}_{v}")).unwrap_or(v).to_string())).collect()
 }
 
+/// Paesi di cui GeoNames offre il file completo (i più vicini; altri si scrivono a mano nel file).
+const GEONAMES_COUNTRIES: &[&str] = &[
+    "IT", "SM", "VA", "MT", "CH", "FR", "MC", "DE", "AT", "SI", "HR", "ES", "AD", "PT", "GB", "IE", "NL", "BE", "LU", "DK", "SE", "NO", "FI", "PL", "CZ", "SK",
+    "HU", "RO", "BG", "GR", "AL", "ME", "BA", "RS", "TN", "US", "CA", "BR", "AR",
+];
+
 /// I valori ammessi per l'opzione `name` ("sezione.chiave"), se sono noti.
 pub fn for_field(l: L, name: &str) -> Option<Choices> {
     Some(match name {
@@ -36,6 +42,14 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "crawl.favor_langs" => {
             let mut v: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();
             v.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
+            Choices::Many(v)
+        }
+        "maps.max_zoom" => Choices::One((10..=15).map(|z| (z.to_string(), z.to_string())).collect()),
+        "maps.world_max_zoom" => Choices::One((0..=8).map(|z| (z.to_string(), z.to_string())).collect()),
+        "maps.area" => Choices::Suggest(["6.6,35.4,18.6,47.1", "-25,34,45,72", "5.9,45.8,10.5,47.8", "-180,-85,180,85"].map(String::from).to_vec()),
+        "maps.geonames" => {
+            let mut v = opts(l, "geonames", &["cities500", "cities1000", "cities5000", "cities15000"]);
+            v.extend(GEONAMES_COUNTRIES.iter().map(|c| (c.to_string(), c.to_string())));
             Choices::Many(v)
         }
         _ => return None,
@@ -60,6 +74,10 @@ pub fn render(name: &str, value: &str, c: &Choices) -> String {
             let chosen: Vec<&str> = value.lines().map(str::trim).collect();
             // Il campo nascosto fa arrivare l'opzione anche senza nessuna scelta (lista vuota).
             let mut h = format!(r#"<input type="hidden" name="{name}" value=""><select name="{name}" id="{name}" multiple size="8">"#);
+            // Valori scritti a mano nel file e non in elenco: restano scelti.
+            for v in chosen.iter().filter(|c| !c.is_empty() && !list.iter().any(|(x, _)| x == *c)) {
+                h.push_str(&format!(r#"<option value="{0}" selected>{0}</option>"#, esc(v)));
+            }
             for (v, label) in list {
                 h.push_str(&format!(r#"<option value="{}"{}>{}</option>"#, esc(v), if chosen.contains(&v.as_str()) { " selected" } else { "" }, esc(label)));
             }

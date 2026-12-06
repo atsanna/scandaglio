@@ -64,6 +64,16 @@ fn running_card(state: &AdminState, l: L, r: &Running, lane: &str) -> String {
     )
 }
 
+/// Dimensione dei dati delle mappe già scaricati.
+fn maps_status(l: L, data: &std::path::Path) -> String {
+    let d = crate::maps::dir(data);
+    let mb = |f: &str| std::fs::metadata(d.join(f)).map(|m| m.len() >> 20).ok();
+    match (mb("tiles.db"), mb("places.db")) {
+        (None, None) => l.t("admin.jobs.maps_none").to_string(),
+        (t, p) => l.f("admin.jobs.maps_have", &[("tiles", &t.unwrap_or(0)), ("places", &p.unwrap_or(0))]),
+    }
+}
+
 /// Pulsanti per avviare i lavori della corsia principale.
 fn start_cards(state: &AdminState, l: L) -> String {
     let cfg = crate::config::current();
@@ -83,7 +93,9 @@ fn start_cards(state: &AdminState, l: L) -> String {
 <section class="card"><h2>{}</h2><p class="sub">{}</p>
 <form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="index"><button class="btn primary" type="submit">{}</button></form></section>
 <section class="card"><h2>{}</h2><p class="sub">{}</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="liste"><button class="btn" type="submit">{}</button></form></section></div>"#,
+<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="liste"><button class="btn" type="submit">{}</button></form></section>
+<section class="card"><h2>{}</h2><p class="sub">{}</p>
+<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="mappe"><button class="btn" type="submit">{}</button></form></section></div>"#,
         t("crawl_title"),
         l.f("admin.jobs.max_pages_label", &[("max", &max)]),
         t("favor_label"),
@@ -98,6 +110,9 @@ fn start_cards(state: &AdminState, l: L) -> String {
         t("lists_title"),
         l.f("admin.jobs.lists_sub", &[("status", &safesearch_status(l, &state.ctx.data))]),
         t("lists_start"),
+        t("maps_title"),
+        l.f("admin.jobs.maps_sub", &[("status", &maps_status(l, &state.ctx.data)), ("area", &esc(&cfg.maps.area))]),
+        t("maps_start"),
         tok = token_field(state),
         then = t("then_index_check"),
     )

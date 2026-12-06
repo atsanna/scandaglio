@@ -12,6 +12,7 @@ mod guard;
 mod home;
 mod info;
 mod layout;
+mod maps;
 mod params;
 mod prefs;
 mod report;
@@ -59,6 +60,12 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/ai/voto", axum::routing::post(ai::ai_vote))
         .route("/siti-simili", get(similar_sites::similar_sites))
         .route("/segnala", get(report::report_page).post(report::report_submit))
+        .route("/mappe", get(maps::maps_page))
+        .route("/mappe/cerca", get(maps::maps_search))
+        .route("/mappe/stile.json", get(maps::maps_style))
+        .route("/mappe/tile/{z}/{x}/{y}", get(maps::maps_tile))
+        .route("/mappe/lib/{file}", get(maps::maps_lib))
+        .route("/mappe/font/{stack}/{range}", get(maps::maps_font))
         .layer(axum::middleware::from_fn_with_state(state.clone(), guard::rate_limit))
         .layer(axum::middleware::from_fn(guard::security_headers))
         .layer(CompressionLayer::new().compress_when(DefaultPredicate::new().and(|_: axum::http::StatusCode, _: axum::http::Version, _: &axum::http::HeaderMap, _: &axum::http::Extensions| {

@@ -111,6 +111,7 @@ all = "Tous"
 images = "Images"
 news = "Actualités"
 video = "Vidéos"
+maps = "Cartes"
 
 [periods]
 h = "Moins d'une heure"
@@ -454,3 +455,24 @@ title = "Sites similaires à {host}"
 none = "Aucun site similaire : il faut les vecteurs sémantiques du site (au moins 3 pages indexées) et leur calcul terminé."
 match = "{pct} % de similarité"
 search_in = "Rechercher dans le site"
+
+[maps]
+webgl = "Ce navigateur ne peut pas afficher la carte : WebGL (accélération graphique) doit être activé."
+page = "Cartes"
+placeholder = "Rechercher un lieu"
+none = "Aucun lieu trouvé."
+population = "Habitants"
+search_web = "Rechercher sur le web"
+disabled = "Les cartes ne sont pas activées sur ce moteur."
+missing = "Les données cartographiques n'ont pas encore été téléchargées : l'administrateur du moteur peut le faire depuis l'administration ou avec «scandaglio mappe»."
+
+[maps.kind]
+P = "Ville ou village"
+A = "Zone administrative"
+H = "Eaux"
+T = "Montagne ou relief"
+L = "Parc ou zone"
+S = "Bâtiment ou lieu"
+R = "Route"
+V = "Forêt ou végétation"
+U = "Fond marin"

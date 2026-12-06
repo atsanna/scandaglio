@@ -304,6 +304,26 @@ reports_per_hour = 30
 image_max_kb = 4096
 thumbs_cache_mb = 500
 
+[maps]
+# Scheda Mappe: tile vettoriali OpenStreetMap (© OpenStreetMap contributors,
+# ODbL) estratte dal planet di Protomaps, luoghi da GeoNames (CC BY 4.0),
+# MapLibre GL JS: tutto scaricato in data/mappe con «scandaglio mappe» (o
+# dall'amministrazione) e servito dal nostro server.
+enabled = true
+
+# Area con il dettaglio fino a max_zoom: ovest, sud, est, nord in gradi
+# (predefinita l'Italia). Fuori dall'area il mondo arriva fino a world_max_zoom.
+area = "6.6,35.4,18.6,47.1"
+max_zoom = 15
+world_max_zoom = 6
+
+# Archivio PMTiles da cui estrarre; vuoto = l'ultima build di Protomaps.
+planet = ""
+
+# File di GeoNames da importare: codici di paese (IT, FR…) o cities500,
+# cities1000, cities5000, cities15000.
+geonames = ["IT", "cities500"]
+
 [mcp]
 # Server MCP (scandaglio mcp) per Claude e altri assistenti: si avvia dal client,
 # per esempio in Claude Code con
@@ -341,3 +361,11 @@ allow_remote = false
 # Approvare una segnalazione avvia da sé un crawl (o la passa a quello in corso)
 # e poi aggiorna l'indice con le sole pagine nuove, senza ricostruirlo.
 auto_crawl_suggestions = true
+
+# Prefisso dei percorsi quando un proxy (per esempio Traefik) serve
+# l'amministrazione sotto il sito pubblico: "/admin". Vuoto = alla radice.
+base_path = ""
+
+# Indirizzo del sito pubblico per i link dell'amministrazione (copia cache delle
+# pagine), per esempio "https://scandaglio.docker.localdev". Vuoto = http://server.addr.
+public_url = ""

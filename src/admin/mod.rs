@@ -17,6 +17,7 @@ mod overview;
 mod refetch;
 mod sites;
 mod stats_cache;
+mod prefix;
 mod suggestions;
 mod ui;
 
@@ -49,6 +50,12 @@ pub struct AdminState {
 }
 
 impl AdminState {
+    /// Indirizzo del sito pubblico per i link: admin.public_url o http://server.addr.
+    pub fn public_url(&self) -> String {
+        let u = crate::config::current().admin.public_url.trim().trim_end_matches('/').to_string();
+        if u.is_empty() { format!("http://{}", self.ctx.server_addr) } else { u }
+    }
+
     /// Il motore sull'indice attuale, riaperto se l'indice è stato ricostruito.
     pub fn engine(&self) -> Option<Arc<Engine>> {
         let dir = self.ctx.data.join("index");
@@ -150,6 +157,13 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori/ferma", post(jobs::stop))
         .route("/lingua", get(ui::set_lang))
         .with_state(state.clone());
+    let base = base_path();
+    let app = if base.is_empty() {
+        app
+    } else {
+        tracing::info!("amministrazione sotto il prefisso {base}");
+        Router::new().nest(&base, app).layer(axum::middleware::from_fn(prefix::links))
+    };
     // Controlla i lavori ogni 2 secondi: fine, esito, indice dopo il crawl.
     stats_cache::spawn(state.clone());
     state.jobs.lock().unwrap().resume_suggestions(&state.ctx);
@@ -164,6 +178,12 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
     tracing::info!("amministrazione in ascolto su http://{addr} (non esporla all'esterno)");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+/// Prefisso dei percorsi (admin.base_path), normalizzato: "" oppure "/admin".
+pub fn base_path() -> String {
+    let b = crate::config::current().admin.base_path.trim().trim_matches('/').to_string();
+    if b.is_empty() { b } else { format!("/{b}") }
 }
 
 /// Somma delle dimensioni dei file di una cartella.

@@ -29,6 +29,7 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) |
 | `liste` | scarica la lista UT1 dei siti per adulti per SafeSearch |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
+| `mappe` | scarica le mappe in `data/mappe/`: tile OpenStreetMap dell'area configurata, luoghi GeoNames, MapLibre e font (`mappe tile`, `mappe luoghi`, `mappe file` per una parte sola) |
 | `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
 | `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
 | `search …` | ricerca dalla riga di comando |
@@ -118,6 +119,11 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
 | Configurazione | tutte le opzioni |
 
+Dietro un proxy che la serve sotto il sito pubblico (per esempio Traefik su
+`/admin`, vedi «Docker e Traefik») si imposta `admin.base_path = "/admin"`:
+l'amministrazione aggiunge il prefisso ai suoi link e ai rinvii.
+`admin.public_url` è l'indirizzo del sito pubblico per i link alle copie cache.
+
 **Quando vengono prese in carico le segnalazioni.** Approvare una segnalazione
 (o aggiungerne una) avvia da sé un crawl, che poi aggiorna l'indice con le sole
 pagine nuove (`index --nuove`) e calcola i loro vettori: in pochi minuti il sito
@@ -135,6 +141,29 @@ può aggiungere fino a `max_per_host` pagine oltre il limite.
 Se non viene archiviata, sotto la segnalazione compare il motivo: la pagina
 chiede `noindex`, il sito non risponde, risposta HTTP diversa da 200, errore
 DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
+
+## Mappe
+
+La scheda **Mappe** (`/mappe`) cerca luoghi e li mostra su una mappa vettoriale,
+tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
+
+- **Tile**: OpenStreetMap nello schema v4 di Protomaps, estratte dall'ultima build
+  del planet (`maps.planet` vuoto) con richieste a intervalli, senza scaricare il
+  planet intero. Nell'area `maps.area` (predefinita l'Italia) il dettaglio arriva a
+  `maps.max_zoom` (15: strade, edifici, punti di interesse); il resto del mondo fino
+  a `maps.world_max_zoom` (6). L'Italia completa sono circa 2,1 milioni di tile,
+  5,2 GB in `data/mappe/tiles.db`, scaricati in una decina di minuti.
+- **Luoghi**: GeoNames (`maps.geonames`, predefiniti `IT` e `cities500`), con
+  ricerca a testo completo su nomi, nomi senza accenti e nomi alternativi; prima le
+  corrispondenze esatte, il paese della lingua dell'interfaccia, le città più abitate.
+- **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.
+- Etichette nella lingua dell'interfaccia (`name:it`, `name:en`…) con ripiego sul
+  nome locale. Il browser deve avere WebGL attivo.
+
+Si scarica con `scandaglio mappe` o dalla scheda Mappe in Crawl e indice; si ripete
+per aggiornare (il nuovo archivio sostituisce il vecchio solo a fine scaricamento).
+Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
+Protomaps, GeoNames (CC BY 4.0); MapLibre è sotto licenza BSD-3-Clause.
 
 ## Server MCP
 

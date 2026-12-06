@@ -111,6 +111,7 @@ all = "Alle"
 images = "Bilder"
 news = "News"
 video = "Videos"
+maps = "Karten"
 
 [periods]
 h = "Letzte Stunde"
@@ -454,3 +455,24 @@ title = "Websites ähnlich wie {host}"
 none = "Keine ähnlichen Websites: Die Website braucht semantische Vektoren (mindestens 3 indexierte Seiten) und deren abgeschlossene Berechnung."
 match = "{pct} % Ähnlichkeit"
 search_in = "In der Website suchen"
+
+[maps]
+webgl = "Dieser Browser kann die Karte nicht darstellen: WebGL (Grafikbeschleunigung) muss aktiviert sein."
+page = "Karten"
+placeholder = "Ort suchen"
+none = "Keine Orte gefunden."
+population = "Einwohner"
+search_web = "Im Web suchen"
+disabled = "Karten sind auf dieser Suchmaschine nicht aktiviert."
+missing = "Die Kartendaten wurden noch nicht heruntergeladen: Die Verwaltung der Suchmaschine kann das im Admin-Bereich oder mit «scandaglio mappe» tun."
+
+[maps.kind]
+P = "Stadt oder Ort"
+A = "Verwaltungsgebiet"
+H = "Gewässer"
+T = "Berg oder Erhebung"
+L = "Park oder Gebiet"
+S = "Gebäude oder Ort"
+R = "Straße"
+V = "Wald oder Vegetation"
+U = "Meeresgrund"

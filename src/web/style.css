@@ -257,3 +257,19 @@ aside .panel.aio-side{position:static}
 .aio-fu .aio-src-inline .srcs{flex-direction:row;overflow-x:auto;gap:8px}
 .aio-fu .aio-src-inline .src{flex:0 0 220px;border:1px solid var(--line)}
 .aio-fu .aio-src-inline .src img{display:none}
+
+/* Scheda Mappe: mappa a tutta pagina, risultati in un pannello a sinistra. */
+.mapapp { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.maptop { display: flex; align-items: center; gap: 16px; padding: 8px 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line, #ddd); background: var(--bg, #fff); z-index: 3; }
+.maptop form { flex: 1 1 360px; max-width: 640px; }
+.maptop .tabs { margin: 0; border: 0; }
+#map { flex: 1; position: relative; }
+.mapmissing { position: absolute; top: 40%; left: 0; right: 0; text-align: center; padding: 0 24px; color: var(--muted, #666); }
+#mp { position: absolute; z-index: 2; top: 76px; left: 12px; width: 320px; max-height: calc(100% - 120px); overflow: auto; background: var(--bg, #fff); border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+#mp button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line, #eee); padding: 10px 14px; color: inherit; font: inherit; cursor: pointer; }
+#mp button:hover { background: var(--hover, rgba(0,0,0,.05)); }
+#mp button span { display: block; font-size: .85em; color: var(--muted, #666); }
+#mp .none { padding: 12px 14px; margin: 0; }
+.maplibregl-popup-content { color: #222; font: 14px/1.4 system-ui, sans-serif; }
+.maplibregl-popup-content .mk { color: #666; font-size: .9em; }
+@media (max-width: 640px) { #mp { top: auto; bottom: 12px; left: 8px; right: 8px; width: auto; max-height: 40%; } }

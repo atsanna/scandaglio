@@ -9,8 +9,9 @@ use crate::search::Results;
 const TABS: [(Option<&str>, &str); 4] = [(None, "tabs.all"), (Some("img"), "tabs.images"), (Some("news"), "tabs.news"), (Some("video"), "tabs.video")];
 
 /// Riga delle schede sotto la casella di ricerca.
-pub(crate) fn tabs(p: &Params, l: L) -> String {
-    let cur = p.tab();
+/// `special` indica una scheda con pagina propria (per ora "maps").
+pub(crate) fn tabs(p: &Params, l: L, special: Option<&str>) -> String {
+    let cur = if special.is_some() { Some("-") } else { p.tab() };
     let mut h = format!(r#"<nav class="tabs" aria-label="{}">"#, esc(l.t("tabs.label")));
     for (tab, key) in TABS {
         let label = l.t(key);
@@ -18,6 +19,14 @@ pub(crate) fn tabs(p: &Params, l: L) -> String {
             h.push_str(&format!(r#"<span class="on" aria-current="page">{label}</span>"#));
         } else {
             h.push_str(&format!(r#"<a href="{}">{label}</a>"#, esc(&p.tab_url(tab))));
+        }
+    }
+    if crate::config::current().maps.enabled {
+        let label = l.t("tabs.maps");
+        if special == Some("maps") {
+            h.push_str(&format!(r#"<span class="on" aria-current="page">{label}</span>"#));
+        } else {
+            h.push_str(&format!(r#"<a href="/mappe?q={}">{label}</a>"#, super::util::enc(&p.q())));
         }
     }
     h.push_str("</nav>");

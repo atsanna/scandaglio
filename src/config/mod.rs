@@ -30,6 +30,7 @@ pub struct Config {
     pub ui: UiSection,
     pub gpu: GpuSection,
     pub mcp: McpSection,
+    pub maps: MapsSection,
     pub ai: crate::ai::AiConfig,
 }
 

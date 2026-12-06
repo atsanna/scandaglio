@@ -188,7 +188,7 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
 
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main>{}</div>{}"#,
-        header(&p, &(tabs(&p, l) + &tools_bar(&p, &e, Some(&res), l)), l),
+        header(&p, &(tabs(&p, l, None) + &tools_bar(&p, &e, Some(&res), l)), l),
         aside_with(&if show_ai { sources_slot(l) } else { String::new() }, &p, &res, l),
         footer(l)
     );

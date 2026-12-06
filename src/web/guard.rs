@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 /// Le pagine che costano lavoro al motore; le miniature e i file statici no.
-const LIMITED: &[&str] = &["/search", "/api/search", "/fortunato", "/ai", "/ai/voto", "/cache", "/suggest", "/segnala"];
+const LIMITED: &[&str] = &["/search", "/api/search", "/fortunato", "/ai", "/ai/voto", "/cache", "/suggest", "/segnala", "/mappe/cerca"];
 
 #[derive(Default)]
 pub struct RateLimit {
@@ -74,11 +74,11 @@ pub(crate) async fn security_headers(req: Request, next: Next) -> Response {
     set(h, "x-content-type-options", "nosniff");
     set(h, "referrer-policy", "no-referrer");
     set(h, "x-frame-options", "DENY");
-    set(h, "permissions-policy", "camera=(), microphone=(), geolocation=(), interest-cohort=()");
+    set(h, "permissions-policy", "camera=(), microphone=(), geolocation=(self), interest-cohort=()");
     set(
         h,
         "content-security-policy",
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; child-src blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     );
     if tls {
         set(h, "strict-transport-security", "max-age=31536000");

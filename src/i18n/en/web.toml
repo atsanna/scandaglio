@@ -111,6 +111,7 @@ all = "All"
 images = "Images"
 news = "News"
 video = "Videos"
+maps = "Maps"
 
 [periods]
 h = "Past hour"
@@ -456,3 +457,24 @@ title = "Sites similar to {host}"
 none = "No similar sites: the site needs semantic vectors (at least 3 indexed pages) and their computation completed."
 match = "{pct}% similar"
 search_in = "Search this site"
+
+[maps]
+webgl = "This browser cannot draw the map: WebGL (graphics acceleration) must be enabled."
+page = "Maps"
+placeholder = "Search for a place"
+none = "No places found."
+population = "Population"
+search_web = "Search the web"
+disabled = "Maps are not enabled on this engine."
+missing = "The map data has not been downloaded yet: the engine's administrator can do it from the admin panel or with «scandaglio mappe»."
+
+[maps.kind]
+P = "City or town"
+A = "Administrative area"
+H = "Water"
+T = "Mountain or relief"
+L = "Park or area"
+S = "Building or spot"
+R = "Road"
+V = "Forest or vegetation"
+U = "Seabed"

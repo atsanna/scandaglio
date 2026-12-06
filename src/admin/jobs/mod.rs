@@ -94,6 +94,7 @@ fn log_stem(label: &str) -> &'static str {
         "index" | "index_add" => "indice",
         "vectors" => "vettori",
         "lists" => "lista",
+        "maps" => "mappe",
         "import" | "import_index" => "import",
         "refresh" | "refresh_index" => "aggiornamento",
         _ => "lavoro",
@@ -282,6 +283,7 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
         "index" => (Lane::Main, "index", vec!["index".into()], Then::Vectors),
         "vettori" => (Lane::Background, "vectors", vec!["vettori".into()], Then::Nothing),
         "liste" => (Lane::Main, "lists", vec!["liste".into()], Then::Nothing),
+        "mappe" => (Lane::Background, "maps", vec!["mappe".into()], Then::Nothing),
         "importa" => (Lane::Main, chain("import", "import_index"), vec!["importa".into(), "tutti".into()], then),
         "aggiorna" => (Lane::Main, chain("refresh", "refresh_index"), vec!["aggiorna".into()], then),
         "crawl" => match crawl_args(&f) {

@@ -16,6 +16,7 @@ mod i18n;
 mod gpu;
 mod import;
 mod lock;
+mod maps;
 mod mcp;
 mod index;
 mod lists;
@@ -92,6 +93,11 @@ enum Cmd {
         /// Pagine massime in archivio (predefinito: crawl.max_pages)
         #[arg(long)]
         max_pages: Option<usize>,
+    },
+    /// Scarica o aggiorna i dati delle mappe: tile, luoghi, file (senza argomento: tutto)
+    Mappe {
+        /// Solo una parte: tile, luoghi o file
+        parte: Option<String>,
     },
     /// Server MCP su stdin/stdout, per Claude e altri assistenti (ricerca e configurazione)
     Mcp,
@@ -213,6 +219,10 @@ async fn main() -> Result<()> {
                 tracing::info!("per la ricerca semantica: scandaglio vettori (calcola solo le pagine nuove o cambiate)");
             }
             Ok(())
+        }
+        Cmd::Mappe { parte } => {
+            let _lock = lock::Lock::take(&data, "mappe.lock", "scaricamento delle mappe")?;
+            maps::download(&data, parte.as_deref()).await
         }
         Cmd::Mcp => {
             let path = config_path.clone();

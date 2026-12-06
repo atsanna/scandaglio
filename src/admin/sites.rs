@@ -129,19 +129,19 @@ fn render_detail(state: &AdminState, l: L, host: &str) -> String {
     let (queued, skipped, dup) = data::site_status(&c, host).unwrap_or_default();
     let s = state.engine().and_then(|e| e.site_stats().ok()).and_then(|m| m.get(host).copied()).unwrap_or_default();
     let w = Boosts::load(&state.ctx.data).unwrap_or_default().weight_for(host);
-    let public = &state.ctx.server_addr;
+    let public = state.public_url();
     let mut rows = String::new();
     for p in &pages {
         let date = if p.published > 0 { time(p.published, l) } else { "—".into() };
         rows.push_str(&format!(
-            r#"<tr><td><a href="{}" rel="noopener">{}</a><div class="muted small">{}</div></td><td>{}</td><td>{}</td><td>{}</td><td><a href="http://{}/cache?id={}">{}</a></td></tr>"#,
+            r#"<tr><td><a href="{}" rel="noopener">{}</a><div class="muted small">{}</div></td><td>{}</td><td>{}</td><td>{}</td><td><a href="{}/cache?id={}">{}</a></td></tr>"#,
             esc(&p.url),
             esc(if p.title.is_empty() { &p.url } else { &p.title }),
             esc(&p.url),
             esc(&p.lang),
             date,
             time(p.fetched_at, l),
-            esc(public),
+            esc(&public),
             p.id,
             t("cache"),
         ));

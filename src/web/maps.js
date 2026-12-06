@@ -1,0 +1,73 @@
+// Scheda Mappe: MapLibre con lo stile e le tile del nostro server, ricerca dei
+// luoghi in /mappe/cerca, elenco dei risultati a sinistra come nei motori noti.
+const box = document.getElementById("map"), T = JSON.parse(box.dataset.t);
+const panel = document.getElementById("mp"), form = document.getElementById("mf"), input = document.getElementById("q");
+const abs = u => location.origin + u;
+let map = null, markers = [];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const kind = k => T.kinds[(k || "")[0]] || "";
+const num = n => n.toLocaleString(T.lang);
+
+function clear() { markers.forEach(m => m.remove()); markers = []; }
+
+function popup(p) {
+  const pop = p.population > 0 ? `<br>${esc(T.pop)}: ${num(p.population)}` : "";
+  return `<b>${esc(p.name)}</b><br><span class="mk">${esc(kind(p.kind))} · ${esc(p.country)}</span>${pop}<br><a href="/search?q=${encodeURIComponent(p.name)}">${esc(T.web)}</a>`;
+}
+
+function zoomFor(p) {
+  const k = p.kind || "";
+  if (k.startsWith("A")) return k === "A.PCLI" ? 5 : 8;
+  if (k.startsWith("P")) return p.population > 1e6 ? 10 : p.population > 1e5 ? 12 : 13;
+  if (k.startsWith("H") || k.startsWith("T")) return 12;
+  return 15;
+}
+
+function show(list) {
+  clear();
+  if (!list.length) { panel.innerHTML = `<p class="none">${esc(T.none)}</p>`; panel.hidden = false; return; }
+  panel.innerHTML = list.map((p, i) => `<button type="button" data-i="${i}"><b>${esc(p.name)}</b><span>${esc(kind(p.kind))} · ${esc(p.country)}${p.population > 0 ? " · " + num(p.population) : ""}</span></button>`).join("");
+  panel.hidden = false;
+  list.forEach((p, i) => {
+    const m = new maplibregl.Marker({ color: i ? "#7a8aa0" : "#d33" }).setLngLat([p.lon, p.lat])
+      .setPopup(new maplibregl.Popup({ offset: 24 }).setHTML(popup(p))).addTo(map);
+    markers.push(m);
+  });
+  panel.querySelectorAll("button").forEach(b => b.onclick = () => go(list[b.dataset.i], +b.dataset.i));
+  go(list[0], 0);
+}
+
+function go(p, i) {
+  map.flyTo({ center: [p.lon, p.lat], zoom: zoomFor(p), essential: true });
+  markers.forEach((m, j) => { if (j !== i && m.getPopup().isOpen()) m.togglePopup(); });
+  if (!markers[i].getPopup().isOpen()) markers[i].togglePopup();
+}
+
+async function find(q) {
+  q = q.trim();
+  const url = new URL(location.href);
+  url.searchParams.set("q", q);
+  history.replaceState(null, "", url.pathname + url.search + location.hash);
+  if (!q) { clear(); panel.hidden = true; return; }
+  const r = await fetch("/mappe/cerca?q=" + encodeURIComponent(q));
+  show(r.ok ? await r.json() : []);
+}
+
+async function start() {
+  if (!window.maplibregl) return;
+  const style = await (await fetch("/mappe/stile.json")).json();
+  style.glyphs = abs(style.glyphs);
+  style.sources.osm.tiles = style.sources.osm.tiles.map(abs);
+  try {
+    map = new maplibregl.Map({ container: box, style, center: [12.5, 42.2], zoom: 5, hash: "m", attributionControl: { compact: true } });
+  } catch (e) {
+    box.innerHTML = `<p class="mapmissing">${esc(T.webgl)}</p>`;
+    return;
+  }
+  map.addControl(new maplibregl.NavigationControl(), "bottom-right");
+  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
+  map.addControl(new maplibregl.ScaleControl(), "bottom-left");
+  form.addEventListener("submit", e => { e.preventDefault(); find(input.value); });
+  if (input.value.trim()) map.once("load", () => find(input.value));
+}
+start();

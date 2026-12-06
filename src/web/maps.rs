@@ -1,0 +1,130 @@
+//! Scheda Mappe: pagina con MapLibre, ricerca dei luoghi (GeoNames), tile e file
+//! statici letti da data/mappe. Nessuna richiesta a server esterni.
+
+use super::layout::{brand, page, title, SEARCH_ICON};
+use super::params::Params;
+use super::prefs::Prefs;
+use super::state::AppState;
+use super::util::esc;
+use crate::i18n::L;
+use axum::extract::{Path, Query, State};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Json, Response};
+use serde::Deserialize;
+use std::sync::Arc;
+
+const SCRIPT: &str = include_str!("maps.js");
+const CLASSES: &str = "PAHTLSRVU";
+
+/// Paese preferito nei risultati, secondo la lingua dell'interfaccia.
+fn country(l: L) -> &'static str {
+    match l.code() {
+        "it" => "IT",
+        "fr" => "FR",
+        "de" => "DE",
+        "es" => "ES",
+        "pt" => "PT",
+        _ => "",
+    }
+}
+
+pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
+    let prefs = Prefs::from_headers(&headers);
+    let l = prefs.l;
+    if !crate::config::current().maps.enabled {
+        return super::layout::error_page(&prefs, l.t("maps.disabled"));
+    }
+    let ready = crate::maps::dir(&app.data).join("tiles.db").exists();
+    let kinds: Vec<String> = CLASSES.chars().map(|c| format!(r#""{c}":"{}""#, esc(l.t(&format!("maps.kind.{c}"))))).collect();
+    let texts = format!(
+        r#"{{"lang":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
+        l.code(),
+        esc(l.t("maps.webgl")),
+        esc(l.t("maps.none")),
+        esc(l.t("maps.population")),
+        esc(l.t("maps.search_web")),
+        kinds.join(",")
+    );
+    let ph = esc(l.t("maps.placeholder"));
+    let body = format!(
+        r#"<div class="mapapp"><header class="maptop">{}<form action="/mappe" method="get" role="search" id="mf"><div class="search">
+<input id="q" name="q" type="search" value="{}" aria-label="{ph}" placeholder="{ph}" autocomplete="off" spellcheck="false" enterkeyhint="search">
+<button type="submit" aria-label="{ph}">{SEARCH_ICON}</button></div></form>{}</header>
+<aside id="mp" hidden></aside><div id="map" data-t="{}">{}</div></div>
+<link rel="stylesheet" href="/mappe/lib/maplibre-gl.css"><script src="/mappe/lib/maplibre-gl.js"></script>"#,
+        brand(l),
+        esc(&p.q()),
+        super::verticals::tabs(&p, l, Some("maps")),
+        esc(&texts),
+        if ready { String::new() } else { format!(r#"<p class="mapmissing">{}</p>"#, l.t("maps.missing")) }
+    );
+    page(&title(l, "maps.page"), &prefs, &body, &format!("<script>{{{SCRIPT}}}</script>")).into_response()
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Find {
+    q: String,
+}
+
+pub(crate) async fn maps_search(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(f): Query<Find>) -> Response {
+    let l = Prefs::from_headers(&headers).l;
+    let q: String = f.q.chars().take(200).collect();
+    let data = app.data.clone();
+    let res = tokio::task::spawn_blocking(move || crate::maps::serve::search(&data, &q, country(l), 12)).await;
+    match res {
+        Ok(Ok(list)) => Json(list).into_response(),
+        _ => (StatusCode::INTERNAL_SERVER_ERROR, "[]").into_response(),
+    }
+}
+
+pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let l = Prefs::from_headers(&headers).l;
+    let max = crate::maps::serve::info(&app.data).map_or(crate::config::current().maps.max_zoom, |(z, _)| z);
+    ([(header::CACHE_CONTROL, "no-cache")], Json(crate::maps::style::style(l.code(), max))).into_response()
+}
+
+pub(crate) async fn maps_tile(State(app): State<Arc<AppState>>, Path((z, x, y)): Path<(u8, u32, u32)>) -> Response {
+    let data = app.data.clone();
+    let t = tokio::task::spawn_blocking(move || crate::maps::serve::tile(&data, z, x, y)).await;
+    let cache = (header::CACHE_CONTROL, "public, max-age=86400");
+    match t {
+        Ok(Ok(Some((bytes, gz)))) => {
+            let mut r = ([(header::CONTENT_TYPE, "application/vnd.mapbox-vector-tile"), cache], bytes).into_response();
+            if gz {
+                r.headers_mut().insert(header::CONTENT_ENCODING, header::HeaderValue::from_static("gzip"));
+            }
+            r
+        }
+        // Tile assente (mare aperto o fuori dall'area scaricata): tile vuota.
+        Ok(Ok(None)) => ([cache], Vec::<u8>::new()).into_response(),
+        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// File di MapLibre: solo i tre scaricati da «scandaglio mappe».
+pub(crate) async fn maps_lib(State(app): State<Arc<AppState>>, Path(file): Path<String>) -> Response {
+    let mime = match file.as_str() {
+        "maplibre-gl.js" => "text/javascript; charset=utf-8",
+        "maplibre-gl.css" => "text/css; charset=utf-8",
+        "LICENSE.txt" => "text/plain; charset=utf-8",
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    static_file(&crate::maps::dir(&app.data).join("maplibre").join(&file), mime).await
+}
+
+/// Glifi dei font: nome fra quelli scaricati e intervallo «0-255.pbf».
+pub(crate) async fn maps_font(State(app): State<Arc<AppState>>, Path((stack, range)): Path<(String, String)>) -> Response {
+    let font = stack.split(',').map(str::trim).find(|f| crate::maps::assets::FONTS.contains(f));
+    let valid = range.strip_suffix(".pbf").and_then(|r| r.split_once('-')).is_some_and(|(a, b)| a.parse::<u32>().is_ok() && b.parse::<u32>().is_ok());
+    let Some(font) = font.filter(|_| valid) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    static_file(&crate::maps::dir(&app.data).join("fonts").join(font).join(&range), "application/x-protobuf").await
+}
+
+async fn static_file(path: &std::path::Path, mime: &'static str) -> Response {
+    match tokio::fs::read(path).await {
+        Ok(b) => ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "public, max-age=604800")], b).into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
