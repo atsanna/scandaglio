@@ -39,6 +39,7 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
     let major: &[(f32, f32)] = &[(7.0, 0.4), (11.0, 1.0), (14.0, 3.5), (18.0, 16.0)];
     let minor: &[(f32, f32)] = &[(11.0, 0.3), (14.0, 1.6), (18.0, 10.0)];
     let casing = |s: &[(f32, f32)]| s.iter().map(|(z, w)| (*z, w * 1.0 + if *z >= 12.0 { 1.4 } else { 0.4 })).collect::<Vec<_>>();
+    let shadow = f64::from(crate::config::current().maps.shadow_3d.min(100)) / 100.0;
     let mut layers = vec![
         json!({"id": "background", "type": "background", "paint": {"background-color": "#cfe3ef"}}),
         fill("earth", "earth", &[], "#f3f1ec", 0),
@@ -69,10 +70,20 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
         road("roads-highway", &["highway"], "#f6b77b", hw, 5, false),
         json!({"id": "rail", "type": "line", "source": "osm", "source-layer": "roads", "minzoom": 9, "filter": ["==", ["get", "kind"], "rail"],
             "paint": {"line-color": "#a8a39b", "line-dasharray": [3, 3], "line-width": width(&[(9.0, 0.5), (15.0, 1.6)])}}),
+        // Ombra morbida a terra attorno agli edifici in 3D (maps.shadow_3d): un
+        // contorno scuro e sfumato sotto l'estrusione, che ne copre la metà interna;
+        // largo circa 3–4 m al suolo a ogni zoom.
+        json!({"id": "buildings-shadow", "type": "line", "source": "osm", "source-layer": "buildings", "minzoom": 14,
+            "layout": {"visibility": "none", "line-join": "round"},
+            "paint": {"line-color": "#1f1a15",
+                "line-opacity": ["interpolate", ["linear"], ["zoom"], 14, (shadow * 0.8).min(1.0), 16, (shadow * 1.8).min(1.0)],
+                "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 1.5, 18, 24],
+                "line-blur": ["interpolate", ["exponential", 2], ["zoom"], 14, 1.5, 18, 20]}}),
         // Edifici in 3D (altezza dai dati OSM, 8 m se manca): accesi dal pulsante 3D.
+        // Le pareti sono più scure in basso (gradiente verticale), la luce viene dall'alto.
         json!({"id": "buildings-3d", "type": "fill-extrusion", "source": "osm", "source-layer": "buildings", "minzoom": 14,
             "layout": {"visibility": "none"},
-            "paint": {"fill-extrusion-color": "#ddd6cc", "fill-extrusion-opacity": 0.9,
+            "paint": {"fill-extrusion-color": "#ddd6cc", "fill-extrusion-opacity": 0.9, "fill-extrusion-vertical-gradient": true,
                 "fill-extrusion-height": ["coalesce", ["get", "height"], 8], "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0]}}),
         json!({"id": "road-labels", "type": "symbol", "source": "osm", "source-layer": "roads", "minzoom": 13,
             "layout": {"symbol-placement": "line", "text-field": name, "text-font": [REGULAR], "text-size": 11},
@@ -108,6 +119,9 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
     json!({
         "version": 8,
         "glyphs": "/mappe/font/{fontstack}/{range}.pbf",
+        // Luce quasi dall'alto e un po' più intensa del solito: tetti chiari, pareti
+        // più scure (e più scure in basso, col gradiente verticale degli edifici 3D).
+        "light": {"anchor": "viewport", "position": [1.15, 210, 25], "intensity": 0.6, "color": "#ffffff"},
         "sources": {"osm": {"type": "vector", "tiles": ["/mappe/tile/{z}/{x}/{y}"], "minzoom": 0, "maxzoom": max_zoom,
             "attribution": "<a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap</a> · <a href=\"https://protomaps.com\">Protomaps</a> · <a href=\"https://www.geonames.org\">GeoNames</a>"}},
         "layers": layers

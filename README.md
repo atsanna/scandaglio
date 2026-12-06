@@ -235,7 +235,8 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   le ultime parole si provano come città di GeoNames e la via si cerca entro circa
   15 km. `scandaglio mappe indirizzi` fa solo questa parte.
 - **Vista 3D**: **Edifici 3D** inclina la mappa e alza gli edifici con l'altezza dei
-  dati OSM (8 m se manca); **Rilievo**, se il terreno è scaricato (`maps.terrain`),
+  dati OSM (8 m se manca), con le pareti più scure in basso, la luce quasi dall'alto
+  e un'ombra morbida a terra attorno alla base (`maps.shadow_3d`, 35%; 0 la toglie); **Rilievo**, se il terreno è scaricato (`maps.terrain`),
   mette in rilievo montagne e colline con l'ombreggiatura. Accesi insieme, gli edifici
   stanno appoggiati sul terreno. Il terreno viene dalle «Terrain Tiles» di AWS Open Data (EU-DEM
   Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA, attribuzione sulla mappa) fino a

@@ -535,6 +535,10 @@ terrain_max_zoom = 11
 # Inclinazione della vista col pulsante «Edifici 3D», in gradi (0 = dall'alto).
 tilt_3d = 45
 
+# Ombra morbida a terra attorno agli edifici della vista «Edifici 3D», in
+# percentuale (0 = niente ombra).
+shadow_3d = 35
+
 # Inclinazione massima che si può dare alla mappa a mano (trascinando col tasto
 # destro o con due dita), in gradi: fino a 85.
 max_pitch = 85

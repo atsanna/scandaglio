@@ -710,6 +710,7 @@ title = "Karten"
 when = "sofort für die Kartenseite; Gebiet und Dateien beim nächsten Download"
 
 [admin.cfg.maps]
+shadow_3d = "Weicher Bodenschatten um die Gebäude der Ansicht „Gebäude 3D“, in Prozent (0 = kein Schatten)."
 tilt_3d = "Neigung der Ansicht mit der Schaltfläche «Gebäude 3D», in Grad (0 = von oben)."
 max_pitch = "Größte Neigung, die man der Karte von Hand geben kann (mit der rechten Maustaste oder zwei Fingern ziehen), in Grad: bis 85."
 terrain = "Gelände im Relief in der 3D-Ansicht (mit den Gebäuden darauf): Höhenkacheln «Terrain Tiles» (AWS Open Data; Quellen EU-DEM Copernicus, SRTM und GMTED2010 USGS, ETOPO1 NOAA) der Pakete, bis terrain_max_zoom (11: etwa 75 m pro Pixel, dann vergrößert). Für Italien bei Zoom 11 etwa 1 GB."

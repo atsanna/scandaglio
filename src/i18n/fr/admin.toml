@@ -710,6 +710,7 @@ title = "Cartes"
 when = "immédiatement pour la page Cartes ; zone et fichiers au prochain téléchargement"
 
 [admin.cfg.maps]
+shadow_3d = "Ombre douce au sol autour des bâtiments de la vue « Bâtiments 3D », en pourcentage (0 = pas d'ombre)."
 tilt_3d = "Inclinaison de la vue avec le bouton «Bâtiments 3D», en degrés (0 = vue du dessus)."
 max_pitch = "Inclinaison maximale qu'on peut donner à la carte à la main (en glissant avec le bouton droit ou à deux doigts), en degrés : jusqu'à 85."
 terrain = "Terrain en relief dans la vue 3D (avec les bâtiments posés dessus) : tuiles d'altitude «Terrain Tiles» (AWS Open Data ; sources EU-DEM Copernicus, SRTM et GMTED2010 USGS, ETOPO1 NOAA) des paquets, jusqu'à terrain_max_zoom (11 : environ 75 m par pixel, puis agrandies). Pour l'Italie au zoom 11 environ 1 Go."

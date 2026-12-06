@@ -104,7 +104,7 @@ function reliefToggle() {
 function labelsToggle() {
   const div = document.createElement("div");
   div.innerHTML = `<button type="button" aria-pressed="true">${esc(T.labels)}</button>`;
-  const b = div.firstChild, own = new Set(["ortho", "pois", "housenumbers", "buildings-3d", "hillshade"]);
+  const b = div.firstChild, own = new Set(["ortho", "buildings-shadow", "pois", "housenumbers", "buildings-3d", "hillshade"]);
   b.onclick = () => {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
@@ -189,6 +189,7 @@ function threeD() {
     buildings3d = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", buildings3d);
     map.setLayoutProperty("buildings-3d", "visibility", buildings3d ? "visible" : "none");
+    map.setLayoutProperty("buildings-shadow", "visibility", buildings3d && T.shadow > 0 ? "visible" : "none");
     map.setLayoutProperty("buildings", "visibility", buildings3d ? "none" : "visible");
     // Gli edifici si vedono da vicino (dallo zoom 14): da lontano ci si avvicina.
     tilt(buildings3d && map.getZoom() < 15 ? { zoom: 16 } : {});

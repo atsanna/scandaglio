@@ -710,6 +710,7 @@ title = "Maps"
 when = "immediately for the Maps page; area and files at the next download"
 
 [admin.cfg.maps]
+shadow_3d = "Soft ground shadow around the buildings of the «3D buildings» view, as a percentage (0 = no shadow)."
 tilt_3d = "Tilt of the view with the «3D buildings» button, in degrees (0 = from above)."
 max_pitch = "Maximum tilt the map can be given by hand (dragging with the right button or with two fingers), in degrees: up to 85."
 terrain = "3D terrain in the 3D view (with the buildings standing on it): «Terrain Tiles» elevation tiles (AWS Open Data; sources EU-DEM Copernicus, SRTM and GMTED2010 USGS, ETOPO1 NOAA) of the packages, up to terrain_max_zoom (11: about 75 m per pixel, then enlarged). For Italy at zoom 11 about 1 GB."

@@ -720,6 +720,7 @@ title = "Mappe"
 when = "subito per la pagina Mappe; area e file al prossimo scaricamento"
 
 [admin.cfg.maps]
+shadow_3d = "Ombra morbida a terra attorno agli edifici della vista «Edifici 3D», in percentuale (0 = niente ombra)."
 tilt_3d = "Inclinazione della vista col pulsante «Edifici 3D», in gradi (0 = dall'alto)."
 max_pitch = "Inclinazione massima che si può dare alla mappa a mano (trascinando col tasto destro o con due dita), in gradi: fino a 85."
 terrain = "Terreno in rilievo nella vista 3D (con gli edifici appoggiati sopra): tile di elevazione «Terrain Tiles» (AWS Open Data; fonti EU-DEM Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA) dei pacchetti, fino a terrain_max_zoom (11: circa 75 m per pixel, poi ingrandite). Per l'Italia allo zoom 11 circa 1 GB."
