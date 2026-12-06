@@ -41,6 +41,8 @@ pub struct CrawlSection {
     pub feed_paths: Vec<String>,
     pub feed_max_per_site: usize,
     pub feed_max_items: usize,
+    pub count_trackers: bool,
+    pub tracker_list: String,
 }
 
 impl CrawlSection {
@@ -95,6 +97,7 @@ pub struct SearchSection {
     pub news_freshness_days: f32,
     pub collapse_translations: bool,
     pub bangs: bool,
+    pub tracker_weight: f32,
 }
 
 /// Ricerca semantica (serve il modello: scandaglio modello).

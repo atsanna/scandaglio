@@ -167,6 +167,13 @@ impl Crawler {
                 *self.stored_by_lang.entry(p.lang.clone()).or_default() += 1;
                 *self.host_mut(host).lang_counts.entry(p.lang.clone()).or_default() += 1;
             }
+            let (trackers, tracker_hosts) = match &self.trackers {
+                Some(list) => {
+                    let found = crate::trackers::found(&f.final_url, &p.resources, list);
+                    (found.len() as i64, found.join(" "))
+                }
+                None => (crate::trackers::UNKNOWN, String::new()),
+            };
             let rec = PageRec {
                 final_url: f.final_url.as_str().to_string(),
                 simhash: text::simhash(&p.body),
@@ -181,6 +188,8 @@ impl Crawler {
                 images: if p.images.is_empty() { String::new() } else { serde_json::to_string(&p.images).unwrap_or_default() },
                 og_image: p.og_image.as_ref().map(|u| u.to_string()).unwrap_or_default(),
                 filetype: p.filetype.clone().unwrap_or_else(|| "html".into()),
+                trackers,
+                tracker_hosts,
             };
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_STORED, page: Some(rec), links });
             if let Some(Some(date)) = renew {

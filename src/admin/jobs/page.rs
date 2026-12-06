@@ -23,6 +23,15 @@ fn safesearch_status(l: L, data: &std::path::Path) -> String {
     l.f("admin.jobs.safe_status", &[("n", &int(lines as u64, l)), ("when", &time(when, l))])
 }
 
+/// "45.000 regole, aggiornata il …" oppure "lista non ancora scaricata".
+fn tracker_status(l: L, data: &std::path::Path) -> String {
+    let path = data.join(crate::trackers::LIST);
+    let Ok(meta) = std::fs::metadata(&path) else { return l.t("admin.jobs.tracker_none").into() };
+    let rules = std::fs::read_to_string(&path).map(|t| t.lines().filter(|x| !x.starts_with('#')).count()).unwrap_or(0);
+    let when = meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+    l.f("admin.jobs.tracker_status", &[("n", &int(rules as u64, l)), ("when", &time(when, l))])
+}
+
 /// Ultime righe di un registro.
 fn tail(path: &PathBuf, lines: usize) -> String {
     let text = std::fs::read(path).map(|b| String::from_utf8_lossy(&b[b.len().saturating_sub(64 * 1024)..]).into_owned());
@@ -96,7 +105,7 @@ fn start_cards(state: &AdminState, l: L) -> String {
         t("index_sub"),
         t("index_start"),
         t("lists_title"),
-        l.f("admin.jobs.lists_sub", &[("status", &safesearch_status(l, &state.ctx.data))]),
+        l.f("admin.jobs.lists_sub", &[("status", &safesearch_status(l, &state.ctx.data)), ("trackers", &tracker_status(l, &state.ctx.data))]),
         t("lists_start"),
         tok = token_field(state),
         then = t("then_index_check"),

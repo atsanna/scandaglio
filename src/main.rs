@@ -26,6 +26,7 @@ mod semantic;
 mod settings;
 mod store;
 mod text;
+mod trackers;
 mod urlnorm;
 mod web;
 
@@ -83,8 +84,11 @@ enum Cmd {
     Aggiorna,
     /// Crea scandaglio.toml e seeds.txt accanto all'eseguibile, se mancano
     Init,
-    /// Scarica o aggiorna la lista dei siti per adulti usata da SafeSearch (UT1)
-    Liste,
+    /// Scarica o aggiorna le liste: siti per adulti per SafeSearch (UT1) e tracker di terze parti (EasyPrivacy)
+    Liste {
+        /// Solo una lista: safesearch o tracker (predefinito: tutte)
+        quale: Option<String>,
+    },
     /// Comprime il testo delle pagine già archiviate e recupera spazio
     Compatta,
     /// Importa pagine da Common Crawl: percorso o indirizzo di un file WET, "ultimo" o "tutti"
@@ -227,7 +231,7 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
-        Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
+        Cmd::Liste { quale } => lists::update(&data, quale.as_deref()).await,
         Cmd::Index { nuove } => {
             let semantic = cfg.semantic.enabled && semantic::download::is_present(&data);
             if nuove {

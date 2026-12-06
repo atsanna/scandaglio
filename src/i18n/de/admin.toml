@@ -66,6 +66,13 @@ days_title = "Archivierte Seiten pro Tag"
 langs_title = "Sprachen im Index"
 langs_sub = "{langs} Sprachen auf {pages} Seiten"
 langs_others = ", {n} weitere nicht angezeigt"
+trackers_title = "Tracker von Drittanbietern"
+trackers_sub = "{known} von {total} Seiten gezählt: die übrigen (aus Common Crawl importiert oder vor der Zählung archiviert) zählen in der Suche nicht."
+trackers_without = "ohne Tracker"
+trackers_with = "mit Trackern"
+trackers_avg = "Im Durchschnitt {avg} Tracker pro Seite, die welche hat."
+trackers_top = "Häufigste Tracker"
+trackers_none = "Noch keine Seite gezählt: nötig sind die Liste (scandaglio liste) und ein Crawl."
 
 [admin.sites]
 similar_title = "Ähnliche Websites"
@@ -204,7 +211,7 @@ crawl = "Crawl"
 crawl_index = "Crawl und Index"
 index = "Index"
 vectors = "semantische Vektoren"
-lists = "SafeSearch-Liste"
+lists = "SafeSearch- und Tracker-Listen"
 maps = "Kartendownload"
 import = "Common-Crawl-Import"
 import_index = "Common-Crawl-Import und Index"
@@ -231,9 +238,9 @@ import_start = "Import starten"
 index_title = "Index neu aufbauen"
 index_sub = "Liest das Archiv blockweise und baut den Index von Grund auf neu; danach werden die semantischen Vektoren der neuen Seiten berechnet. Der öffentliche Server lädt den neuen Index selbst, innerhalb von 5 Sekunden nach Abschluss."
 index_start = "Index neu aufbauen"
-lists_title = "SafeSearch-Liste"
-lists_sub = "{status}. Lädt die UT1-Liste der Websites für Erwachsene herunter (Universität Toulouse); gilt ab dem nächsten Neuaufbau des Index."
-lists_start = "Liste aktualisieren"
+lists_title = "SafeSearch- und Tracker-Listen"
+lists_sub = "SafeSearch: {status}. Tracker: {trackers}. Lädt die UT1-Liste der Websites für Erwachsene herunter (Universität Toulouse), die ab dem nächsten Neuaufbau des Index gilt, und die EasyPrivacy-Liste der Tracker von Drittanbietern, die für die ab dem nächsten Crawl geladenen Seiten gilt."
+lists_start = "Listen aktualisieren"
 safe_none = "Liste noch nicht heruntergeladen"
 safe_status = "{n} Domains, aktualisiert am {when}"
 vectors_title = "Semantische Vektoren"
@@ -248,6 +255,8 @@ th_result = "Ergebnis"
 ok = "erfolgreich"
 failed = "fehlgeschlagen"
 log_title = "Letzte Zeilen des Protokolls: {job}"
+tracker_none = "Liste noch nicht heruntergeladen"
+tracker_status = "{n} Regeln, aktualisiert am {when}"
 
 [admin.config]
 secret_set = "•••••••• gespeichert: leer lassen, um ihn zu behalten"
@@ -384,6 +393,8 @@ suggested_feeds = "RSS- und Atom-Feeds vorgeschlagener Websites: Beim ersten Bes
 feed_paths = "Pfade, unter denen die Feeds einer vorgeschlagenen Website gesucht werden, die keine angibt."
 feed_max_per_site = "Höchstzahl der gelesenen Feeds pro vorgeschlagener Website."
 feed_max_items = "Höchstzahl der Einträge aus jedem Feed (auch bei Aktualisierungen)."
+count_trackers = "Zählt auf jeder Seite die Tracker von Drittanbietern: Skripte, Pixel, Iframes und Stylesheets einer anderen Website, die in der Tracker-Liste stehen (scandaglio liste). Ohne die Liste oder mit false bleibt die Zahl unbekannt; sie wirkt sich in der Suche weder positiv noch negativ aus."
+tracker_list = "Liste der Tracking-Domains im Adblock-Plus-Format: EasyPrivacy, lizenziert unter GPLv3 oder CC BY-SA 3.0, heruntergeladen und reduziert in data/liste/tracker.txt."
 
 [admin.cfg.refresh]
 older_than_days = "Aktualisierung und Bereinigung: scandaglio aggiorna (auch aus der Verwaltung). Prüft Seiten erneut, die vor mehr als so vielen Tagen abgerufen wurden."
@@ -410,6 +421,7 @@ pagerank_weight = "Wie stark der PageRank zählt (0 = gar nicht), Abzug pro Tief
 news_freshness_boost = "Tab Nachrichten: Bonus für aktuelle Seiten und Tage, nach denen er sich etwa halbiert."
 collapse_translations = "Dieselbe Seite in mehreren Sprachen (/fr/seite, fr.seite.de, ?lang=fr) erscheint nur einmal, wenn möglich in der Sprache der suchenden Person."
 bangs = "„!bang“-Kürzel: „!w rom“ öffnet die Suche auf Wikipedia, „!gh rust“ auf GitHub. Die Liste wird in der Verwaltung bearbeitet (Kürzel)."
+tracker_weight = "Wie stark Seiten mit Trackern von Drittanbietern herabgestuft werden (0 = gar nicht). Die Strafe wächst langsam mit der Zahl der Tracker: mit 0.15 zählt eine Seite mit einem Tracker etwa 91 %, mit drei 83 %, mit zehn 74 %. Seiten mit unbekannter Zahl (aus Common Crawl importiert oder vor der Zählung archiviert) ändern sich nicht. Die Zählung gelangt ab einem vollständigen Neuaufbau (scandaglio index) in den Index."
 
 [admin.cfg.semantic]
 enabled = "Semantische Suche mit dem Modell multilingual-e5-small, lokal. Benötigt das Modell (scandaglio modello, etwa 470 MB); ohne bleibt sie aus. Die Seitenvektoren werden bei jedem Neuaufbau des Index berechnet (die unveränderter Seiten werden wiederverwendet)."
@@ -636,6 +648,7 @@ effort_medium = "mittel"
 effort_high = "hoch"
 effort_xhigh = "sehr hoch"
 effort_max = "maximal"
+tracker_weight_0 = "0 (aus)"
 
 [admin.cfg.mcp]
 allow_admin = "MCP-Server (scandaglio mcp) für Claude und andere Assistenten: der Client startet ihn, z. B. in Claude Code mit claude mcp add scandaglio -- /pfad/zu/dist/scandaglio mcp. Er bietet immer Suche, Lesen von Seiten und Statistiken. Mit allow_admin auch die Konfiguration: Website-Gewichte, Meldungen, Optionen und Start von Aufträgen."
@@ -703,7 +716,7 @@ job_crawl = "Crawl und aktualisierter Index"
 job_refresh = "Aktualisierung und Index"
 job_vectors = "Semantische Vektoren"
 job_maps = "Kartenpakete"
-job_lists = "SafeSearch-Liste"
+job_lists = "SafeSearch- und Tracker-Listen"
 
 [admin.cfgsec.schedule]
 title = "Zeitplan"
@@ -715,7 +728,7 @@ crawl_at = "Crawl, danach der Index nur mit den neuen Seiten und ihren Vektoren 
 refresh_at = "Aktualisierung: prüft alte Seiten erneut, liest Feeds, räumt auf; danach wird der Index aktualisiert."
 vectors_at = "Semantische Vektoren neuer oder geänderter Seiten (Hintergrundspur)."
 maps_at = "Kartenpakete erneut aus dem neuesten Build heruntergeladen (Hintergrundspur)."
-lists_at = "SafeSearch-Liste der Seiten für Erwachsene."
+lists_at = "Listen: SafeSearch-Seiten für Erwachsene und Tracker von Drittanbietern."
 
 [admin.disk]
 title = "Speicherplatz"
