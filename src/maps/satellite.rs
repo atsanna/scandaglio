@@ -17,6 +17,48 @@ const BUCKET: &str = "https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com";
 const PREFIX: &str = "rgbnir/2021";
 pub const ATTRIBUTION: &str = "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021)";
 
+const MIN_ZOOM: u8 = 5;
+const MAX_ZOOM: u8 = 14;
+
+/// Raccoglie le tile z/x/y.webp di gdal2tiles in un MBTiles (righe TMS dal basso).
+fn pack(dir: &Path, out: &Path, bbox: [f64; 4]) -> Result<usize> {
+    let _ = std::fs::remove_file(out);
+    let mut db = rusqlite::Connection::open(out)?;
+    db.execute_batch(
+        "PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
+         CREATE TABLE metadata (name TEXT, value TEXT);
+         CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB);",
+    )?;
+    let tx = db.transaction()?;
+    let mut n = 0usize;
+    {
+        let mut ins = tx.prepare("INSERT INTO tiles VALUES (?1, ?2, ?3, ?4)")?;
+        for z in MIN_ZOOM..=MAX_ZOOM {
+            let Ok(xs) = std::fs::read_dir(dir.join(z.to_string())) else { continue };
+            for xe in xs.flatten() {
+                let Some(x) = xe.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else { continue };
+                for ye in std::fs::read_dir(xe.path())?.flatten() {
+                    let name = ye.file_name();
+                    let Some(y) = name.to_str().and_then(|s| s.strip_suffix(".webp")).and_then(|s| s.parse::<u32>().ok()) else { continue };
+                    let row = (1u32 << z) - 1 - y;
+                    ins.execute(rusqlite::params![z, x, row, std::fs::read(ye.path())?])?;
+                    n += 1;
+                }
+            }
+        }
+        let mut meta = tx.prepare("INSERT INTO metadata VALUES (?1, ?2)")?;
+        let bounds = format!("{},{},{},{}", bbox[0], bbox[1], bbox[2], bbox[3]);
+        for (k, v) in [("name", "WorldCover"), ("type", "overlay"), ("version", "1.3"), ("format", "webp"), ("bounds", bounds.as_str()), ("attribution", ATTRIBUTION)] {
+            meta.execute([k, v])?;
+        }
+        meta.execute(rusqlite::params!["minzoom", MIN_ZOOM.to_string()])?;
+        meta.execute(rusqlite::params!["maxzoom", MAX_ZOOM.to_string()])?;
+    }
+    tx.commit()?;
+    db.execute_batch("CREATE UNIQUE INDEX tile_index ON tiles (zoom_level, tile_column, tile_row);")?;
+    Ok(n)
+}
+
 pub fn file(data: &Path, code: &str) -> PathBuf {
     super::packages::tiles_dir(data).join(format!("sat-{code}.mbtiles"))
 }
@@ -97,24 +139,25 @@ pub async fn build(data: &Path, p: &Package) -> Result<()> {
     let w = |name: &str| work.join(name).to_string_lossy().into_owned();
     let (src, byte, out) = (w("src.vrt"), w("byte.vrt"), w("sat.mbtiles"));
     let _ = std::fs::remove_file(&out);
-    let te: Vec<String> = p.bbox.iter().map(|v| v.to_string()).collect();
     let mut args = vec!["gdalbuildvrt", "-q", "-b", "1", "-b", "2", "-b", "3", "-srcnodata", "0", "-vrtnodata", "0", &src];
     args.extend(local.iter().map(String::as_str));
     run(&args).await?;
     // Riflettanza 0–0,25 in 1–255 con un po' di gamma: colori naturali; 0 resta «nessun dato».
     run(&["gdal_translate", "-q", "-of", "VRT", "-ot", "Byte", "-scale", "0", "2500", "1", "255", "-exponent", "0.75", "-a_nodata", "0", &src, &byte]).await?;
-    // Zoom 14 (9,55 m al pixel all'equatore), allineato alla griglia delle tile,
-    // ritagliato sul riquadro del pacchetto.
-    let res = "9.554628535647032";
-    let name = format!("NAME=WorldCover {}", p.code);
-    info!("satellite {}: tile a piena risoluzione", p.code);
-    run(&[
-        "gdalwarp", "-q", "-multi", "-wo", "NUM_THREADS=ALL_CPUS", "-wm", "2048", "-t_srs", "EPSG:3857", "-tr", res, res, "-tap", "-te_srs", "EPSG:4326", "-te", &te[0],
-        &te[1], &te[2], &te[3], "-r", "bilinear", "-srcnodata", "0", "-dstalpha", "-of", "MBTILES", "-co", "TILE_FORMAT=WEBP", "-co", "QUALITY=75", "-co", &name, &byte, &out,
-    ])
-    .await?;
-    info!("satellite {}: zoom più bassi", p.code);
-    run(&["gdaladdo", "-q", "-r", "average", &out]).await?;
+    // gdal2tiles riproietta e taglia in tile WEBP con un processo per core,
+    // scrivendo ogni tile una volta sola (gdalwarp verso MBTiles riscriveva di
+    // continuo le tile a metà, su un core solo).
+    let dir = w("tile");
+    let _ = std::fs::remove_dir_all(&dir);
+    let procs = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).to_string();
+    let zooms = format!("{MIN_ZOOM}-{MAX_ZOOM}");
+    info!("satellite {}: tile dallo zoom {MIN_ZOOM} al {MAX_ZOOM} con {procs} processi", p.code);
+    run(&["gdal2tiles", "-q", "--xyz", "-z", &zooms, "--processes", &procs, "-r", "bilinear", "--tiledriver=WEBP", "--webp-quality=75", "-x", "-w", "none", "-a", "0", &byte, &dir]).await?;
+    info!("satellite {}: raccolgo le tile in un archivio", p.code);
+    let (d2, o2, b2) = (PathBuf::from(&dir), PathBuf::from(&out), p.bbox);
+    let n = tokio::task::spawn_blocking(move || pack(&d2, &o2, b2)).await??;
+    info!("satellite {}: {n} tile", p.code);
+    std::fs::remove_dir_all(&dir)?;
     std::fs::rename(&out, &dest)?;
     std::fs::remove_dir_all(&work)?;
     info!("satellite {}: {} MB", p.code, std::fs::metadata(&dest).map(|m| m.len() >> 20).unwrap_or(0));
