@@ -84,6 +84,9 @@ tip_words = "Tente palavras diferentes ou mais genéricas."
 tip_fewer = "Tente usar menos palavras."
 tip_filters = "Remova os filtros das ferramentas"
 related = "Pesquisas relacionadas"
+trackers_none = "Nenhum rastreador de terceiros"
+trackers.one = "{n} rastreador de terceiros"
+trackers.other = "{n} rastreadores de terceiros"
 
 [similar]
 title = "Páginas semelhantes a {title}"

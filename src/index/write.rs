@@ -36,6 +36,8 @@ struct Fields {
     filetype: Field,
     adult: Field,
     quality: Field,
+    /// Assente negli indici costruiti prima del conteggio dei tracker (index --nuove su un indice vecchio).
+    trackers: Option<Field>,
     stems: HashMap<&'static str, Field>,
 }
 
@@ -68,6 +70,7 @@ impl Fields {
             filetype: f("filetype"),
             adult: f("adult"),
             quality: f("quality"),
+            trackers: schema.get_field("trackers").ok(),
             stems: STEM_LANGS.iter().map(|(c, _)| (*c, f(&text::stem_field_name(c)))).collect(),
         }
     }
@@ -139,6 +142,9 @@ impl DocWriter {
         doc.add_text(f.filetype, if d.filetype.is_empty() || d.filetype == "html" { filetype(&d.url) } else { d.filetype.clone() });
         doc.add_u64(f.adult, extras.adult.contains(&d.host) as u64);
         doc.add_f64(f.quality, super::quality::quality(d, extras.links.get(&d.id)));
+        if let Some(t) = f.trackers {
+            doc.add_i64(t, d.trackers);
+        }
         doc.add_text(f.og_image, &d.og_image);
         if !d.images.is_empty() {
             doc.add_text(f.images, &d.images);

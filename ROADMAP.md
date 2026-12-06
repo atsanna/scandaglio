@@ -12,10 +12,11 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
    commercio». Ogni profilo combina filtri (siti, lingue, tipi di pagina) e pesi
    dei segnali (PageRank, freschezza, qualità, semantica). Pagina nuova
    nell'amministrazione, menu nella ricerca. *Lavoro: medio.*
-2. **Siti con tracker più in basso.** Il crawler conta gli script e i pixel di
-   tracciamento di terze parti di ogni pagina (lista di domini nota, scaricata
-   come la lista SafeSearch); l'ordinamento abbassa le pagine che ne hanno, con
-   un peso configurabile. *Lavoro: medio.*
+2. ✅ **Siti con tracker più in basso** (fatto). Il crawler conta gli script e i pixel di
+   tracciamento di terze parti di ogni pagina (lista EasyPrivacy, scaricata
+   con `scandaglio liste` come la lista SafeSearch); l'ordinamento abbassa le
+   pagine che ne hanno col peso `search.tracker_weight`, il menu ⋮ dei
+   risultati e la Panoramica mostrano i conteggi. *Lavoro: medio.*
 3. ✅ **Siti simili** (fatto). Per ogni sito un vettore medio delle sue pagine (dai vettori
    semantici già calcolati); «siti simili a questo» nel menu ⋮ dei risultati e
    nell'amministrazione. *Lavoro: piccolo.*

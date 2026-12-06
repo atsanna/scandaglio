@@ -138,6 +138,9 @@ fn import_file(db_path: &Path, path: &Path, mut arc: Archive, max_pages: usize) 
             images: String::new(),
             og_image: String::new(),
             filetype: "html".into(),
+            // Il file WET ha solo il testo: i tracker della pagina non si conoscono.
+            trackers: crate::trackers::UNKNOWN,
+            tracker_hosts: String::new(),
         };
         let _ = db.send(DbMsg::Done { id, status: ST_STORED, page: Some(page), links: vec![] });
         *arc.by_lang.entry(rec.lang).or_default() += 1;

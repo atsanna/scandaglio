@@ -27,6 +27,8 @@ pub(crate) struct Doc {
     pub(crate) images: String,
     pub(crate) og_image: String,
     pub(crate) filetype: String,
+    /// Tracker di terze parti distinti (trackers::UNKNOWN se non si sa).
+    pub(crate) trackers: i64,
 }
 
 /// Dati minimi di una pagina distinta.
@@ -114,7 +116,7 @@ pub(crate) fn load_ids(conn: &Connection, ids: &[i64]) -> Result<Vec<Doc>> {
 }
 
 const SELECT_DOC: &str = "SELECT url_id, final_url, title, description, headings, body, lang, 0,
-        published, fetched_at, rich, images, og_image, filetype, body_z FROM pages";
+        published, fetched_at, rich, images, og_image, filetype, body_z, trackers FROM pages";
 
 fn doc_row(r: &rusqlite::Row) -> rusqlite::Result<Doc> {
     {
@@ -134,6 +136,7 @@ fn doc_row(r: &rusqlite::Row) -> rusqlite::Result<Doc> {
             images: r.get(11)?,
             og_image: r.get(12)?,
             filetype: r.get(13)?,
+            trackers: r.get(15)?,
         })
     }
 }

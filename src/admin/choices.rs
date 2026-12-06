@@ -37,6 +37,9 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "rerank.top_n" => Choices::One([10, 20, 30, 40, 50].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "rerank.passage_tokens" => Choices::One([32, 48, 64, 96, 128, 192, 256].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "rerank.batch" => Choices::One([5, 10, 15, 20, 30].map(|n| (n.to_string(), n.to_string())).to_vec()),
+        // Penalità dei tracker: valori tipici; un valore scritto a mano resta scelto.
+        "search.tracker_weight" => Choices::One(opts(l, "tracker_weight", &["0", "0.05", "0.1", "0.15", "0.25", "0.4", "0.6", "1"])),
+        "crawl.tracker_list" => Choices::Suggest(["https://easylist.to/easylist/easyprivacy.txt", "https://secure.fanboy.co.nz/easyprivacy.txt"].map(String::from).to_vec()),
         "ui.lang" => Choices::One(crate::i18n::available().into_iter().map(|(c, n)| (c.to_string(), format!("{n} ({c})"))).collect()),
         "crawl.favor_langs" => {
             let mut v: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();

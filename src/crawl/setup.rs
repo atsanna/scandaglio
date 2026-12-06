@@ -8,6 +8,24 @@ use std::sync::mpsc::Sender;
 use tracing::{info, warn};
 use url::Url;
 
+/// La lista dei tracker, se il conteggio è acceso (crawl.count_trackers) e la
+/// lista è stata scaricata; altrimenti le pagine restano col conteggio sconosciuto.
+fn load_trackers(data: &std::path::Path) -> Option<std::sync::Arc<crate::trackers::List>> {
+    if !crate::config::current().crawl.count_trackers {
+        return None;
+    }
+    match crate::trackers::List::load(data) {
+        Some(l) => {
+            info!("tracker: {} regole dalla lista {}", l.len(), crate::trackers::LIST);
+            Some(std::sync::Arc::new(l))
+        }
+        None => {
+            warn!("lista dei tracker assente ({}): conteggio spento, si scarica con `scandaglio liste`", crate::trackers::LIST);
+            None
+        }
+    }
+}
+
 /// Costruisce il crawler dallo stato salvato e mette in coda semi e siti segnalati.
 pub(crate) fn prepare(
     cfg: CrawlConfig,
@@ -37,8 +55,10 @@ pub(crate) fn prepare(
         errors: 0,
         renewals: HashMap::new(),
         archive,
+        trackers: None,
         cfg,
     };
+    c.trackers = load_trackers(&c.cfg.data);
 
     let suggested_hosts: Vec<String> =
         c.cfg.suggest.iter().filter_map(|s| urlnorm::parse_abs(s)).map(|u| urlnorm::host_key(&u)).collect();

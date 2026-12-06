@@ -108,4 +108,6 @@ pub(crate) struct Crawler {
     pub(crate) renewals: HashMap<String, renew::Renewal>,
     /// Lettura dell'archivio per il rinnovo dei siti pieni (None nei test senza archivio).
     pub(crate) archive: Option<rusqlite::Connection>,
+    /// Lista dei tracker per contarli in ogni pagina (None: spenta o non scaricata).
+    pub(crate) trackers: Option<std::sync::Arc<crate::trackers::List>>,
 }

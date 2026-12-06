@@ -106,6 +106,7 @@ pub fn parse_document(bytes: &[u8], kind: DocKind, url: &Url) -> Option<Parsed> 
         refresh: None,
         feeds: vec![],
         filetype: Some(kind.ext().to_string()),
+        resources: vec![],
     })
 }
 

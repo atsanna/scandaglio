@@ -6,6 +6,7 @@ mod decode;
 pub mod documents;
 mod extract;
 mod media;
+mod resources;
 mod rich;
 
 pub use decode::decode;
@@ -50,6 +51,8 @@ pub struct Parsed {
     pub feeds: Vec<Url>,
     /// Tipo di documento se non è una pagina web (pdf, docx, odt).
     pub filetype: Option<String>,
+    /// Risorse caricate dalla pagina (script, immagini, iframe…), per contare i tracker.
+    pub resources: Vec<Url>,
 }
 
 
@@ -228,6 +231,7 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
     };
 
     let media = media::extract(&doc, &base);
+    let resources = resources::extract(&doc, &base);
     Parsed {
         title,
         description,
@@ -245,6 +249,7 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
         refresh: media.refresh,
         feeds: media.feeds,
         filetype: None,
+        resources,
     }
 }
 

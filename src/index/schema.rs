@@ -50,6 +50,9 @@ pub(crate) fn schema() -> Schema {
     sb.add_text_field("filetype", STRING | STORED);
     sb.add_u64_field("adult", INDEXED | FAST);
     sb.add_f64_field("quality", FAST | STORED);
+    // Tracker di terze parti della pagina (-1 = non si sa), per l'ordinamento.
+    // Gli indici costruiti prima non hanno il campo: la ricerca li tratta come «non si sa».
+    sb.add_i64_field("trackers", FAST | STORED);
     sb.add_text_field("og_image", STORED);
     sb.add_text_field("images", STORED);
     sb.add_text_field("img_alt", TextOptions::default().set_indexing_options(

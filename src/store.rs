@@ -31,6 +31,10 @@ pub struct PageRec {
     pub images: String,
     pub og_image: String,
     pub filetype: String,
+    /// Tracker di terze parti: quanti siti distinti (trackers::UNKNOWN se non si
+    /// sa) e quali, separati da spazi.
+    pub trackers: i64,
+    pub tracker_hosts: String,
 }
 
 pub enum DbMsg {
@@ -152,6 +156,10 @@ pub fn open(path: &Path) -> Result<Connection> {
         ("fail_count", "INTEGER NOT NULL DEFAULT 0"),
         ("last_fail", "INTEGER NOT NULL DEFAULT 0"),
         ("body_z", "BLOB"),
+        // Con un valore predefinito costante SQLite aggiunge la colonna senza
+        // riscrivere la tabella: istantaneo anche con un milione di pagine.
+        ("trackers", "INTEGER NOT NULL DEFAULT -1"),
+        ("tracker_hosts", "TEXT NOT NULL DEFAULT ''"),
     ] {
         let has: bool = c.prepare(&format!("SELECT 1 FROM pragma_table_info('pages') WHERE name = '{col}'"))?.exists([])?;
         if !has {
@@ -178,7 +186,8 @@ pub fn open(path: &Path) -> Result<Connection> {
          CREATE INDEX IF NOT EXISTS pages_fetched ON pages(fetched_at);
          CREATE INDEX IF NOT EXISTS pages_lang ON pages(url_id, lang, fetched_at);
          CREATE TABLE IF NOT EXISTS skips(url_id INTEGER PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL);
-         CREATE INDEX IF NOT EXISTS pages_failing ON pages(fail_count) WHERE fail_count > 0;",
+         CREATE INDEX IF NOT EXISTS pages_failing ON pages(fail_count) WHERE fail_count > 0;
+         CREATE INDEX IF NOT EXISTS pages_trackers ON pages(trackers, tracker_hosts) WHERE trackers >= 0;",
     )?;
     Ok(c)
 }
@@ -299,8 +308,9 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     .unwrap_or(0);
                 tx.prepare_cached(
                     "INSERT OR REPLACE INTO pages(url_id, final_url, title, description, headings,
-                         body, lang, simhash, http_status, fetched_at, published, rich, images, og_image, filetype, body_z)
-                     VALUES (?1, ?2, ?3, ?4, ?5, '', ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?6)",
+                         body, lang, simhash, http_status, fetched_at, published, rich, images, og_image, filetype, body_z,
+                         trackers, tracker_hosts)
+                     VALUES (?1, ?2, ?3, ?4, ?5, '', ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?6, ?16, ?17)",
                 )?
                 .execute(params![
                     id,
@@ -317,7 +327,9 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
                     p.rich,
                     p.images,
                     p.og_image,
-                    p.filetype
+                    p.filetype,
+                    p.trackers,
+                    p.tracker_hosts
                 ])?;
             }
             tx.prepare_cached("DELETE FROM links WHERE src = ?1")?.execute(params![id])?;
@@ -328,4 +340,39 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un archivio di una versione precedente (senza le colonne dei tracker)
+    /// si aggiorna all'apertura: le pagine che c'erano restano «non si sa».
+    #[test]
+    fn migrazione_delle_colonne_dei_tracker() {
+        let dir = std::env::temp_dir().join(format!("scandaglio-migrazione-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("crawl.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE pages(url_id INTEGER PRIMARY KEY, final_url TEXT NOT NULL, title TEXT NOT NULL,
+                     description TEXT NOT NULL, headings TEXT NOT NULL, body TEXT NOT NULL, lang TEXT NOT NULL,
+                     simhash INTEGER NOT NULL, http_status INTEGER NOT NULL, fetched_at INTEGER NOT NULL);
+                 INSERT INTO pages VALUES (1, 'https://a.it/', 't', '', '', 'testo', 'it', 0, 200, 0);",
+            )
+            .unwrap();
+        }
+        let c = open(&path).unwrap();
+        let (n, hosts): (i64, String) =
+            c.query_row("SELECT trackers, tracker_hosts FROM pages WHERE url_id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!((n, hosts.as_str()), (crate::trackers::UNKNOWN, ""));
+        let has_index: bool = c.prepare("SELECT 1 FROM sqlite_master WHERE name = 'pages_trackers'").unwrap().exists([]).unwrap();
+        assert!(has_index);
+        // Una seconda apertura non rifà nulla e non sbaglia.
+        drop(c);
+        open(&path).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

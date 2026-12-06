@@ -136,6 +136,16 @@ feed_max_per_site = 3
 # Voci prese al massimo da ogni feed (anche negli aggiornamenti).
 feed_max_items = 30
 
+# Conta in ogni pagina i tracker di terze parti: script, pixel, iframe e fogli
+# di un altro sito che compaiono nella lista dei tracker (scandaglio liste).
+# Senza la lista, o con false, le pagine restano col conteggio sconosciuto, che
+# nella ricerca non pesa né in bene né in male.
+count_trackers = true
+
+# Lista dei domini traccianti, in formato Adblock Plus: EasyPrivacy, licenza
+# GPLv3 o CC BY-SA 3.0, scaricata e ridotta in data/liste/tracker.txt.
+tracker_list = "https://easylist.to/easylist/easyprivacy.txt"
+
 [refresh]
 # Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione).
 # Ricontrolla le pagine scaricate da più di questi giorni.
@@ -215,6 +225,14 @@ collapse_translations = true
 # Scorciatoie «!bang»: «!w roma» apre la ricerca su Wikipedia, «!gh rust» su
 # GitHub. L'elenco si modifica dall'amministrazione (Scorciatoie).
 bangs = true
+
+# Quanto si abbassano le pagine con tracker di terze parti (0 = niente). La
+# penalità cresce piano col numero di tracker: con 0.15 una pagina con un
+# tracker vale circa il 91%, con tre l'83%, con dieci il 74%. Le pagine di cui
+# non si sa (importate da Common Crawl o archiviate prima del conteggio) non
+# cambiano. Il conteggio entra nell'indice da una ricostruzione completa
+# (scandaglio index) in poi.
+tracker_weight = 0.15
 
 [semantic]
 # Ricerca semantica con il modello multilingual-e5-small, in locale.
@@ -399,7 +417,7 @@ vectors_days = []
 maps_at = ""
 maps_days = []
 
-# Lista SafeSearch dei siti per adulti.
+# Liste: SafeSearch dei siti per adulti e tracker di terze parti.
 lists_at = ""
 lists_days = []
 

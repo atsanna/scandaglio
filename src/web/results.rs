@@ -38,8 +38,14 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
         let site_q = if q.trim().is_empty() { format!("site:{}", h.host) } else { with_operator(&q, "site", &h.host) };
         let cache = if q.trim().is_empty() { format!("/cache?id={}", h.id) } else { format!("/cache?id={}&q={}", h.id, enc(&q)) };
         let host = h.host.trim_start_matches("www.");
+        // Nota sui tracker di terze parti, se la pagina è stata contata.
+        let trackers = match h.trackers {
+            Some(0) => format!("<p>{}</p>", l.t("results.trackers_none")),
+            Some(n) => format!("<p>{}</p>", l.n("results.trackers", n as u64)),
+            None => String::new(),
+        };
         let menu = format!(
-            r#"<details class="dd more"><summary aria-label="{}">⋮</summary><div class="menu"><a href="{}">{}</a><a href="/search?simili={}">{}</a><a href="/siti-simili?h={}">{}</a><a href="{}">{}</a></div></details>"#,
+            r#"<details class="dd more"><summary aria-label="{}">⋮</summary><div class="menu"><a href="{}">{}</a><a href="/search?simili={}">{}</a><a href="/siti-simili?h={}">{}</a><a href="{}">{}</a>{trackers}</div></details>"#,
             esc(l.t("results.more_options")),
             esc(&cache),
             l.t("results.cached"),
