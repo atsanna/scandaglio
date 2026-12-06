@@ -81,7 +81,7 @@ impl Engine {
         }
         let stats = Stats { docs: searcher.num_docs(), hosts: hosts.len(), langs, vocabulary: 0, dated };
 
-        Ok(Engine { index, reader, f, stems, vocab, site_stats: OnceLock::new(), stats, boosts: Default::default(), semantic: None })
+        Ok(Engine { data: dir.parent().unwrap_or(dir).to_path_buf(), index, reader, f, stems, vocab, site_stats: OnceLock::new(), stats, boosts: Default::default(), semantic: None })
     }
 }
 

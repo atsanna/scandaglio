@@ -105,6 +105,23 @@ pub struct SemanticSection {
     pub similar_min_pages: usize,
 }
 
+/// Reranker: un cross-encoder rilegge domanda e pagina per i primi risultati
+/// (serve il modello: scandaglio modello reranker).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct RerankSection {
+    pub enabled: bool,
+    /// Nome del modello su Hugging Face.
+    pub model: String,
+    pub top_n: usize,
+    pub passage_tokens: usize,
+    pub batch: usize,
+    /// Peso del giudizio del modello rispetto all'ordine di prima (da 0 a 1).
+    pub weight: f32,
+    pub budget_ms: u64,
+    pub max_parallel: usize,
+}
+
 /// Import da Common Crawl (scandaglio importa).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -217,6 +234,7 @@ from_template!(
     IndexSection => index,
     SearchSection => search,
     SemanticSection => semantic,
+    RerankSection => rerank,
     ImportSection => import,
     ServerSection => server,
     UiSection => ui,

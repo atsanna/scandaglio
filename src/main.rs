@@ -108,8 +108,11 @@ enum Cmd {
     Lingue,
     /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
     Vettori,
-    /// Scarica il modello per la ricerca semantica (multilingual-e5-small, circa 470 MB)
-    Modello,
+    /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB) e, se acceso, il reranker
+    Modello {
+        /// Solo uno: semantico o reranker (senza: il semantico, più il reranker se rerank.enabled)
+        quale: Option<String>,
+    },
     /// Costruisce l'indice dall'archivio del crawler
     Index {
         /// Solo le pagine nuove o riscaricate, senza ricostruire tutto
@@ -209,7 +212,21 @@ async fn main() -> Result<()> {
             tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");
             Ok(())
         }
-        Cmd::Modello => semantic::download::download(&data).await,
+        Cmd::Modello { quale } => {
+            let (sem, rer) = match quale.as_deref() {
+                None => (true, cfg.rerank.enabled),
+                Some("semantico") => (true, false),
+                Some("reranker") => (false, true),
+                Some(x) => anyhow::bail!("modello sconosciuto «{x}»: semantico o reranker"),
+            };
+            if sem {
+                semantic::download::download(&data).await?;
+            }
+            if rer {
+                semantic::download::download_rerank(&data, &cfg.rerank.model).await?;
+            }
+            Ok(())
+        }
         Cmd::Liste => lists::update_safesearch(&data).await.map(|_| ()),
         Cmd::Index { nuove } => {
             let semantic = cfg.semantic.enabled && semantic::download::is_present(&data);

@@ -32,6 +32,11 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "ai.provider" => Choices::One(opts(l, "provider", &["anthropic", "openai"])),
         "ai.effort" => Choices::One(opts(l, "effort", &["low", "medium", "high", "xhigh", "max"])),
         "ai.model" => Choices::Suggest(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"].map(String::from).to_vec()),
+        // Reranker XLM-RoBERTa: il primo è piccolo e adatto al processore, gli altri più grandi (scheda grafica).
+        "rerank.model" => Choices::Suggest(["cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "BAAI/bge-reranker-base", "BAAI/bge-reranker-v2-m3"].map(String::from).to_vec()),
+        "rerank.top_n" => Choices::One([10, 20, 30, 40, 50].map(|n| (n.to_string(), n.to_string())).to_vec()),
+        "rerank.passage_tokens" => Choices::One([32, 48, 64, 96, 128, 192, 256].map(|n| (n.to_string(), n.to_string())).to_vec()),
+        "rerank.batch" => Choices::One([5, 10, 15, 20, 30].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "ui.lang" => Choices::One(crate::i18n::available().into_iter().map(|(c, n)| (c.to_string(), format!("{n} ({c})"))).collect()),
         "crawl.favor_langs" => {
             let mut v: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();

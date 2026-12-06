@@ -11,6 +11,7 @@ mod images;
 mod open;
 mod panel;
 mod query;
+mod rerank;
 mod run;
 mod semantic;
 mod sites;
@@ -149,6 +150,8 @@ pub struct Results {
     pub semantic: bool,
     /// Nessuna pagina con le parole: risultati affini per significato.
     pub semantic_only: bool,
+    /// Il reranker ha riordinato i primi risultati.
+    pub reranked: bool,
 }
 
 pub struct Cached {
@@ -204,6 +207,8 @@ struct Fields {
 }
 
 pub struct Engine {
+    /// Cartella dei dati (quella che contiene l'indice), per i modelli.
+    data: std::path::PathBuf,
     index: Index,
     reader: IndexReader,
     f: Fields,

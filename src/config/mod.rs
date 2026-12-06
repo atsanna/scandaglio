@@ -26,6 +26,7 @@ pub struct Config {
     pub index: IndexSection,
     pub search: SearchSection,
     pub semantic: SemanticSection,
+    pub rerank: RerankSection,
     pub import: ImportSection,
     pub ui: UiSection,
     pub gpu: GpuSection,
@@ -154,6 +155,11 @@ impl Config {
         anyhow::ensure!(self.search.results_per_page > 0, "search.results_per_page deve essere maggiore di zero");
         anyhow::ensure!(self.search.max_results_per_site > 0, "search.max_results_per_site deve essere maggiore di zero");
         anyhow::ensure!(self.semantic.fusion_k > 0.0, "semantic.fusion_k deve essere maggiore di zero");
+        let r = &self.rerank;
+        anyhow::ensure!((0.0..=1.0).contains(&r.weight), "rerank.weight va fra 0 e 1");
+        anyhow::ensure!(r.top_n >= 2, "rerank.top_n deve essere almeno 2");
+        anyhow::ensure!((16..=500).contains(&r.passage_tokens), "rerank.passage_tokens va fra 16 e 500");
+        anyhow::ensure!(r.max_parallel > 0 && r.batch > 0, "rerank.max_parallel e rerank.batch devono essere maggiori di zero");
         let i = &self.import;
         anyhow::ensure!(i.max_lang_share > 0.0 && i.max_lang_share <= 1.0, "import.max_lang_share va fra 0 (escluso) e 1");
         let s = &self.server;

@@ -321,6 +321,10 @@ when = "immediately"
 title = "Semantic search"
 when = "immediately for search, from the next run for vectors"
 
+[admin.cfgsec.rerank]
+title = "Reranker"
+when = "immediately; a new model at server restart"
+
 [admin.cfgsec.import]
 title = "Common Crawl import"
 when = "from the next import"
@@ -406,6 +410,16 @@ low_priority = "Compute vectors at low priority, so as not to slow down the rest
 recall_min = "Minimum similarity (0 to 1) to propose a page that does not contain the searched words, and how many at most."
 fusion_k = "Constant for fusing word-based and meaning-based rankings: the higher it is, the more equally the two rankings count."
 similar_min_pages = "Similar sites: computed for sites with at least this many indexed pages."
+
+[admin.cfg.rerank]
+enabled = "Reranker: a multilingual cross-encoder model reads the query together with each of the top results and reorders them. Requires the model (scandaglio modello reranker, about 470 MB); without it, the order stays as before. Off by default: on the CPU it costs about one second per search with the values below; it uses the graphics card if [gpu] allows it."
+model = "Model on Hugging Face, with XLM-RoBERTa architecture and the files model.safetensors and tokenizer.json. Changing it requires downloading it and restarting the server."
+top_n = "Results re-read by the model, starting from the first."
+passage_tokens = "Tokens of the passage read for each page: the title and the beginning of the text. Time grows with tokens: 128 costs about twice as much as 64."
+batch = "Results evaluated together in a batch: if time runs out halfway, only the batches already evaluated are reordered."
+weight = "How much the model's judgement counts compared with the previous order, from 0 to 1 (0 = not at all, 1 = only the model)."
+budget_ms = "Maximum wait for the model on each search, in milliseconds: beyond it, results come out in the previous order."
+max_parallel = "Maximum reorderings running at the same time: extra searches come out in the previous order, without waiting."
 
 [admin.cfg.import]
 collection = 'Import from Common Crawl (scandaglio importa): WET files with page text. Collection to use, e.g. "CC-MAIN-2026-47"; empty = the latest.'
