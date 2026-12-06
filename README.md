@@ -206,10 +206,10 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   processori (pacchetti `zarr>=3 obstore numpy pillow`), poi il file si copia in
   `tiles/orto-<PAESE>.mbtiles`:
 
-      python3 tools/ortofoto.py orto-IT.mbtiles 13.74 39.98 15.81 41.51 --zmax 17 --zmin 12
+      python3 tools/ortofoto.py orto-IT.mbtiles 13.74 39.98 15.81 41.51 --zmax 17 --zmin 8
 
   Il server le mostra col pulsante Satellite, sopra le immagini satellitari e solo
-  nel riquadro che coprono (altrove, e sotto lo zoom 12, resta WorldCover), con
+  nel riquadro che coprono, dallo zoom 8 (altrove, e più lontano, resta WorldCover), con
   l'attribuzione ad AGEA. Campania allo zoom 17: circa 1100 blocchi, un'ora su 32
   processori. Nitidezza reale 40–60 cm (la copia viene dalle tile pubbliche AGEA);
   anni diversi per regione, quindi cuciture di colore; Basilicata più sfocata.

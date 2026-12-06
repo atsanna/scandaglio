@@ -7,7 +7,7 @@ riquadro chiesto, taglia le tile da 256 px e salta quelle vuote (mare, fuori
 copertura); gli zoom più bassi si fanno rimpicciolendo le tile già fatte, senza
 scaricare altro. Gira bene su una macchina con molti processori (aiserver).
 
-Uso: ortofoto.py USCITA.mbtiles LON_MIN LAT_MIN LON_MAX LAT_MAX [--zmax 17] [--zmin 12] [--processi 24]
+Uso: ortofoto.py USCITA.mbtiles LON_MIN LAT_MIN LON_MAX LAT_MAX [--zmax 17] [--zmin 8] [--processi 24]
 Pacchetti: zarr>=3, obstore, numpy, pillow.
 """
 import argparse, io, math, os, sqlite3, sys, time
@@ -102,7 +102,7 @@ def main():
     p.add_argument("out")
     p.add_argument("bbox", nargs=4, type=float)
     p.add_argument("--zmax", type=int, default=17)
-    p.add_argument("--zmin", type=int, default=12)
+    p.add_argument("--zmin", type=int, default=8)
     p.add_argument("--processi", type=int, default=24)
     a = p.parse_args()
     level = 18 - a.zmax
