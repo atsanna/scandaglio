@@ -222,6 +222,7 @@ pubblico = "público"
 amministrazione = "administração"
 
 [admin.job]
+images = "vetores das imagens"
 backup = "cópia de segurança"
 restore = "restauro"
 restore_index = "restauro e índice"
@@ -242,6 +243,13 @@ refresh_index = "atualização e índice"
 quality = "qualidade dos textos"
 
 [admin.jobs]
+images_title = "Imagens pesquisadas pelo conteúdo"
+images_sub = "Descarrega as imagens das páginas indexadas (com o User-Agent do crawler, respeitando o robots.txt e uma pausa por site) e calcula os seus vetores com baixa prioridade; as imagens dos pacotes Kiwix são lidas dos ficheiros ZIM. No máximo {max} imagens por execução, as restantes na próxima; os vetores já calculados são reutilizados e o servidor usa-os em 5 segundos."
+images_status = "{n} imagens com vetor, {failed} ilegíveis (tentadas de novo mais tarde), atualizado em {when}"
+images_none = "Nenhum vetor de imagem calculado"
+images_off = "Desligada: liga-se com images.enabled em Configuração."
+images_no_model = "Modelo não descarregado: na linha de comandos <code>scandaglio modello immagini</code> (cerca de 1,5 GB)."
+images_start = "Calcular os vetores das imagens novas"
 then_index_add = "depois atualiza o índice com as páginas novas"
 running_title = "Em curso: {job}"
 running_sub = "Iniciado {when} · há {dur} · processo {pid}"
@@ -497,6 +505,24 @@ batch = "Resultados avaliados em conjunto num lote: se o tempo acabar a meio, s�
 weight = "Quanto conta o juízo do modelo em relação à ordem anterior, de 0 a 1 (0 = nada, 1 = só o modelo)."
 budget_ms = "Espera máxima pelo modelo em cada pesquisa, em milissegundos: depois disso, os resultados saem pela ordem anterior."
 max_parallel = "Reordenações no máximo em curso ao mesmo tempo: as pesquisas a mais saem pela ordem anterior, sem esperar."
+
+[admin.cfgsec.images]
+title = "Imagens pesquisadas pelo conteúdo"
+when = "de imediato para a pesquisa, a partir do próximo cálculo para os vetores"
+
+[admin.cfg.images]
+enabled = "Imagens pesquisadas pelo conteúdo: no separador Imagens encontram-se também as fotos que mostram o que se procura («pôr do sol no mar»), não só as que têm as palavras no texto alternativo, em todas as línguas. Precisa do modelo (scandaglio modello immagini, cerca de 1,5 GB) e dos vetores das imagens (scandaglio immagini, que descarrega as imagens das páginas indexadas). Desligada por omissão."
+model = "Modelo imagem–texto no Hugging Face, da família SigLIP (multilingue), com os ficheiros model.safetensors e tokenizer.json. Mudá-lo obriga a descarregá-lo e a recalcular todos os vetores das imagens."
+max_per_run = "Imagens processadas no máximo em cada execução de scandaglio immagini (as restantes na próxima); 0 = todas. No processador cada imagem custa cerca de meio segundo."
+max_kb = "Tamanho máximo de uma imagem a descarregar, em kB: as maiores são ignoradas."
+min_side = "Lado mínimo em píxeis: as imagens mais pequenas (ícones, botões) são ignoradas."
+concurrency = "Sites de onde se descarregam imagens ao mesmo tempo (sempre uma de cada vez por site)."
+delay_ms = "Pausa mínima entre duas imagens do mesmo site, em milissegundos; se o robots.txt do site pedir uma pausa mais longa, vale essa."
+batch = "Imagens processadas em conjunto pelo modelo no processador (na placa gráfica o lote é maior)."
+retry_days = "Dias antes de tentar de novo uma imagem que não foi possível descarregar ou ler."
+min_logit = "Semelhança mínima entre pesquisa e imagem, na escala do modelo (logit): quanto mais baixa, mais imagens entram; -10 deixa passar quase tudo, -6 só as imagens muito pertinentes."
+candidates = "Imagens mais próximas da pesquisa consideradas, antes dos filtros (SafeSearch, língua, site…)."
+weight = "Peso das imagens encontradas pelo conteúdo na fusão com as encontradas pelo texto: 1 = em igualdade, 0 = só pelo texto. A constante da fusão é semantic.fusion_k."
 
 [admin.cfg.import]
 collection = 'Importação do Common Crawl (scandaglio importa): ficheiros WET com o texto das páginas. Coleção a usar, por exemplo "CC-MAIN-2026-47"; vazio = a mais recente.'
@@ -775,6 +801,7 @@ save = "Guardar e transferir"
 busy = "há um trabalho em curso na faixa em segundo plano"
 
 [admin.schedule]
+job_images = "Vetores das imagens"
 col_time = "Hora"
 col_days = "Dias"
 days_note = "Nenhum dia escolhido = todos os dias. O fuso horário e as outras opções estão na Configuração."
@@ -803,6 +830,7 @@ title = "Agendamento"
 when = "de imediato"
 
 [admin.cfg.schedule]
+images_at = "Vetores das imagens novas, se images.enabled (via em segundo plano)."
 timezone = "Agendamento dos trabalhos, executados pela administração (tem de estar ligada): cada trabalho começa à hora indicada (HH:MM) nos dias escolhidos; hora vazia = nunca, nenhum dia = todos os dias. Se a sua faixa estiver ocupada, ou um crawl iniciado à mão tiver o arquivo, começa assim que ficar livre; se a administração estava desligada à hora certa, começa assim que voltar a ligar no mesmo dia. Fuso horário das horas."
 crawl_at = "Crawl, depois o índice atualizado apenas com as páginas novas e os seus vetores."
 refresh_at = "Atualização: volta a verificar as páginas antigas, lê os feeds, faz limpeza; depois atualiza o índice."

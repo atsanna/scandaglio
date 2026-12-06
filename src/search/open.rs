@@ -88,7 +88,7 @@ impl Engine {
         if text_stored {
             tracing::info!("l'indice conserva ancora il testo delle pagine: una ricostruzione completa (scandaglio index) lo lascia solo nell'archivio e libera spazio");
         }
-        let mut engine = Engine { data, index, reader, f, stems, vocab, site_stats: OnceLock::new(), stats, boosts: Default::default(), semantic: None, quality: None, archive, text_stored };
+        let mut engine = Engine { data, index, reader, f, stems, vocab, site_stats: OnceLock::new(), stats, boosts: Default::default(), semantic: None, visual: None, quality: None, archive, text_stored };
         // Punteggi di qualità accanto all'indice: senza il file (o spento) la ricerca resta com'era.
         if crate::config::current().quality.enabled {
             match crate::quality::Scores::load(&engine.data) {

@@ -69,6 +69,12 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
             }
         }
     }
+    let cfg = crate::config::current();
+    let max = cfg.crawl.max_images_per_page;
+    // Con le immagini cercate per contenuto (images.enabled) servono anche quelle
+    // senza descrizione: occupano i posti lasciati liberi da quelle descritte.
+    let keep_undescribed = cfg.images.enabled;
+    let mut undescribed: Vec<Image> = Vec::new();
     for img in doc.select(&SEL_IMG) {
         let Some(src) = img.attr("src").or(img.attr("data-src")) else { continue };
         let (w, h) = (dim(img.attr("width")), dim(img.attr("height")));
@@ -82,6 +88,12 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
             .or_else(|| img.attr("alt").map(super::extract::collapse))
             .unwrap_or_default();
         if alt.chars().count() < 4 {
+            if keep_undescribed
+                && undescribed.len() < max
+                && let Some(u) = image_url(base, src).filter(|u| !undescribed.iter().any(|i| i.url == u.as_str()))
+            {
+                undescribed.push(Image { url: u.into(), alt: String::new(), width: w, height: h });
+            }
             continue;
         }
         let Some(u) = image_url(base, src) else { continue };
@@ -89,8 +101,16 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
             continue;
         }
         images.push(Image { url: u.into(), alt: alt.chars().take(200).collect(), width: w, height: h });
-        if images.len() >= crate::config::current().crawl.max_images_per_page {
+        if images.len() >= max {
             break;
+        }
+    }
+    for i in undescribed {
+        if images.len() >= max {
+            break;
+        }
+        if !images.iter().any(|x| x.url == i.url) {
+            images.push(i);
         }
     }
     let (mut og_image, mut refresh) = (None, None);
@@ -136,5 +156,22 @@ mod tests {
         assert_eq!(m.og_image.unwrap().as_str(), "https://esempio.it/img/copertina.jpg");
         assert_eq!(m.refresh.unwrap().as_str(), "https://esempio.it/nuova-pagina");
         assert_eq!(m.feeds[0].as_str(), "https://esempio.it/feed.xml");
+    }
+
+    #[test]
+    fn immagini_senza_descrizione_per_la_ricerca_per_contenuto() {
+        let html = r#"<html><body><img src="/foto/mare.jpg"><img src="/foto/foro.webp" alt="Il Foro Romano">
+            <img src="/foto/mare.jpg" alt=""><img src="/foto/icona.jpg" width="20"></body></html>"#;
+        let base = Url::parse("https://esempio.it/").unwrap();
+        // Spente (predefinito): solo le immagini descritte, come sempre.
+        let m = extract(&Html::parse_document(html), &base);
+        assert_eq!(m.images.len(), 1);
+        // Accese: anche quelle senza descrizione, dopo quelle descritte e senza doppioni.
+        let mut cfg = crate::config::Config::default();
+        cfg.images.enabled = true;
+        let _scope = crate::config::scoped(std::sync::Arc::new(cfg));
+        let m = extract(&Html::parse_document(html), &base);
+        let got: Vec<(&str, &str)> = m.images.iter().map(|i| (i.url.as_str(), i.alt.as_str())).collect();
+        assert_eq!(got, vec![("https://esempio.it/foto/foro.webp", "Il Foro Romano"), ("https://esempio.it/foto/mare.jpg", "")]);
     }
 }

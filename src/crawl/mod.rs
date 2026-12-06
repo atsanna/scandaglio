@@ -17,6 +17,7 @@ mod setup;
 mod sitemap;
 
 pub use fetch::user_agent;
+pub(crate) use fetch::fetch_robots;
 pub use run::run;
 
 use crate::parse::Parsed;

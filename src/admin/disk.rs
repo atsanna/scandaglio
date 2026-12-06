@@ -39,7 +39,7 @@ pub fn tree_size(p: &Path) -> u64 {
 const PARTS: &[(&str, &[&str])] = &[
     ("index", &["index"]),
     ("crawl", &["crawl.db", "crawl.db-wal", "crawl.db-shm"]),
-    ("vectors", &["vectors.bin", "sites.bin", "quality.bin"]),
+    ("vectors", &["vectors.bin", "sites.bin", "quality.bin", "image_vectors.bin"]),
     ("maps", &["mappe"]),
     ("models", &["models"]),
     ("thumbs", &["thumbs"]),

@@ -90,6 +90,19 @@ impl Engine {
     fn search_now(&self, q: &str, o: &SearchOptions) -> Result<Results> {
         let start = Instant::now();
         let pq = ParsedQuery::parse(q);
+        // Scheda Immagini con la ricerca per contenuto: il vettore della ricerca si
+        // calcola su un altro thread mentre si cerca per testo.
+        let visual = self.visual_wanted(o).then(|| pq.words().join(" ")).filter(|t| !t.trim().is_empty());
+        match visual {
+            Some(text) => std::thread::scope(|s| {
+                let pre = s.spawn(|| self.visual_query(&text));
+                self.search_with(q, &pq, o, start, Some(Box::new(move || pre.join().ok().flatten())))
+            }),
+            None => self.search_with(q, &pq, o, start, None),
+        }
+    }
+
+    fn search_with(&self, q: &str, pq: &ParsedQuery, o: &SearchOptions, start: Instant, visual: Option<super::visual::Pending<'_>>) -> Result<Results> {
         let searcher = self.reader.searcher();
         let mut res = Results { query: q.to_string(), page: o.page.max(1), per_page: o.per_page, ..Default::default() };
         if res.page == 1 && o.vertical == super::Vertical::All {
@@ -136,6 +149,10 @@ impl Engine {
         }
         let words: Vec<String> = pq.words().iter().map(|w| w.to_lowercase()).collect();
         self.assemble(&searcher, top, total, Some(&*query), &words, o, &mut res)?;
+        if let Some(pending) = visual {
+            let text_hits = std::mem::take(&mut res.images);
+            res.images = self.visual_images(&searcher, &pq, o, text_hits, pending());
+        }
         if res.page == 1 && o.vertical == super::Vertical::All {
             res.panel = self.panel(q, o.pref_lang.as_deref());
         }

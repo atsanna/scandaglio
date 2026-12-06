@@ -1,8 +1,9 @@
 //! Lavori lanciati dall'amministrazione, come processi separati dello stesso
 //! eseguibile, con il registro in data/logs/. Due corsie: quella principale
 //! (crawl, aggiornamento, import, indice, liste: uno alla volta) e quella in
-//! background per i vettori semantici (che durano ore e non devono bloccare
-//! il resto), i punteggi di qualità, le mappe e la valutazione dell'ordinamento.
+//! background per i vettori semantici e delle immagini (che durano ore e non
+//! devono bloccare il resto), i punteggi di qualità, le mappe e la valutazione
+//! dell'ordinamento.
 
 mod page;
 
@@ -93,6 +94,7 @@ fn log_stem(label: &str) -> &'static str {
         "crawl" | "crawl_index" | "crawl_suggest" => "crawl",
         "index" | "index_add" => "indice",
         "vectors" => "vettori",
+        "images" => "immagini",
         "quality" => "qualita",
         "lists" => "lista",
         "maps" => "mappe",
@@ -149,9 +151,9 @@ impl Jobs {
         // Linux aggiunge " (deleted)" al percorso: si usa quello nuovo allo stesso posto.
         let exe = std::env::current_exe().context("eseguibile non trovato")?;
         let exe = std::path::PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)").to_string());
-        // I vettori sulla scheda grafica girano con la variante CUDA, se c'è e la configurazione lo consente.
+        // I vettori (delle pagine e delle immagini) sulla scheda grafica girano con la variante CUDA, se c'è e la configurazione lo consente.
         let exe = match crate::gpu::cuda_exe() {
-            Some(cuda) if label == "vectors" && matches!(crate::gpu::plan(&crate::gpu::detect(), true), crate::gpu::Plan::Gpu { .. }) => cuda,
+            Some(cuda) if (label == "vectors" || label == "images") && matches!(crate::gpu::plan(&crate::gpu::detect(), true), crate::gpu::Plan::Gpu { .. }) => cuda,
             _ => exe,
         };
         let mut cmd = Command::new(exe);
@@ -303,6 +305,7 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
     let (lane, label, args, next) = match f.kind.as_str() {
         "index" => (Lane::Main, "index", vec!["index".into()], Then::Vectors),
         "vettori" => (Lane::Background, "vectors", vec!["vettori".into()], Then::Nothing),
+        "immagini" => (Lane::Background, "images", vec!["immagini".into()], Then::Nothing),
         "qualita" => (Lane::Background, "quality", vec!["qualita".into()], Then::Nothing),
         "liste" => (Lane::Main, "lists", vec!["liste".into()], Then::Nothing),
         "mappe" => (Lane::Background, "maps", vec!["mappe".into()], Then::Nothing),

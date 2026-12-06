@@ -135,21 +135,9 @@ impl Engine {
                 positive = true;
             }
         }
-        let mut filtered = false;
         let basic = |field: Field, v: &str| -> Box<dyn Query> {
             Box::new(TermQuery::new(Term::from_field_text(field, v), IndexRecordOption::Basic))
         };
-        if let Some(site) = &pq.site {
-            clauses.push((Occur::Must, basic(self.f.host_suffix, site)));
-            filtered = true;
-        }
-        if let Some(ft) = &pq.filetype {
-            clauses.push((Occur::Must, basic(self.f.filetype, ft)));
-            filtered = true;
-        }
-        for site in &pq.exclude_sites {
-            clauses.push((Occur::MustNot, basic(self.f.host_suffix, site)));
-        }
         match o.vertical {
             Vertical::All => {}
             // Immagini: almeno una parola nel testo alternativo o nella didascalia.
@@ -164,6 +152,38 @@ impl Engine {
                 clauses.push((Occur::Must, Box::new(RangeQuery::new(lb, Bound::Unbounded))));
             }
             Vertical::Video => clauses.push((Occur::Must, basic(self.f.kind, "video"))),
+        }
+        let (filters, filtered) = self.filter_clauses(pq, o);
+        clauses.extend(filters);
+        if !positive {
+            if !filtered {
+                return None;
+            }
+            clauses.push((Occur::Must, Box::new(AllQuery)));
+        }
+        Some(Box::new(BooleanQuery::new(clauses)))
+    }
+
+    /// I filtri della ricerca, senza le parole: sito, tipo di file, lingua, date,
+    /// profilo, SafeSearch, siti esclusi e parole escluse. Valgono anche per le
+    /// immagini trovate per contenuto. Il secondo valore dice se c'è un filtro
+    /// che da solo basta a cercare (sito, tipo di file, lingua o date).
+    pub(crate) fn filter_clauses(&self, pq: &ParsedQuery, o: &SearchOptions) -> (Vec<(Occur, Box<dyn Query>)>, bool) {
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = Vec::new();
+        let mut filtered = false;
+        let basic = |field: Field, v: &str| -> Box<dyn Query> {
+            Box::new(TermQuery::new(Term::from_field_text(field, v), IndexRecordOption::Basic))
+        };
+        if let Some(site) = &pq.site {
+            clauses.push((Occur::Must, basic(self.f.host_suffix, site)));
+            filtered = true;
+        }
+        if let Some(ft) = &pq.filetype {
+            clauses.push((Occur::Must, basic(self.f.filetype, ft)));
+            filtered = true;
+        }
+        for site in &pq.exclude_sites {
+            clauses.push((Occur::MustNot, basic(self.f.host_suffix, site)));
         }
         if let Some(p) = &o.profile {
             clauses.extend(self.profile_clauses(&p.profile));
@@ -186,12 +206,6 @@ impl Engine {
             clauses.push((Occur::Must, Box::new(RangeQuery::new(lb, ub))));
             filtered = true;
         }
-        if !positive {
-            if !filtered {
-                return None;
-            }
-            clauses.push((Occur::Must, Box::new(AllQuery)));
-        }
         // Siti esclusi dall'amministrazione (peso 0).
         if o.use_boosts {
             for site in self.boosts().excluded() {
@@ -205,6 +219,6 @@ impl Engine {
                 }
             }
         }
-        Some(Box::new(BooleanQuery::new(clauses)))
+        (clauses, filtered)
     }
 }

@@ -137,6 +137,38 @@ fn vectors_card(state: &AdminState, l: L) -> String {
     )
 }
 
+/// Corsia in background: vettori delle immagini, per cercarle per contenuto.
+fn images_card(state: &AdminState, l: L) -> String {
+    let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
+    let cfg = crate::config::current();
+    let data = &state.ctx.data;
+    // Solo i conteggi del file: non serve leggere i vettori.
+    let status = match crate::vision::store::Store::counts(data) {
+        Some((n, failed)) => {
+            let when = std::fs::metadata(data.join(crate::vision::store::FILE)).and_then(|m| m.modified()).ok();
+            let when = when.and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+            l.f("admin.jobs.images_status", &[("n", &int(n as u64, l)), ("failed", &int(failed as u64, l)), ("when", &time(when, l))])
+        }
+        None => t("images_none").to_string(),
+    };
+    let action = if !cfg.images.enabled {
+        t("images_off").to_string()
+    } else if !crate::vision::model::is_present(data, &cfg.images.model) {
+        t("images_no_model").to_string()
+    } else {
+        format!(
+            r#"<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="immagini"><button class="btn" type="submit">{}</button></form>"#,
+            token_field(state),
+            t("images_start")
+        )
+    };
+    format!(
+        r#"<section class="card wide"><h2>{}</h2><p class="sub">{status}. {}</p>{action}</section>"#,
+        t("images_title"),
+        l.f("admin.jobs.images_sub", &[("max", &int(cfg.images.max_per_run as u64, l))])
+    )
+}
+
 /// Corsia in background: punteggi di qualità dei testi (dai vettori, pochi secondi).
 fn quality_card(state: &AdminState, l: L) -> String {
     let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
@@ -207,6 +239,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
         Some(r) => h.push_str(&running_card(&state, l, r, "bg")),
         None => {
             h.push_str(&vectors_card(&state, l));
+            h.push_str(&images_card(&state, l));
             h.push_str(&quality_card(&state, l));
         }
     }

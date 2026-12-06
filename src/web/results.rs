@@ -185,7 +185,9 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
         r.push_str(&ai_box(&q, current.as_deref(), l));
     }
     r.push_str(&featured_card(&res, l));
-    if res.hits.is_empty() && res.answer.is_none() {
+    // Nella scheda Immagini contano le immagini: anche quelle trovate per contenuto, senza pagine con le parole.
+    let nothing = if p.vertical() == Vertical::Images { res.images.is_empty() } else { res.hits.is_empty() };
+    if nothing && res.answer.is_none() {
         r.push_str(&empty_block(&p, &q, l));
     }
     if p.vertical() == Vertical::Images {

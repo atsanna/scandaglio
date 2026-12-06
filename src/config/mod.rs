@@ -27,6 +27,7 @@ pub struct Config {
     pub search: SearchSection,
     pub semantic: SemanticSection,
     pub rerank: RerankSection,
+    pub images: ImagesSection,
     pub eval: EvalSection,
     pub profiles: ProfilesSection,
     pub quality: QualitySection,
@@ -223,6 +224,12 @@ impl Config {
         let tl = c.tracker_list.trim();
         anyhow::ensure!(tl.starts_with("https://") || tl.starts_with("http://"), "crawl.tracker_list deve essere un indirizzo http o https");
         anyhow::ensure!(self.semantic.fusion_k > 0.0, "semantic.fusion_k deve essere maggiore di zero");
+        let im = &self.images;
+        anyhow::ensure!(im.model.contains('/') && !im.model.contains(".."), "images.model deve essere un nome Hugging Face come «autore/modello»");
+        anyhow::ensure!(im.delay_ms >= 250, "images.delay_ms sotto 250 ms non è educato verso i siti");
+        anyhow::ensure!(im.concurrency > 0 && im.batch > 0 && im.max_kb > 0 && im.candidates > 0, "images.concurrency, images.batch, images.max_kb e images.candidates devono essere maggiori di zero");
+        anyhow::ensure!((0.0..=5.0).contains(&im.weight), "images.weight va fra 0 e 5");
+        anyhow::ensure!((-30.0..=30.0).contains(&im.min_logit), "images.min_logit va fra -30 e 30");
         let r = &self.rerank;
         anyhow::ensure!((0.0..=1.0).contains(&r.weight), "rerank.weight va fra 0 e 1");
         anyhow::ensure!(r.top_n >= 2, "rerank.top_n deve essere almeno 2");
