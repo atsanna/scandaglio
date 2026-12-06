@@ -3,7 +3,7 @@
 //! ricerca a testo completo su nome, nome senza accenti e nomi alternativi.
 
 use anyhow::{Context, Result};
-use rusqlite::{params, Connection};
+use rusqlite::{OptionalExtension, params, Connection};
 use serde::Serialize;
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
@@ -124,6 +124,24 @@ fn name_sql(db: &Connection, lang_param: &str) -> String {
     } else {
         "p.name".to_string()
     }
+}
+
+/// Il nome nella lingua `lang` del centro abitato chiamato `city` più vicino al
+/// punto (entro mezzo grado): per mostrare il comune di un indirizzo o di un punto
+/// di interesse nella lingua attiva («Bolzano» → «Bozen»).
+pub fn localize(db: &Connection, city: &str, lat: f64, lon: f64, lang: &str) -> Result<Option<String>> {
+    let terms: Vec<String> = city.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect();
+    if terms.is_empty() {
+        return Ok(None);
+    }
+    let name = name_sql(db, "?5");
+    let mut st = db.prepare_cached(&format!(
+        "SELECT {name} FROM names JOIN places p ON p.id = names.rowid
+         WHERE names MATCH ?1 AND lower(p.name) = lower(?2) AND substr(p.kind, 1, 1) = 'P'
+           AND p.lat BETWEEN ?3 - 0.5 AND ?3 + 0.5 AND p.lon BETWEEN ?4 - 0.5 AND ?4 + 0.5
+         ORDER BY (p.lat - ?3) * (p.lat - ?3) + (p.lon - ?4) * (p.lon - ?4) LIMIT 1"
+    ))?;
+    Ok(st.query_row(params![terms.join(" "), city.trim(), lat, lon, lang], |r| r.get::<_, String>(0)).optional()?)
 }
 
 /// Luoghi che corrispondono alla ricerca: prima le città e i luoghi più abitati,

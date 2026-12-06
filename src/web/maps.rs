@@ -91,9 +91,9 @@ pub(crate) async fn maps_search(State(app): State<Arc<AppState>>, headers: Heade
     let data = app.data.clone();
     // Con un numero civico prima gli indirizzi, poi i luoghi.
     let res = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<crate::maps::places::Place>> {
-        let mut list = crate::maps::serve::search_addresses(&data, &q, 8)?;
+        let mut list = crate::maps::serve::search_addresses(&data, &q, 8, l.code())?;
         let places = crate::maps::serve::search(&data, &q, country(l), l.code(), 12)?;
-        let pois = crate::maps::serve::search_pois(&data, &q, 6)?;
+        let pois = crate::maps::serve::search_pois(&data, &q, 6, l.code())?;
         // Il nome esatto di un luogo («la caletta») viene prima dei punti di interesse.
         let exact = places.first().is_some_and(|p| p.name.eq_ignore_ascii_case(q.trim()));
         if exact {
@@ -307,15 +307,18 @@ struct PoiMatch {
 
 fn poi_match(data: &std::path::Path, q: &str, l: L) -> Option<PoiMatch> {
     let q = q.trim();
-    let list = crate::maps::serve::search_pois(data, q, 6).ok()?;
-    let p = list.first()?;
-    let bare = p.name.split(", ").next().unwrap_or(&p.name);
+    let named = crate::maps::serve::search_pois_named(data, q, 6, l.code()).ok()?;
+    let (p, names) = named.first()?;
     let kind = p.kind.strip_prefix("S.").unwrap_or(&p.kind);
-    // Una parola sola: il nome deve essere proprio quello e la categoria una vera
-    // (niente armadietti per pacchi «Amazon» cercando «amazon»).
-    if q.split_whitespace().count() < 2 && (bare.to_lowercase() != q.to_lowercase() || crate::maps::pois::group(kind).is_none()) {
+    // Una parola sola: il nome (in una qualsiasi lingua: «colosseum») deve essere
+    // proprio quello e la categoria una vera (niente armadietti per pacchi
+    // «Amazon» cercando «amazon»).
+    let exact = names.iter().any(|n| n.to_lowercase() == q.to_lowercase());
+    if q.split_whitespace().count() < 2 && (!exact || crate::maps::pois::group(kind).is_none()) {
         return None;
     }
+    let list: Vec<crate::maps::places::Place> = named.iter().map(|(p, _)| p.clone()).collect();
+    let p = &list[0];
     let label = poi_label(kind, l);
     let town = match p.name.split_once(", ") {
         Some((_, t)) => t.to_string(),

@@ -161,16 +161,31 @@ pub fn info(data: &Path) -> Option<(u8, [f64; 4])> {
     Some((max, bounds))
 }
 
+/// Il comune nella lingua attiva coi nomi di GeoNames, se places.db lo conosce.
+fn local_city(places: Option<&Connection>, city: &str, lat: f64, lon: f64, lang: &str) -> String {
+    if city.is_empty() || lang.is_empty() {
+        return city.to_string();
+    }
+    places.and_then(|c| places::localize(c, city, lat, lon, lang).ok().flatten()).unwrap_or_else(|| city.to_string())
+}
+
+fn open_places(data: &Path) -> Option<Connection> {
+    let path = super::dir(data).join("places.db");
+    path.exists().then(|| Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()).flatten()
+}
+
 /// Indirizzi con civico dei pacchetti scaricati che li hanno. Se la ricerca
 /// intera non trova niente (molti indirizzi OSM non hanno la città), le ultime
 /// una o due parole si provano come città di GeoNames e la via si cerca intorno.
-pub fn search_addresses(data: &Path, q: &str, limit: usize) -> Result<Vec<Place>> {
+/// Via e comune si mostrano nella lingua `lang`, quando hanno un nome tradotto.
+pub fn search_addresses(data: &Path, q: &str, limit: usize, lang: &str) -> Result<Vec<Place>> {
     let list = packages::downloaded(data);
+    let pl = open_places(data);
     let run = |q: &str, near: Option<(f64, f64)>| -> Result<Vec<Place>> {
         let mut out = Vec::new();
         for p in &list {
-            if let Some(mut v) = with(&super::addresses::file(data, p.code), |c| super::addresses::search(c, q, p.code, limit, near))? {
-                out.append(&mut v);
+            if let Some(v) = with(&super::addresses::file(data, p.code), |c| super::addresses::search(c, q, limit, near, lang))? {
+                out.extend(v.iter().map(|h| h.place(&local_city(pl.as_ref(), &h.city, h.lat, h.lon, lang), p.code)));
             }
         }
         out.truncate(limit);
@@ -203,13 +218,26 @@ pub fn nearest_town(data: &Path, lat: f64, lon: f64, lang: &str) -> Result<Optio
 
 /// Punti di interesse dei pacchetti scaricati («distributore esso la caletta»):
 /// tutte le parole insieme, o le ultime una o due come località e il resto intorno.
-pub fn search_pois(data: &Path, q: &str, limit: usize) -> Result<Vec<Place>> {
+/// Nome e comune nella lingua `lang`, quando ce l'hanno.
+pub fn search_pois(data: &Path, q: &str, limit: usize, lang: &str) -> Result<Vec<Place>> {
+    Ok(search_pois_named(data, q, limit, lang)?.into_iter().map(|(p, _)| p).collect())
+}
+
+/// Come search_pois, con tutti i nomi di ciascun punto (in tutte le lingue).
+pub fn search_pois_named(data: &Path, q: &str, limit: usize, lang: &str) -> Result<Vec<(Place, Vec<String>)>> {
     let list = packages::downloaded(data);
-    let run = |q: &str, near: Option<(f64, f64)>| -> Result<Vec<Place>> {
+    let pl = open_places(data);
+    let run = |q: &str, near: Option<(f64, f64)>| -> Result<Vec<(Place, Vec<String>)>> {
         let mut out = Vec::new();
         for p in &list {
-            if let Some(mut v) = with(&super::addresses::file(data, p.code), |c| super::pois::search(c, q, limit, near))? {
-                out.append(&mut v);
+            if let Some(v) = with(&super::addresses::file(data, p.code), |c| super::pois::search(c, q, limit, near, lang))? {
+                for mut h in v {
+                    let city = local_city(pl.as_ref(), &h.city, h.place.lat, h.place.lon, lang);
+                    if !city.is_empty() {
+                        h.place.name = format!("{}, {city}", h.place.name);
+                    }
+                    out.push((h.place, h.names));
+                }
             }
         }
         out.truncate(limit);

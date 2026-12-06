@@ -8,6 +8,7 @@ pub mod fetch;
 pub mod packages;
 pub mod ortho;
 pub mod places;
+pub mod names;
 pub mod pois;
 pub mod addresses;
 pub mod satellite;

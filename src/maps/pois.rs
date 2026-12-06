@@ -10,9 +10,21 @@ use rusqlite::{params, Connection};
 
 const KEYS: [&str; 8] = ["amenity", "shop", "tourism", "leisure", "historic", "office", "craft", "healthcare"];
 
-/// Un punto di interesse dai tag OSM: (nome, categoria, marca, comune).
-pub fn from_tags<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<(String, String, String, String)> {
+/// Un punto di interesse dai tag OSM.
+#[derive(Debug, PartialEq)]
+pub struct Poi {
+    pub name: String,
+    pub kind: String,
+    pub brand: String,
+    pub city: String,
+    /// Nomi nelle lingue dell'interfaccia (`name:xx`), in forma di testo (names::encode).
+    pub names: String,
+}
+
+/// Un punto di interesse dai tag OSM: nome, categoria, marca, comune e nomi tradotti.
+pub fn from_tags<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<Poi> {
     let (mut name, mut brand, mut city, mut kind) = (String::new(), String::new(), String::new(), String::new());
+    let mut names = super::names::Names::new();
     let mut rank = KEYS.len();
     for (k, v) in tags {
         match k {
@@ -20,7 +32,9 @@ pub fn from_tags<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<(
             "brand" => brand = v.to_string(),
             "addr:city" => city = v.to_string(),
             _ => {
-                if let Some(r) = KEYS.iter().position(|x| *x == k) {
+                if let Some(l) = super::names::lang_of("name", k) {
+                    names.insert(l, v.to_string());
+                } else if let Some(r) = KEYS.iter().position(|x| *x == k) {
                     if r < rank && v != "yes" && v != "no" {
                         rank = r;
                         kind = v.to_string();
@@ -29,13 +43,15 @@ pub fn from_tags<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<(
             }
         }
     }
-    if kind.is_empty() || (name.is_empty() && brand.is_empty()) || matches!(kind.as_str(), "bench" | "waste_basket" | "vending_machine" | "parking_entrance") {
+    if kind.is_empty() || (name.is_empty() && brand.is_empty() && names.is_empty()) || matches!(kind.as_str(), "bench" | "waste_basket" | "vending_machine" | "parking_entrance") {
         return None;
     }
     if name.is_empty() {
-        name = brand.clone();
+        name = if brand.is_empty() { names.values().next().cloned().unwrap_or_default() } else { brand.clone() };
     }
-    Some((name, kind, brand, city))
+    // Un nome tradotto uguale a quello locale non serve.
+    names.retain(|_, v| v.trim() != name.trim());
+    Some(Poi { name, kind, brand, city, names: super::names::encode(&names) })
 }
 
 /// Parole di ricerca della categoria, nelle sei lingue (oltre al nome della categoria stessa).
@@ -116,34 +132,44 @@ pub fn group(kind: &str) -> Option<&'static str> {
 /// Crea le tabelle dei punti di interesse in un archivio degli indirizzi.
 pub fn create(db: &Connection) -> Result<()> {
     db.execute_batch(
-        "CREATE TABLE poi (id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, brand TEXT NOT NULL, city TEXT NOT NULL, lat REAL, lon REAL);
-         CREATE TABLE pending_poi (node INTEGER NOT NULL, name TEXT, kind TEXT, brand TEXT, city TEXT);",
+        "CREATE TABLE poi (id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, brand TEXT NOT NULL, city TEXT NOT NULL, lat REAL, lon REAL, names TEXT NOT NULL DEFAULT '');
+         CREATE TABLE pending_poi (node INTEGER NOT NULL, name TEXT, kind TEXT, brand TEXT, city TEXT, names TEXT NOT NULL DEFAULT '');",
     )?;
     Ok(())
 }
 
-/// Indice a testo completo: nome, marca, parole della categoria, comune.
+/// Indice a testo completo: nome, marca, parole della categoria, comune, nomi tradotti.
 pub fn finish(db: &Connection) -> Result<usize> {
     db.execute_batch(
         "DROP TABLE pending_poi;
-         CREATE VIRTUAL TABLE poi_fts USING fts5(name, brand, words, city, tokenize='unicode61 remove_diacritics 2');",
+         CREATE VIRTUAL TABLE poi_fts USING fts5(name, brand, words, city, alt, tokenize='unicode61 remove_diacritics 2');",
     )?;
     let mut n = 0;
-    let rows: Vec<(i64, String, String, String, String)> = db
-        .prepare("SELECT id, name, kind, brand, city FROM poi")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+    let rows: Vec<(i64, String, String, String, String, String)> = db
+        .prepare("SELECT id, name, kind, brand, city, names FROM poi")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
         .collect::<Result<_, _>>()?;
-    let mut ins = db.prepare("INSERT INTO poi_fts (rowid, name, brand, words, city) VALUES (?1, ?2, ?3, ?4, ?5)")?;
-    for (id, name, kind, brand, city) in rows {
-        ins.execute(params![id, name, brand, format!("{} {}", kind.replace('_', " "), words(&kind)), city])?;
+    let mut ins = db.prepare("INSERT INTO poi_fts (rowid, name, brand, words, city, alt) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+    for (id, name, kind, brand, city, names) in rows {
+        let alt = super::names::all(&names).collect::<Vec<_>>().join(" ");
+        ins.execute(params![id, name, brand, format!("{} {}", kind.replace('_', " "), words(&kind)), city, alt])?;
         n += 1;
     }
     Ok(n)
 }
 
-/// Punti di interesse che contengono tutte le parole della ricerca; `near`: solo
-/// entro ~15 km da quel punto, i più vicini prima.
-pub fn search(db: &Connection, q: &str, limit: usize, near: Option<(f64, f64)>) -> Result<Vec<Place>> {
+/// Un punto di interesse trovato: il luogo da mostrare (nome nella lingua
+/// attiva) e tutti i suoi nomi, per riconoscere la ricerca esatta in qualsiasi lingua.
+pub struct Hit {
+    pub place: Place,
+    pub city: String,
+    pub names: Vec<String>,
+}
+
+/// Punti di interesse che contengono tutte le parole della ricerca (anche in un
+/// nome tradotto); `near`: solo entro ~15 km da quel punto, i più vicini prima.
+/// Il nome mostrato è quello della lingua `lang`, se c'è; il comune lo aggiunge chi chiama.
+pub fn search(db: &Connection, q: &str, limit: usize, near: Option<(f64, f64)>, lang: &str) -> Result<Vec<Hit>> {
     if db.query_row("SELECT 1 FROM sqlite_master WHERE name = 'poi_fts'", [], |_| Ok(())).is_err() {
         return Ok(vec![]);
     }
@@ -151,18 +177,29 @@ pub fn search(db: &Connection, q: &str, limit: usize, near: Option<(f64, f64)>) 
     if words.is_empty() {
         return Ok(vec![]);
     }
+    // Archivi fatti prima dei nomi tradotti: senza colonna names.
+    let has_names = db.prepare("SELECT 1 FROM pragma_table_info('poi') WHERE name = 'names'")?.exists([])?;
+    let names_col = if has_names { "p.names" } else { "''" };
+    let weights = if has_names { "5.0, 3.0, 1.0, 2.0, 4.0" } else { "5.0, 3.0, 1.0, 2.0" };
     let (lat, lon) = near.unwrap_or((0.0, 0.0));
     let box_ = if near.is_some() { 0.15 } else { 400.0 };
-    let mut st = db.prepare_cached(
-        "SELECT p.name, p.kind, p.city, p.lat, p.lon FROM poi_fts JOIN poi p ON p.id = poi_fts.rowid
+    let sql = format!(
+        "SELECT p.name, p.kind, p.city, p.lat, p.lon, {names_col} FROM poi_fts JOIN poi p ON p.id = poi_fts.rowid
          WHERE poi_fts MATCH ?1 AND p.lat BETWEEN ?2 - ?4 AND ?2 + ?4 AND p.lon BETWEEN ?3 - ?4 AND ?3 + ?4
-         ORDER BY bm25(poi_fts, 5.0, 3.0, 1.0, 2.0) + ((p.lat - ?2) * (p.lat - ?2) + (p.lon - ?3) * (p.lon - ?3)) * 50.0
-         LIMIT ?5",
-    )?;
+         ORDER BY bm25(poi_fts, {weights}) + ((p.lat - ?2) * (p.lat - ?2) + (p.lon - ?3) * (p.lon - ?3)) * 50.0
+         LIMIT ?5"
+    );
+    let mut st = db.prepare_cached(&sql)?;
     let rows = st.query_map(params![words.join(" "), lat, lon, box_, limit as i64], |r| {
-        let (name, kind, city): (String, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?);
-        let label = if city.is_empty() { name } else { format!("{name}, {city}") };
-        Ok(Place { name: label, lat: r.get(3)?, lon: r.get(4)?, kind: format!("S.{kind}"), country: String::new(), population: 0 })
+        let (name, kind, city, names): (String, String, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(5)?);
+        let shown = super::names::display(&name, &names, lang).to_string();
+        let mut all: Vec<String> = vec![name];
+        all.extend(super::names::all(&names).map(String::from));
+        Ok(Hit {
+            place: Place { name: shown, lat: r.get(3)?, lon: r.get(4)?, kind: format!("S.{kind}"), country: String::new(), population: 0 },
+            city,
+            names: all,
+        })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -174,7 +211,10 @@ mod tests {
     #[test]
     fn dai_tag() {
         let t = [("amenity", "fuel"), ("brand", "Esso"), ("addr:city", "Siniscola")];
-        assert_eq!(from_tags(t.into_iter()), Some(("Esso".into(), "fuel".into(), "Esso".into(), "Siniscola".into())));
+        assert_eq!(from_tags(t.into_iter()), Some(Poi { name: "Esso".into(), kind: "fuel".into(), brand: "Esso".into(), city: "Siniscola".into(), names: String::new() }));
+        let t = [("tourism", "attraction"), ("name", "Colosseo"), ("name:en", "Colosseum"), ("name:de", "Kolosseum"), ("name:it", "Colosseo"), ("name:ru", "Колизей")];
+        let p = from_tags(t.into_iter()).unwrap();
+        assert_eq!(p.names, "de\tKolosseum\nen\tColosseum");
         assert_eq!(from_tags([("amenity", "bench"), ("name", "x")].into_iter()), None);
         assert_eq!(from_tags([("amenity", "restaurant")].into_iter()), None);
         assert!(words("fuel").contains("distributore"));
