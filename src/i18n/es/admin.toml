@@ -23,6 +23,7 @@ config = "Configuración"
 
 [admin.fmt]
 datetime = "{d} {m} {y}, {hh}:{mm}"
+date = "{d} {m} {y}"
 bytes = "B,KB,MB,GB"
 
 [admin.common]
@@ -710,6 +711,8 @@ title = "Mapas"
 when = "de inmediato para la página Mapas; área y archivos en la próxima descarga"
 
 [admin.cfg.maps]
+update_check = "Aviso en el Resumen de la administración cuando hay mapas más recientes (build del planet de Protomaps, extractos de Geofabrik, GeoNames, vuelos de AGEA): una comprobación al día, con pocas solicitudes ligeras."
+update_days = "Antigüedad mínima, en días, de nuestra copia para que una fuente más reciente active el aviso (builds y extractos salen cada día)."
 shadow_3d = "Sombra suave en el suelo alrededor de los edificios de la vista «Edificios 3D», en porcentaje (0 = sin sombra)."
 tilt_3d = "Inclinación de la vista con el botón «Edificios 3D», en grados (0 = desde arriba)."
 max_pitch = "Inclinación máxima que se puede dar al mapa a mano (arrastrando con el botón derecho o con dos dedos), en grados: hasta 85."
@@ -935,3 +938,13 @@ when = "desde el próximo cálculo de las puntuaciones; las medianas por idioma 
 enabled = "Clasificador de calidad de los textos: da a cada página una puntuación de 0 a 5 sobre el valor de su contenido (0 problemático: spam, texto roto; 1 sin valor; 2 mínimo; 3 básico; 4 bueno; 5 excelente), como el clasificador de FineWeb-Edu. La calcula una cabeza lineal a partir de los vectores semánticos, en unos segundos, al final de cada cálculo de los vectores o con scandaglio qualita; las puntuaciones van a data/quality.bin y pesan con search.quality_weight. Con false no se calculan y la búsqueda no las usa."
 head = "Archivo JSON de una cabeza distinta de la incluida, entrenada con scandaglio qualita --addestra; ruta dentro de la carpeta de datos (por ejemplo models/qualita.json). Vacío = la cabeza incluida, entrenada con los juicios humanos de FineWeb-C. Después de cambiarla, recalcular las puntuaciones."
 per_language_min = "En la ordenación la puntuación se compara con la de la página típica (la mediana) del mismo idioma, porque la cabeza no da la misma puntuación a la misma página escrita en idiomas distintos: un idioma tiene su propia mediana si tiene al menos estas páginas puntuadas, los demás usan la de todo el índice. 0 = una sola mediana para todos los idiomas."
+
+# Avviso di mappe più recenti nella Panoramica.
+[admin.updates]
+title = "Mapas más recientes disponibles"
+tiles = "Mapa de calles {pkg}: el nuestro es del {local}, Protomaps tiene uno del {remote}."
+addresses = "Direcciones y puntos de interés {pkg}: los nuestros son del {local}, el extracto de Geofabrik es del {remote}."
+places = "Lugares (GeoNames): los nuestros son del {local}, GeoNames tiene archivos del {remote}."
+ortho = "Ortofotos: AGEA ha publicado el vuelo {remote} (las nuestras llegan a {local}); se preparan con tools/ortofoto.py."
+action = "Para actualizar: {page} → {card}, «{check}»."
+checked = "Comprobación del {time}."

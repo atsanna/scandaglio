@@ -196,6 +196,15 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   GB su disco, più di un'ora; `scandaglio mappe satellite` fa solo questa parte.
   Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le vecchie
   ortofoto del PCN non si possono salvare né ospitare: non si usano.
+- **Avviso di mappe più recenti** (`maps.update_check`, `maps.update_days` = 30):
+  una volta al giorno l'amministrazione confronta le copie locali con le fonti (la
+  build del planet di Protomaps scritta negli archivi, la data degli estratti
+  Geofabrik degli indirizzi, i file di GeoNames, l'elenco dei voli AGEA) con poche
+  richieste leggere e scrive l'esito in `mappe/aggiornamenti.json`. Se una fonte
+  è più recente della nostra copia di almeno `update_days` giorni (build ed
+  estratti escono ogni giorno), la Panoramica mostra un avviso con cosa aggiornare
+  e il rimando a Crawl e indice → Pacchetti di mappe. WorldCover e il terreno non
+  cambiano e non si controllano.
 - **Ortofoto AGEA** (foto aeree dei voli 2022–2024, originali a 20 cm): dal 26
   agosto 2026 sono in CC BY 4.0 (note legali del GeoPortale AGEA, «dati di elevato
   valore» del regolamento UE 2023/138). Si preparano con `tools/ortofoto.py` dalla

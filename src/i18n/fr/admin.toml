@@ -23,6 +23,7 @@ config = "Configuration"
 
 [admin.fmt]
 datetime = "{d} {m} {y}, {hh}:{mm}"
+date = "{d} {m} {y}"
 bytes = "o,Ko,Mo,Go"
 
 [admin.common]
@@ -710,6 +711,8 @@ title = "Cartes"
 when = "immédiatement pour la page Cartes ; zone et fichiers au prochain téléchargement"
 
 [admin.cfg.maps]
+update_check = "Avis dans la Vue d'ensemble de l'administration quand des cartes plus récentes existent (build du planet Protomaps, extraits Geofabrik, GeoNames, vols AGEA) : un contrôle par jour, avec quelques requêtes légères."
+update_days = "Âge minimal, en jours, de notre copie pour qu'une source plus récente déclenche l'avis (builds et extraits sortent chaque jour)."
 shadow_3d = "Ombre douce au sol autour des bâtiments de la vue « Bâtiments 3D », en pourcentage (0 = pas d'ombre)."
 tilt_3d = "Inclinaison de la vue avec le bouton «Bâtiments 3D», en degrés (0 = vue du dessus)."
 max_pitch = "Inclinaison maximale qu'on peut donner à la carte à la main (en glissant avec le bouton droit ou à deux doigts), en degrés : jusqu'à 85."
@@ -935,3 +938,13 @@ when = "au prochain calcul des notes ; les médianes par langue et le poids (sea
 enabled = "Classificateur de qualité des textes : donne à chaque page une note de 0 à 5 sur la valeur de son contenu (0 problématique : spam, texte cassé ; 1 aucune valeur ; 2 minimale ; 3 de base ; 4 bonne ; 5 excellente), comme le classificateur de FineWeb-Edu. Une tête linéaire la calcule à partir des vecteurs sémantiques, en quelques secondes, à la fin de chaque calcul des vecteurs ou avec scandaglio qualita ; les notes vont dans data/quality.bin et pèsent avec search.quality_weight. Avec false, elles ne sont pas calculées et la recherche ne les utilise pas."
 head = "Fichier JSON d'une tête autre que celle incluse, entraînée avec scandaglio qualita --addestra ; chemin dans le dossier des données (par exemple models/qualita.json). Vide = la tête incluse, entraînée sur les jugements humains de FineWeb-C. Après l'avoir changée, recalculer les notes."
 per_language_min = "Dans le classement, la note est comparée à celle de la page typique (la médiane) de la même langue, car la tête ne donne pas la même note à la même page écrite dans des langues différentes : une langue a sa propre médiane si elle a au moins ce nombre de pages notées, les autres utilisent celle de tout l'index. 0 = une seule médiane pour toutes les langues."
+
+# Avviso di mappe più recenti nella Panoramica.
+[admin.updates]
+title = "Cartes plus récentes disponibles"
+tiles = "Carte routière {pkg} : la nôtre date du {local}, Protomaps en a une du {remote}."
+addresses = "Adresses et points d'intérêt {pkg} : les nôtres datent du {local}, l'extrait Geofabrik est du {remote}."
+places = "Lieux (GeoNames) : les nôtres datent du {local}, GeoNames a des fichiers du {remote}."
+ortho = "Orthophotos : l'AGEA a publié le vol {remote} (les nôtres vont jusqu'à {local}) ; elles se préparent avec tools/ortofoto.py."
+action = "Pour mettre à jour : {page} → {card}, « {check} »."
+checked = "Contrôle du {time}."

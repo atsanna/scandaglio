@@ -205,6 +205,14 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
             }
         }
     });
+    // Una volta al giorno: ci sono mappe più recenti? (avviso nella Panoramica)
+    let upd = state.ctx.data.clone();
+    tokio::spawn(async move {
+        loop {
+            crate::maps::updates::refresh_if_old(&upd).await;
+            tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+        }
+    });
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("amministrazione in ascolto su http://{addr} (non esporla all'esterno)");
     axum::serve(listener, app).await?;

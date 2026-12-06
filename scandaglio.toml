@@ -539,6 +539,15 @@ tilt_3d = 45
 # percentuale (0 = niente ombra).
 shadow_3d = 35
 
+# Avviso nella Panoramica dell'amministrazione quando ci sono mappe più recenti
+# (build del planet di Protomaps, estratti di Geofabrik, GeoNames, voli AGEA):
+# un controllo al giorno, con poche richieste leggere.
+update_check = true
+
+# Età minima, in giorni, della nostra copia perché una fonte più recente faccia
+# scattare l'avviso (build ed estratti escono ogni giorno).
+update_days = 30
+
 # Inclinazione massima che si può dare alla mappa a mano (trascinando col tasto
 # destro o con due dita), in gradi: fino a 85.
 max_pitch = 85

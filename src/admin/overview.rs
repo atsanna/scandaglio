@@ -2,7 +2,7 @@
 //! tracker e qualità dei testi.
 
 use super::data::{self, Counts};
-use super::format::{bytes, dec, duration, int, time};
+use super::format::{bytes, date, dec, duration, int, time};
 use super::layout::{bar_row, shell, task_error};
 use super::ui::{self, Ui};
 use super::{dir_size, AdminState};
@@ -165,6 +165,27 @@ fn index_cards(state: &AdminState, l: L, e: &Engine, counts: &Counts) -> String 
     h
 }
 
+/// Avviso di mappe più recenti (dall'ultimo controllo giornaliero, maps::updates).
+fn map_updates(state: &AdminState, l: L) -> String {
+    if !crate::config::current().maps.update_check {
+        return String::new();
+    }
+    let Some(rep) = crate::maps::updates::load(&state.ctx.data).filter(|r| !r.items.is_empty()) else { return String::new() };
+    let mut items = String::new();
+    for u in &rep.items {
+        let (local, remote) = if u.kind == "ortho" { (u.local.to_string(), u.remote.to_string()) } else { (date(u.local, l), date(u.remote, l)) };
+        let pkg = if u.package.is_empty() { String::new() } else { l.t(&format!("country.{}", u.package)).to_string() };
+        items.push_str(&format!("<li>{}</li>", esc(&l.f(&format!("admin.updates.{}", u.kind), &[("pkg", &pkg), ("local", &local), ("remote", &remote)]))));
+    }
+    format!(
+        r#"<div class="flash ok"><b>{}</b><ul>{items}</ul><p>{} <a href="/lavori">{}</a> · <span class="muted small">{}</span></p></div>"#,
+        l.t("admin.updates.title"),
+        esc(&l.f("admin.updates.action", &[("page", &l.t("admin.nav.jobs")), ("card", &l.t("admin.maps.title")), ("check", &l.t("admin.maps.refresh"))])),
+        l.t("admin.maps.title"),
+        esc(&l.f("admin.updates.checked", &[("time", &time(rep.checked_at, l))])),
+    )
+}
+
 fn render(state: &AdminState, l: L) -> String {
     let engine = state.engine();
     let conn = data::open_ro(&state.crawl_db()).ok().flatten();
@@ -181,6 +202,7 @@ fn render(state: &AdminState, l: L) -> String {
     };
 
     let mut h = String::new();
+    h.push_str(&map_updates(state, l));
     if let Some(s) = &snap {
         h.push_str(&format!(r#"<p class="sub">{}</p>"#, l.f("admin.overview.snapshot", &[("time", &time(s.at, l))])));
     }

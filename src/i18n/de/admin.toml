@@ -23,6 +23,7 @@ config = "Konfiguration"
 
 [admin.fmt]
 datetime = "{d}. {m} {y}, {hh}:{mm}"
+date = "{d}. {m} {y}"
 bytes = "B,KB,MB,GB"
 
 [admin.common]
@@ -710,6 +711,8 @@ title = "Karten"
 when = "sofort für die Kartenseite; Gebiet und Dateien beim nächsten Download"
 
 [admin.cfg.maps]
+update_check = "Hinweis in der Übersicht der Verwaltung, wenn neuere Karten vorliegen (Planet-Build von Protomaps, Geofabrik-Auszüge, GeoNames, AGEA-Flüge): eine Prüfung pro Tag, mit wenigen leichten Anfragen."
+update_days = "Mindestalter unserer Kopie in Tagen, damit eine neuere Quelle den Hinweis auslöst (Builds und Auszüge erscheinen täglich)."
 shadow_3d = "Weicher Bodenschatten um die Gebäude der Ansicht „Gebäude 3D“, in Prozent (0 = kein Schatten)."
 tilt_3d = "Neigung der Ansicht mit der Schaltfläche «Gebäude 3D», in Grad (0 = von oben)."
 max_pitch = "Größte Neigung, die man der Karte von Hand geben kann (mit der rechten Maustaste oder zwei Fingern ziehen), in Grad: bis 85."
@@ -935,3 +938,13 @@ when = "ab der nächsten Berechnung der Bewertungen; die Mediane pro Sprache und
 enabled = "Klassifikator für Textqualität: gibt jeder Seite eine Bewertung von 0 bis 5 für den Wert ihres Inhalts (0 problematisch: Spam, kaputter Text; 1 kein Wert; 2 minimal; 3 grundlegend; 4 gut; 5 ausgezeichnet), wie der Klassifikator von FineWeb-Edu. Ein linearer Kopf berechnet sie aus den semantischen Vektoren, in wenigen Sekunden, am Ende jeder Vektorberechnung oder mit scandaglio qualita; die Bewertungen kommen nach data/quality.bin und zählen mit search.quality_weight. Mit false werden sie nicht berechnet und die Suche verwendet sie nicht."
 head = "JSON-Datei eines anderen Kopfes als des mitgelieferten, trainiert mit scandaglio qualita --addestra; Pfad im Datenordner (zum Beispiel models/qualita.json). Leer = der mitgelieferte Kopf, trainiert mit den menschlichen Bewertungen von FineWeb-C. Nach einer Änderung die Bewertungen neu berechnen."
 per_language_min = "Im Ranking wird die Bewertung mit der der typischen Seite (dem Median) derselben Sprache verglichen, weil der Kopf derselben Seite in verschiedenen Sprachen nicht dieselbe Bewertung gibt: Eine Sprache hat ihren eigenen Median, wenn sie mindestens so viele bewertete Seiten hat, die anderen verwenden den des ganzen Index. 0 = ein einziger Median für alle Sprachen."
+
+# Avviso di mappe più recenti nella Panoramica.
+[admin.updates]
+title = "Neuere Karten verfügbar"
+tiles = "Straßenkarte {pkg}: unsere ist vom {local}, Protomaps hat eine vom {remote}."
+addresses = "Adressen und Points of Interest {pkg}: unsere sind vom {local}, der Geofabrik-Auszug ist vom {remote}."
+places = "Orte (GeoNames): unsere sind vom {local}, GeoNames hat Dateien vom {remote}."
+ortho = "Orthofotos: AGEA hat den Flug {remote} veröffentlicht (unsere reichen bis {local}); sie werden mit tools/ortofoto.py erstellt."
+action = "Zum Aktualisieren: {page} → {card}, „{check}“."
+checked = "Prüfung vom {time}."

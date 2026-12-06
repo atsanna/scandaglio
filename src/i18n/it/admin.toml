@@ -24,6 +24,7 @@ config = "Configurazione"
 [admin.fmt]
 # Data e ora brevi: {d} giorno, {m} mese abbreviato, {y} anno, {hh}:{mm} ora.
 datetime = "{d} {m} {y}, {hh}:{mm}"
+date = "{d} {m} {y}"
 bytes = "B,KB,MB,GB"
 
 [admin.common]
@@ -720,6 +721,8 @@ title = "Mappe"
 when = "subito per la pagina Mappe; area e file al prossimo scaricamento"
 
 [admin.cfg.maps]
+update_check = "Avviso nella Panoramica dell'amministrazione quando ci sono mappe più recenti (build del planet di Protomaps, estratti di Geofabrik, GeoNames, voli AGEA): un controllo al giorno, con poche richieste leggere."
+update_days = "Età minima, in giorni, della nostra copia perché una fonte più recente faccia scattare l'avviso (build ed estratti escono ogni giorno)."
 shadow_3d = "Ombra morbida a terra attorno agli edifici della vista «Edifici 3D», in percentuale (0 = niente ombra)."
 tilt_3d = "Inclinazione della vista col pulsante «Edifici 3D», in gradi (0 = dall'alto)."
 max_pitch = "Inclinazione massima che si può dare alla mappa a mano (trascinando col tasto destro o con due dita), in gradi: fino a 85."
@@ -945,3 +948,13 @@ when = "dal prossimo calcolo dei punteggi; le mediane per lingua e il peso (sear
 enabled = "Classificatore di qualità dei testi: dà a ogni pagina un punteggio da 0 a 5 sul valore del contenuto (0 problematico: spam, testo rotto; 1 nessun valore; 2 minimo; 3 di base; 4 buono; 5 eccellente), come il classificatore di FineWeb-Edu. Lo calcola una testa lineare dai vettori semantici, in pochi secondi, alla fine di ogni calcolo dei vettori o con scandaglio qualita; i punteggi vanno in data/quality.bin e pesano con search.quality_weight. Con false non si calcolano e la ricerca non li usa."
 head = "File JSON di una testa diversa da quella inclusa, addestrata con scandaglio qualita --addestra; percorso dentro la cartella dei dati (per esempio models/qualita.json). Vuoto = la testa inclusa, addestrata sui giudizi umani di FineWeb-C. Dopo averla cambiata, rifare i punteggi."
 per_language_min = "Nell'ordinamento il punteggio si confronta con quello della pagina tipica (la mediana) della stessa lingua, perché la testa non dà lo stesso punteggio alla stessa pagina scritta in lingue diverse: una lingua ha la sua mediana se ha almeno queste pagine col punteggio, le altre usano quella di tutto l'indice. 0 = una mediana sola per tutte le lingue."
+
+# Avviso di mappe più recenti nella Panoramica.
+[admin.updates]
+title = "Mappe più recenti disponibili"
+tiles = "Mappa stradale {pkg}: la nostra è del {local}, Protomaps ne ha una del {remote}."
+addresses = "Indirizzi e punti di interesse {pkg}: i nostri sono del {local}, l'estratto di Geofabrik è del {remote}."
+places = "Luoghi (GeoNames): i nostri sono del {local}, GeoNames ha file del {remote}."
+ortho = "Ortofoto: AGEA ha pubblicato il volo {remote} (le nostre arrivano al {local}); si preparano con tools/ortofoto.py."
+action = "Per aggiornare: {page} → {card}, «{check}»."
+checked = "Controllo del {time}."

@@ -23,6 +23,7 @@ config = "Configuração"
 
 [admin.fmt]
 datetime = "{d} {m} {y}, {hh}:{mm}"
+date = "{d} {m} {y}"
 bytes = "B,KB,MB,GB"
 
 [admin.common]
@@ -710,6 +711,8 @@ title = "Mapas"
 when = "de imediato para a página Mapas; área e ficheiros na próxima transferência"
 
 [admin.cfg.maps]
+update_check = "Aviso na Visão geral da administração quando há mapas mais recentes (build do planet da Protomaps, extratos da Geofabrik, GeoNames, voos da AGEA): uma verificação por dia, com poucos pedidos leves."
+update_days = "Idade mínima, em dias, da nossa cópia para que uma fonte mais recente dispare o aviso (builds e extratos saem todos os dias)."
 shadow_3d = "Sombra suave no chão em volta dos edifícios da vista «Edifícios 3D», em percentagem (0 = sem sombra)."
 tilt_3d = "Inclinação da vista com o botão «Edifícios 3D», em graus (0 = vista de cima)."
 max_pitch = "Inclinação máxima que se pode dar ao mapa à mão (arrastando com o botão direito ou com dois dedos), em graus: até 85."
@@ -935,3 +938,13 @@ when = "a partir do próximo cálculo das pontuações; as medianas por língua 
 enabled = "Classificador de qualidade dos textos: dá a cada página uma pontuação de 0 a 5 sobre o valor do seu conteúdo (0 problemático: spam, texto partido; 1 sem valor; 2 mínimo; 3 básico; 4 bom; 5 excelente), como o classificador do FineWeb-Edu. Calcula-a uma cabeça linear a partir dos vetores semânticos, em poucos segundos, no fim de cada cálculo dos vetores ou com scandaglio qualita; as pontuações vão para data/quality.bin e pesam com search.quality_weight. Com false não se calculam e a pesquisa não as usa."
 head = "Ficheiro JSON de uma cabeça diferente da incluída, treinada com scandaglio qualita --addestra; caminho dentro da pasta dos dados (por exemplo models/qualita.json). Vazio = a cabeça incluída, treinada com os juízos humanos do FineWeb-C. Depois de a mudar, recalcular as pontuações."
 per_language_min = "Na ordenação a pontuação compara-se com a da página típica (a mediana) da mesma língua, porque a cabeça não dá a mesma pontuação à mesma página escrita em línguas diferentes: uma língua tem a sua própria mediana se tiver pelo menos estas páginas pontuadas, as outras usam a de todo o índice. 0 = uma só mediana para todas as línguas."
+
+# Avviso di mappe più recenti nella Panoramica.
+[admin.updates]
+title = "Mapas mais recentes disponíveis"
+tiles = "Mapa de ruas {pkg}: o nosso é de {local}, a Protomaps tem um de {remote}."
+addresses = "Moradas e pontos de interesse {pkg}: os nossos são de {local}, o extrato da Geofabrik é de {remote}."
+places = "Lugares (GeoNames): os nossos são de {local}, a GeoNames tem ficheiros de {remote}."
+ortho = "Ortofotos: a AGEA publicou o voo {remote} (as nossas chegam a {local}); preparam-se com tools/ortofoto.py."
+action = "Para atualizar: {page} → {card}, «{check}»."
+checked = "Verificação de {time}."

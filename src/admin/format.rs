@@ -30,6 +30,16 @@ pub fn bytes(n: u64, l: L) -> String {
     format!("{} {u}", dec(v, 1, l))
 }
 
+/// Solo la data, nella forma della lingua (6 dic 2026, Dec 6, 2026…).
+pub fn date(ts: i64, l: L) -> String {
+    use chrono::Datelike;
+    let Some(d) = chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&chrono::Local)) else {
+        return "—".into();
+    };
+    let month = l.t("date.months").split(',').nth(d.month0() as usize).unwrap_or("").trim();
+    l.f("admin.fmt.date", &[("d", &d.day()), ("m", &month), ("y", &d.year())])
+}
+
 /// Data e ora brevi: "5 dic 2026, 17:40" (l'ordine viene dal catalogo).
 pub fn time(ts: i64, l: L) -> String {
     use chrono::{Datelike, Timelike};

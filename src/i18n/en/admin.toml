@@ -23,6 +23,7 @@ config = "Configuration"
 
 [admin.fmt]
 datetime = "{m} {d}, {y}, {hh}:{mm}"
+date = "{m} {d}, {y}"
 bytes = "B,KB,MB,GB"
 
 [admin.common]
@@ -710,6 +711,8 @@ title = "Maps"
 when = "immediately for the Maps page; area and files at the next download"
 
 [admin.cfg.maps]
+update_check = "Notice on the administration Overview when newer maps exist (Protomaps planet build, Geofabrik extracts, GeoNames, AGEA flights): one check a day, with a few light requests."
+update_days = "Minimum age, in days, of our copy for a newer source to trigger the notice (builds and extracts come out every day)."
 shadow_3d = "Soft ground shadow around the buildings of the «3D buildings» view, as a percentage (0 = no shadow)."
 tilt_3d = "Tilt of the view with the «3D buildings» button, in degrees (0 = from above)."
 max_pitch = "Maximum tilt the map can be given by hand (dragging with the right button or with two fingers), in degrees: up to 85."
@@ -935,3 +938,13 @@ when = "from the next score computation; the per-language medians and the weight
 enabled = "Text quality classifier: gives every page a score from 0 to 5 for the value of its content (0 problematic: spam, broken text; 1 no value; 2 minimal; 3 basic; 4 good; 5 excellent), like the FineWeb-Edu classifier. A linear head computes it from the semantic vectors, in a few seconds, at the end of every vector computation or with scandaglio qualita; the scores go to data/quality.bin and weigh with search.quality_weight. With false they are not computed and search does not use them."
 head = "JSON file of a head other than the built-in one, trained with scandaglio qualita --addestra; a path inside the data folder (for example models/qualita.json). Empty = the built-in head, trained on the human judgements of FineWeb-C. After changing it, recompute the scores."
 per_language_min = "In ranking the score is compared with that of the typical page (the median) of the same language, because the head does not give the same score to the same page written in different languages: a language has its own median if it has at least this many scored pages, the others use the median of the whole index. 0 = a single median for all languages."
+
+# Avviso di mappe più recenti nella Panoramica.
+[admin.updates]
+title = "Newer maps available"
+tiles = "Street map {pkg}: ours is from {local}, Protomaps has one from {remote}."
+addresses = "Addresses and points of interest {pkg}: ours are from {local}, the Geofabrik extract is from {remote}."
+places = "Places (GeoNames): ours are from {local}, GeoNames has files from {remote}."
+ortho = "Orthophotos: AGEA has published the {remote} flight (ours go up to {local}); they are prepared with tools/ortofoto.py."
+action = "To update: {page} → {card}, «{check}»."
+checked = "Checked on {time}."

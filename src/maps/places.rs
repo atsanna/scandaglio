@@ -22,6 +22,11 @@ pub struct Place {
     pub population: i64,
 }
 
+
+/// Indirizzo di un file di GeoNames (paese o staterello: «IT», «SM»…).
+pub fn source_url(f: &str) -> String {
+    format!("{BASE}/{f}.zip")
+}
 /// Scarica e importa i file indicati (per esempio ["IT", "cities500"]) in places.db.
 pub async fn import(dir: &Path, files: &[String]) -> Result<usize> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
@@ -36,7 +41,7 @@ pub async fn import(dir: &Path, files: &[String]) -> Result<usize> {
     )?;
     let mut total = 0;
     for f in files {
-        let url = format!("{BASE}/{f}.zip");
+        let url = source_url(f);
         let zip_bytes = client.get(&url).send().await?.error_for_status()?.bytes().await?;
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes.to_vec()))?;
         let mut file = zip.by_name(&format!("{f}.txt")).with_context(|| format!("{f}.txt non trovato nello zip"))?;

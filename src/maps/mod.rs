@@ -15,6 +15,7 @@ pub mod pmtiles;
 pub mod serve;
 pub mod style;
 pub mod terrain;
+pub mod updates;
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
@@ -28,7 +29,7 @@ pub fn dir(data: &Path) -> PathBuf {
 }
 
 /// Indirizzo dell'ultima build del planet nello schema v4 di Protomaps.
-async fn latest_planet() -> Result<String> {
+pub(crate) async fn latest_planet() -> Result<String> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
     let builds: serde_json::Value = client.get(BUILDS).send().await?.error_for_status()?.json().await?;
     let key = builds

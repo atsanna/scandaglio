@@ -143,11 +143,16 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
     Ok(n)
 }
 
+/// Indirizzo dell'estratto OpenStreetMap del paese (Geofabrik).
+pub fn source_url(p: &Package) -> String {
+    format!("{GEOFABRIK}/{}-latest.osm.pbf", p.geofabrik)
+}
+
 /// Scarica l'estratto del paese e costruisce addresses/<PAESE>.db.
 pub async fn import(data: &Path, p: &Package) -> Result<usize> {
     std::fs::create_dir_all(dir(data))?;
     let pbf = dir(data).join(format!("{}.osm.pbf", p.code));
-    let url = format!("{GEOFABRIK}/{}-latest.osm.pbf", p.geofabrik);
+    let url = source_url(p);
     info!("indirizzi {}: scarico {url}", p.code);
     super::fetch::download(&super::fetch::client()?, &url, &pbf, "indirizzi").await?;
     let dest = file(data, p.code);

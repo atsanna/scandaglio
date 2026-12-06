@@ -214,6 +214,8 @@ pub struct MapsSection {
     pub terrain_max_zoom: u8,
     pub tilt_3d: u8,
     pub shadow_3d: u8,
+    pub update_check: bool,
+    pub update_days: u32,
     pub max_pitch: u8,
     pub addresses: bool,
     pub weather: bool,
