@@ -199,6 +199,8 @@ unknown = "unrecognized"
 rest = "{n} more languages with fewer pages."
 
 [help]
+bangs_title = "!bang shortcuts"
+bangs_intro = "A search that starts or ends with one of these shortcuts opens the search directly on that site: \"!w rome\", \"london !osm\"."
 r1.q = "black cat"
 r1.d = "Pages containing all the words, anywhere."
 r2.q = "\"black cat\""

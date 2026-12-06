@@ -199,6 +199,8 @@ unknown = "nicht erkannt"
 rest = "{n} weitere Sprachen mit weniger Seiten."
 
 [help]
+bangs_title = "!bang-Kürzel"
+bangs_intro = "Eine Suche, die mit einem dieser Kürzel beginnt oder endet, öffnet direkt die Suche auf der angegebenen Website: „!w rom“, „berlin !osm“."
 r1.q = "schwarze katze"
 r1.d = "Seiten, die alle Wörter enthalten, an beliebiger Stelle."
 r2.q = "\"schwarze katze\""

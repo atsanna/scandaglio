@@ -68,9 +68,18 @@ const HELP_PARAS: [(&str, &str); 5] = [
     ("help.languages", "help.languages_p"),
 ];
 
-pub(crate) async fn help(headers: HeaderMap) -> Html<String> {
+pub(crate) async fn help(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
     let prefs = Prefs::from_headers(&headers);
     let l = prefs.l;
+    // Scorciatoie «!bang» in uso, dall'elenco dell'amministrazione.
+    let mut bangs = String::new();
+    if crate::config::current().search.bangs {
+        let list = app.bangs_list();
+        if !list.is_empty() {
+            let items: String = list.iter().map(|b| format!(r#"<dt><code>!{}</code></dt><dd>{}</dd>"#, esc(&b.key), esc(&b.name))).collect();
+            bangs = format!(r#"<h2>{}</h2><p>{}</p><dl class="ops">{items}</dl>"#, l.t("help.bangs_title"), l.t("help.bangs_intro"));
+        }
+    }
     let mut dl = String::new();
     for i in 1..=HELP_ROWS {
         let (q, d) = (l.t(&format!("help.r{i}.q")), l.t(&format!("help.r{i}.d")));
@@ -84,7 +93,7 @@ pub(crate) async fn help(headers: HeaderMap) -> Html<String> {
         paras.push_str(&format!("\n<p>{}</p>", l.t(p)));
     }
     let body = format!(
-        r#"{}<div class="wrap doc"><h1>{}</h1><dl class="ops">{dl}</dl>{paras}
+        r#"{}<div class="wrap doc"><h1>{}</h1><dl class="ops">{dl}</dl>{bangs}{paras}
 </div>{}"#,
         simple_header(l),
         l.t("nav.help"),

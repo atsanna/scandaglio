@@ -199,6 +199,8 @@ unknown = "no reconocido"
 rest = "Otros {n} idiomas con menos páginas."
 
 [help]
+bangs_title = "Atajos !bang"
+bangs_intro = "Una búsqueda que empieza o termina con uno de estos atajos abre directamente la búsqueda en el sitio indicado: «!w roma», «madrid !osm»."
 r1.q = "gato negro"
 r1.d = "Páginas que contienen todas las palabras, en cualquier lugar."
 r2.q = "\"gato negro\""

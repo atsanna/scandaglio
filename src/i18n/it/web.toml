@@ -200,6 +200,8 @@ unknown = "non riconosciuta"
 rest = "Altre {n} lingue con meno pagine."
 
 [help]
+bangs_title = "Scorciatoie !bang"
+bangs_intro = "Una ricerca che comincia o finisce con una di queste scorciatoie apre direttamente la ricerca sul sito indicato: «!w roma», «sassari !osm»."
 r1.q = "gatto nero"
 r1.d = "Pagine che contengono tutte le parole, in qualunque punto."
 r2.q = "\"gatto nero\""

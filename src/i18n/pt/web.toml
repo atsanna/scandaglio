@@ -199,6 +199,8 @@ unknown = "não reconhecido"
 rest = "Mais {n} idiomas com menos páginas."
 
 [help]
+bangs_title = "Atalhos !bang"
+bangs_intro = "Uma pesquisa que começa ou termina com um destes atalhos abre diretamente a pesquisa no site indicado: «!w roma», «lisboa !osm»."
 r1.q = "gato preto"
 r1.d = "Páginas que contêm todas as palavras, em qualquer lugar."
 r2.q = "\"gato preto\""

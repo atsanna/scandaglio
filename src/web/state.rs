@@ -55,6 +55,13 @@ impl AppState {
         self.engine.read().unwrap().clone()
     }
 
+    /// Le scorciatoie «!bang» in uso, in ordine di chiave (per la pagina d'aiuto).
+    pub(crate) fn bangs_list(&self) -> Vec<crate::bangs::Bang> {
+        let mut v: Vec<_> = self.bangs.read().unwrap().values().cloned().collect();
+        v.sort_by(|a, b| a.key.cmp(&b.key));
+        v
+    }
+
     /// Destinazione di una scorciatoia «!bang» nella ricerca, se ce n'è una nota.
     pub(crate) fn bang_target(&self, q: &str, lang: &str) -> Option<String> {
         if !crate::config::current().search.bangs {

@@ -199,6 +199,8 @@ unknown = "non reconnue"
 rest = "{n} autres langues avec moins de pages."
 
 [help]
+bangs_title = "Raccourcis !bang"
+bangs_intro = "Une recherche qui commence ou finit par l'un de ces raccourcis ouvre directement la recherche sur le site indiqué : « !w rome », « lyon !osm »."
 r1.q = "chat noir"
 r1.d = "Pages qui contiennent tous les mots, à n'importe quel endroit."
 r2.q = "\"chat noir\""
