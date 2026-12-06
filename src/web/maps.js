@@ -53,6 +53,22 @@ async function find(q) {
   show(r.ok ? await r.json() : []);
 }
 
+// Pulsante 3D: edifici in rilievo e mappa inclinata, o di nuovo piatta.
+function threeD() {
+  const div = document.createElement("div");
+  div.className = "maplibregl-ctrl maplibregl-ctrl-group";
+  div.innerHTML = `<button type="button" class="b3d" title="${esc(T.b3d)}" aria-pressed="false">3D</button>`;
+  const b = div.firstChild;
+  b.onclick = () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on);
+    map.setLayoutProperty("buildings-3d", "visibility", on ? "visible" : "none");
+    map.setLayoutProperty("buildings", "visibility", on ? "none" : "visible");
+    map.easeTo({ pitch: on ? 60 : 0, zoom: on ? Math.max(map.getZoom(), 16) : map.getZoom(), bearing: on ? map.getBearing() : 0 });
+  };
+  return { onAdd: () => div, onRemove: () => div.remove() };
+}
+
 async function start() {
   if (!window.maplibregl) return;
   const style = await (await fetch("/mappe/stile.json")).json();
@@ -75,6 +91,7 @@ async function start() {
   map.addControl(new maplibregl.NavigationControl(), "bottom-right");
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
   map.addControl(new maplibregl.ScaleControl(), "bottom-left");
+  map.addControl(threeD(), "bottom-right");
   form.addEventListener("submit", e => { e.preventDefault(); find(input.value); });
   if (input.value.trim()) map.once("load", () => find(input.value));
 }

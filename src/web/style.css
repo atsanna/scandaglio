@@ -281,3 +281,5 @@ aside .panel.aio-side{position:static}
 .placecard .pc span { display: block; color: var(--muted); font-size: .88em; }
 .placecard .pc .osm { font-size: .72em; margin-top: 4px; }
 .placecard:hover { border-color: var(--muted); }
+.maplibregl-ctrl .b3d { font: 600 12px system-ui, sans-serif; color: #333; width: 29px; }
+.maplibregl-ctrl .b3d[aria-pressed="true"] { background: #d9e8f7; }

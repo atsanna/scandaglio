@@ -37,8 +37,9 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
     let ready = !crate::maps::packages::downloaded(&app.data).is_empty();
     let kinds: Vec<String> = CLASSES.chars().map(|c| format!(r#""{c}":"{}""#, esc(l.t(&format!("maps.kind.{c}"))))).collect();
     let texts = format!(
-        r#"{{"lang":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
+        r#"{{"lang":"{}","b3d":"{}","webgl":"{}","none":"{}","pop":"{}","web":"{}","kinds":{{{}}}}}"#,
         l.code(),
+        esc(l.t("maps.b3d")),
         esc(l.t("maps.webgl")),
         esc(l.t("maps.none")),
         esc(l.t("maps.population")),
