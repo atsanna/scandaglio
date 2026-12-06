@@ -97,6 +97,18 @@ pub fn info(data: &Path) -> Option<(u8, [f64; 4])> {
     Some((max, bounds))
 }
 
+/// Indirizzi con civico dei pacchetti scaricati che li hanno.
+pub fn search_addresses(data: &Path, q: &str, limit: usize) -> Result<Vec<Place>> {
+    let mut out = Vec::new();
+    for p in packages::downloaded(data) {
+        if let Some(mut v) = with(&super::addresses::file(data, p.code), |c| super::addresses::search(c, q, p.code, limit))? {
+            out.append(&mut v);
+        }
+    }
+    out.truncate(limit);
+    Ok(out)
+}
+
 /// Luoghi dei soli paesi dei pacchetti scaricati.
 pub fn search(data: &Path, q: &str, country: &str, limit: usize) -> Result<Vec<Place>> {
     let allowed = packages::countries(&packages::downloaded(data));

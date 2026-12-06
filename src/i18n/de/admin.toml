@@ -637,12 +637,14 @@ title = "Karten"
 when = "sofort für die Kartenseite; Gebiet und Dateien beim nächsten Download"
 
 [admin.cfg.maps]
+addresses = "Adresssuche mit Hausnummer (\"via Roma 10 Cagliari\"): OpenStreetMap-Adressen aus den Länderauszügen von Geofabrik (ODbL). Für Italien etwa 2 GB zum Herunterladen (danach gelöscht) und einige hundert MB auf der Festplatte."
 satellite = "Satellitenbilder der Pakete: das Sentinel-2-Mosaik 2021 von ESA WorldCover (10 m, bis Zoom 14, CC BY 4.0), aus dem öffentlichen Bucket gelesen und mit GDAL (gdal-bin) umgewandelt. Für Italien etwa 30 GB gelesen und einige GB auf der Festplatte, mehr als eine Stunde Arbeit."
 packages = "Herunterzuladende Pakete, eines pro Land (IT, FR, DE…): innerhalb ihrer Grenzen reicht die Detailstufe bis max_zoom, der Rest der Welt bis world_max_zoom. Karte und Ortssuche beschränken sich auf die heruntergeladenen Pakete."
 enabled = "Reiter Karten: OpenStreetMap-Vektorkacheln (© OpenStreetMap-Mitwirkende, ODbL) aus dem Protomaps-Planet, Orte von GeoNames (CC BY 4.0), MapLibre GL JS: alles mit «scandaglio mappe» (oder im Admin-Bereich) nach data/mappe heruntergeladen und von unserem Server ausgeliefert."
 planet = "PMTiles-Archiv, aus dem extrahiert wird; leer = der neueste Protomaps-Build."
 
 [admin.maps]
+st_addr = ", Adressen {size}"
 sat = "Auch Satellitenbilder (ESA WorldCover, Sentinel-2 2021, 10 m; über eine Stunde für Italien)"
 st_sat = ", Satellit {size}"
 title = "Kartenpakete"

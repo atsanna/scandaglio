@@ -355,6 +355,11 @@ packages = ["IT"]
 # con GDAL (gdal-bin). Per l'Italia circa 30 GB letti e alcuni GB su disco, più
 # di un'ora di lavoro.
 satellite = false
+
+# Ricerca per indirizzo con numero civico ("via Roma 10 Cagliari"): indirizzi
+# OpenStreetMap dagli estratti per paese di Geofabrik (ODbL). Per l'Italia circa
+# 2 GB da scaricare (poi cancellati) e qualche centinaio di MB su disco.
+addresses = true
 max_zoom = 15
 world_max_zoom = 6
 

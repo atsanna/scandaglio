@@ -471,6 +471,7 @@ disabled = "Les cartes ne sont pas activées sur ce moteur."
 missing = "Les données cartographiques n'ont pas encore été téléchargées : l'administrateur du moteur peut le faire depuis l'administration ou avec «scandaglio mappe»."
 
 [maps.kind]
+X = "Adresse"
 P = "Ville ou village"
 A = "Zone administrative"
 H = "Eaux"

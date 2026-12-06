@@ -180,6 +180,12 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   GB su disco, più di un'ora; `scandaglio mappe satellite` fa solo questa parte.
   Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le ortofoto
   nazionali (PCN, AGEA) non si possono salvare né ospitare: non si usano.
+- **Indirizzi** (`maps.addresses`): con un numero civico nella ricerca («via Roma
+  10 Cagliari», «corso Vittorio Emanuele 23/b») la scheda Mappe trova prima gli
+  indirizzi, poi i luoghi. Vengono dagli estratti OpenStreetMap per paese di
+  Geofabrik (ODbL): il file .pbf si scarica, se ne tengono via, civico, città, CAP e
+  coordinate (nodi ed edifici) in `addresses/<PAESE>.db` con ricerca a testo
+  completo, poi si cancella. `scandaglio mappe indirizzi` fa solo questa parte.
 - **Edifici in 3D**: il pulsante **3D** inclina la mappa e alza gli edifici con
   l'altezza dei dati OSM (8 m se manca); agli zoom più alti compaiono i numeri civici.
 - **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.

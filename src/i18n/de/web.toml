@@ -471,6 +471,7 @@ disabled = "Karten sind auf dieser Suchmaschine nicht aktiviert."
 missing = "Die Kartendaten wurden noch nicht heruntergeladen: Die Verwaltung der Suchmaschine kann das im Admin-Bereich oder mit «scandaglio mappe» tun."
 
 [maps.kind]
+X = "Adresse"
 P = "Stadt oder Ort"
 A = "Verwaltungsgebiet"
 H = "Gewässer"

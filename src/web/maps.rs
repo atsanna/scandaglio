@@ -14,7 +14,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 const SCRIPT: &str = include_str!("maps.js");
-const CLASSES: &str = "PAHTLSRVU";
+const CLASSES: &str = "PAHTLSRVUX";
 
 /// Paese preferito nei risultati, secondo la lingua dell'interfaccia.
 fn country(l: L) -> &'static str {
@@ -72,7 +72,13 @@ pub(crate) async fn maps_search(State(app): State<Arc<AppState>>, headers: Heade
     let l = Prefs::from_headers(&headers).l;
     let q: String = f.q.chars().take(200).collect();
     let data = app.data.clone();
-    let res = tokio::task::spawn_blocking(move || crate::maps::serve::search(&data, &q, country(l), 12)).await;
+    // Con un numero civico prima gli indirizzi, poi i luoghi.
+    let res = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<crate::maps::places::Place>> {
+        let mut list = crate::maps::serve::search_addresses(&data, &q, 8)?;
+        list.extend(crate::maps::serve::search(&data, &q, country(l), 12 - list.len().min(8))?);
+        Ok(list)
+    })
+    .await;
     match res {
         Ok(Ok(list)) => Json(list).into_response(),
         _ => (StatusCode::INTERNAL_SERVER_ERROR, "[]").into_response(),

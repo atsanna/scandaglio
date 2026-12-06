@@ -6,6 +6,7 @@ pub mod assets;
 pub mod extract;
 pub mod packages;
 pub mod places;
+pub mod addresses;
 pub mod satellite;
 pub mod pmtiles;
 pub mod serve;
@@ -99,6 +100,24 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
             if f.exists() && dropped {
                 std::fs::remove_file(&f)?;
                 info!("mappe: tolte le immagini satellitari di {}", p.code);
+            }
+        }
+    }
+    // Indirizzi con civico (maps.addresses): estratti OSM di Geofabrik.
+    if want("indirizzi") && (only.is_some() || m.addresses) {
+        for p in &selected {
+            if refresh || !addresses::file(data, p.code).exists() {
+                addresses::import(data, p).await?;
+            }
+        }
+    }
+    if want("tile") || want("indirizzi") {
+        for p in packages::CATALOG {
+            let f = addresses::file(data, p.code);
+            let dropped = !selected.iter().any(|s| s.code == p.code) || (!m.addresses && only.is_none());
+            if f.exists() && dropped {
+                std::fs::remove_file(&f)?;
+                info!("mappe: tolti gli indirizzi di {}", p.code);
             }
         }
     }

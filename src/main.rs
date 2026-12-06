@@ -96,7 +96,7 @@ enum Cmd {
     },
     /// Scarica o aggiorna i dati delle mappe: tile, luoghi, file (senza argomento: tutto)
     Mappe {
-        /// Solo una parte: tile, satellite, luoghi o file
+        /// Solo una parte: tile, satellite, indirizzi, luoghi o file
         parte: Option<String>,
         /// Riscarica anche i pacchetti già presenti
         #[arg(long)]

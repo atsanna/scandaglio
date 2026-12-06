@@ -473,6 +473,7 @@ disabled = "Maps are not enabled on this engine."
 missing = "The map data has not been downloaded yet: the engine's administrator can do it from the admin panel or with «scandaglio mappe»."
 
 [maps.kind]
+X = "Address"
 P = "City or town"
 A = "Administrative area"
 H = "Water"

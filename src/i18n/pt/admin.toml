@@ -637,12 +637,14 @@ title = "Mapas"
 when = "de imediato para a página Mapas; área e ficheiros na próxima transferência"
 
 [admin.cfg.maps]
+addresses = "Pesquisa por endereço com número (\"via Roma 10 Cagliari\"): endereços do OpenStreetMap dos extratos por país da Geofabrik (ODbL). Para a Itália cerca de 2 GB a transferir (depois apagados) e algumas centenas de MB em disco."
 satellite = "Imagens de satélite dos pacotes: o mosaico Sentinel-2 2021 da ESA WorldCover (10 m, até ao zoom 14, CC BY 4.0), lido do bucket público e convertido com GDAL (gdal-bin). Para a Itália cerca de 30 GB lidos e alguns GB em disco, mais de uma hora de trabalho."
 packages = "Pacotes a transferir, um por país (IT, FR, DE…): dentro das suas fronteiras o detalhe chega a max_zoom, o resto do mundo até world_max_zoom. O mapa e a pesquisa de lugares limitam-se aos pacotes transferidos."
 enabled = "Separador Mapas: mosaicos vetoriais do OpenStreetMap (© contribuidores do OpenStreetMap, ODbL) extraídos do planet da Protomaps, lugares do GeoNames (CC BY 4.0), MapLibre GL JS: tudo transferido para data/mappe com «scandaglio mappe» (ou na administração) e servido pelo nosso servidor."
 planet = "Arquivo PMTiles de onde extrair; vazio = a versão mais recente da Protomaps."
 
 [admin.maps]
+st_addr = ", endereços {size}"
 sat = "Também as imagens de satélite (ESA WorldCover, Sentinel-2 2021, 10 m; mais de uma hora para a Itália)"
 st_sat = ", satélite {size}"
 title = "Pacotes de mapas"

@@ -22,6 +22,7 @@ function popup(p) {
 
 function zoomFor(p) {
   const k = p.kind || "";
+  if (k.startsWith("X")) return 18;
   if (k.startsWith("A")) return k === "A.PCLI" ? 5 : 8;
   if (k.startsWith("P")) return p.population > 1e6 ? 10 : p.population > 1e5 ? 12 : 13;
   if (k.startsWith("H") || k.startsWith("T")) return 12;

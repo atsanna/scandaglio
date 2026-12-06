@@ -471,6 +471,7 @@ disabled = "Los mapas no están activados en este buscador."
 missing = "Los datos de los mapas aún no se han descargado: quien administra el buscador puede hacerlo desde la administración o con «scandaglio mappe»."
 
 [maps.kind]
+X = "Dirección"
 P = "Ciudad o pueblo"
 A = "Área administrativa"
 H = "Aguas"

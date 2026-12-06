@@ -36,7 +36,8 @@ pub fn card(state: &AdminState, l: L, busy: bool) -> String {
             (None, false) => String::new(),
         };
         let sat = size(&crate::maps::satellite::file(data, p.code)).map(|b| l.f("admin.maps.st_sat", &[("size", &bytes(b, l))])).unwrap_or_default();
-        let label = format!("{} ({}){}{sat}", l.t(&format!("country.{}", p.code)), p.code, if status.is_empty() { String::new() } else { format!(" — {status}") });
+        let addr = size(&crate::maps::addresses::file(data, p.code)).map(|b| l.f("admin.maps.st_addr", &[("size", &bytes(b, l))])).unwrap_or_default();
+        let label = format!("{} ({}){}{sat}{addr}", l.t(&format!("country.{}", p.code)), p.code, if status.is_empty() { String::new() } else { format!(" — {status}") });
         opts.push_str(&format!(r#"<option value="{}"{}>{}</option>"#, p.code, if on { " selected" } else { "" }, esc(&label)));
     }
     let world = size(&packages::file(data, packages::WORLD)).map_or_else(|| l.t("admin.maps.st_new").to_string(), |b| bytes(b, l));

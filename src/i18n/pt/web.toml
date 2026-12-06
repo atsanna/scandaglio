@@ -471,6 +471,7 @@ disabled = "Os mapas não estão ativados neste motor."
 missing = "Os dados dos mapas ainda não foram transferidos: quem administra o motor pode fazê-lo na administração ou com «scandaglio mappe»."
 
 [maps.kind]
+X = "Endereço"
 P = "Cidade ou vila"
 A = "Área administrativa"
 H = "Águas"
