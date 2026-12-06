@@ -258,7 +258,11 @@ la scheda di un punto di interesse esce solo se la ricerca ha più parole e le
 ritrova tutte (nel punto o nella località), oppure, con una parola sola, se è
 esattamente il nome di un punto di una categoria vera (niente armadietti per
 pacchi «Amazon» cercando «amazon»). Monumenti e siti di GeoNames col nome
-esatto («pantheon», «colosseo») hanno la scheda come le città.
+esatto («pantheon», «colosseo») hanno la scheda come le città. La stessa scheda è anche la
+prima fonte della **panoramica AI** (nome, categoria, comune, coordinate e i punti
+simili vicini, citata come «Mappe · OpenStreetMap» con il link alla mappa):
+così a «bar vittoria nocera inferiore» la risposta dice dov'è il bar anche se
+nessuna pagina web dell'indice ne parla.
 
 ## Docker e Traefik
 

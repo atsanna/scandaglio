@@ -264,11 +264,17 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
     Some((html, MINI_SCRIPT))
 }
 
-/// Scheda di un punto di interesse: solo se il nome è proprio la ricerca
-/// («pantheon») o se la ricerca ha più parole e le ritrova tutte (nel punto o
-/// nella località: «distributore esso la caletta»). Il clic apre la mappa
-/// centrata sul punto; «altri sulla mappa» rifà la ricerca nella scheda Mappe.
-fn poi_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static str)> {
+/// Il punto di interesse che corrisponde alla ricerca, con la sua categoria
+/// tradotta e il comune: solo se il nome è proprio la ricerca («pantheon») o se
+/// la ricerca ha più parole e le ritrova tutte (nel punto o nella località:
+/// «distributore esso la caletta»). Usato dalla scheda e dalla panoramica AI.
+struct PoiMatch {
+    list: Vec<crate::maps::places::Place>,
+    label: String,
+    town: String,
+}
+
+fn poi_match(data: &std::path::Path, q: &str, l: L) -> Option<PoiMatch> {
     let q = q.trim();
     let list = crate::maps::serve::search_pois(data, q, 6).ok()?;
     let p = list.first()?;
@@ -279,24 +285,70 @@ fn poi_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static s
     if q.split_whitespace().count() < 2 && (bare.to_lowercase() != q.to_lowercase() || crate::maps::pois::group(kind).is_none()) {
         return None;
     }
-    let label = crate::maps::pois::group(kind).map(|g| l.t(&format!("maps.poi.{g}")).to_string()).unwrap_or_else(|| kind.replace('_', " "));
-    let town = if p.name.contains(", ") { String::new() } else { crate::maps::serve::nearest_town(data, p.lat, p.lon, l.code()).ok().flatten().map(|t| format!(" · {t}")).unwrap_or_default() };
-    let more = if list.len() > 1 {
-        format!(r#"<span class="more">{}</span>"#, esc(&l.f("maps.more_on_map", &[("n", &(list.len() - 1))])))
+    let label = poi_label(kind, l);
+    let town = match p.name.split_once(", ") {
+        Some((_, t)) => t.to_string(),
+        None => crate::maps::serve::nearest_town(data, p.lat, p.lon, l.code()).ok().flatten().unwrap_or_default(),
+    };
+    Some(PoiMatch { list, label, town })
+}
+
+fn poi_label(kind: &str, l: L) -> String {
+    let kind = kind.strip_prefix("S.").unwrap_or(kind);
+    crate::maps::pois::group(kind).map(|g| l.t(&format!("maps.poi.{g}")).to_string()).unwrap_or_else(|| kind.replace('_', " "))
+}
+
+/// Scheda di un punto di interesse; il clic apre la mappa centrata sul punto,
+/// «altri sulla mappa» rifà la ricerca nella scheda Mappe.
+fn poi_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static str)> {
+    let m = poi_match(data, q, l)?;
+    let p = &m.list[0];
+    let town = if p.name.contains(", ") || m.town.is_empty() { String::new() } else { format!(" · {}", m.town) };
+    let more = if m.list.len() > 1 {
+        format!(r#"<span class="more">{}</span>"#, esc(&l.f("maps.more_on_map", &[("n", &(m.list.len() - 1))])))
     } else {
         String::new()
     };
     let html = format!(
         r#"<a class="placecard" href="/mappe?q={}#m=18/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="17"></div><div class="pc"><b>{}</b><span>{}{town}</span>{more}<span class="osm">© OpenStreetMap</span></div></a>"#,
-        super::util::enc(q),
+        super::util::enc(q.trim()),
         p.lat,
         p.lon,
         p.lat,
         p.lon,
         esc(&p.name),
-        esc(&label),
+        esc(&m.label),
     );
     Some((html, MINI_SCRIPT))
+}
+
+/// La scheda della mappa come fonte per la panoramica AI (titolo, indirizzo della
+/// mappa centrata sul punto, testo): il luogo di GeoNames col nome esatto o il
+/// punto di interesse, con i punti simili vicini. None se la ricerca non è un luogo.
+pub(crate) fn ai_place(data: &std::path::Path, q: &str, l: L) -> Option<(String, String, String)> {
+    if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || crate::maps::packages::downloaded(data).is_empty() {
+        return None;
+    }
+    let url = |lat: f64, lon: f64, z: u8| format!("/mappe?q={}#m={z}/{lat}/{lon}", super::util::enc(q.trim()));
+    let place = crate::maps::serve::search(data, q.trim(), country(l), l.code(), 1).ok()?.into_iter().next();
+    if let Some(f) = place.filter(|f| f.name.to_lowercase() == q.trim().to_lowercase() && "PAHTLS".contains(f.kind.chars().next().unwrap_or('X'))) {
+        let class = f.kind.chars().next().unwrap_or('S');
+        let pop = if f.population > 0 { format!(", {} {}", f.population, l.t("maps.inhabitants")) } else { String::new() };
+        let text = format!("{}: {} ({}{pop}). Coordinate {:.5}, {:.5}. Fonte: GeoNames, mappa OpenStreetMap.", f.name, l.t(&format!("maps.kind.{class}")), f.country, f.lat, f.lon);
+        return Some((f.name.clone(), url(f.lat, f.lon, zoom_for(&f)), text));
+    }
+    let m = poi_match(data, q, l)?;
+    let p = &m.list[0];
+    let mut text = format!("{}: {}", p.name, m.label);
+    if !m.town.is_empty() && !p.name.contains(", ") {
+        text.push_str(&format!(", {}", m.town));
+    }
+    text.push_str(&format!(". Coordinate {:.5}, {:.5}. Fonte: OpenStreetMap (mappa di Scandaglio).", p.lat, p.lon));
+    if m.list.len() > 1 {
+        let others: Vec<String> = m.list[1..].iter().map(|o| format!("{} ({})", o.name, poi_label(&o.kind, l))).collect();
+        text.push_str(&format!(" Altri punti simili nella zona: {}.", others.join("; ")));
+    }
+    Some((p.name.clone(), url(p.lat, p.lon, 18), text))
 }
 
 /// Gruppi dei codici meteo WMO, nell'ordine usato dallo script.

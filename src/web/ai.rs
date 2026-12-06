@@ -164,7 +164,22 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
     }
     let first = history.first().map(|t| t.q.clone());
     let (a2, q2) = (app.clone(), q.clone());
-    let (sources, cards) = tokio::task::spawn_blocking(move || find_sources(&a2, &q2, first.as_deref(), profile)).await.unwrap_or_default();
+    let (sources, cards) = tokio::task::spawn_blocking(move || {
+        let is_first = first.is_none();
+        let (mut sources, mut cards) = find_sources(&a2, &q2, first.as_deref(), profile);
+        // Prima domanda su un luogo o un punto di interesse («bar vittoria nocera
+        // inferiore»): la scheda della mappa è la prima fonte, anche se nessuna
+        // pagina web ne parla.
+        if is_first {
+            if let Some((title, url, text)) = super::maps::ai_place(&a2.data, &q2, l) {
+                cards.insert(0, Card { title: title.clone(), url: url.clone(), site: l.t("ai.map_source").to_string(), snippet: text.chars().take(170).collect(), thumb: None });
+                sources.insert(0, Source { title, url, text });
+            }
+        }
+        (sources, cards)
+    })
+    .await
+    .unwrap_or_default();
     let src_html = source_cards(&cards, l);
     send("sources", src_html.clone());
     let cites: Vec<(String, String)> = cards.iter().map(|c| (c.url.clone(), c.site.clone())).collect();

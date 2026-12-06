@@ -287,6 +287,7 @@ changed = "La page actuelle a peut-être changé."
 highlighted = "Les mots recherchés sont surlignés : {words}."
 
 [ai]
+map_source = "Cartes · OpenStreetMap"
 overview = "Aperçu IA"
 note = "Les réponses de l'IA peuvent contenir des erreurs · {who}"
 ask = "Posez une question"
