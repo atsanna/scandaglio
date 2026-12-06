@@ -40,6 +40,13 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         // Penalità dei tracker: valori tipici; un valore scritto a mano resta scelto.
         "search.tracker_weight" => Choices::One(opts(l, "tracker_weight", &["0", "0.05", "0.1", "0.15", "0.25", "0.4", "0.6", "1"])),
         "crawl.tracker_list" => Choices::Suggest(["https://easylist.to/easylist/easyprivacy.txt", "https://secure.fanboy.co.nz/easyprivacy.txt"].map(String::from).to_vec()),
+        // Profilo predefinito: nessuno o uno di quelli di data/profili.toml.
+        "profiles.default" => {
+            let mut v = vec![(String::new(), l.t("tools.profile_none").to_string())];
+            let list = crate::profiles::store::load(&crate::config::current().data).unwrap_or_default();
+            v.extend(list.iter().map(|p| (p.key.clone(), format!("{} ({})", p.label(l.code()), p.key))));
+            Choices::One(v)
+        }
         "ui.lang" => Choices::One(crate::i18n::available().into_iter().map(|(c, n)| (c.to_string(), format!("{n} ({c})"))).collect()),
         "crawl.favor_langs" => {
             let mut v: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();
