@@ -41,9 +41,16 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
     let nlangs = s.langs.iter().filter(|(c, _)| !c.is_empty()).count();
     let heading = l.f("stats.heading", &[("pages", &fmt_int_l(s.docs, l)), ("langs", &nlangs)]);
     let fig = |v: u64, key: &str| format!("<div><b>{}</b><span>{}</span></div>", fmt_int_l(v, l), l.t(key));
+    // Pagine dei pacchetti offline (Kiwix), già comprese fra le indicizzate.
+    let n_off = super::offline::pages(&app.data).min(s.docs);
+    let offline = if n_off > 0 {
+        format!(r#"<div><b>{}</b><span><a href="/aiuto#offline">{}</a></span></div>"#, fmt_int_l(n_off, l), esc(l.t("stats.offline")))
+    } else {
+        String::new()
+    };
     let body = format!(
         r#"{}<div class="wrap doc"><h1>{heading}</h1>
-<div class="figs">{}{}{}{}</div>
+<div class="figs">{}{offline}{}{}{}</div>
 <h2>{}</h2><div class="bars">{bars}</div>{rest_note}</div>{}"#,
         simple_header(l),
         fig(s.docs, "stats.indexed"),

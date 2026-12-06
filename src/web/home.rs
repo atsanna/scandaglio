@@ -35,6 +35,16 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
         esc(&lq),
         esc(&l.f("home.lang_only", &[("lang", &lang_name_l(&example_lang, l))]))
     ));
+    // Le pagine dei pacchetti offline (Kiwix) sono nel totale: si dice quante sono.
+    let n_off = super::offline::pages(&app.data);
+    let offline = if n_off > 0 {
+        format!(
+            r#"<p class="note">{}</p>"#,
+            l.f("home.offline_note", &[("n", &fmt_int_l(n_off.min(s.docs), l)), ("link", &format!(r#"<a href="/aiuto#offline">{}</a>"#, esc(l.t("home.offline_link"))))])
+        )
+    } else {
+        String::new()
+    };
     let buttons = format!(
         r#"<div class="btns"><button class="btn primary" type="submit">{}</button><button class="btn" type="submit" formaction="/fortunato">{}</button></div>"#,
         l.t("home.search_button"),
@@ -48,7 +58,7 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
 <div><h2>{}</h2><dl class="ops">{ops_html}</dl><p class="note"><a href="/aiuto">{}</a> · <a href="/avanzata">{}</a></p></div>
 <div><h2>{}</h2><div class="figs">
 <div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div></div>
-<p class="note">{} <a href="/stats">{}</a></p></div>
+{offline}<p class="note">{} <a href="/stats">{}</a></p></div>
 </div></section>{}"#,
         esc(&label),
         l.t("home.tagline"),

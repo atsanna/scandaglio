@@ -53,15 +53,16 @@ fn render_list(state: &AdminState, l: L, q: &str) -> String {
     for r in &rows {
         let s = stats.get(&r.host).copied().unwrap_or_default();
         rows_html.push_str(&format!(
-            r#"<tr><td><a href="/sito?h={}">{}</a></td><td>{}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{}</td><td>{}</td><td>{}</td><td><a class="btn small" href="/pesi?site={}">{}</a></td></tr>"#,
+            r#"<tr><td><a href="/sito?h={}">{}</a></td><td>{}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{}</td><td class="n">{}</td><td>{}</td><td>{}</td><td><a class="btn small" href="/pesi?site={}">{}</a></td></tr>"#,
             enc(&r.host),
             esc(&r.host),
             esc(&ui::lang_name(l, &r.lang)),
             int(r.pages as u64, l),
+            if r.offline > 0 { int(r.offline as u64, l) } else { "—".into() },
             int(s.docs, l),
             dec(s.avg_pagerank as f64, 2, l),
             weight_cell(l, boosts.weight_for(&r.host)),
-            time(r.last_fetch, l),
+            if r.last_fetch > 0 { time(r.last_fetch, l) } else { "—".into() },
             enc(r.host.trim_start_matches("www.")),
             t("weight_btn"),
         ));
@@ -70,7 +71,7 @@ fn render_list(state: &AdminState, l: L, q: &str) -> String {
         r#"<h1>{}</h1>
 <form class="inline" method="get" action="/siti"><input type="search" name="q" value="{}" placeholder="{}" aria-label="{}"><button class="btn" type="submit">{}</button></form>
 <p class="sub">{}</p>
-<div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th class="n">{}</th><th class="n">{}</th><th class="n">{}</th><th>{}</th><th>{}</th><th></th></tr></thead>
+<div class="scroll"><table class="grid"><thead><tr><th>{}</th><th>{}</th><th class="n">{}</th><th class="n" title="{}">{}</th><th class="n">{}</th><th class="n">{}</th><th>{}</th><th>{}</th><th></th></tr></thead>
 <tbody>{rows_html}</tbody></table></div>"#,
         l.t("admin.nav.sites"),
         esc(q),
@@ -81,6 +82,8 @@ fn render_list(state: &AdminState, l: L, q: &str) -> String {
         t("th_site"),
         t("th_lang"),
         t("th_archived"),
+        t("th_offline_title"),
+        t("th_offline"),
         t("th_indexed"),
         t("th_pagerank"),
         t("th_weight"),

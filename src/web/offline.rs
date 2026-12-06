@@ -45,6 +45,21 @@ fn packs(data: &Path) -> Vec<Pack> {
     g.as_ref().map(|(_, m)| m.clone()).unwrap_or_default()
 }
 
+/// Pagine importate dai pacchetti offline (Kiwix), per contarle a parte nella pagina
+/// iniziale e nelle statistiche; lo stato si rilegge solo quando cambia.
+static PAGES: Mutex<Option<(SystemTime, u64)>> = Mutex::new(None);
+
+pub fn pages(data: &Path) -> u64 {
+    let state = crate::kiwix::State::path(data);
+    let mtime = std::fs::metadata(&state).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
+    let mut g = PAGES.lock().unwrap_or_else(|e| e.into_inner());
+    if g.as_ref().is_none_or(|(t, _)| *t != mtime) {
+        let n = crate::kiwix::State::load(data).packages.values().map(|s| s.pages as u64).sum();
+        *g = Some((mtime, n));
+    }
+    g.map(|(_, n)| n).unwrap_or(0)
+}
+
 /// Cartella dei dati del server (per i link nei risultati, che non la ricevono).
 static DATA: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 

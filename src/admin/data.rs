@@ -25,11 +25,13 @@ pub struct Counts {
     pub hosts: i64,
     pub links: i64,
     pub dated: i64,
+    /// Pagine dei pacchetti offline (Kiwix): fuori da tutti gli altri conteggi, che sono del crawler.
+    pub offline: i64,
 }
 
 pub fn counts(c: &Connection) -> Result<Counts> {
     let mut out = Counts::default();
-    let mut st = c.prepare("SELECT status, count(*) FROM urls GROUP BY status")?;
+    let mut st = c.prepare("SELECT status, count(*) FROM urls WHERE origin IS NULL GROUP BY status")?;
     let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
     for row in rows {
         let (s, n) = row?;
@@ -42,9 +44,14 @@ pub fn counts(c: &Connection) -> Result<Counts> {
             _ => {}
         }
     }
-    out.hosts = c.query_row("SELECT count(DISTINCT host) FROM urls", [], |r| r.get(0))?;
+    out.offline = c.query_row("SELECT count(*) FROM urls WHERE origin IS NOT NULL AND status = ?1", [ST_STORED], |r| r.get(0))?;
+    out.hosts = c.query_row("SELECT count(DISTINCT host) FROM urls WHERE origin IS NULL", [], |r| r.get(0))?;
     out.links = c.query_row("SELECT count(*) FROM links", [], |r| r.get(0))?;
-    out.dated = c.query_row("SELECT count(*) FROM pages WHERE published > 0", [], |r| r.get(0))?;
+    out.dated = c.query_row(
+        "SELECT count(*) FROM pages p JOIN urls u ON u.id = p.url_id WHERE p.published > 0 AND u.origin IS NULL",
+        [],
+        |r| r.get(0),
+    )?;
     Ok(out)
 }
 
@@ -81,8 +88,8 @@ pub fn runs(c: &Connection, limit: usize) -> Result<Vec<Run>> {
 /// Pagine archiviate per giorno (data locale), gli ultimi `days` giorni con attività.
 pub fn pages_per_day(c: &Connection, days: usize) -> Result<Vec<(String, i64)>> {
     let mut st = c.prepare(
-        "SELECT date(fetched_at, 'unixepoch', 'localtime') AS d, count(*) FROM pages
-         GROUP BY d ORDER BY d DESC LIMIT ?1",
+        "SELECT date(p.fetched_at, 'unixepoch', 'localtime') AS d, count(*) FROM pages p JOIN urls u ON u.id = p.url_id
+         WHERE u.origin IS NULL GROUP BY d ORDER BY d DESC LIMIT ?1",
     )?;
     let rows = st.query_map(params![days as i64], |r| Ok((r.get(0)?, r.get(1)?)))?;
     let mut v: Vec<(String, i64)> = rows.collect::<Result<_, _>>()?;
@@ -93,12 +100,15 @@ pub fn pages_per_day(c: &Connection, days: usize) -> Result<Vec<(String, i64)>> 
 #[derive(Clone)]
 pub struct SiteRow {
     pub host: String,
+    /// Pagine scaricate dal crawler.
     pub pages: i64,
+    /// Pagine importate dai pacchetti offline (Kiwix).
+    pub offline: i64,
     pub lang: String,
     pub last_fetch: i64,
 }
 
-/// Siti con più pagine archiviate, filtrati per parte del nome.
+/// Siti con più pagine archiviate (del crawler e dei pacchetti offline, contate a parte), filtrati per parte del nome.
 pub fn sites(c: &Connection, filter: &str, limit: usize) -> Result<Vec<SiteRow>> {
     let mut langs: HashMap<String, (String, i64)> = HashMap::new();
     for (host, lang, n) in crate::store::load_lang_stats(c)? {
@@ -108,18 +118,20 @@ pub fn sites(c: &Connection, filter: &str, limit: usize) -> Result<Vec<SiteRow>>
         }
     }
     let mut st = c.prepare(
-        "SELECT u.host, count(*), max(p.fetched_at) FROM pages p JOIN urls u ON u.id = p.url_id
-         WHERE u.host LIKE ?1 GROUP BY u.host ORDER BY 2 DESC, 1 LIMIT ?2",
+        "SELECT u.host, sum(u.origin IS NULL), sum(u.origin IS NOT NULL),
+                coalesce(max(CASE WHEN u.origin IS NULL THEN p.fetched_at END), 0)
+         FROM pages p JOIN urls u ON u.id = p.url_id
+         WHERE u.host LIKE ?1 GROUP BY u.host ORDER BY count(*) DESC, 1 LIMIT ?2",
     )?;
     let pattern = format!("%{}%", filter.replace(['%', '_'], ""));
     let rows = st.query_map(params![pattern, limit as i64], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (host, pages, last_fetch) = row?;
+        let (host, pages, offline, last_fetch) = row?;
         let lang = langs.get(&host).map(|(l, _)| l.clone()).unwrap_or_default();
-        out.push(SiteRow { host, pages, lang, last_fetch });
+        out.push(SiteRow { host, pages, offline, lang, last_fetch });
     }
     Ok(out)
 }
@@ -170,4 +182,41 @@ pub fn crawl_state(c: &Connection, url: &str) -> Option<(i64, Option<String>)> {
         "SELECT status, NULL FROM urls WHERE url = ?1"
     };
     c.query_row(sql, params![u.as_str()], |r| Ok((r.get(0)?, r.get(1)?))).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pacchetti_offline_contati_a_parte() {
+        let dir = std::env::temp_dir().join(format!("scandaglio-data-offline-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("crawl.db");
+        let _ = std::fs::remove_file(&path);
+        let c = crate::store::open(&path).unwrap();
+        c.execute_batch(
+            "INSERT INTO urls(id, url, host, depth, status, origin) VALUES
+                (1, 'https://it.wikipedia.org/wiki/A', 'it.wikipedia.org', 0, 1, NULL),
+                (2, 'https://it.wikipedia.org/wiki/B', 'it.wikipedia.org', 0, 1, 'kiwix:wikipedia_it'),
+                (3, 'https://it.wikipedia.org/wiki/C', 'it.wikipedia.org', 0, 1, 'kiwix:wikipedia_it'),
+                (4, 'https://askubuntu.com/questions/1', 'askubuntu.com', 0, 1, 'kiwix:askubuntu'),
+                (5, 'https://a.it/', 'a.it', 0, 0, NULL);
+             INSERT INTO pages(url_id, final_url, title, description, headings, body, lang, simhash, http_status, fetched_at, published) VALUES
+                (1, 'https://it.wikipedia.org/wiki/A', 't', '', '', 'x', 'it', 0, 200, 100, 5),
+                (2, 'https://it.wikipedia.org/wiki/B', 't', '', '', 'x', 'it', 0, 200, 200, 5),
+                (3, 'https://it.wikipedia.org/wiki/C', 't', '', '', 'x', 'it', 0, 200, 200, 0),
+                (4, 'https://askubuntu.com/questions/1', 't', '', '', 'x', 'en', 0, 200, 200, 0);",
+        )
+        .unwrap();
+        let n = counts(&c).unwrap();
+        assert_eq!((n.discovered, n.stored, n.queued, n.offline, n.hosts, n.dated), (2, 1, 1, 3, 2, 1));
+        let s = sites(&c, "", 10).unwrap();
+        let w = s.iter().find(|r| r.host == "it.wikipedia.org").unwrap();
+        assert_eq!((w.pages, w.offline, w.last_fetch), (1, 2, 100));
+        let a = s.iter().find(|r| r.host == "askubuntu.com").unwrap();
+        assert_eq!((a.pages, a.offline, a.last_fetch), (0, 1, 0));
+        assert_eq!(pages_per_day(&c, 14).unwrap().iter().map(|(_, n)| n).sum::<i64>(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

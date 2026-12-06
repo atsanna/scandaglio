@@ -26,12 +26,22 @@ fn build_info(state: &AdminState) -> Option<BuildInfo> {
 }
 
 fn archive_section(l: L, c: &Counts) -> String {
-    let max = [c.stored, c.skipped, c.duplicate, c.queued].into_iter().max().unwrap_or(1).max(1) as u64;
+    let max = [c.stored, c.skipped, c.duplicate, c.queued, c.offline].into_iter().max().unwrap_or(1).max(1) as u64;
     let n = |v: i64| int(v as u64, l);
+    // Le pagine dei pacchetti offline non sono lavoro del crawler: barra a parte, sotto le altre.
+    let offline = if c.offline > 0 {
+        format!(
+            r#"<p class="sub">{}</p><div class="bars">{}</div>"#,
+            l.t("admin.overview.offline_sub"),
+            bar_row(l, l.t("admin.overview.bar_offline"), c.offline as u64, max, false)
+        )
+    } else {
+        String::new()
+    };
     format!(
         r#"<section class="card"><h2>{}</h2>
 <p class="sub">{}</p>
-<div class="bars">{}{}{}{}</div></section>"#,
+<div class="bars">{}{}{}{}</div>{offline}</section>"#,
         l.t("admin.overview.archive_title"),
         l.f(
             "admin.overview.archive_sub",
