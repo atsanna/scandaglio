@@ -219,7 +219,8 @@ pub fn search(db: &Connection, q: &str, country: &str, limit: usize, near: Optio
 /// La ricerca senza le ultime `n` parole (che si provano come città).
 pub fn without_last_words(q: &str, n: usize) -> Option<(String, String)> {
     let parts: Vec<&str> = q.split_whitespace().collect();
-    if parts.len() <= n + 1 {
+    // Almeno una parola deve restare oltre alla località («farmacia siniscola»).
+    if parts.len() <= n {
         return None;
     }
     let (rest, city) = parts.split_at(parts.len() - n);
@@ -240,6 +241,7 @@ mod tests {
         assert_eq!(split("corso Vittorio Emanuele II 23/b").0.as_deref(), Some("23/b"));
         assert!(split("piazza Yenne").0.is_none());
         assert_eq!(without_last_words("via Roma 10 Quartu Sant'Elena", 2), Some(("via Roma 10".into(), "Quartu Sant'Elena".into())));
-        assert_eq!(without_last_words("via Roma 10", 1), Some(("via Roma".into(), "10".into())).filter(|_| false));
+        assert_eq!(without_last_words("via Roma 10", 1), None, "una località non comincia con una cifra");
+        assert_eq!(without_last_words("farmacia siniscola", 1), Some(("farmacia".into(), "siniscola".into())));
     }
 }
