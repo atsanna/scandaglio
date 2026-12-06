@@ -62,7 +62,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 /// Nome del sito senza «www.» e senza la porta, in minuscolo.
-pub fn norm_host(h: &str) -> String {
+fn norm_host(h: &str) -> String {
     let h = h.trim().trim_end_matches('.').to_lowercase();
     let h = h.split(':').next().unwrap_or("");
     h.strip_prefix("www.").unwrap_or(h).to_string()
@@ -99,11 +99,9 @@ pub fn host_of(norm: &str) -> &str {
 
 impl Expected {
     /// Il sito a cui appartiene il risultato atteso.
+    /// Per i siti interi vale anche un indirizzo scritto per intero ("https://www.a.it/").
     pub fn host(&self) -> String {
-        match self.kind {
-            Kind::Host => norm_host(&self.value),
-            _ => host_of(&norm_url(&self.value)).to_string(),
-        }
+        host_of(&norm_url(&self.value)).to_string()
     }
 
     /// L'indirizzo `url` di un risultato soddisfa questo risultato atteso?
@@ -113,7 +111,7 @@ impl Expected {
             Kind::Url => got == norm_url(&self.value),
             Kind::Prefix => got.starts_with(&norm_url(&self.value)),
             Kind::Host => {
-                let want = norm_host(&self.value);
+                let want = self.host();
                 let host = host_of(&got);
                 !want.is_empty() && (host == want || host.ends_with(&format!(".{want}")))
             }
@@ -174,6 +172,8 @@ mod tests {
         assert!(!e(Kind::Host, "").matches("https://python.org/"));
         assert_eq!(e(Kind::Url, "https://www.a.it/b").host(), "a.it");
         assert_eq!(e(Kind::Host, "WWW.A.IT").host(), "a.it");
+        // Un sito scritto come indirizzo vale lo stesso.
+        assert!(e(Kind::Host, "https://www.python.org/").matches("https://docs.python.org/3/"));
     }
 
     #[test]

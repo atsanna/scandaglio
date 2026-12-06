@@ -2,6 +2,7 @@
 //! nDCG di ogni ricerca con le differenze, migliori e peggiori, risultati
 //! attesi assenti dall'indice.
 
+use super::metrics::Scores;
 use super::runs::{QueryRun, Run};
 
 fn cut(s: &str, n: usize) -> String {
@@ -28,6 +29,9 @@ pub fn print(run: &Run) {
         if !v.overrides.is_empty() {
             println!("  {}", v.overrides);
         }
+        // nDCG medio per tipo di ricerca: siti precisi e informazioni.
+        let by_kind = |k: &str| Scores::mean(v.queries.iter().filter(|q| q.kind == k).filter_map(|q| q.scores.as_ref())).ndcg;
+        println!("  nDCG@10 siti precisi {:.3} · informazioni {:.3}", by_kind("nav"), by_kind("info"));
     }
     // nDCG di ogni ricerca: la prima configurazione e le differenze delle altre.
     print!("\n{:<40} {:>4} {:>7}", "ricerca (nDCG@10)", "", cut(&first.name, 7));
