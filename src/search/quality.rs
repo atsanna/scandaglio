@@ -9,7 +9,7 @@ use crate::quality::file::{decode, Scores, NONE};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tantivy::index::SegmentId;
-use tantivy::{DocId, Searcher, SegmentReader};
+use tantivy::{DocAddress, DocId, Searcher, SegmentReader};
 
 pub(crate) struct QualityIndex {
     scores: Scores,
@@ -92,6 +92,20 @@ impl Engine {
     pub(crate) fn quality_segments(&self, searcher: &Searcher) -> Option<HashMap<SegmentId, Arc<Vec<u8>>>> {
         let q = self.quality.as_ref()?;
         Some(searcher.segment_readers().iter().map(|seg| (seg.segment_id(), q.segment(seg))).collect())
+    }
+
+    /// Moltiplica i punteggi di `top` per il fattore di qualità (search.quality_weight).
+    /// Serve dopo la fusione con la ricerca semantica, che guarda solo le
+    /// posizioni: senza, il fattore varrebbe solo per l'ordine delle parole e
+    /// non per le pagine aggiunte perché affini.
+    pub(crate) fn apply_quality(&self, searcher: &Searcher, top: &mut [(f32, DocAddress)]) {
+        let weight = crate::config::current().search.quality_weight;
+        let Some(q) = self.quality.as_ref().filter(|_| weight > 0.0) else { return };
+        let table = crate::quality::factor_table(weight);
+        for (score, a) in top.iter_mut() {
+            let bytes = q.segment(searcher.segment_reader(a.segment_ord));
+            *score *= bytes.get(a.doc_id as usize).map_or(1.0, |b| table[*b as usize]);
+        }
     }
 
     /// Punteggio di una pagina, se calcolato.

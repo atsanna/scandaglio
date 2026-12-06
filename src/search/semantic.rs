@@ -118,6 +118,8 @@ impl Engine {
             .enumerate()
             .map(|(r, (_, a))| (1000.0 * (1.0 / (k + r as f32) + 1.0 / (k + cos_rank[r] as f32)), *a))
             .collect();
+        // La fusione guarda solo le posizioni: la qualità dei testi conta anche qui.
+        self.apply_quality(searcher, &mut fused);
         fused.sort_by(|a, b| b.0.total_cmp(&a.0));
         *top = fused;
         added
