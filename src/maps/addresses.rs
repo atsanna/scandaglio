@@ -11,7 +11,6 @@ use osmpbf::{Element, ElementReader};
 use rusqlite::{params, Connection};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use tokio::io::AsyncWriteExt;
 use tracing::info;
 
 const GEOFABRIK: &str = "https://download.geofabrik.de";
@@ -49,24 +48,6 @@ fn addr<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<Addr> {
         a.street = place;
     }
     (!a.number.is_empty() && !a.street.is_empty()).then_some(a)
-}
-
-async fn download(url: &str, dest: &Path) -> Result<()> {
-    let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
-    let part = dest.with_extension("part");
-    let mut f = tokio::fs::File::create(&part).await?;
-    let mut resp = client.get(url).send().await?.error_for_status()?;
-    let mut n: u64 = 0;
-    while let Some(chunk) = resp.chunk().await? {
-        f.write_all(&chunk).await?;
-        n += chunk.len() as u64;
-        if n % (512 << 20) < chunk.len() as u64 {
-            info!("indirizzi: scaricati {} MB", n >> 20);
-        }
-    }
-    f.flush().await?;
-    tokio::fs::rename(&part, dest).await?;
-    Ok(())
 }
 
 /// Legge il .pbf e scrive il database (lavoro pesante: da chiamare fuori dal runtime async).
@@ -145,7 +126,7 @@ pub async fn import(data: &Path, p: &Package) -> Result<usize> {
     let pbf = dir(data).join(format!("{}.osm.pbf", p.code));
     let url = format!("{GEOFABRIK}/{}-latest.osm.pbf", p.geofabrik);
     info!("indirizzi {}: scarico {url}", p.code);
-    download(&url, &pbf).await?;
+    super::fetch::download(&super::fetch::client()?, &url, &pbf, "indirizzi").await?;
     let dest = file(data, p.code);
     let pbf2 = pbf.clone();
     let n = tokio::task::spawn_blocking(move || build_db(&pbf2, &dest)).await.context("lettura del file OSM interrotta")??;

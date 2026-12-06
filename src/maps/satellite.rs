@@ -9,7 +9,6 @@
 use super::packages::Package;
 use anyhow::{bail, Context, Result};
 use futures_util::StreamExt;
-use tokio::io::AsyncWriteExt;
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
 use tracing::info;
@@ -66,23 +65,15 @@ async fn run(args: &[&str]) -> Result<()> {
 /// Scarica una cella nella cartella di lavoro (se non c'è già, da un tentativo precedente).
 async fn fetch(client: &reqwest::Client, url: &str, dir: &Path) -> Result<PathBuf> {
     let dest = dir.join(url.rsplit('/').next().unwrap_or("cella.tif"));
-    if dest.exists() {
-        return Ok(dest);
+    if !dest.exists() {
+        super::fetch::download(client, url, &dest, "satellite").await?;
     }
-    let part = dest.with_extension("part");
-    let mut f = tokio::fs::File::create(&part).await?;
-    let mut resp = client.get(url).send().await?.error_for_status()?;
-    while let Some(chunk) = resp.chunk().await? {
-        f.write_all(&chunk).await?;
-    }
-    f.flush().await?;
-    tokio::fs::rename(&part, &dest).await?;
     Ok(dest)
 }
 
 /// Costruisce sat-<PAESE>.mbtiles; il file nuovo sostituisce il vecchio solo alla fine.
 pub async fn build(data: &Path, p: &Package) -> Result<()> {
-    let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
+    let client = super::fetch::client()?;
     let list = cells(&client, p).await?;
     if list.is_empty() {
         bail!("nessuna immagine WorldCover per {}", p.code);
