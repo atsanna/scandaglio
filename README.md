@@ -200,8 +200,11 @@ sostituisce il vecchio solo a fine scaricamento.
 
 **Scheda del luogo nei risultati.** Cercando il nome esatto di una città, un'area,
 un lago o un monte dei pacchetti scaricati, a destra dei risultati compare una
-piccola mappa col segnaposto, il tipo di luogo e gli abitanti; un clic apre la
-scheda Mappe.
+piccola mappa col segnaposto, il tipo di luogo, gli abitanti e il meteo (adesso,
+minima e massima, vento e i tre giorni successivi); un clic apre la scheda Mappe.
+Sui telefoni la scheda sta prima dei risultati. Il meteo (`maps.weather`) viene da
+Open-Meteo (CC BY 4.0): lo chiede il nostro server da `/meteo` con le sole
+coordinate del luogo e lo tiene 30 minuti, il browser non contatta nessuno.
 Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
 Protomaps, GeoNames (CC BY 4.0), © ESA WorldCover project / Contains modified
 Copernicus Sentinel data (2021) per le immagini satellitari; MapLibre è sotto licenza BSD-3-Clause.

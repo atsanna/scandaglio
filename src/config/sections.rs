@@ -150,6 +150,7 @@ pub struct MapsSection {
     pub packages: Vec<String>,
     pub satellite: bool,
     pub addresses: bool,
+    pub weather: bool,
     pub max_zoom: u8,
     pub world_max_zoom: u8,
     pub planet: String,

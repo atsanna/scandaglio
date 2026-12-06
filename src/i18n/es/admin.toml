@@ -637,6 +637,7 @@ title = "Mapas"
 when = "de inmediato para la página Mapas; área y archivos en la próxima descarga"
 
 [admin.cfg.maps]
+weather = "Tiempo en la ficha del lugar junto a los resultados: condiciones actuales y próximos días de Open-Meteo (CC BY 4.0), pedidos por nuestro servidor solo con las coordenadas del lugar, guardados 30 minutos. El navegador no contacta a nadie."
 addresses = "Búsqueda por dirección con número (\"via Roma 10 Cagliari\"): direcciones de OpenStreetMap de los extractos por país de Geofabrik (ODbL). Para Italia unos 2 GB que descargar (luego se borran) y unos cientos de MB en disco."
 satellite = "Imágenes de satélite de los paquetes: el mosaico Sentinel-2 2021 de ESA WorldCover (10 m, hasta el zoom 14, CC BY 4.0), leído del bucket público y convertido con GDAL (gdal-bin). Para Italia unos 30 GB leídos y algunos GB en disco, más de una hora de trabajo."
 packages = "Paquetes que descargar, uno por país (IT, FR, DE…): dentro de sus fronteras el detalle llega a max_zoom, el resto del mundo hasta world_max_zoom. El mapa y la búsqueda de lugares se limitan a los paquetes descargados."

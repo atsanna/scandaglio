@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 /// Le pagine che costano lavoro al motore; le miniature e i file statici no.
-const LIMITED: &[&str] = &["/search", "/api/search", "/fortunato", "/ai", "/ai/voto", "/cache", "/suggest", "/segnala", "/mappe/cerca"];
+const LIMITED: &[&str] = &["/search", "/api/search", "/fortunato", "/ai", "/ai/voto", "/cache", "/suggest", "/segnala", "/mappe/cerca", "/meteo"];
 
 #[derive(Default)]
 pub struct RateLimit {

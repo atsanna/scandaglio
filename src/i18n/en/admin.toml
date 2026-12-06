@@ -637,6 +637,7 @@ title = "Maps"
 when = "immediately for the Maps page; area and files at the next download"
 
 [admin.cfg.maps]
+weather = "Weather in the place card next to the results: current conditions and the next days from Open-Meteo (CC BY 4.0), requested by our server with only the place's coordinates, kept for 30 minutes. The browser contacts no one."
 addresses = "Address search with house number (\"via Roma 10 Cagliari\"): OpenStreetMap addresses from Geofabrik's per-country extracts (ODbL). For Italy about 2 GB to download (then deleted) and a few hundred MB on disk."
 satellite = "Satellite imagery of the packages: the 2021 Sentinel-2 mosaic of ESA WorldCover (10 m, up to zoom 14, CC BY 4.0), read from the public bucket and converted with GDAL (gdal-bin). For Italy about 30 GB read and a few GB on disk, more than an hour of work."
 packages = "Packages to download, one per country (IT, FR, DE…): within their borders detail goes up to max_zoom, the rest of the world up to world_max_zoom. The map and place search are limited to the downloaded packages."

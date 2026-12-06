@@ -26,6 +26,7 @@ mod thumbs;
 mod tools;
 mod util;
 mod verticals;
+mod weather;
 
 pub use state::{spawn_watcher, AppState};
 pub use util::esc;
@@ -64,6 +65,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/segnala", get(report::report_page).post(report::report_submit))
         .route("/mappe", get(maps::maps_page))
         .route("/mappe/cerca", get(maps::maps_search))
+        .route("/meteo", get(weather::weather))
         .route("/mappe/stile.json", get(maps::maps_style))
         .route("/mappe/tile/{z}/{x}/{y}", get(maps::maps_tile))
         .route("/mappe/sat/{z}/{x}/{y}", get(maps::maps_sat))

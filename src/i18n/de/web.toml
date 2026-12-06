@@ -458,6 +458,8 @@ match = "{pct} % Ähnlichkeit"
 search_in = "In der Website suchen"
 
 [maps]
+wx_wind = "Wind {v} km/h"
+wx_source = "Wetter: Open-Meteo.com"
 sat = "Satellit"
 b3d = "Gebäude in 3D"
 inhabitants = "Einwohner"
@@ -486,3 +488,14 @@ U = "Meeresgrund"
 title = "KI-Modus"
 intro = "Stellen Sie eine Frage: Scandaglio durchsucht seinen Index und antwortet mit Quellenangaben. Sie können mit weiteren Fragen fortfahren."
 new = "Neues Gespräch"
+
+[maps.wx]
+clear = "klar"
+partly = "leicht bewölkt"
+cloudy = "bewölkt"
+fog = "Nebel"
+drizzle = "Nieselregen"
+rain = "Regen"
+snow = "Schnee"
+showers = "Schauer"
+storm = "Gewitter"

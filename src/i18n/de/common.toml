@@ -7,6 +7,7 @@ thousands = "."
 decimal = ","
 
 [date]
+weekdays_short = "Mo,Di,Mi,Do,Fr,Sa,So"
 months = "Jan.,Feb.,März,Apr.,Mai,Juni,Juli,Aug.,Sept.,Okt.,Nov.,Dez."
 months_long = "Januar,Februar,März,April,Mai,Juni,Juli,August,September,Oktober,November,Dezember"
 

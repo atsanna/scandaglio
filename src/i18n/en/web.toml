@@ -460,6 +460,8 @@ match = "{pct}% similar"
 search_in = "Search this site"
 
 [maps]
+wx_wind = "wind {v} km/h"
+wx_source = "Weather: Open-Meteo.com"
 sat = "Satellite"
 b3d = "3D buildings"
 inhabitants = "inhabitants"
@@ -488,3 +490,14 @@ U = "Seabed"
 title = "AI Mode"
 intro = "Ask a question: Scandaglio searches its index and answers citing the pages. You can keep going with more questions."
 new = "New conversation"
+
+[maps.wx]
+clear = "clear"
+partly = "partly cloudy"
+cloudy = "cloudy"
+fog = "fog"
+drizzle = "drizzle"
+rain = "rain"
+snow = "snow"
+showers = "showers"
+storm = "thunderstorm"

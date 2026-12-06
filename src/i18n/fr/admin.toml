@@ -637,6 +637,7 @@ title = "Cartes"
 when = "immédiatement pour la page Cartes ; zone et fichiers au prochain téléchargement"
 
 [admin.cfg.maps]
+weather = "Météo dans la fiche du lieu à côté des résultats : conditions actuelles et prochains jours depuis Open-Meteo (CC BY 4.0), demandées par notre serveur avec les seules coordonnées du lieu, gardées 30 minutes. Le navigateur ne contacte personne."
 addresses = "Recherche par adresse avec numéro (\"via Roma 10 Cagliari\") : adresses OpenStreetMap tirées des extraits par pays de Geofabrik (ODbL). Pour l'Italie environ 2 Go à télécharger (puis supprimés) et quelques centaines de Mo sur disque."
 satellite = "Images satellitaires des paquets : la mosaïque Sentinel-2 2021 d'ESA WorldCover (10 m, jusqu'au zoom 14, CC BY 4.0), lue depuis le bucket public et convertie avec GDAL (gdal-bin). Pour l'Italie environ 30 Go lus et quelques Go sur disque, plus d'une heure de travail."
 packages = "Paquets à télécharger, un par pays (IT, FR, DE…) : dans leurs frontières le détail va jusqu'à max_zoom, le reste du monde jusqu'à world_max_zoom. La carte et la recherche de lieux se limitent aux paquets téléchargés."

@@ -185,8 +185,19 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
     }
     let z = zoom_for(&found);
     let pop = if found.population > 0 { format!(" · {} {}", super::fmt_int_l(found.population as u64, l), l.t("maps.inhabitants")) } else { String::new() };
+    let wx = if crate::config::current().maps.weather {
+        let t = serde_json::json!({
+            "names": WX.iter().map(|k| l.t(&format!("maps.wx.{k}"))).collect::<Vec<_>>(),
+            "days": l.t("date.weekdays_short").split(',').map(str::trim).collect::<Vec<_>>(),
+            "wind": l.t("maps.wx_wind"),
+        });
+        format!(r#"<div class="pcw" data-t="{}" hidden></div>"#, esc(&t.to_string()))
+    } else {
+        String::new()
+    };
+    let credit = if wx.is_empty() { String::new() } else { format!(" · {}", l.t("maps.wx_source")) };
     let html = format!(
-        r#"<a class="placecard" href="/mappe?q={}#m={z}/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="{z}"></div><div class="pc"><b>{}</b><span>{} · {}{pop}</span><span class="osm">© OpenStreetMap</span></div></a>"#,
+        r#"<a class="placecard" href="/mappe?q={}#m={z}/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="{z}"></div><div class="pc"><b>{}</b><span>{} · {}{pop}</span>{wx}<span class="osm">© OpenStreetMap{credit}</span></div></a>"#,
         super::util::enc(&found.name),
         found.lat,
         found.lon,
@@ -199,5 +210,8 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
     Some((html, MINI_SCRIPT))
 }
 
-/// Carica MapLibre solo quando la pagina ha la scheda del luogo.
-const MINI_SCRIPT: &str = r##"<script>{const d=document.getElementById("minimap");if(d){const c=document.createElement("link");c.rel="stylesheet";c.href="/mappe/lib/maplibre-gl.css";document.head.append(c);const j=document.createElement("script");j.src="/mappe/lib/maplibre-gl.js";j.onload=async()=>{try{const s=await(await fetch("/mappe/stile.json")).json();s.glyphs=location.origin+s.glyphs;s.sources.osm.tiles=s.sources.osm.tiles.map(u=>location.origin+u);const at=[+d.dataset.lon,+d.dataset.lat];const m=new maplibregl.Map({container:d,style:s,center:at,zoom:+d.dataset.z,interactive:false,attributionControl:false});new maplibregl.Marker({color:"#d33"}).setLngLat(at).addTo(m)}catch(e){d.remove()}};document.head.append(j)}}</script>"##;
+/// Gruppi dei codici meteo WMO, nell'ordine usato dallo script.
+const WX: [&str; 9] = ["clear", "partly", "cloudy", "fog", "drizzle", "rain", "snow", "showers", "storm"];
+
+/// Carica MapLibre solo quando la pagina ha la scheda del luogo; poi il meteo.
+const MINI_SCRIPT: &str = r##"<script>{const d=document.getElementById("minimap");if(d){const c=document.createElement("link");c.rel="stylesheet";c.href="/mappe/lib/maplibre-gl.css";document.head.append(c);const j=document.createElement("script");j.src="/mappe/lib/maplibre-gl.js";j.onload=async()=>{try{const s=await(await fetch("/mappe/stile.json")).json();s.glyphs=location.origin+s.glyphs;s.sources.osm.tiles=s.sources.osm.tiles.map(u=>location.origin+u);const at=[+d.dataset.lon,+d.dataset.lat];const m=new maplibregl.Map({container:d,style:s,center:at,zoom:+d.dataset.z,interactive:false,attributionControl:false});new maplibregl.Marker({color:"#d33"}).setLngLat(at).addTo(m)}catch(e){d.remove()}};document.head.append(j);const w=document.querySelector(".pcw");if(w){const T=JSON.parse(w.dataset.t);const g=c=>c==0?0:c<=2?1:c==3?2:c<=48?3:c<=57?4:c<=67?5:c<=77?6:c<=82?7:c<=86?6:8;const I=["☀","⛅","☁","🌫","🌦","🌧","❄","🌦","⛈"];const r=x=>Math.round(x);fetch("/meteo?lat="+d.dataset.lat+"&lon="+d.dataset.lon).then(x=>x.ok?x.json():null).then(v=>{if(!v)return;const k=g(v.code);let h=`<span class="now"><i>${I[k]}</i><b>${r(v.temp)}°C</b> ${T.names[k]} · ${r(v.min)}°/${r(v.max)}° · ${T.wind.replace("{v}",r(v.wind))}</span><span class="days">`;for(const x of v.days){const wd=T.days[(new Date(x.date+"T12:00").getDay()+6)%7];h+=`<span>${wd} <i>${I[g(x.code)]}</i> ${r(x.max)}°/${r(x.min)}°</span>`}w.innerHTML=h+"</span>";w.hidden=false}).catch(()=>{})}}}</script>"##;

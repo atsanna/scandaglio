@@ -329,3 +329,10 @@ aside .panel.aio-side{position:static}
 .aim-note{max-width:760px;margin:6px auto 0;font-size:12px;color:var(--muted);text-align:center}
 .aim-new{background:none;border:0;padding:0;color:var(--link,inherit);font:inherit;cursor:pointer;text-decoration:underline}
 @media (max-width:600px){.aim-top{padding:8px 12px;gap:6px}.aim-top .brand{font-size:20px}.aim-top .tabs{flex-basis:100%}.aim-main{padding:16px 12px 160px}.aim-bar{padding:8px 10px 10px}}
+.placecard .pcw{margin:6px 0 2px}
+.placecard .pcw .now{display:block;color:var(--ink);font-size:.95em}
+.placecard .pcw .now b{display:inline;font-size:1.35em;margin:0 4px}
+.placecard .pcw .now i{font-size:1.3em}
+.placecard .pcw .days span{display:inline;font-size:1em}
+.placecard .pcw i{font-style:normal}
+.placecard .pcw .days{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px;font-size:.85em;color:var(--muted)}

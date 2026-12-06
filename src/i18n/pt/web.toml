@@ -458,6 +458,8 @@ match = "{pct}% de semelhança"
 search_in = "Pesquisar no site"
 
 [maps]
+wx_wind = "vento {v} km/h"
+wx_source = "Meteorologia: Open-Meteo.com"
 sat = "Satélite"
 b3d = "Edifícios em 3D"
 inhabitants = "habitantes"
@@ -486,3 +488,14 @@ U = "Fundo marinho"
 title = "Modo IA"
 intro = "Faça uma pergunta: o Scandaglio pesquisa no seu índice e responde citando as páginas. Pode continuar com mais perguntas."
 new = "Nova conversa"
+
+[maps.wx]
+clear = "céu limpo"
+partly = "pouco nublado"
+cloudy = "nublado"
+fog = "nevoeiro"
+drizzle = "chuvisco"
+rain = "chuva"
+snow = "neve"
+showers = "aguaceiros"
+storm = "trovoada"

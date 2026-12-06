@@ -462,6 +462,8 @@ match = "{pct}% di somiglianza"
 search_in = "Cerca nel sito"
 
 [maps]
+wx_wind = "vento {v} km/h"
+wx_source = "Meteo: Open-Meteo.com"
 sat = "Satellite"
 b3d = "Edifici in 3D"
 inhabitants = "abitanti"
@@ -490,3 +492,14 @@ U = "Fondale"
 title = "Modalità AI"
 intro = "Fai una domanda: Scandaglio cerca nel suo indice e risponde citando le pagine. Puoi continuare con altre domande."
 new = "Nuova conversazione"
+
+[maps.wx]
+clear = "sereno"
+partly = "poco nuvoloso"
+cloudy = "nuvoloso"
+fog = "nebbia"
+drizzle = "pioviggine"
+rain = "pioggia"
+snow = "neve"
+showers = "rovesci"
+storm = "temporale"

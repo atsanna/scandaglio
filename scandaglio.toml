@@ -360,6 +360,11 @@ satellite = false
 # OpenStreetMap dagli estratti per paese di Geofabrik (ODbL). Per l'Italia circa
 # 2 GB da scaricare (poi cancellati) e qualche centinaio di MB su disco.
 addresses = true
+
+# Meteo nella scheda del luogo accanto ai risultati: condizioni attuali e
+# prossimi giorni da Open-Meteo (CC BY 4.0), chiesti dal nostro server con le sole
+# coordinate del luogo, tenuti 30 minuti. Il browser non contatta nessuno.
+weather = true
 max_zoom = 15
 world_max_zoom = 6
 
