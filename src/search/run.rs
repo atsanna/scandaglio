@@ -40,6 +40,8 @@ impl Engine {
         let now = chrono::Utc::now().timestamp();
         let cfg = crate::config::current();
         let s = cfg.search.clone();
+        // Qualità dei testi (search.quality_weight): un byte di rapporto per documento, fattore da tabella.
+        let qual_map = (s.quality_weight > 0.0).then(|| self.quality_segments(searcher)).flatten().map(|m| (m, crate::quality::factor_table(s.quality_weight)));
         let collector = TopDocs::with_limit(s.max_candidates.max(10)).tweak_score(move |seg: &SegmentReader| {
             let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
             let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
@@ -47,6 +49,7 @@ impl Engine {
             let quality = seg.fast_fields().f64("quality").ok().map(|c| c.first_or_default_col(1.0));
             // Tracker di terze parti (search.tracker_weight); negli indici senza il campo, nessun effetto.
             let trackers = (s.tracker_weight > 0.0).then(|| seg.fast_fields().i64("trackers").ok().map(|c| c.first_or_default_col(-1))).flatten();
+            let qual = qual_map.as_ref().and_then(|(m, t)| Some((m.get(&seg.segment_id())?.clone(), *t)));
             // Notizie: più è recente, più conta (search.news_freshness_*).
             let dates = news.then(|| seg.fast_fields().i64("date").ok().map(|c| c.first_or_default_col(0))).flatten();
             let s = s.clone();
@@ -56,11 +59,12 @@ impl Engine {
                 let lang_boost = if pref != 0 && lang.get_val(doc) == pref { s.pref_lang_boost } else { 1.0 };
                 let q = quality.as_ref().map_or(1.0, |c| c.get_val(doc)) as f32;
                 let tr = trackers.as_ref().map_or(1.0, |c| crate::trackers::factor(s.tracker_weight, c.get_val(doc)));
+                let ql = qual.as_ref().map_or(1.0, |(b, t)| b.get(doc as usize).map_or(1.0, |x| t[*x as usize]));
                 let fresh = dates.as_ref().map_or(1.0, |c| {
                     let age_days = ((now - c.get_val(doc)).max(0) as f32) / 86_400.0;
                     1.0 + s.news_freshness_boost * (-age_days / s.news_freshness_days.max(0.1)).exp()
                 });
-                score * (1.0 + s.pagerank_weight * (1.0 + p).ln() as f32) / (1.0 + s.depth_penalty * d as f32) * lang_boost * q * fresh * tr
+                score * (1.0 + s.pagerank_weight * (1.0 + p).ln() as f32) / (1.0 + s.depth_penalty * d as f32) * lang_boost * q * fresh * tr * ql
             }
         });
         let (mut top, count) = searcher.search(query, &(collector, Count))?;

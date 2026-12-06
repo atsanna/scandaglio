@@ -73,6 +73,16 @@ trackers_with = "with trackers"
 trackers_avg = "On average {avg} trackers per page that has any."
 trackers_top = "Most common trackers"
 trackers_none = "No page counted yet: the list (scandaglio liste) and a crawl are needed."
+quality_title = "Text quality"
+quality_sub = "{n} pages with a classifier score out of {docs} indexed; median {median} out of 5. Pages without a semantic vector have no score and stay as they are in search."
+quality_weight = "Weight in ranking: {w} (search.quality_weight)."
+quality_none = "No scores: they are computed from the semantic vectors, at the end of scandaglio vettori or with scandaglio qualita."
+quality_band0 = "0–1 problematic"
+quality_band1 = "1–2 no value"
+quality_band2 = "2–3 minimal"
+quality_band3 = "3–4 basic"
+quality_band4 = "4–5 good, excellent"
+quality_langs = "Typical page of each language (median), against which scores are compared: {list}."
 
 [admin.sites]
 similar_title = "Similar sites"
@@ -217,6 +227,7 @@ import = "Common Crawl import"
 import_index = "Common Crawl import and index"
 refresh = "refresh"
 refresh_index = "refresh and index"
+quality = "text quality"
 
 [admin.jobs]
 then_index_add = "then updates the index with the new pages"
@@ -257,6 +268,13 @@ failed = "failed"
 log_title = "Last log lines: {job}"
 tracker_none = "list not downloaded yet"
 tracker_status = "{n} rules, updated {when}"
+quality_title = "Text quality"
+quality_sub = "The classifier gives every page a score from 0 to 5 for the value of its content, from the semantic vectors already computed: a few seconds, and it is redone automatically after every vector computation."
+quality_status = "{n} pages with a score, median {median}, computed on {when}"
+quality_none = "Scores not computed yet"
+quality_off = "Classifier off (quality.enabled = false)."
+quality_no_vectors = "The semantic vectors are needed first."
+quality_start = "Recompute the scores"
 
 [admin.config]
 secret_set = "•••••••• saved: leave empty to keep it"
@@ -422,6 +440,7 @@ news_freshness_boost = "News tab: boost for recent pages and the number of days 
 collapse_translations = "The same page translated into several languages (/fr/page, fr.site.com, ?lang=fr) appears only once, in the searcher's language when available."
 bangs = "\"!bang\" shortcuts: \"!w rome\" opens the search on Wikipedia, \"!gh rust\" on GitHub. The list is edited in the admin (Shortcuts)."
 tracker_weight = "How much pages with third-party trackers are lowered (0 = not at all). The penalty grows slowly with the number of trackers: with 0.15 a page with one tracker is worth about 91%, with three 83%, with ten 74%. Pages whose count is unknown (imported from Common Crawl or stored before counting) do not change. The count enters the index from a full rebuild (scandaglio index) onward."
+quality_weight = "How much the text quality score ([quality]) counts in ranking (0 = not at all). A page's score goes from 0 to 5; the typical page of the index (the median) is worth 1, the others (1 + score) / (1 + median) raised to this weight: with 0.4 and median 1.5 a page scoring 0 is worth about 69%, 3 about 126%, 5 about 142%. Pages without a score do not change."
 
 [admin.cfg.semantic]
 enabled = "Semantic search with the multilingual-e5-small model, run locally. Requires the model (scandaglio modello, about 470 MB); without it, it stays off. Page vectors are computed at every index rebuild (reusing those of unchanged pages)."
@@ -649,6 +668,7 @@ effort_high = "high"
 effort_xhigh = "very high"
 effort_max = "maximum"
 tracker_weight_0 = "0 (off)"
+quality_weight_0 = "0 (off)"
 
 [admin.cfg.mcp]
 allow_admin = "MCP server (scandaglio mcp) for Claude and other assistants: the client starts it, e.g. in Claude Code with claude mcp add scandaglio -- /path/to/dist/scandaglio mcp. It always offers search, page reading and statistics. With allow_admin also configuration: site weights, suggestions, options and starting jobs."
@@ -717,6 +737,7 @@ job_refresh = "Refresh and index"
 job_vectors = "Semantic vectors"
 job_maps = "Map packages"
 job_lists = "SafeSearch and tracker lists"
+job_quality = "Text quality"
 
 [admin.cfgsec.schedule]
 title = "Schedule"
@@ -729,6 +750,7 @@ refresh_at = "Refresh: rechecks old pages, reads feeds, cleans up; then updates 
 vectors_at = "Semantic vectors of new or changed pages (background lane)."
 maps_at = "Map packages downloaded again from the latest build (background lane)."
 lists_at = "Lists: SafeSearch adult sites and third-party trackers."
+quality_at = "Text quality scores from the semantic vectors (background lane): they are already redone after every vector computation, this is useful after changing the head."
 
 [admin.disk]
 title = "Disk space"
@@ -743,3 +765,12 @@ thumbs = "thumbnails"
 import = "Common Crawl import"
 logs = "logs"
 other = "other"
+
+[admin.cfgsec.quality]
+title = "Text quality"
+when = "from the next score computation; the per-language medians and the weight (search.quality_weight) immediately"
+
+[admin.cfg.quality]
+enabled = "Text quality classifier: gives every page a score from 0 to 5 for the value of its content (0 problematic: spam, broken text; 1 no value; 2 minimal; 3 basic; 4 good; 5 excellent), like the FineWeb-Edu classifier. A linear head computes it from the semantic vectors, in a few seconds, at the end of every vector computation or with scandaglio qualita; the scores go to data/quality.bin and weigh with search.quality_weight. With false they are not computed and search does not use them."
+head = "JSON file of a head other than the built-in one, trained with scandaglio qualita --addestra; a path inside the data folder (for example models/qualita.json). Empty = the built-in head, trained on the human judgements of FineWeb-C. After changing it, recompute the scores."
+per_language_min = "In ranking the score is compared with that of the typical page (the median) of the same language, because the head does not give the same score to the same page written in different languages: a language has its own median if it has at least this many scored pages, the others use the median of the whole index. 0 = a single median for all languages."

@@ -51,6 +51,11 @@ impl Vector {
         Ok(Self::new(0, scale, buf[4..].iter().map(|b| *b as i8).collect()))
     }
 
+    /// Prodotto scalare con un vettore di numeri reali (scala compresa).
+    pub fn dot(&self, other: &[f32]) -> f32 {
+        self.q.iter().zip(other).map(|(a, b)| *a as f32 * b).sum::<f32>() * self.scale
+    }
+
     /// Somiglianza coseno con un vettore normalizzato.
     pub fn cosine(&self, other: &[f32]) -> f32 {
         let dot: f32 = self.q.iter().zip(other).map(|(a, b)| *a as f32 * b).sum::<f32>() * self.scale;
@@ -59,22 +64,33 @@ impl Vector {
 }
 
 pub fn load(data: &Path) -> Result<HashMap<u64, Vector>> {
-    let Ok(f) = std::fs::File::open(data.join(FILE)) else { return Ok(HashMap::new()) };
-    let mut r = BufReader::new(f);
+    let mut out = HashMap::new();
+    scan(data, |id, v| {
+        out.insert(id, v);
+    })?;
+    Ok(out)
+}
+
+/// Legge vectors.bin un vettore alla volta, senza tenerli tutti in memoria;
+/// restituisce quanti ne ha letti (0 se il file manca).
+pub fn scan(data: &Path, mut f: impl FnMut(u64, Vector)) -> Result<usize> {
+    let Ok(file) = std::fs::File::open(data.join(FILE)) else { return Ok(0) };
+    let mut r = BufReader::new(file);
     let mut head = [0u8; 8];
     r.read_exact(&mut head).context("vectors.bin troppo corto")?;
     anyhow::ensure!(&head[..4] == MAGIC, "vectors.bin non riconosciuto");
     anyhow::ensure!(u32::from_le_bytes(head[4..8].try_into()?) as usize == DIM, "dimensione dei vettori diversa");
-    let mut out = HashMap::new();
     let mut buf = vec![0u8; 8 + 8 + 4 + DIM];
+    let mut n = 0;
     while r.read_exact(&mut buf).is_ok() {
         let id = u64::from_le_bytes(buf[0..8].try_into()?);
         let simhash = u64::from_le_bytes(buf[8..16].try_into()?);
         let scale = f32::from_le_bytes(buf[16..20].try_into()?);
         let q = buf[20..].iter().map(|b| *b as i8).collect();
-        out.insert(id, Vector::new(simhash, scale, q));
+        f(id, Vector::new(simhash, scale, q));
+        n += 1;
     }
-    Ok(out)
+    Ok(n)
 }
 
 pub fn save(data: &Path, vectors: &HashMap<u64, Vector>) -> Result<()> {

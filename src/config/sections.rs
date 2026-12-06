@@ -98,6 +98,7 @@ pub struct SearchSection {
     pub collapse_translations: bool,
     pub bangs: bool,
     pub tracker_weight: f32,
+    pub quality_weight: f32,
 }
 
 /// Ricerca semantica (serve il modello: scandaglio modello).
@@ -113,6 +114,17 @@ pub struct SemanticSection {
     pub recall_max: usize,
     pub fusion_k: f32,
     pub similar_min_pages: usize,
+}
+
+/// Classificatore di qualità dei testi: punteggi dai vettori semantici.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct QualitySection {
+    pub enabled: bool,
+    /// File di una testa diversa da quella inclusa (relativo alla cartella dei dati); vuoto = inclusa.
+    pub head: String,
+    /// Pagine col punteggio perché una lingua abbia la sua pagina tipica; 0 = una sola per tutte.
+    pub per_language_min: usize,
 }
 
 /// Reranker: un cross-encoder rilegge domanda e pagina per i primi risultati
@@ -194,6 +206,8 @@ pub struct ScheduleSection {
     pub refresh_days: Vec<String>,
     pub vectors_at: String,
     pub vectors_days: Vec<String>,
+    pub quality_at: String,
+    pub quality_days: Vec<String>,
     pub maps_at: String,
     pub maps_days: Vec<String>,
     pub lists_at: String,
@@ -246,6 +260,7 @@ from_template!(
     SearchSection => search,
     SemanticSection => semantic,
     RerankSection => rerank,
+    QualitySection => quality,
     ImportSection => import,
     ServerSection => server,
     UiSection => ui,

@@ -21,6 +21,7 @@ mod mcp;
 mod index;
 mod lists;
 mod parse;
+mod quality;
 mod search;
 mod semantic;
 mod settings;
@@ -112,6 +113,18 @@ enum Cmd {
     Lingue,
     /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
     Vettori,
+    /// Calcola i punteggi di qualità dei testi dai vettori semantici (pochi secondi)
+    Qualita {
+        /// Invece di calcolare: addestra una testa su questo file JSONL (righe con "text", "score" da 0 a 5, "lang")
+        #[arg(long)]
+        addestra: Option<PathBuf>,
+        /// Con --addestra: misura la testa anche su questo insieme di prova (stesso formato)
+        #[arg(long)]
+        prova: Option<PathBuf>,
+        /// Con --addestra: dove scrivere la testa (predefinito: data/models/qualita.json)
+        #[arg(long)]
+        uscita: Option<PathBuf>,
+    },
     /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB) e, se acceso, il reranker
     Modello {
         /// Solo uno: semantico o reranker (senza: il semantico, più il reranker se rerank.enabled)
@@ -265,6 +278,18 @@ async fn main() -> Result<()> {
             tracing::info!("vettori calcolati: {n}");
             Ok(())
         }
+        Cmd::Qualita { addestra: Some(input), prova, uscita } => {
+            let out = uscita.unwrap_or_else(|| data.join("models").join("qualita.json"));
+            if let Some(dir) = out.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            tokio::task::spawn_blocking(move || quality::train::train(&data, &input, prova.as_deref(), &out)).await?
+        }
+        Cmd::Qualita { .. } => {
+            let s = tokio::task::spawn_blocking(move || quality::run(&data)).await??;
+            tracing::info!("qualità dei testi: {}", s.describe());
+            Ok(())
+        }
         Cmd::Serve { addr } => {
             let addr = addr.unwrap_or(cfg.server.addr);
             let path = config_path.clone();
@@ -288,7 +313,8 @@ async fn main() -> Result<()> {
                 println!("Forse cercavi: {s}");
             }
             for (i, h) in r.hits.iter().enumerate() {
-                println!("{:>2}. {}\n    {}  [{}] pr={:.2} punteggio={:.2}", i + 1 + (page - 1) * r.per_page, h.title, h.url, h.lang, h.pagerank, h.score);
+                let q = h.quality.map(|q| format!(" qualità={q:.1}")).unwrap_or_default();
+                println!("{:>2}. {}\n    {}  [{}] pr={:.2} punteggio={:.2}{q}", i + 1 + (page - 1) * r.per_page, h.title, h.url, h.lang, h.pagerank, h.score);
             }
             if !r.related.is_empty() {
                 println!("Ricerche correlate: {}", r.related.join(" · "));

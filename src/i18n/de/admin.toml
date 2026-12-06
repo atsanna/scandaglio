@@ -73,6 +73,16 @@ trackers_with = "mit Trackern"
 trackers_avg = "Im Durchschnitt {avg} Tracker pro Seite, die welche hat."
 trackers_top = "Häufigste Tracker"
 trackers_none = "Noch keine Seite gezählt: nötig sind die Liste (scandaglio liste) und ein Crawl."
+quality_title = "Textqualität"
+quality_sub = "{n} Seiten mit einer Bewertung des Klassifikators von {docs} indexierten; Median {median} von 5. Seiten ohne semantischen Vektor haben keine Bewertung und bleiben in der Suche, wie sie sind."
+quality_weight = "Gewicht im Ranking: {w} (search.quality_weight)."
+quality_none = "Keine Bewertungen: Sie werden aus den semantischen Vektoren berechnet, am Ende von scandaglio vettori oder mit scandaglio qualita."
+quality_band0 = "0–1 problematisch"
+quality_band1 = "1–2 kein Wert"
+quality_band2 = "2–3 minimal"
+quality_band3 = "3–4 grundlegend"
+quality_band4 = "4–5 gut, ausgezeichnet"
+quality_langs = "Typische Seite jeder Sprache (Median), mit der die Bewertungen verglichen werden: {list}."
 
 [admin.sites]
 similar_title = "Ähnliche Websites"
@@ -217,6 +227,7 @@ import = "Common-Crawl-Import"
 import_index = "Common-Crawl-Import und Index"
 refresh = "Aktualisierung"
 refresh_index = "Aktualisierung und Index"
+quality = "Textqualität"
 
 [admin.jobs]
 then_index_add = "aktualisiert danach den Index mit den neuen Seiten"
@@ -257,6 +268,13 @@ failed = "fehlgeschlagen"
 log_title = "Letzte Zeilen des Protokolls: {job}"
 tracker_none = "Liste noch nicht heruntergeladen"
 tracker_status = "{n} Regeln, aktualisiert am {when}"
+quality_title = "Textqualität"
+quality_sub = "Der Klassifikator gibt jeder Seite eine Bewertung von 0 bis 5 für den Wert ihres Inhalts, aus den bereits berechneten semantischen Vektoren: wenige Sekunden, und nach jeder Vektorberechnung wird sie automatisch neu erstellt."
+quality_status = "{n} Seiten bewertet, Median {median}, berechnet am {when}"
+quality_none = "Bewertungen noch nicht berechnet"
+quality_off = "Klassifikator ausgeschaltet (quality.enabled = false)."
+quality_no_vectors = "Zuerst werden die semantischen Vektoren benötigt."
+quality_start = "Bewertungen neu berechnen"
 
 [admin.config]
 secret_set = "•••••••• gespeichert: leer lassen, um ihn zu behalten"
@@ -422,6 +440,7 @@ news_freshness_boost = "Tab Nachrichten: Bonus für aktuelle Seiten und Tage, na
 collapse_translations = "Dieselbe Seite in mehreren Sprachen (/fr/seite, fr.seite.de, ?lang=fr) erscheint nur einmal, wenn möglich in der Sprache der suchenden Person."
 bangs = "„!bang“-Kürzel: „!w rom“ öffnet die Suche auf Wikipedia, „!gh rust“ auf GitHub. Die Liste wird in der Verwaltung bearbeitet (Kürzel)."
 tracker_weight = "Wie stark Seiten mit Trackern von Drittanbietern herabgestuft werden (0 = gar nicht). Die Strafe wächst langsam mit der Zahl der Tracker: mit 0.15 zählt eine Seite mit einem Tracker etwa 91 %, mit drei 83 %, mit zehn 74 %. Seiten mit unbekannter Zahl (aus Common Crawl importiert oder vor der Zählung archiviert) ändern sich nicht. Die Zählung gelangt ab einem vollständigen Neuaufbau (scandaglio index) in den Index."
+quality_weight = "Wie stark die Textqualitätsbewertung ([quality]) im Ranking zählt (0 = gar nicht). Die Bewertung einer Seite reicht von 0 bis 5; die typische Seite des Index (der Median) zählt 1, die anderen (1 + Bewertung) / (1 + Median) hoch dieses Gewicht: mit 0.4 und Median 1.5 zählt eine Seite mit 0 etwa 69 %, mit 3 etwa 126 %, mit 5 etwa 142 %. Seiten ohne Bewertung ändern sich nicht."
 
 [admin.cfg.semantic]
 enabled = "Semantische Suche mit dem Modell multilingual-e5-small, lokal. Benötigt das Modell (scandaglio modello, etwa 470 MB); ohne bleibt sie aus. Die Seitenvektoren werden bei jedem Neuaufbau des Index berechnet (die unveränderter Seiten werden wiederverwendet)."
@@ -649,6 +668,7 @@ effort_high = "hoch"
 effort_xhigh = "sehr hoch"
 effort_max = "maximal"
 tracker_weight_0 = "0 (aus)"
+quality_weight_0 = "0 (aus)"
 
 [admin.cfg.mcp]
 allow_admin = "MCP-Server (scandaglio mcp) für Claude und andere Assistenten: der Client startet ihn, z. B. in Claude Code mit claude mcp add scandaglio -- /pfad/zu/dist/scandaglio mcp. Er bietet immer Suche, Lesen von Seiten und Statistiken. Mit allow_admin auch die Konfiguration: Website-Gewichte, Meldungen, Optionen und Start von Aufträgen."
@@ -717,6 +737,7 @@ job_refresh = "Aktualisierung und Index"
 job_vectors = "Semantische Vektoren"
 job_maps = "Kartenpakete"
 job_lists = "SafeSearch- und Tracker-Listen"
+job_quality = "Textqualität"
 
 [admin.cfgsec.schedule]
 title = "Zeitplan"
@@ -729,6 +750,7 @@ refresh_at = "Aktualisierung: prüft alte Seiten erneut, liest Feeds, räumt auf
 vectors_at = "Semantische Vektoren neuer oder geänderter Seiten (Hintergrundspur)."
 maps_at = "Kartenpakete erneut aus dem neuesten Build heruntergeladen (Hintergrundspur)."
 lists_at = "Listen: SafeSearch-Seiten für Erwachsene und Tracker von Drittanbietern."
+quality_at = "Textqualitätsbewertungen aus den semantischen Vektoren (Hintergrundspur): sie werden schon nach jeder Vektorberechnung neu erstellt, nützlich nach einem Wechsel des Kopfes."
 
 [admin.disk]
 title = "Speicherplatz"
@@ -743,3 +765,12 @@ thumbs = "Vorschaubilder"
 import = "Common-Crawl-Import"
 logs = "Protokolle"
 other = "Sonstiges"
+
+[admin.cfgsec.quality]
+title = "Textqualität"
+when = "ab der nächsten Berechnung der Bewertungen; die Mediane pro Sprache und das Gewicht (search.quality_weight) sofort"
+
+[admin.cfg.quality]
+enabled = "Klassifikator für Textqualität: gibt jeder Seite eine Bewertung von 0 bis 5 für den Wert ihres Inhalts (0 problematisch: Spam, kaputter Text; 1 kein Wert; 2 minimal; 3 grundlegend; 4 gut; 5 ausgezeichnet), wie der Klassifikator von FineWeb-Edu. Ein linearer Kopf berechnet sie aus den semantischen Vektoren, in wenigen Sekunden, am Ende jeder Vektorberechnung oder mit scandaglio qualita; die Bewertungen kommen nach data/quality.bin und zählen mit search.quality_weight. Mit false werden sie nicht berechnet und die Suche verwendet sie nicht."
+head = "JSON-Datei eines anderen Kopfes als des mitgelieferten, trainiert mit scandaglio qualita --addestra; Pfad im Datenordner (zum Beispiel models/qualita.json). Leer = der mitgelieferte Kopf, trainiert mit den menschlichen Bewertungen von FineWeb-C. Nach einer Änderung die Bewertungen neu berechnen."
+per_language_min = "Im Ranking wird die Bewertung mit der der typischen Seite (dem Median) derselben Sprache verglichen, weil der Kopf derselben Seite in verschiedenen Sprachen nicht dieselbe Bewertung gibt: Eine Sprache hat ihren eigenen Median, wenn sie mindestens so viele bewertete Seiten hat, die anderen verwenden den des ganzen Index. 0 = ein einziger Median für alle Sprachen."

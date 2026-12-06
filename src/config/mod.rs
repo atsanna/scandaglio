@@ -27,6 +27,7 @@ pub struct Config {
     pub search: SearchSection,
     pub semantic: SemanticSection,
     pub rerank: RerankSection,
+    pub quality: QualitySection,
     pub import: ImportSection,
     pub ui: UiSection,
     pub gpu: GpuSection,
@@ -160,6 +161,9 @@ impl Config {
         anyhow::ensure!(self.search.results_per_page > 0, "search.results_per_page deve essere maggiore di zero");
         anyhow::ensure!(self.search.max_results_per_site > 0, "search.max_results_per_site deve essere maggiore di zero");
         anyhow::ensure!((0.0..=5.0).contains(&self.search.tracker_weight), "search.tracker_weight va fra 0 e 5");
+        anyhow::ensure!((0.0..=3.0).contains(&self.search.quality_weight), "search.quality_weight va fra 0 e 3");
+        let qh = self.quality.head.trim();
+        anyhow::ensure!(!qh.contains("..") && !qh.starts_with('/'), "quality.head deve essere un percorso dentro la cartella dei dati");
         let tl = c.tracker_list.trim();
         anyhow::ensure!(tl.starts_with("https://") || tl.starts_with("http://"), "crawl.tracker_list deve essere un indirizzo http o https");
         anyhow::ensure!(self.semantic.fusion_k > 0.0, "semantic.fusion_k deve essere maggiore di zero");

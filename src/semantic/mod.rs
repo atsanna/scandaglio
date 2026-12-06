@@ -32,7 +32,7 @@ unsafe extern "C" {
 }
 
 /// Abbassa la priorità del processo, per non rallentare il resto del computer.
-fn lower_priority() {
+pub fn lower_priority() {
     // SAFETY: nice() cambia solo la priorità di questo processo.
     unsafe {
         nice(19);
@@ -44,6 +44,48 @@ fn doc_text(searcher: &tantivy::Searcher, f: &(tantivy::schema::Field, tantivy::
     let d: TantivyDocument = searcher.doc(a)?;
     let get = |field| d.get_first(field).and_then(|v| v.as_str()).unwrap_or("").to_string();
     Ok((d.get_first(f.0).and_then(|v| v.as_u64()).unwrap_or(0), get(f.1), get(f.2)))
+}
+
+/// Carica il modello dei vettori sulla scheda grafica se la configurazione e
+/// la variante CUDA lo permettono (con il lotto adatto alla sua memoria),
+/// altrimenti sul processore con `cpu_batch` testi per lotto. `what` serve ai messaggi.
+pub fn load_embedder(data: &Path, tokens: usize, cpu_batch: usize, what: &str) -> Result<(embed::Embedder, usize)> {
+    let plan = crate::gpu::plan(&crate::gpu::detect(), cfg!(feature = "cuda"));
+    Ok(match &plan {
+        crate::gpu::Plan::Gpu { index, name, batch } => match embed::Embedder::load_on(data, tokens, Some(*index)) {
+            Ok(m) => {
+                info!("{what} sulla scheda grafica {index}: {name}, lotti da {batch}");
+                (m, *batch)
+            }
+            Err(e) => {
+                tracing::warn!("scheda grafica non usabile ({e}): uso il processore");
+                (embed::Embedder::load(data, tokens)?, cpu_batch.max(1))
+            }
+        },
+        crate::gpu::Plan::Cpu { why } => {
+            info!("{what} sul processore ({why})");
+            (embed::Embedder::load(data, tokens)?, cpu_batch.max(1))
+        }
+    })
+}
+
+/// Dopo i vettori: vettori medi dei siti (siti simili) e punteggi di qualità.
+fn after_vectors(data: &Path) {
+    match sites::build(data, crate::config::current().semantic.similar_min_pages) {
+        Ok(n) => info!("siti simili: vettori medi di {n} siti"),
+        Err(e) => tracing::warn!("siti simili non calcolati: {e:#}"),
+    }
+    refresh_quality(data);
+}
+
+/// Punteggi di qualità dai vettori salvati (pochi secondi), se accesi.
+fn refresh_quality(data: &Path) {
+    if crate::config::current().quality.enabled {
+        match crate::quality::build(data) {
+            Ok(s) => info!("qualità dei testi: {}", s.describe()),
+            Err(e) => tracing::warn!("punteggi di qualità non calcolati: {e:#}"),
+        }
+    }
 }
 
 /// Calcola i vettori mancanti o cambiati delle pagine dell'indice e toglie
@@ -85,30 +127,10 @@ pub fn compute(data: &Path) -> Result<usize> {
     if todo.is_empty() {
         vectors::save(data, &out)?;
         drop(out);
-        match sites::build(data, sc.similar_min_pages) {
-            Ok(n) => info!("siti simili: vettori medi di {n} siti"),
-            Err(e) => tracing::warn!("siti simili non calcolati: {e:#}"),
-        }
+        after_vectors(data);
         return Ok(0);
     }
-    // Scheda grafica se configurata e disponibile (variante CUDA), altrimenti processore.
-    let plan = crate::gpu::plan(&crate::gpu::detect(), cfg!(feature = "cuda"));
-    let (model, batch) = match &plan {
-        crate::gpu::Plan::Gpu { index, name, batch } => match embed::Embedder::load_on(data, sc.passage_tokens, Some(*index)) {
-            Ok(m) => {
-                info!("vettori sulla scheda grafica {index}: {name}, lotti da {batch}");
-                (m, *batch)
-            }
-            Err(e) => {
-                tracing::warn!("scheda grafica non usabile ({e}): uso il processore");
-                (embed::Embedder::load(data, sc.passage_tokens)?, sc.batch.max(1))
-            }
-        },
-        crate::gpu::Plan::Cpu { why } => {
-            info!("vettori sul processore ({why})");
-            (embed::Embedder::load(data, sc.passage_tokens)?, sc.batch.max(1))
-        }
-    };
+    let (model, batch) = load_embedder(data, sc.passage_tokens, sc.batch, "vettori")?;
     let (started, mut saved) = (Instant::now(), Instant::now());
     let mut done = 0usize;
     for chunk in todo.chunks(batch) {
@@ -125,6 +147,7 @@ pub fn compute(data: &Path) -> Result<usize> {
         done += chunk.len();
         if saved.elapsed() >= CHECKPOINT {
             vectors::save(data, &out)?;
+            refresh_quality(data);
             saved = Instant::now();
         }
         if done % (batch * 50) < chunk.len() || done == todo.len() {
@@ -135,9 +158,6 @@ pub fn compute(data: &Path) -> Result<usize> {
     }
     vectors::save(data, &out)?;
     drop(out);
-    match sites::build(data, sc.similar_min_pages) {
-        Ok(n) => info!("siti simili: vettori medi di {n} siti"),
-        Err(e) => tracing::warn!("siti simili non calcolati: {e:#}"),
-    }
+    after_vectors(data);
     Ok(todo.len())
 }

@@ -234,6 +234,13 @@ bangs = true
 # (scandaglio index) in poi.
 tracker_weight = 0.15
 
+# Quanto conta il punteggio di qualità dei testi ([quality]) nell'ordinamento
+# (0 = niente). Il punteggio di una pagina va da 0 a 5; la pagina tipica
+# della sua lingua (la mediana) vale 1, le altre (1 + punteggio) / (1 + mediana)
+# elevato a questo peso: con 0.4 e mediana 1.5 una pagina da 0 vale circa il
+# 69%, da 3 il 126%, da 5 il 142%. Le pagine senza punteggio non cambiano.
+quality_weight = 0.4
+
 [semantic]
 # Ricerca semantica con il modello multilingual-e5-small, in locale.
 # Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta.
@@ -298,6 +305,29 @@ budget_ms = 1000
 # Riordini al massimo in corso nello stesso momento: le ricerche in più
 # escono nell'ordine di prima, senza aspettare.
 max_parallel = 2
+
+[quality]
+# Classificatore di qualità dei testi: dà a ogni pagina un punteggio da 0 a 5
+# sul valore del contenuto (0 problematico: spam, testo rotto; 1 nessun valore;
+# 2 minimo; 3 di base; 4 buono; 5 eccellente), come il classificatore di
+# FineWeb-Edu. Lo calcola una testa lineare dai vettori semantici, in pochi
+# secondi, alla fine di ogni calcolo dei vettori o con scandaglio qualita; i
+# punteggi vanno in data/quality.bin e pesano con search.quality_weight.
+# Con false non si calcolano e la ricerca non li usa.
+enabled = true
+
+# File JSON di una testa diversa da quella inclusa, addestrata con
+# scandaglio qualita --addestra; percorso dentro la cartella dei dati (per
+# esempio models/qualita.json). Vuoto = la testa inclusa, addestrata sui
+# giudizi umani di FineWeb-C. Dopo averla cambiata, rifare i punteggi.
+head = ""
+
+# Nell'ordinamento il punteggio si confronta con quello della pagina tipica
+# (la mediana) della stessa lingua, perché la testa non dà lo stesso punteggio
+# alla stessa pagina scritta in lingue diverse: una lingua ha la sua mediana se
+# ha almeno queste pagine col punteggio, le altre usano quella di tutto
+# l'indice. 0 = una mediana sola per tutte le lingue.
+per_language_min = 1000
 
 [import]
 # Import da Common Crawl (scandaglio importa): file WET col testo delle pagine.
@@ -412,6 +442,11 @@ refresh_days = []
 # Vettori semantici delle pagine nuove o cambiate (corsia in background).
 vectors_at = ""
 vectors_days = []
+
+# Punteggi di qualità dei testi dai vettori semantici (corsia in background):
+# si rifanno già dopo ogni calcolo dei vettori, servono dopo un cambio di testa.
+quality_at = ""
+quality_days = []
 
 # Pacchetti di mappe riscaricati dalla build più recente (corsia in background).
 maps_at = ""
