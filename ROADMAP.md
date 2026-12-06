@@ -120,3 +120,11 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
   una domanda nuova comincia una conversazione nuova.
 - ✅ **La ricerca resta nella scheda** (fatto): una nuova ricerca da Immagini,
   Notizie o Video resta lì invece di tornare su Tutti.
+- ✅ **Nomi nelle lingue dell'interfaccia sulla mappa** (fatto): punti di
+  interesse cercati e mostrati col nome tradotto, vie tradotte (dall'indirizzo o
+  dalla strada vicina con lo stesso nome), comuni coi nomi di GeoNames.
+- ✅ **Logo «Eco», effetti e aspetto della home** (fatto): il piombo con l'eco
+  del sonar, icona della scheda, robots.txt e sitemap.xml; effetti onda,
+  particelle, ricerche o carta nautica e tema chiaro/scuro dal pannello «Aspetto».
+- ✅ **Modalità offline** (fatto): dall'amministrazione, solo le pagine dei
+  pacchetti scaricati, link alla copia offline e cifre coerenti.
