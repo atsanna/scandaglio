@@ -24,7 +24,8 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `importa tutti` | importa pagine da Common Crawl (file WET): fino a `import.max_files` file della raccolta, saltando quelli già importati. Anche `importa ultimo`, un percorso o un indirizzo |
 | `index` | ricostruisce l'indice dall'archivio, a blocchi (memoria costante) |
 | `index --nuove` | aggiorna l'indice senza ricostruirlo: aggiunge le pagine nuove o riscaricate, toglie quelle uscite dall'archivio (secondi invece di minuti; PageRank e duplicati restano quelli dell'ultima ricostruzione) |
-| `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità |
+| `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità; alla fine rifà siti simili e punteggi di qualità |
+| `qualita` | rifà i punteggi di qualità dei testi dai vettori semantici (pochi secondi); `qualita --addestra esempi.jsonl` addestra una testa nuova (vedi «Qualità dei testi») |
 | `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
 | `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) e, con `rerank.enabled`, il reranker (altri 470 MB); `modello semantico` o `modello reranker` per uno solo |
 | `liste` | scarica le liste esterne in `data/liste/`: UT1 dei siti per adulti per SafeSearch ed EasyPrivacy dei tracker di terze parti; `liste safesearch` o `liste tracker` per una sola |
@@ -52,6 +53,7 @@ siti segnalati. Misure su questo computer (i9-9880H, 61 GB di RAM):
 | indicizzazione | 7,5 minuti per 876.000 pagine, circa 550 MB di memoria |
 | vettori semantici | 13–20 al secondo: circa 14 ore la prima volta, poi solo le pagine nuove |
 | ricerca | 0,25–0,5 s (0,6 ms se già in cache) |
+| qualità dei testi | 938.000 punteggi in 1–3 s e 40 MB di memoria, dai vettori già calcolati |
 | reranker sul processore | 30 risultati in circa 0,8–1 s con brani da 64 token, 1,6–2 s con 128 (misurato col processore già carico) |
 
 ## Configurazione
@@ -70,8 +72,9 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati, conteggio dei tracker e loro lista | dal prossimo crawl |
 | `[refresh]` | età delle pagine da ricontrollare, soglie di pulizia, feed | dal prossimo aggiornamento |
 | `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
-| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti, penalità dei tracker | subito |
+| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie, doppioni tradotti, penalità dei tracker, peso della qualità dei testi | subito |
 | `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
+| `[quality]` | classificatore di qualità dei testi: acceso/spento, testa da usare, pagine minime per la mediana di una lingua | dal prossimo calcolo dei punteggi; le mediane per lingua subito |
 | `[rerank]` | reranker: acceso/spento, modello, risultati riletti, token del brano, lotto, peso, tempo massimo, riordini in parallelo | subito; il modello nuovo al riavvio |
 | `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
 | `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
@@ -112,18 +115,18 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 
 | Pagina | Cosa fa |
 |---|---|
-| Panoramica | pagine, siti, lingue, ultima indicizzazione, archivio del crawler, esecuzioni, tracker di terze parti (pagine contate, con e senza tracker, i più diffusi); spazio su disco: la cartella dei dati divisa per parti (indice, mappe, archivio, modelli, vettori…), le cartelle di `admin.disk_dirs` (predefinita `ollama`) e lo spazio libero, aggiornati ogni 2 minuti |
+| Panoramica | pagine, siti, lingue, ultima indicizzazione, archivio del crawler, esecuzioni, tracker di terze parti (pagine contate, con e senza tracker, i più diffusi), qualità dei testi (pagine col punteggio, mediana, pagine per fascia); spazio su disco: la cartella dei dati divisa per parti (indice, mappe, archivio, modelli, vettori…), le cartelle di `admin.disk_dirs` (predefinita `ollama`) e lo spazio libero, aggiornati ogni 2 minuti |
 | Siti | pagine archiviate e indicizzate, PageRank medio, peso di ogni sito; «Riscarica il sito» toglie le sue pagine e lo riscarica da capo (le più recenti per prime), poi l'indice si aggiorna da solo |
 | Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
 | Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
 | Pulizia | pagine e siti in osservazione, rimozioni |
 | Scorciatoie | scorciatoie `!bang`: chiave, nome e indirizzo di ricerca (`{q}` la ricerca, `{lang}` la lingua) |
-| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e vettori in background; registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
+| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e in background (vettori, punteggi di qualità, mappe); registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
 | Configurazione | tutte le opzioni |
 
 **Pianificazione.** In Crawl e indice il riquadro Pianificazione mostra per ogni
-lavoro (crawl con indice aggiornato, aggiornamento, vettori, pacchetti di mappe,
-liste SafeSearch e tracker) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
+lavoro (crawl con indice aggiornato, aggiornamento, vettori, punteggi di qualità,
+pacchetti di mappe, liste SafeSearch e tracker) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
 giorni si scelgono direttamente in quel riquadro (menu dell'ora, caselle dei
 giorni, «Salva la pianificazione»; nessun giorno = tutti i giorni) o in
 Configurazione → Pianificazione (`[schedule]`, con il fuso orario): li esegue l'amministrazione, che quindi deve restare accesa. Un lavoro
@@ -275,7 +278,7 @@ claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp
 | `list_weights`, `set_weight`, `delete_weight` | pesi dei siti |
 | `list_suggestions`, `add_suggestion` | segnalazioni (aggiunte già approvate) |
 | `get_config`, `set_config` | opzioni di `scandaglio.toml`, controllate come nella pagina Configurazione; le chiavi non si mostrano |
-| `start_job`, `job_status` | avvio dei lavori (crawl, aggiornamento, indice, solo pagine nuove, vettori, import) e loro stato |
+| `start_job`, `job_status` | avvio dei lavori (crawl, aggiornamento, indice, solo pagine nuove, vettori, punteggi di qualità, import) e loro stato |
 
 Gli strumenti di configurazione ci sono solo con `mcp.allow_admin = true`.
 
@@ -397,6 +400,85 @@ tracker ha la pagina, se si sa. Serve una ricostruzione completa dell'indice
 (`scandaglio index`) perché il campo entri nell'indice: con un indice più
 vecchio la ricerca funziona come prima e la penalità non ha effetto.
 
+**Qualità dei testi** (sezione `[quality]`). Ogni pagina riceve un punteggio da
+0 a 5 sul valore del suo contenuto, come fa il classificatore di
+[FineWeb-Edu](https://huggingface.co/HuggingFaceFW/fineweb-edu-classifier) ma
+in tutte le lingue: 0 problematico (spam, testo rotto, pornografia, casinò), 1
+nessun valore (menu, pagine di accesso, negozi senza testo), 2 minimo, 3 di
+base, 4 buono, 5 eccellente. Serve soprattutto per le pagine di Common Crawl,
+che non hanno link per il PageRank, e affianca le regole a mano di sempre
+(pagine troppo corte, fatte di link, d'errore), che restano.
+
+- *Il modello.* Non c'è un secondo modello da far girare sui testi: il
+  punteggio è una regressione lineare (una «testa», 384 pesi e un termine noto,
+  inclusa nell'eseguibile in `src/quality/testa.json`) sul vettore
+  multilingual-e5-small che la pagina ha già per la ricerca semantica. È la
+  stessa ricetta di FineWeb-Edu (modello di vettori fermo, testa addestrata
+  sopra). La testa viene dai giudizi umani di
+  [FineWeb-C](https://huggingface.co/datasets/data-is-better-together/fineweb-c)
+  (volontari che hanno giudicato pagine di Common Crawl, licenza ODC-By 1.0):
+  19.803 pagine nelle 32 lingue con almeno lo 0,2% dell'indice; le lingue rare
+  restano fuori perché lì «problematico» vuol dire quasi sempre «lingua
+  sbagliata». Il classificatore inglese di FineWeb-Edu non si usa: è solo
+  inglese (un terzo dell'indice) e chiede un secondo modello sui testi.
+- *Quanto ci azzecca.* Su un insieme di prova mai visto (511 pagine giudicate da
+  tre persone, [JQL](https://huggingface.co/datasets/JQL-AI/JQL-Human-Edu-Annotations),
+  ODC-By, con le traduzioni nelle altre lingue) l'ordine dei punteggi somiglia a
+  quello umano con una correlazione di Spearman di 0,63 in inglese (che
+  nell'addestramento non c'è), 0,65–0,68 in tedesco, spagnolo, francese,
+  italiano, portoghese, olandese e polacco, 0,63 in cinese. Vuol dire: separa
+  bene spam, pornografia, pagine vuote o di servizio dagli articoli e dalle
+  pagine informative, ma fra due pagine discrete sbaglia spesso. Russo e
+  giapponese non sono in JQL: sul decimo di FineWeb-C tenuto fuori (giudizi di
+  una persona sola, più rumorosi) stanno a 0,54 e 0,53, come l'italiano (0,51)
+  e lo spagnolo (0,47). Il testo letto è lo stesso del vettore (titolo e primi 128
+  token): una pagina che comincia con un lungo menu sembra peggiore di quel che è.
+- *Lingue diverse.* La testa non dà lo stesso punteggio alla stessa pagina
+  scritta in lingue diverse (sulle traduzioni di JQL la media va da 1,5
+  dell'ucraino e 1,65 dell'inglese a 2,4 del cinese), e nell'indice la pagina
+  tipica vale 1,1 in inglese e spagnolo, 1,5 in italiano, 1,7 in tedesco. Per
+  questo nell'ordinamento ogni pagina si confronta con la pagina tipica (la
+  mediana) della sua lingua, calcolata dal motore all'apertura per le lingue
+  con almeno `quality.per_language_min` pagine (1000); le altre usano la
+  mediana di tutto l'indice.
+- *Nell'ordinamento.* Il punteggio si moltiplica per ((1 + punteggio) /
+  (1 + mediana della lingua)) elevato a `search.quality_weight` (0,4; 0 lo
+  spegne): una pagina inglese da 0 vale circa il 75%, una da 2,5 il 123%. Il
+  fattore si applica al punteggio delle parole e di nuovo dopo la fusione con
+  la ricerca semantica, che guarda solo le posizioni e altrimenti lo
+  cancellerebbe (e lascerebbe passare le pagine di accesso che la semantica
+  trova «affini» a tutto). Il peso è dolce di proposito: sposta di qualche
+  posizione, non rovescia la pertinenza. Le pagine senza punteggio (senza
+  vettore) restano come sono.
+- *Calcolo e file.* I punteggi stanno in `data/quality.bin` (id e punteggio in
+  un byte, circa 9 byte a pagina), accanto a `vectors.bin`: niente
+  ricostruzione dell'indice, e senza il file la ricerca funziona come prima. Si
+  rifanno da soli alla fine di ogni `scandaglio vettori` (e a ogni suo
+  salvataggio intermedio), oppure con `scandaglio qualita` o dal riquadro
+  «Qualità dei testi» in Crawl e indice: si rifà tutto ogni volta, perché per
+  938.000 pagine bastano un paio di secondi (leggere `vectors.bin` costa più del
+  calcolo). La parte costosa sono i vettori, già calcolati a parte solo per le
+  pagine nuove o cambiate: 13–20 al secondo sul processore (circa 14 ore la
+  prima volta per un milione di pagine), 150–250 al secondo sulla Quadro RTX
+  3000 (circa un'ora e un quarto). Il server pubblico ricarica il file entro 5
+  secondi.
+- *Rifare la testa.* `python3 -I tools/esempi_qualita.py addestramento
+  esempi.jsonl` scarica gli esempi (circa 40 minuti, con pause per il limite di
+  richieste di Hugging Face), `prova prova.jsonl` l'insieme di JQL; poi
+  `scandaglio qualita --addestra esempi.jsonl --prova prova.jsonl` calcola i
+  vettori degli esempi (sulla scheda grafica se `[gpu]` lo permette; la prima
+  volta un paio di minuti sulla scheda, mezz'ora o più sul processore, poi
+  restano in `esempi.jsonl.vettori`), sceglie la regolarizzazione su un decimo
+  degli esempi tenuto fuori, stampa le misure lingua per lingua e scrive la
+  testa in `data/models/qualita.json`; `quality.head = "models/qualita.json"`
+  la usa al posto di quella inclusa. Il formato degli esempi è una riga JSON
+  per pagina con `text`, `score` (0–5) e `lang`: si può addestrare su giudizi
+  propri.
+
+La Panoramica mostra quante pagine hanno il punteggio, la mediana, le pagine per
+fascia e la pagina tipica delle lingue principali; `scandaglio search` scrive il
+punteggio di ogni risultato e l'API lo restituisce nel campo `quality`.
+
 API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`), `/suggest?q=…`.
 
 ## Come funziona
@@ -404,7 +486,8 @@ API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`), `/suggest?q=…`.
 ```
 seeds.txt, segnalati ─► crawl ─┐
 Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─► data/index ─► serve
-                                                    vettori ─► data/vectors.bin ─┘
+                                                    vettori ─► data/vectors.bin ─┤
+                                                    qualita ─► data/quality.bin ─┘
 ```
 
 | Modulo | Compito |
@@ -416,6 +499,7 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `index/` | catalogo leggero, PageRank, quasi-duplicati, scrittura a blocchi |
 | `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
 | `semantic/` | modelli (vettori e cross-encoder del reranker), scaricamento, calcolo dei vettori a bassa priorità con salvataggi periodici |
+| `quality/` | classificatore di qualità dei testi: testa lineare sui vettori, punteggi in quality.bin, addestramento, fattore di ordinamento |
 | `ai/` | prompt, streaming Anthropic e OpenAI, Markdown sicuro |
 | `web/` | server pubblico: pagine, panoramica AI, cache, limite per IP, HTTPS |
 | `admin/` | amministrazione: una pagina per file |

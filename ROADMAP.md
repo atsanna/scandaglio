@@ -27,9 +27,13 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
    30 risultati e li riordina, mescolando il suo giudizio all'ordine di prima
    (sezione `[rerank]`, spento di default perché sul processore costa circa un
    secondo per ricerca). *Lavoro: medio.*
-6. **Classificatore di qualità dei testi.** Un modello che giudica il valore del
-   contenuto (tipo FineWeb-Edu) al posto delle regole a mano, utile soprattutto per
-   le pagine di Common Crawl senza link. Da verificare sulle lingue diverse
+6. ✅ **Classificatore di qualità dei testi** (fatto). Una testa lineare sui
+   vettori semantici multilingual-e5-small già calcolati, addestrata sui giudizi
+   umani di FineWeb-C (circa 90 lingue, ODC-By), dà a ogni pagina un punteggio da
+   0 a 5 sul valore del contenuto, come il classificatore di FineWeb-Edu: pochi
+   secondi per tutto l'indice, in `data/quality.bin` (`scandaglio qualita`, e da
+   solo dopo i vettori). L'ordinamento lo usa col peso `search.quality_weight`,
+   accanto alle regole a mano; misurato anche sulle lingue diverse
    dall'inglese. *Lavoro: medio.*
 7. **Insieme di prova per l'ordinamento.** Un centinaio di ricerche con i
    risultati attesi, per misurare se una modifica migliora o peggiora (base per un
