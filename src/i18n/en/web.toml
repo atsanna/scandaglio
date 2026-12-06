@@ -587,3 +587,9 @@ police = "safety"
 townhall = "public building"
 sport = "sport"
 peak = "peak"
+
+[offline]
+# Barra di Scandaglio in cima alle pagine dei pacchetti offline.
+original = "Original page"
+index = "Package index"
+search_in = "Search {name}"

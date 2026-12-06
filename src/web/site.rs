@@ -42,7 +42,7 @@ fn pages() -> Vec<&'static str> {
 /// Percorsi da non scandire: risultati, API, miniature, lavori della mappa e copie offline.
 const DISALLOW: [&str; 18] = [
     "/search", "/fortunato", "/suggest", "/cache", "/api/", "/img", "/ai", "/modalita-ai?", "/siti-simili", "/segnala",
-    "/meteo", "/offline/", "/mappe/cerca", "/mappe/vicino", "/mappe/tile/", "/mappe/sat/", "/mappe/orto/", "/mappe/dem/",
+    "/meteo", "/offline/",  "/mappe/cerca", "/mappe/vicino", "/mappe/tile/", "/mappe/sat/", "/mappe/orto/", "/mappe/dem/",
 ];
 
 pub(crate) async fn robots(h: HeaderMap) -> Response {
@@ -50,7 +50,7 @@ pub(crate) async fn robots(h: HeaderMap) -> Response {
     for p in DISALLOW {
         s.push_str(&format!("Disallow: {p}\n"));
     }
-    s.push_str("Disallow: /impostazioni/salva\nDisallow: /impostazioni/aspetto\nDisallow: /avanzata/cerca\n");
+    s.push_str("Disallow: /impostazioni/salva\nDisallow: /impostazioni/aspetto\nDisallow: /avanzata/cerca\nDisallow: /offline-cerca/\n");
     s.push_str(&format!("\nSitemap: {}/sitemap.xml\n", base(&h)));
     ([(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "public, max-age=86400")], s).into_response()
 }

@@ -4,8 +4,8 @@
 //! risorse esterne: chi legge non contatta Wikipedia né altri siti.
 
 use super::AppState;
-use axum::extract::{Path as UrlPath, State};
-use axum::http::{header, StatusCode};
+use axum::extract::{Path as UrlPath, Query, State};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,6 +19,9 @@ struct Pack {
     file: PathBuf,
     url_prefix: String,
     zim_prefix: String,
+    /// Titolo dal catalogo («Enciclopedia Medica Wikimed») e versione («2026-10»), per la barra.
+    title: String,
+    version: String,
 }
 
 /// Pacchetti importati che si possono leggere, dallo stato (riletto quando cambia).
@@ -32,11 +35,15 @@ fn packs(data: &Path) -> Vec<Pack> {
     let mut g = PACKS.lock().unwrap_or_else(|e| e.into_inner());
     if g.as_ref().is_none_or(|(t, _)| *t != mtime) {
         let dir = crate::kiwix::dir(data);
+        let catalog = crate::kiwix::catalog::Catalog::load(data);
         let mut list: Vec<Pack> = crate::kiwix::State::load(data)
             .packages
             .into_iter()
             .filter(|(_, s)| !s.url_prefix.is_empty())
-            .map(|(name, s)| Pack { name, file: dir.join(&s.file), url_prefix: s.url_prefix, zim_prefix: s.zim_prefix })
+            .map(|(name, s)| {
+                let title = catalog.as_ref().and_then(|c| c.find(&name)).map(|e| e.title.clone()).unwrap_or_else(|| name.clone());
+                Pack { file: dir.join(&s.file), url_prefix: s.url_prefix, zim_prefix: s.zim_prefix, title, version: s.version, name }
+            })
             .collect();
         // Prima i prefissi più lunghi (https://devdocs.io/rust/ prima di https://devdocs.io/).
         list.sort_by_key(|p| std::cmp::Reverse(p.url_prefix.len()));
@@ -178,29 +185,105 @@ pub fn read_local(path: &str) -> Option<(Vec<u8>, String)> {
     }
 }
 
-pub(crate) async fn page(State(app): State<Arc<AppState>>, UrlPath((name, path)): UrlPath<(String, String)>) -> Response {
-    serve(app, name, path).await
+pub(crate) async fn page(State(app): State<Arc<AppState>>, headers: HeaderMap, UrlPath((name, path)): UrlPath<(String, String)>) -> Response {
+    serve(app, &headers, name, path).await
 }
 
-pub(crate) async fn home(State(app): State<Arc<AppState>>, UrlPath(name): UrlPath<String>) -> Response {
-    serve(app, name, String::new()).await
+pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap, UrlPath(name): UrlPath<String>) -> Response {
+    serve(app, &headers, name, String::new()).await
 }
 
-async fn serve(app: Arc<AppState>, name: String, path: String) -> Response {
+#[derive(serde::Deserialize)]
+pub(crate) struct FindIn {
+    q: Option<String>,
+}
+
+/// La casella della barra: cerca nell'indice le sole pagine del sito del pacchetto
+/// (site:), che in modalità offline sono le sue voci.
+pub(crate) async fn search_in(State(app): State<Arc<AppState>>, UrlPath(name): UrlPath<String>, Query(f): Query<FindIn>) -> Response {
+    let q: String = f.q.unwrap_or_default().chars().take(200).collect();
+    let host = packs(&app.data)
+        .into_iter()
+        .find(|p| p.name == name)
+        .and_then(|p| url::Url::parse(&p.url_prefix).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())));
+    let full = match host {
+        Some(h) if !q.trim().is_empty() => format!("{} site:{h}", q.trim()),
+        _ => q.trim().to_string(),
+    };
+    Redirect::to(&format!("/search?q={}", super::util::enc(&full))).into_response()
+}
+
+/// L'indirizzo originale di una voce (per «Pagina originale»), se il percorso è dentro il pacchetto.
+fn original(p: &Pack, path: &str) -> Option<String> {
+    path.strip_prefix(&p.zim_prefix).filter(|r| !r.is_empty()).map(|rest| format!("{}{}", p.url_prefix, encode_path(rest)))
+}
+
+/// La barra di Scandaglio in cima a una voce: logo (home), ricerca nel pacchetto,
+/// nome e versione del pacchetto, pagina originale e indice del pacchetto. Stile
+/// suo, con un identificativo unico, per non toccare quello della voce.
+fn bar(p: &Pack, path: &str, prefs: &super::prefs::Prefs) -> String {
+    let l = prefs.l;
+    let e = super::util::esc;
+    let orig = original(p, path)
+        .map(|u| format!(r#"<a href="{}" rel="noopener">{}</a>"#, e(&u), e(l.t("offline.original"))))
+        .unwrap_or_default();
+    let scheme = prefs.theme.as_deref().unwrap_or("light dark");
+    format!(
+        r#"<style>#scbar{{all:initial;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:7px 14px;font:14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:{scheme};background:light-dark(#f4f7fb,#0d1a2b);color:light-dark(#0d1f33,#e2e9f2);border-bottom:1px solid light-dark(#d7e0ea,#22344d);position:relative;z-index:9999}}
+#scbar *{{box-sizing:border-box;font:inherit}}#scbar a{{color:light-dark(#1a4db5,#93b9ff);text-decoration:none}}#scbar a:hover{{text-decoration:underline}}
+#scbar .sc-brand{{display:inline-flex;align-items:center;gap:6px;font-weight:760;color:inherit;letter-spacing:-.02em;font-size:17px}}#scbar .sc-brand svg{{height:20px;width:auto;overflow:visible}}
+#scbar .lf{{fill:light-dark(#b0127a,#f36cc3)}}#scbar .ls{{stroke:light-dark(#b0127a,#f36cc3);stroke-width:2.2}}#scbar .le{{fill:none;stroke:light-dark(#2f6fa8,#6fa3d6);stroke-width:2.2;stroke-linecap:round}}#scbar .le2{{opacity:.55}}
+#scbar form{{display:flex;flex:1;min-width:180px;max-width:420px}}#scbar input{{flex:1;padding:5px 12px;border:1px solid light-dark(#c6d2df,#2c4262);border-radius:999px 0 0 999px;background:light-dark(#fff,#0a1322);color:inherit}}
+#scbar button{{padding:5px 12px;border:1px solid light-dark(#c6d2df,#2c4262);border-left:0;border-radius:0 999px 999px 0;background:light-dark(#fff,#16243a);color:inherit;cursor:pointer}}
+#scbar .sc-pk{{color:light-dark(#4d6074,#97a8bb);font-size:13px}}#scbar .sc-links{{display:flex;gap:14px;margin-left:auto;font-size:13px}}</style>
+<div id="scbar" role="navigation" aria-label="Scandaglio"><a class="sc-brand" href="/">{brand}Scandaglio</a>
+<form action="/offline-cerca/{name}" method="get" role="search"><input type="search" name="q" placeholder="{ph}" aria-label="{ph}"><button type="submit">{go}</button></form>
+<span class="sc-pk">{title} · {version}</span><span class="sc-links">{orig}<a href="/offline/{name}/">{index}</a></span></div>"#,
+        brand = super::layout::BRAND_SVG,
+        name = e(&p.name),
+        ph = e(&l.f("offline.search_in", &[("name", &p.title)])),
+        go = e(l.t("layout.search")),
+        title = e(&p.title),
+        version = e(&p.version),
+        index = e(l.t("offline.index")),
+    )
+}
+
+/// Inserisce la barra subito dopo <body …> di una pagina HTML.
+fn with_bar(html: Vec<u8>, bar: &str) -> Vec<u8> {
+    let text = String::from_utf8_lossy(&html);
+    let lower = text.to_ascii_lowercase();
+    let Some(start) = lower.find("<body") else { return html };
+    let Some(end) = lower[start..].find('>').map(|i| start + i + 1) else { return html };
+    let mut out = String::with_capacity(text.len() + bar.len());
+    out.push_str(&text[..end]);
+    out.push_str(bar);
+    out.push_str(&text[end..]);
+    out.into_bytes()
+}
+
+async fn serve(app: Arc<AppState>, headers: &HeaderMap, name: String, path: String) -> Response {
     let Some(p) = packs(&app.data).into_iter().find(|p| p.name == name) else { return StatusCode::NOT_FOUND.into_response() };
-    let found = tokio::task::spawn_blocking(move || open(&p.file).and_then(|z| lookup(&z, &path))).await.ok().flatten();
+    let (file, path2) = (p.file.clone(), path.clone());
+    let found = tokio::task::spawn_blocking(move || open(&file).and_then(|z| lookup(&z, &path2))).await.ok().flatten();
     match found {
         Some(Found::Moved(to)) => Redirect::to(&format!("/offline/{name}/{}", encode_path(&to))).into_response(),
-        Some(Found::Page(mime, bytes)) => (
-            [
-                (header::CONTENT_TYPE, mime),
-                (header::CACHE_CONTROL, "public, max-age=86400".into()),
-                // Solo ciò che sta nel file: nessuna richiesta verso altri siti.
-                (header::CONTENT_SECURITY_POLICY, "default-src 'self' 'unsafe-inline' data:; connect-src 'self'; frame-ancestors 'self'".into()),
-            ],
-            bytes,
-        )
-            .into_response(),
+        Some(Found::Page(mime, bytes)) => {
+            // Le voci (HTML) hanno la barra di Scandaglio; immagini e fogli di stile no.
+            let html = mime.starts_with("text/html");
+            let bytes = if html { with_bar(bytes, &bar(&p, &decode_path(&path), &super::prefs::Prefs::from_headers(headers))) } else { bytes };
+            (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    // La barra dipende da lingua e tema: le pagine HTML solo nella cache del browser.
+                    (header::CACHE_CONTROL, if html { "private, max-age=3600".into() } else { "public, max-age=86400".into() }),
+                    // Solo ciò che sta nel file: nessuna richiesta verso altri siti.
+                    (header::CONTENT_SECURITY_POLICY, "default-src 'self' 'unsafe-inline' data:; connect-src 'self'; frame-ancestors 'self'".into()),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -212,5 +295,14 @@ mod tests {
         assert_eq!(super::decode_path("Municipalit%C3%A0_2"), "Municipalità_2");
         assert_eq!(super::decode_path("100%"), "100%");
         assert_eq!(super::encode_path("Municipalità 2/x"), "Municipalit%C3%A0%202/x");
+    }
+
+    #[test]
+    fn barra_dopo_il_body() {
+        let out = super::with_bar(b"<html><head></head><BODY class=\"x\"><p>voce</p></body></html>".to_vec(), "<div id=\"scbar\"></div>");
+        assert_eq!(String::from_utf8(out).unwrap(), "<html><head></head><BODY class=\"x\"><div id=\"scbar\"></div><p>voce</p></body></html>");
+        assert_eq!(super::with_bar(b"senza corpo".to_vec(), "x"), b"senza corpo".to_vec());
+        let p = super::Pack { name: "w".into(), file: Default::default(), url_prefix: "https://it.wikipedia.org/wiki/".into(), zim_prefix: String::new(), title: "W".into(), version: "1".into() };
+        assert_eq!(super::original(&p, "Città di Castello").as_deref(), Some("https://it.wikipedia.org/wiki/Citt%C3%A0%20di%20Castello"));
     }
 }

@@ -84,6 +84,7 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/mappe/sat/{z}/{x}/{y}", get(maps::maps_sat))
         .route("/mappe/orto/{z}/{x}/{y}", get(maps::maps_ortho))
         .route("/offline/{pkg}", get(offline::home))
+        .route("/offline-cerca/{pkg}", get(offline::search_in))
         .route("/offline/{pkg}/", get(offline::home))
         .route("/offline/{pkg}/{*path}", get(offline::page))
         .route("/mappe/dem/{z}/{x}/{y}", get(maps::maps_dem))

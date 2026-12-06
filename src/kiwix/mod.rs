@@ -7,7 +7,7 @@
 //! l'origine "kiwix:<pacchetto>": non contano nei limiti del crawler e non si
 //! ricontrollano sui siti (si aggiornano col pacchetto nuovo).
 
-mod catalog;
+pub mod catalog;
 mod import;
 
 pub use catalog::{Catalog, Entry, PROJECTS};
