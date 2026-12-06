@@ -273,7 +273,10 @@ async fn main() -> Result<()> {
             admin::serve(ctx, &addr, cfg.admin.allow_remote).await
         }
         Cmd::Search { query, page } => {
-            let engine = search::Engine::open(&data.join("index"))?;
+            let mut engine = search::Engine::open(&data.join("index"))?;
+            // Come il server pubblico: semantica se accesa, reranker secondo [rerank].
+            engine.set_semantic(cfg.semantic.enabled.then(|| search::Semantic::load(&data)).flatten());
+            engine.warm_up();
             let opts = search::SearchOptions { page, ..Default::default() };
             let r = engine.search(&query.join(" "), &opts)?;
             println!("{} risultati in {:.1} ms", r.total, r.took_ms);
