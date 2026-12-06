@@ -52,7 +52,12 @@ impl AdminState {
     /// Il motore sull'indice attuale, riaperto se l'indice è stato ricostruito.
     pub fn engine(&self) -> Option<Arc<Engine>> {
         let dir = self.ctx.data.join("index");
-        let stamp = std::fs::metadata(dir.join(BUILD_INFO)).and_then(|m| m.modified()).ok();
+        // Si riapre quando cambiano l'indice o i vettori (pagine e siti simili).
+        let modified = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let stamp = [dir.join(BUILD_INFO), self.ctx.data.join(crate::semantic::vectors::FILE), self.ctx.data.join(crate::semantic::sites::FILE)]
+            .into_iter()
+            .filter_map(modified)
+            .max();
         let mut slot = self.engine.lock().unwrap();
         if let Some((s, e)) = slot.as_ref() {
             if *s == stamp {
