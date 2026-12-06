@@ -34,6 +34,12 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "ai.model" => Choices::Suggest(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"].map(String::from).to_vec()),
         // Reranker XLM-RoBERTa: il primo è piccolo e adatto al processore, gli altri più grandi (scheda grafica).
         "rerank.model" => Choices::Suggest(["cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "BAAI/bge-reranker-base", "BAAI/bge-reranker-v2-m3"].map(String::from).to_vec()),
+        // Modelli immagini–testo SigLIP: il primo è il predefinito, il secondo un po' più veloce (immagini a 224 pixel), il terzo la prima versione multilingue.
+        "images.model" => Choices::Suggest(["google/siglip2-base-patch16-256", "google/siglip2-base-patch16-224", "google/siglip-base-patch16-256-multilingual"].map(String::from).to_vec()),
+        "images.min_logit" => Choices::One(["-10", "-9.5", "-9", "-8.5", "-8", "-7.5", "-7", "-6"].map(|v| (v.to_string(), v.to_string())).to_vec()),
+        "images.weight" => Choices::One(["0", "0.25", "0.5", "0.75", "1", "1.5", "2", "3"].map(|v| (v.to_string(), v.to_string())).to_vec()),
+        "images.batch" => Choices::One([1, 2, 4, 8, 16, 32].map(|n| (n.to_string(), n.to_string())).to_vec()),
+        "images.retry_days" => Choices::One([1, 7, 14, 30, 60, 90, 180].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "rerank.top_n" => Choices::One([10, 20, 30, 40, 50].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "rerank.passage_tokens" => Choices::One([32, 48, 64, 96, 128, 192, 256].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "rerank.batch" => Choices::One([5, 10, 15, 20, 30].map(|n| (n.to_string(), n.to_string())).to_vec()),

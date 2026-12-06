@@ -67,11 +67,18 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
 
 ## Ricerca per immagini
 
-12. **Immagini cercate per contenuto** (in corso; opzione spenta di serie, utile a
-    chi installa Scandaglio con una scheda grafica) con un modello tipo CLIP multilingue
-    («tramonto sul mare» trova le foto anche senza testo alternativo). Richiede di
-    scaricare e analizzare le immagini: il più costoso in traffico e calcolo.
-    *Lavoro: grande.*
+12. ✅ **Immagini cercate per contenuto** (fatto). Con `[images]` accesa (spenta
+    di serie) il modello multilingue SigLIP 2 (`google/siglip2-base-patch16-256`,
+    Apache-2.0, circa 1,5 GB, in locale con candle), scaricato con
+    `scandaglio modello immagini`, trasforma immagini e ricerche in vettori dello
+    stesso spazio: «tramonto sul mare» trova le foto anche senza testo
+    alternativo, in tutte le lingue. `scandaglio immagini` scarica con
+    educazione le immagini delle pagine indicizzate (robots.txt, pausa per sito,
+    quelle di Kiwix dal file ZIM) e salva i vettori in mezza precisione
+    (1,5 KB per immagine), riusandoli; nella scheda Immagini le immagini trovate
+    per contenuto passano dai filtri della ricerca e si fondono per posizione
+    con quelle trovate per testo. Sul processore circa 0,4 s per immagine, sulla
+    scheda grafica circa 20 ms. *Lavoro: grande.*
 
 ## Fatto fuori programma
 

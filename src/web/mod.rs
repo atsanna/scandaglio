@@ -23,7 +23,7 @@ mod search_cache;
 mod settings;
 mod similar_sites;
 mod state;
-mod offline;
+pub(crate) mod offline;
 mod thumbs;
 mod tools;
 mod util;

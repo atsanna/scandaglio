@@ -31,7 +31,7 @@ const STATE: &[&str] = &[
     "import/importati.txt",
 ];
 /// Parti ricostruibili, solo nel backup completo.
-const REBUILDABLE: &[&str] = &["index", "vectors.bin", "quality.bin", "sites.bin"];
+const REBUILDABLE: &[&str] = &["index", "vectors.bin", "quality.bin", "sites.bin", "image_vectors.bin"];
 /// File di configurazione accanto all'eseguibile (oltre a quello in uso).
 const CONFIG: &[&str] = &["scandaglio.toml", "scandaglio.docker.toml", "seeds.txt", "profili.toml"];
 

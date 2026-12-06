@@ -35,6 +35,7 @@ mod store;
 mod text;
 mod trackers;
 mod urlnorm;
+mod vision;
 mod web;
 
 use anyhow::{Context, Result};
@@ -134,6 +135,8 @@ enum Cmd {
     Lingue,
     /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
     Vettori,
+    /// Calcola i vettori delle immagini nuove per cercarle per contenuto (images.enabled; a bassa priorità)
+    Immagini,
     /// Calcola i punteggi di qualità dei testi dai vettori semantici (pochi secondi)
     Qualita {
         /// Invece di calcolare: addestra una testa su questo file JSONL (righe con "text", "score" da 0 a 5, "lang")
@@ -146,9 +149,9 @@ enum Cmd {
         #[arg(long)]
         uscita: Option<PathBuf>,
     },
-    /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB), il reranker se acceso, la lingua (fastText lid.176, circa 1 MB)
+    /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB), il reranker se acceso, la lingua (fastText lid.176, circa 1 MB), le immagini se accese (SigLIP 2, circa 1,5 GB)
     Modello {
-        /// Solo uno: semantico, reranker o lingua (senza: il semantico, il reranker se rerank.enabled, la lingua se crawl.lang_model non è "whatlang")
+        /// Solo uno: semantico, reranker, lingua o immagini (senza: il semantico, il reranker se rerank.enabled, la lingua se crawl.lang_model non è "whatlang", le immagini se images.enabled)
         quale: Option<String>,
     },
     /// Costruisce l'indice dall'archivio del crawler
@@ -287,12 +290,13 @@ async fn main() -> Result<()> {
             Ok(())
         }
         Cmd::Modello { quale } => {
-            let (sem, rer, lid) = match quale.as_deref() {
-                None => (true, cfg.rerank.enabled, cfg.crawl.lang_model != "whatlang"),
-                Some("semantico") => (true, false, false),
-                Some("reranker") => (false, true, false),
-                Some("lingua") => (false, false, true),
-                Some(x) => anyhow::bail!("modello sconosciuto «{x}»: semantico, reranker o lingua"),
+            let (sem, rer, lid, img) = match quale.as_deref() {
+                None => (true, cfg.rerank.enabled, cfg.crawl.lang_model != "whatlang", cfg.images.enabled),
+                Some("semantico") => (true, false, false, false),
+                Some("reranker") => (false, true, false, false),
+                Some("lingua") => (false, false, true, false),
+                Some("immagini") => (false, false, false, true),
+                Some(x) => anyhow::bail!("modello sconosciuto «{x}»: semantico, reranker, lingua o immagini"),
             };
             if lid {
                 text::langid::download(&data).await?;
@@ -302,6 +306,9 @@ async fn main() -> Result<()> {
             }
             if rer {
                 semantic::download::download_rerank(&data, &cfg.rerank.model).await?;
+            }
+            if img {
+                vision::download::download(&data, &cfg.images.model).await?;
             }
             Ok(())
         }
@@ -339,6 +346,12 @@ async fn main() -> Result<()> {
             tracing::info!("vettori calcolati: {n}");
             Ok(())
         }
+        Cmd::Immagini => {
+            anyhow::ensure!(cfg.images.enabled, "immagini cercate per contenuto spente (images.enabled = false)");
+            let s = vision::job::run(&data).await?;
+            tracing::info!("vettori delle immagini: {}", s.describe());
+            Ok(())
+        }
         Cmd::Qualita { addestra: Some(input), prova, uscita } => {
             let out = uscita.unwrap_or_else(|| data.join("models").join("qualita.json"));
             if let Some(dir) = out.parent() {
@@ -372,6 +385,7 @@ async fn main() -> Result<()> {
             let mut engine = search::Engine::open(&data.join("index"))?;
             // Come il server pubblico: semantica se accesa, pesi dei siti, reranker secondo [rerank].
             engine.set_semantic(cfg.semantic.enabled.then(|| search::Semantic::load(&data)).flatten());
+            engine.set_visual(search::Visual::load(&data));
             engine.set_boosts(search::Boosts::load(&data).unwrap_or_default());
             engine.warm_up();
             let profile = match profilo.as_deref() {

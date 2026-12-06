@@ -218,6 +218,7 @@ pubblico = "public"
 amministrazione = "admin"
 
 [admin.job]
+images = "image vectors"
 backup = "backup"
 restore = "restore from backup"
 restore_index = "restore from backup and index"
@@ -238,6 +239,13 @@ refresh_index = "refresh and index"
 quality = "text quality"
 
 [admin.jobs]
+images_title = "Images searched by content"
+images_sub = "Downloads the images of indexed pages (with the crawler's User-Agent, respecting robots.txt and a pause per site) and computes their vectors at low priority; images from Kiwix packages are read from the ZIM files. At most {max} images per run, the rest next time; vectors already computed are reused and the server uses them within 5 seconds."
+images_status = "{n} images with a vector, {failed} unreadable (retried later), updated on {when}"
+images_none = "No image vectors computed"
+images_off = "Off: turn it on with images.enabled in Configuration."
+images_no_model = "Model not downloaded: from the command line <code>scandaglio modello immagini</code> (about 1.5 GB)."
+images_start = "Compute vectors of new images"
 then_index_add = "then updates the index with the new pages"
 running_title = "Running: {job}"
 running_sub = "Started {when} · for {dur} · process {pid}"
@@ -493,6 +501,24 @@ batch = "Results evaluated together in a batch: if time runs out halfway, only t
 weight = "How much the model's judgement counts compared with the previous order, from 0 to 1 (0 = not at all, 1 = only the model)."
 budget_ms = "Maximum wait for the model on each search, in milliseconds: beyond it, results come out in the previous order."
 max_parallel = "Maximum reorderings running at the same time: extra searches come out in the previous order, without waiting."
+
+[admin.cfgsec.images]
+title = "Images searched by content"
+when = "immediately for search, from the next run for the vectors"
+
+[admin.cfg.images]
+enabled = "Images searched by content: in the Images tab you also find the photos that show what you are looking for («sunset over the sea»), not only those with the words in their alternative text, in every language. It needs the model (scandaglio modello immagini, about 1.5 GB) and the image vectors (scandaglio immagini, which downloads the images of indexed pages). Off by default."
+model = "Image–text model on Hugging Face, of the SigLIP family (multilingual), with the files model.safetensors and tokenizer.json. Changing it requires downloading it and recomputing all image vectors."
+max_per_run = "Images processed at most by each run of scandaglio immagini (the others next time); 0 = all. On the processor each image costs about half a second."
+max_kb = "Maximum size of an image to download, in kB: larger ones are skipped."
+min_side = "Minimum side in pixels: smaller images (icons, buttons) are skipped."
+concurrency = "Sites images are downloaded from at the same time (always one at a time per site)."
+delay_ms = "Minimum pause between two images of the same site, in milliseconds; if the site's robots.txt asks for a longer pause, that one applies."
+batch = "Images processed together by the model on the processor (on the graphics card the batch is larger)."
+retry_days = "Days before retrying an image that could not be downloaded or read."
+min_logit = "Minimum similarity between query and image, on the model's scale (logit): the lower it is, the more images get in; -10 lets almost everything through, -6 only very relevant images."
+candidates = "Images closest to the query considered, before the filters (SafeSearch, language, site…)."
+weight = "Weight of the images found by content in the fusion with those found by text: 1 = equal, 0 = text only. The fusion constant is semantic.fusion_k."
 
 [admin.cfg.import]
 collection = 'Import from Common Crawl (scandaglio importa): WET files with page text. Collection to use, e.g. "CC-MAIN-2026-47"; empty = the latest.'
@@ -771,6 +797,7 @@ save = "Save and download"
 busy = "a job is running in the background lane"
 
 [admin.schedule]
+job_images = "Image vectors"
 col_time = "Time"
 col_days = "Days"
 days_note = "No day chosen = every day. The time zone and the other options are in Configuration."
@@ -799,6 +826,7 @@ title = "Schedule"
 when = "immediately"
 
 [admin.cfg.schedule]
+images_at = "Vectors of new images, if images.enabled (background lane)."
 timezone = "Job schedule, run by the admin (it must be running): each job starts at the given time (HH:MM) on the chosen days; empty time = never, no days = every day. If its lane is busy, or a crawl started by hand holds the archive, it starts as soon as it frees up; if the admin was off at the right time, it starts as soon as it is back on the same day. Time zone of the times."
 crawl_at = "Crawl, then the index updated with only the new pages and their vectors."
 refresh_at = "Refresh: rechecks old pages, reads feeds, cleans up; then updates the index."

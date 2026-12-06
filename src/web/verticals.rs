@@ -55,7 +55,7 @@ pub(crate) fn image_grid(res: &Results, target: &str) -> String {
             esc(&i.page_url),
             esc(&i.page_title),
             i.doc,
-            i.n,
+            esc(&i.k),
             esc(&i.alt),
             esc(&i.alt),
             esc(i.host.trim_start_matches("www."))

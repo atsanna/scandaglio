@@ -1,13 +1,13 @@
 //! Stato del server pubblico: il motore in uso, sostituibile senza riavvio.
 //! Ogni 5 secondi controlla la cartella dei dati e la configurazione: se
-//! l'indice è stato ricostruito o i vettori semantici (o i punteggi di qualità) aggiornati riapre il
+//! l'indice è stato ricostruito o i vettori semantici (o i punteggi di qualità, o i vettori delle immagini) aggiornati riapre il
 //! motore, se i pesi dei siti sono cambiati li ricarica, se scandaglio.toml è
 //! cambiato (per esempio dall'amministrazione) applica i nuovi valori; lo
 //! stesso per i profili di ordinamento (data/profili.toml).
 
 use crate::index::BUILD_INFO;
 use crate::profiles::{Active, Profile};
-use crate::search::{Boosts, Engine, Semantic};
+use crate::search::{Boosts, Engine, Semantic, Visual};
 use crate::settings::Settings;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
@@ -41,6 +41,7 @@ struct Stamps {
     vectors: Option<SystemTime>,
     sites: Option<SystemTime>,
     quality: Option<SystemTime>,
+    images: Option<SystemTime>,
     config: Option<SystemTime>,
     profiles: Option<SystemTime>,
 }
@@ -106,6 +107,7 @@ impl AppState {
             vectors: modified(&self.data.join(crate::semantic::vectors::FILE)),
             sites: modified(&self.data.join(crate::semantic::sites::FILE)),
             quality: modified(&self.data.join(crate::quality::file::FILE)),
+            images: modified(&self.data.join(crate::vision::store::FILE)),
             config: self.config_path.as_deref().and_then(modified),
             profiles: modified(&crate::profiles::store::path(&self.data)),
         }
@@ -116,6 +118,7 @@ fn open_engine(data: &Path) -> Result<Engine> {
     let mut e = Engine::open(&data.join("index"))?;
     let semantic = crate::config::current().semantic.enabled;
     e.set_semantic(semantic.then(|| Semantic::load(data)).flatten());
+    e.set_visual(Visual::load(data));
     e.set_boosts(Boosts::load(data)?);
     Ok(e)
 }
@@ -158,7 +161,11 @@ fn reload_config(state: &AppState) -> Result<bool> {
     let old = crate::config::current();
     cfg.data = old.data.clone();
     cfg.crawl.seeds = old.crawl.seeds.clone();
-    let semantic_changed = cfg.semantic.enabled != old.semantic.enabled || cfg.quality.enabled != old.quality.enabled || cfg.quality.per_language_min != old.quality.per_language_min;
+    let semantic_changed = cfg.semantic.enabled != old.semantic.enabled
+        || cfg.quality.enabled != old.quality.enabled
+        || cfg.quality.per_language_min != old.quality.per_language_min
+        || cfg.images.enabled != old.images.enabled
+        || cfg.images.model != old.images.model;
     if cfg.server.addr != old.server.addr || cfg.server.tls_cert != old.server.tls_cert || cfg.server.tls_key != old.server.tls_key {
         warn!("indirizzo o certificati del server cambiati: valgono dal prossimo riavvio");
     }
@@ -185,7 +192,7 @@ fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
         state.cache.clear();
     }
     reopen |= now.index.is_some() && now.index != old.index;
-    reopen |= now.vectors != old.vectors || now.sites != old.sites || now.quality != old.quality;
+    reopen |= now.vectors != old.vectors || now.sites != old.sites || now.quality != old.quality || now.images != old.images;
     if reopen {
         let e = open_engine(&state.data)?;
         info!("motore riaperto: {} documenti", e.stats().docs);

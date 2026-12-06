@@ -24,6 +24,7 @@ mod spell;
 mod synonyms;
 mod texts;
 mod translations;
+mod visual;
 
 pub use boosts::Boosts;
 pub use extras::{Question, Sitelink};
@@ -32,6 +33,7 @@ pub use images::ImageHit;
 pub use panel::Panel;
 pub use query::ParsedQuery;
 pub use semantic::Semantic;
+pub use visual::Visual;
 
 use crate::text::{self, WORDS};
 use serde::Serialize;
@@ -238,6 +240,8 @@ pub struct Engine {
     boosts: RwLock<Arc<Boosts>>,
     /// Modello e vettori delle pagine, se disponibili.
     semantic: Option<Semantic>,
+    /// Vettori delle immagini e modello per cercarle per contenuto, se accesi e disponibili.
+    visual: Option<Visual>,
     /// Punteggi di qualità dei testi (data/quality.bin), se ci sono.
     quality: Option<quality::QualityIndex>,
     /// Archivio del crawler, da cui si legge il testo delle pagine.

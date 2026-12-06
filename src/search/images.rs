@@ -1,6 +1,7 @@
 //! Scheda Immagini e miniature: le immagini delle pagine trovate il cui testo
-//! alternativo contiene le parole cercate; l'indirizzo d'origine di
-//! un'immagine si ricava solo dall'indice (mai da un indirizzo arbitrario).
+//! alternativo contiene le parole cercate (e, se accese, quelle trovate per
+//! contenuto: visual.rs); l'indirizzo d'origine di un'immagine si ricava solo
+//! dall'indice (mai da un indirizzo arbitrario).
 
 use super::Engine;
 use crate::parse::Image;
@@ -10,17 +11,26 @@ use tantivy::TantivyDocument;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct ImageHit {
-    /// Per la miniatura: /img?d={doc}&k={n}
+    /// Per la miniatura: /img?d={doc}&k={k}, con k la posizione fra le
+    /// immagini della pagina ("0", "1"…) o "og" per l'anteprima.
     pub doc: u64,
-    pub n: usize,
+    pub k: String,
     pub alt: String,
     pub page_url: String,
     pub page_title: String,
     pub host: String,
+    /// Indirizzo dell'immagine senza parametri: la stessa foto compare una volta sola.
+    #[serde(skip)]
+    pub(crate) key: String,
+}
+
+/// Chiave di un'immagine per riconoscere i doppioni: l'indirizzo senza parametri.
+pub(crate) fn dedup_key(url: &str) -> String {
+    url.split('?').next().unwrap_or(url).to_string()
 }
 
 impl Engine {
-    fn images_of(&self, d: &TantivyDocument) -> Vec<Image> {
+    pub(crate) fn images_of(&self, d: &TantivyDocument) -> Vec<Image> {
         d.get_first(self.f.images).and_then(|v| v.as_str()).and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
     }
 
@@ -35,9 +45,9 @@ impl Engine {
             let id = d.get_first(self.f.id).and_then(|v| v.as_u64()).unwrap_or(0);
             for (n, img) in self.images_of(d).into_iter().enumerate() {
                 let alt_toks = self.tokens(&img.alt);
-                let key = img.url.split('?').next().unwrap_or(&img.url).to_string();
-                if terms.iter().any(|t| alt_toks.contains(t)) && seen.insert(key) {
-                    out.push(ImageHit { doc: id, n, alt: img.alt, page_url: get(self.f.url), page_title: get(self.f.title), host: get(self.f.host) });
+                let key = dedup_key(&img.url);
+                if terms.iter().any(|t| alt_toks.contains(t)) && seen.insert(key.clone()) {
+                    out.push(ImageHit { doc: id, k: n.to_string(), alt: img.alt, page_url: get(self.f.url), page_title: get(self.f.title), host: get(self.f.host), key });
                     if out.len() >= max {
                         return out;
                     }

@@ -120,6 +120,26 @@ pub struct SemanticSection {
     pub similar_min_pages: usize,
 }
 
+/// Immagini cercate per contenuto (serve il modello: scandaglio modello immagini;
+/// i vettori: scandaglio immagini).
+#[derive(Deserialize, Serialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ImagesSection {
+    pub enabled: bool,
+    /// Nome del modello su Hugging Face (famiglia SigLIP).
+    pub model: String,
+    pub max_per_run: usize,
+    pub max_kb: usize,
+    pub min_side: u32,
+    pub concurrency: usize,
+    pub delay_ms: u64,
+    pub batch: usize,
+    pub retry_days: u64,
+    pub min_logit: f32,
+    pub candidates: usize,
+    pub weight: f32,
+}
+
 /// Classificatore di qualità dei testi: punteggi dai vettori semantici.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
@@ -256,6 +276,8 @@ pub struct ScheduleSection {
     pub refresh_days: Vec<String>,
     pub vectors_at: String,
     pub vectors_days: Vec<String>,
+    pub images_at: String,
+    pub images_days: Vec<String>,
     pub quality_at: String,
     pub quality_days: Vec<String>,
     pub maps_at: String,
@@ -311,6 +333,7 @@ from_template!(
     IndexSection => index,
     SearchSection => search,
     SemanticSection => semantic,
+    ImagesSection => images,
     RerankSection => rerank,
     EvalSection => eval,
     ProfilesSection => profiles,

@@ -25,9 +25,10 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `index` | ricostruisce l'indice dall'archivio, a blocchi (memoria costante) |
 | `index --nuove` | aggiorna l'indice senza ricostruirlo: aggiunge le pagine nuove o riscaricate, toglie quelle uscite dall'archivio (secondi invece di minuti; PageRank e duplicati restano quelli dell'ultima ricostruzione) |
 | `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità; alla fine rifà siti simili e punteggi di qualità |
+| `immagini` | con `images.enabled`: scarica le immagini nuove delle pagine indicizzate e ne calcola i vettori, a bassa priorità, per cercarle per contenuto (vedi «Immagini cercate per contenuto») |
 | `qualita` | rifà i punteggi di qualità dei testi dai vettori semantici (pochi secondi); `qualita --addestra esempi.jsonl` addestra una testa nuova (vedi «Qualità dei testi») |
 | `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
-| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB), con `rerank.enabled` il reranker (altri 470 MB) e il modello della lingua fastText lid.176 (circa 1 MB, se `crawl.lang_model` non è `whatlang`); `modello semantico`, `modello reranker` o `modello lingua` per uno solo |
+| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB), con `rerank.enabled` il reranker (altri 470 MB) e il modello della lingua fastText lid.176 (circa 1 MB, se `crawl.lang_model` non è `whatlang`), con `images.enabled` il modello immagini–testo SigLIP 2 (circa 1,5 GB); `modello semantico`, `modello reranker`, `modello lingua` o `modello immagini` per uno solo |
 | `liste` | scarica le liste esterne in `data/liste/`: UT1 dei siti per adulti per SafeSearch ed EasyPrivacy dei tracker di terze parti; `liste safesearch` o `liste tracker` per una sola |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
 | `mappe` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--rifai` riscarica anche i presenti; `mappe tile`, `mappe luoghi`, `mappe file` per una parte sola |
@@ -73,6 +74,7 @@ siti segnalati. Misure su questo computer (i9-9880H, 61 GB di RAM):
 | ricerca | 0,25–0,5 s (0,6 ms se già in cache) |
 | qualità dei testi | 938.000 punteggi in 1–3 s e 40 MB di memoria, dai vettori già calcolati |
 | reranker sul processore | 30 risultati in circa 0,8–1 s con brani da 64 token, 1,6–2 s con 128 (misurato col processore già carico) |
+| vettori delle immagini | sul processore 0,25–0,5 s per immagine, sulla scheda grafica (Quadro RTX 3000) circa 20 ms; 1,5 KB per immagine su disco e in memoria (vedi «Immagini cercate per contenuto») |
 
 ## Configurazione
 
@@ -94,6 +96,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
 | `[quality]` | classificatore di qualità dei testi: acceso/spento, testa da usare, pagine minime per la mediana di una lingua | dal prossimo calcolo dei punteggi; le mediane per lingua subito |
 | `[rerank]` | reranker: acceso/spento, modello, risultati riletti, token del brano, lotto, peso, tempo massimo, riordini in parallelo | subito; il modello nuovo al riavvio |
+| `[images]` | immagini cercate per contenuto: accese/spente, modello, immagini per esecuzione, limiti di dimensione, siti in parallelo e pausa, lotto, nuovi tentativi, soglia di somiglianza, candidati, peso nella fusione | subito per la ricerca; dal prossimo calcolo per i vettori |
 | `[eval]` | valutazione dell'ordinamento: configurazioni da confrontare, esecuzioni conservate | dalla prossima valutazione |
 | `[profiles]` | profili di ordinamento: accesi/spenti, profilo predefinito, opzioni che i profili non possono cambiare | subito |
 | `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
@@ -111,7 +114,7 @@ d'ambiente indicata da `ai.api_key_env`, oppure in un file `.env` accanto a
 `provider = "openai"`, `base_url = "http://localhost:11434/v1"` (Ollama),
 `model = "…"`, chiave vuota.
 
-**Scheda grafica.** Il calcolo dei vettori semantici può usare una scheda
+**Scheda grafica.** Il calcolo dei vettori semantici (e di quelli delle immagini) può usare una scheda
 NVIDIA (sezione `[gpu]`: `mode` = auto, gpu o cpu; `device` = numero della
 scheda). Il supporto CUDA sta nella variante `scandaglio-cuda`, che `dist.sh`
 compila accanto a `scandaglio` solo se è installato il CUDA Toolkit (`nvcc`),
@@ -142,13 +145,13 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 | Pulizia | pagine e siti in osservazione, rimozioni |
 | Scorciatoie | scorciatoie `!bang`: chiave, nome e indirizzo di ricerca (`{q}` la ricerca, `{lang}` la lingua) |
 | Profili | profili di ordinamento: elenco con le regole in breve, aggiunta, modifica ed eliminazione, anteprima di una ricerca senza e con il profilo (primi 10 affiancati), valutazione del profilo sull'insieme di prova |
-| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e in background (vettori, punteggi di qualità, mappe, valutazione); registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
+| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e in background (vettori, vettori delle immagini, punteggi di qualità, mappe, valutazione); registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
 | Valutazione | insieme di prova per l'ordinamento: medie delle ultime esecuzioni, confronto ricerca per ricerca fra due esecuzioni o configurazioni (menu A e B, differenze in verde e in rosso), aggiunta, modifica ed eliminazione delle ricerche e dei risultati attesi, avvio di una nuova esecuzione |
 | Configurazione | tutte le opzioni |
 
 **Pianificazione.** In Crawl e indice il riquadro Pianificazione mostra per ogni
-lavoro (crawl con indice aggiornato, aggiornamento, vettori, punteggi di qualità,
-pacchetti di mappe, liste SafeSearch e tracker) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
+lavoro (crawl con indice aggiornato, aggiornamento, vettori, vettori delle
+immagini, punteggi di qualità, pacchetti di mappe, liste SafeSearch e tracker) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
 giorni si scelgono direttamente in quel riquadro (menu dell'ora, caselle dei
 giorni, «Salva la pianificazione»; nessun giorno = tutti i giorni) o in
 Configurazione → Pianificazione (`[schedule]`, con il fuso orario): li esegue l'amministrazione, che quindi deve restare accesa. Un lavoro
@@ -570,6 +573,76 @@ giudizio del modello su ogni risultato. Altri modelli XLM-RoBERTa (per esempio
 scheda grafica) si scelgono con `rerank.model`, si scaricano con lo stesso
 comando e valgono dal riavvio.
 
+**Immagini cercate per contenuto** (sezione `[images]`, spenta di default).
+Nella scheda Immagini si trovano di solito le immagini il cui testo
+alternativo o la cui didascalia contiene le parole cercate. Con questa
+funzione si trovano anche quelle che *mostrano* ciò che si cerca: «tramonto sul
+mare» trova le foto di tramonti anche senza alcun testo, e lo stesso per
+«sunset over the sea», «coucher de soleil sur la mer» o «Sonnenuntergang am
+Meer», perché il modello è multilingue. Un modello immagini–testo trasforma
+ogni immagine e ogni ricerca in un vettore dello stesso spazio; immagine e
+testo che si somigliano hanno vettori vicini.
+
+- *Modello*: [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256)
+  di Google (`google/siglip2-base-patch16-256`, licenza Apache-2.0, circa 1,5 GB:
+  parte visiva 93 milioni di parametri, parte testuale 282 milioni, vettori da
+  768 numeri), eseguito in locale con candle, sul processore o sulla scheda
+  grafica (variante `scandaglio-cuda`, come i vettori semantici). Si scarica
+  da Hugging Face con `scandaglio modello immagini` in `data/models/` (ripreso se
+  interrotto, dimensioni e impronte SHA-256 controllate); i pesi non stanno nel
+  repository. Riferimento: M. Tschannen e altri, «SigLIP 2: Multilingual
+  Vision-Language Encoders with Improved Semantic Understanding, Localization,
+  and Dense Features», 2025. In alternativa `images.model` accetta altri modelli
+  della stessa famiglia: `google/siglip2-base-patch16-224` (immagini a 224 pixel,
+  circa un quarto più veloce) o `google/siglip-base-patch16-256-multilingual`
+  (la prima versione multilingue, Apache-2.0); cambiandolo, i vettori si
+  ricalcolano tutti.
+- *Calcolo* (`scandaglio immagini`, dall'amministrazione «Calcola i vettori
+  delle immagini nuove» in Crawl e indice, o pianificato con
+  `schedule.images_at`): per le immagini delle pagine indicizzate e la loro
+  anteprima (`og:image`) scarica quelle che non hanno ancora un vettore, con lo
+  User-Agent del crawler, rispettando robots.txt, una alla volta per sito con
+  `images.delay_ms` di pausa (`images.concurrency` siti insieme), al massimo
+  `images.max_kb` per immagine; salta SVG, icone e immagini più piccole di
+  `images.min_side` pixel. Le immagini dei pacchetti Kiwix si leggono dal file
+  ZIM, senza rete. Al massimo `images.max_per_run` immagini per esecuzione, prese
+  a turno dai siti; le altre la volta dopo. I vettori già calcolati si riusano,
+  le immagini che non si leggono si riprovano dopo `images.retry_days` giorni, i
+  progressi si salvano ogni 15 minuti e Ctrl-C (o «Ferma») salva ciò che è
+  pronto. Gira a bassa priorità.
+- *Immagini senza descrizione*: il crawler di solito tiene solo le immagini con
+  un testo alternativo o una didascalia. Con `images.enabled` tiene anche le
+  altre, nei posti lasciati liberi (`crawl.max_images_per_page`): entrano dalle
+  pagine scaricate o ricontrollate dopo l'accensione (`scandaglio aggiorna`,
+  «Riscarica il sito»), poi `scandaglio index` e `scandaglio immagini`.
+- *Ricerca*: la ricerca diventa un vettore con la parte testuale del modello
+  (su un altro thread, mentre si cerca per testo; le ultime 512 ricerche restano
+  in memoria), si confronta con tutti i vettori delle immagini (in parallelo:
+  circa 35 ms con 200.000 immagini; oltre qualche milione servirebbe un indice
+  approssimato come HNSW) e si tengono le `images.candidates` più vicine sopra la
+  soglia `images.min_logit` (nella scala del modello, così vale anche per gli
+  altri modelli SigLIP). Restano solo quelle delle pagine che passano gli stessi
+  filtri della ricerca: SafeSearch, lingua, `site:` e `-site:`, date, profilo di
+  ordinamento, siti esclusi. Poi le immagini trovate per testo e quelle trovate
+  per contenuto si fondono per posizione (reciprocal rank fusion, costante
+  `semantic.fusion_k`, peso `images.weight`): le immagini trovate in tutti e due
+  i modi salgono in cima. Con «alla lettera» si cerca solo per testo.
+- *Spazio e tempi* (misurati su questo computer, i9-9880H col processore già
+  carico): circa 1,5 KB per immagine in `data/image_vectors.bin`, la stessa
+  quantità in memoria nel server, più circa 1,2 GB per la parte testuale del
+  modello. Sul processore 0,25–0,5 s per immagine (0,4 s in media), sulla
+  scheda grafica circa 20 ms con lotti da 8–32 immagini (1,2 GB di memoria
+  della scheda); il vettore di una ricerca costa 0,1–0,15 s sul processore. Con
+  le circa 160.000 immagini distinte dell'indice di riferimento: circa 250 MB
+  su disco, 18 ore di calcolo sul processore o meno di 3 sulla scheda grafica,
+  ma lo scaricamento educato (una immagine al secondo per sito) può durare di
+  più quando un solo sito ha decine di migliaia di immagini.
+
+Per accenderla: `images.enabled = true` (Configurazione dell'amministrazione o
+`scandaglio.toml`), `scandaglio modello immagini`, poi `scandaglio immagini`
+(anche più volte, fino a esaurire le immagini). Il server usa i vettori entro 5
+secondi da ogni salvataggio, senza riavvio.
+
 **Siti con tracker più in basso.** Il crawler conta in ogni pagina i tracker
 di terze parti: script, immagini (i «pixel»), iframe e fogli di stile caricati
 da un altro sito, più gli indirizzi scritti negli script in linea e nei blocchi
@@ -871,6 +944,7 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
 | `eval/` | valutazione dell'ordinamento: ricerche di prova, confronto degli indirizzi, misure, configurazioni da confrontare, esecuzioni salvate |
 | `semantic/` | modelli (vettori e cross-encoder del reranker), scaricamento, calcolo dei vettori a bassa priorità con salvataggi periodici |
+| `vision/` | immagini cercate per contenuto: modello SigLIP (parte visiva e testuale), scaricamento con controllo delle impronte, lavoro `immagini` (scaricamento educato, decodifica, vettori), archivio `image_vectors.bin` in mezza precisione, fusione per posizione |
 | `quality/` | classificatore di qualità dei testi: testa lineare sui vettori, punteggi in quality.bin, addestramento, fattore di ordinamento |
 | `ai/` | prompt, streaming Anthropic e OpenAI, Markdown sicuro |
 | `web/` | server pubblico: pagine, panoramica AI, cache, limite per IP, HTTPS |
@@ -957,7 +1031,10 @@ Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta
 `noindex`/`nofollow` e i link `rel=nofollow`, fa una sola richiesta alla volta
 per sito con almeno `crawl.delay_ms` di pausa, e scarica al massimo
 `crawl.max_page_kb` per pagina. Anche la ricerca dei feed dei siti segnalati e le
-sostituzioni nei siti pieni passano da robots.txt e dalla stessa pausa.
+sostituzioni nei siti pieni passano da robots.txt e dalla stessa pausa. Il
+lavoro `immagini` scarica le immagini con lo stesso User-Agent, rispetta
+robots.txt (e il suo `Crawl-delay`), una alla volta per sito con almeno
+`images.delay_ms` di pausa, al massimo `images.max_kb` per immagine.
 
 ## Prossimi passi
 

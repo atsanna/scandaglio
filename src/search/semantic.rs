@@ -60,6 +60,9 @@ impl Engine {
         if let Some(model) = self.semantic.as_ref().and_then(|s| s.model()) {
             let _ = model.embed_query("avvio");
         }
+        if let Some(v) = &self.visual {
+            v.warm_up();
+        }
         self.warm_up_rerank();
     }
 
