@@ -50,6 +50,14 @@ pub(crate) fn is_boilerplate(e: &scraper::node::Element) -> bool {
     e.attr("class").is_some_and(check) || e.attr("id").is_some_and(check)
 }
 
+/// Un form che racchiude la pagina invece di essere un modulo: i siti in
+/// ASP.NET (DotNetNuke, SharePoint…) mettono tutto il corpo in un unico
+/// `<form>`. Lo si riconosce dal contenuto: titoli o parte principale, che
+/// caselle di ricerca e moduli di accesso non hanno.
+fn wraps_page(node: NodeRef<'_, Node>) -> bool {
+    node.descendants().any(|d| matches!(d.value(), Node::Element(e) if matches!(e.name(), "main" | "article" | "h1" | "h2")))
+}
+
 /// Testo visibile del sottoalbero, con visita iterativa (niente ricorsione:
 /// alcune pagine hanno annidamenti profondissimi).
 pub(crate) fn extract_text(root: NodeRef<'_, Node>, skip_boilerplate: bool) -> String {
@@ -67,7 +75,8 @@ pub(crate) fn extract_text(root: NodeRef<'_, Node>, skip_boilerplate: bool) -> S
                 Node::Text(t) => out.push_str(t),
                 Node::Element(e) => {
                     let name = e.name();
-                    if SKIP_TAGS.contains(&name) || (skip_boilerplate && is_boilerplate(e)) {
+                    let skip = SKIP_TAGS.contains(&name) && !(name == "form" && wraps_page(node));
+                    if skip || (skip_boilerplate && is_boilerplate(e)) {
                         continue;
                     }
                     let block = BLOCK_TAGS.contains(&name);

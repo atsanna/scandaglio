@@ -121,6 +121,14 @@ impl Crawler {
             }
         }
 
+        // Il sito segnalato rimanda a un altro nome dello stesso sito (acca.it →
+        // www.acca.it): segnalato anche quello, o con la coda piena (crawl.max_frontier)
+        // i suoi link resterebbero fuori e si fermerebbe alla prima pagina.
+        let final_host = crate::urlnorm::host_key(&f.final_url);
+        if final_host != host && self.hosts.get(host).is_some_and(|h| h.suggested) && same_site(host, &final_host) {
+            self.host_mut(&final_host).suggested = true;
+        }
+
         let mut links: HashMap<i64, String> = HashMap::new();
         if !p.nofollow {
             let follow = job.depth < self.cfg.max_depth && self.cfg.refresh.is_none();
@@ -199,5 +207,22 @@ impl Crawler {
             self.why(job.id, if p.noindex { reasons::NOINDEX } else if !indexable { reasons::SHORT } else { reasons::LIMIT });
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links });
         }
+    }
+}
+
+/// Due nomi dello stesso sito: uguali senza «www.» o uno sottodominio dell'altro.
+fn same_site(a: &str, b: &str) -> bool {
+    let (a, b) = (a.strip_prefix("www.").unwrap_or(a), b.strip_prefix("www.").unwrap_or(b));
+    a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn stesso_sito() {
+        assert!(super::same_site("acca.it", "www.acca.it"));
+        assert!(super::same_site("www.esempio.it", "blog.esempio.it"));
+        assert!(!super::same_site("acca.it", "accasoftware.com"));
+        assert!(!super::same_site("ca.it", "acca.it"));
     }
 }

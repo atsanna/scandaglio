@@ -257,6 +257,21 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
 mod tests {
     use super::*;
 
+    /// Siti in ASP.NET (DotNetNuke, SharePoint): tutta la pagina sta in un
+    /// unico form, che non va saltato come un modulo; la casella di ricerca sì.
+    #[test]
+    fn pagina_dentro_un_form() {
+        let html = r#"<html><body><form id="Form" action="/" method="post">
+            <form><input name="q"><span>Cerca nel sito</span></form>
+            <h1>Software per l'edilizia</h1><p>Programmi per architettura e ingegneria, con prova gratuita.</p>
+            </form></body></html>"#;
+        let p = parse(html, &Url::parse("https://www.esempio.it/").unwrap());
+        assert!(p.body.contains("Programmi per architettura"), "{}", p.body);
+        let login = r#"<html><body><p>Benvenuti nel nostro sito di prova.</p><form><label>Utente</label><input name="u"></form></body></html>"#;
+        let p = parse(login, &Url::parse("https://www.esempio.it/").unwrap());
+        assert!(!p.body.contains("Utente"), "{}", p.body);
+    }
+
     #[test]
     fn estrae() {
         let html = r#"<html lang="it"><head><title> Prova  di titolo </title>
