@@ -118,6 +118,9 @@ pub struct Hit {
     /// Miniatura (notizie e video), servita dal nostro server.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thumb: Option<String>,
+    /// Tracker di terze parti distinti della pagina, se si sa.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trackers: Option<i64>,
 }
 
 #[derive(Serialize, Default, Clone)]
@@ -204,6 +207,8 @@ struct Fields {
     images: Field,
     img_alt: Field,
     og_image: Field,
+    /// Tracker di terze parti; assente negli indici costruiti prima del conteggio.
+    trackers: Option<Field>,
 }
 
 pub struct Engine {

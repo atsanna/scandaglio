@@ -37,6 +37,7 @@ impl Engine {
             img_alt: g("img_alt")?,
             og_image: g("og_image")?,
             fetched: g("fetched")?,
+            trackers: schema.get_field("trackers").ok(),
         };
         let stems = STEM_LANGS
             .iter()

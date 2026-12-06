@@ -228,6 +228,7 @@ impl Engine {
                 thumb: if o.vertical == super::Vertical::All { None } else {
                     self.thumb_path(doc, doc.get_first(self.f.id).and_then(|v| v.as_u64()).unwrap_or(0))
                 },
+                trackers: self.f.trackers.and_then(|f| doc.get_first(f)).and_then(|v| v.as_i64()).filter(|n| *n >= 0),
             });
         }
         Ok(())
