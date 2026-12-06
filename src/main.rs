@@ -21,6 +21,7 @@ mod kiwix;
 mod lock;
 mod maps;
 mod mcp;
+mod pagetext;
 mod index;
 mod lists;
 mod parse;

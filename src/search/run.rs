@@ -7,8 +7,8 @@ use anyhow::Result;
 use std::time::Instant;
 use tantivy::collector::{Count, TopDocs};
 use tantivy::query::{BooleanQuery, MoreLikeThisQuery, Occur, Query, TermQuery};
-use tantivy::schema::{Field, IndexRecordOption, Value};
-use tantivy::{DocAddress, DocId, Score, Searcher, SegmentReader, TantivyDocument, Term};
+use tantivy::schema::{Field, IndexRecordOption, OwnedValue, Value};
+use tantivy::{DocAddress, DocId, Document, Score, Searcher, SegmentReader, TantivyDocument, Term};
 
 /// Pesi dei siti applicati ai candidati già trovati: si guarda il sito solo
 /// delle pagine candidate (al massimo search.max_candidates), poi si riordina.
@@ -157,16 +157,26 @@ impl Engine {
         let _scope = o.profile.as_ref().and_then(|p| p.config.clone()).map(crate::config::scoped);
         let start = Instant::now();
         let searcher = self.reader.searcher();
-        let Some((addr, doc)) = self.find(&searcher, id)? else { return Ok(None) };
+        let Some((_, doc)) = self.find(&searcher, id)? else { return Ok(None) };
         let title = doc.get_first(self.f.title).and_then(|v| v.as_str()).unwrap_or("").to_string();
         let ndocs = searcher.num_docs();
+        // I campi conservati del documento, più titoli interni e testo che
+        // l'indice non conserva più: si leggono dall'archivio.
+        let mut fields: Vec<(Field, Vec<OwnedValue>)> =
+            doc.get_sorted_field_values().into_iter().map(|(f, vs)| (f, vs.into_iter().map(OwnedValue::from).collect())).collect();
+        if !self.text_stored
+            && let Some(t) = self.text_of(&doc)
+        {
+            fields.push((self.f.headings, vec![OwnedValue::Str(t.headings)]));
+            fields.push((self.f.body, vec![OwnedValue::Str(t.body)]));
+        }
         let mlt = MoreLikeThisQuery::builder()
             .with_min_doc_frequency(2)
             .with_max_doc_frequency((ndocs / 8).max(3))
             .with_min_term_frequency(2)
             .with_max_query_terms(30)
             .with_min_word_length(3)
-            .with_document(addr);
+            .with_document_fields(fields);
         let not_self = TermQuery::new(Term::from_field_u64(self.f.id, id), IndexRecordOption::Basic);
         let query = BooleanQuery::new(vec![
             (Occur::Must, Box::new(mlt) as Box<dyn Query>),
@@ -179,18 +189,26 @@ impl Engine {
         Ok(Some((title, res)))
     }
 
-    /// Copia del testo archiviato di una pagina.
+    /// Copia del testo archiviato di una pagina dell'indice: titolo e date
+    /// dall'indice, testo dall'archivio (dall'indice se è di quelli che lo
+    /// conservano). Se l'archivio non ha più la pagina, resta la descrizione.
     pub fn cached(&self, id: u64) -> Result<Option<Cached>> {
         let searcher = self.reader.searcher();
         let Some((_, doc)) = self.find(&searcher, id)? else { return Ok(None) };
         let s = |f: Field| doc.get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
         let published = doc.get_first(self.f.published).and_then(|v| v.as_i64()).unwrap_or(0);
+        let fetched = doc.get_first(self.f.fetched).and_then(|v| v.as_i64()).unwrap_or(0);
+        let (body, fetched) = match self.text_of(&doc) {
+            // Una pagina riscaricata dopo l'indice: testo e data sono quelli nuovi.
+            Some(t) => (t.body, if t.fetched > 0 { t.fetched } else { fetched }),
+            None => (s(self.f.description), fetched),
+        };
         Ok(Some(Cached {
             url: s(self.f.url),
             title: s(self.f.title),
-            body: s(self.f.body),
+            body,
             lang: s(self.f.lang),
-            fetched: doc.get_first(self.f.fetched).and_then(|v| v.as_i64()).unwrap_or(0),
+            fetched,
             published: (published > 0).then_some(published),
         }))
     }

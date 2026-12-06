@@ -72,7 +72,7 @@ pub fn build(data: &Path) -> Result<()> {
     }
     std::fs::create_dir_all(&dir_new)?;
     let schema = schema();
-    // Testo conservato compresso con zstd a blocchi grandi: circa metà spazio di LZ4.
+    // Campi conservati (non il testo, che resta nell'archivio) compressi con zstd a blocchi grandi: circa metà spazio di LZ4.
     let settings = IndexSettings {
         docstore_compression: Compressor::Zstd(ZstdCompressor { compression_level: Some(9) }),
         docstore_blocksize: 65_536,

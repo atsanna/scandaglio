@@ -20,8 +20,10 @@ pub(crate) fn schema() -> Schema {
     sb.add_text_field("lang", STRING | STORED);
     sb.add_text_field("title", words.clone().set_stored());
     sb.add_text_field("description", words.clone().set_stored());
-    sb.add_text_field("headings", words.clone().set_stored());
-    sb.add_text_field("body", words.clone().set_stored());
+    // Titoli interni e testo si cercano ma non si conservano: si leggono
+    // dall'archivio quando servono (estratti, copia cache, fonti), vedi pagetext.
+    sb.add_text_field("headings", words.clone());
+    sb.add_text_field("body", words.clone());
     sb.add_text_field("anchor", words);
     for (code, _) in STEM_LANGS {
         let name = text::stem_field_name(code);

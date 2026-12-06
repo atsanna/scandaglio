@@ -1,6 +1,7 @@
 //! Dai documenti trovati alla pagina dei risultati: varietà dei siti, filtri, snippet, ricerche correlate.
 
 use super::{Engine, Hit, Results, SearchOptions, STOPWORDS};
+use crate::pagetext::PageText;
 use crate::text::WORDS;
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
@@ -105,8 +106,26 @@ impl Engine {
             let all: Vec<&TantivyDocument> = first.iter().map(|(_, a)| &docs[a]).collect();
             res.images = self.image_hits(query_words, &all);
         }
-        if page == 1 && !query_words.is_empty() && o.vertical == super::Vertical::All {
-            let top: Vec<&TantivyDocument> = first.iter().take(10).map(|(_, a)| &docs[a]).collect();
+        // Testo delle sole pagine che lo usano (estratti dei risultati mostrati,
+        // domande dai primi dieci, risposta in evidenza dai primi tre), letto
+        // dall'archivio tutto insieme: l'indice non lo conserva.
+        let with_extras = page == 1 && !query_words.is_empty() && o.vertical == super::Vertical::All;
+        let mut need: Vec<DocAddress> = first.iter().skip((page - 1) * per_page).take(per_page).map(|(_, a)| *a).collect();
+        if with_extras {
+            for (_, a) in first.iter().take(10) {
+                if !need.contains(a) {
+                    need.push(*a);
+                }
+            }
+        }
+        let texts: HashMap<DocAddress, PageText> = {
+            let ds: Vec<&TantivyDocument> = need.iter().map(|a| &docs[a]).collect();
+            need.iter().copied().zip(self.texts_of(&ds)).collect()
+        };
+        let empty = PageText::default();
+        let text_of = |a: &DocAddress| texts.get(a).unwrap_or(&empty);
+        if with_extras {
+            let top: Vec<(&TantivyDocument, &PageText)> = first.iter().take(10).map(|(_, a)| (&docs[a], text_of(a))).collect();
             res.questions = self.questions(&res.query, &top);
         }
         let top_n = |m: HashMap<String, usize>, n: usize| {
@@ -162,12 +181,12 @@ impl Engine {
         res.facet_sites = top_n(per_host, 8);
 
         // Snippet in evidenza: solo per le domande, dai primi tre risultati.
-        if page == 1 && !query_words.is_empty() && o.vertical == super::Vertical::All && super::featured::is_question(&res.query) {
+        if with_extras && super::featured::is_question(&res.query) {
             let text = |a: &DocAddress, f: Field| docs[a].get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let top: Vec<(String, String, String, String)> = first
                 .iter()
                 .take(3)
-                .map(|(_, a)| (text(a, self.f.body), text(a, self.f.url), text(a, self.f.title), text(a, self.f.host)))
+                .map(|(_, a)| (text_of(a).body.clone(), text(a, self.f.url), text(a, self.f.title), text(a, self.f.host)))
                 .collect();
             res.featured = self.featured(query_words, &top);
         }
@@ -184,8 +203,8 @@ impl Engine {
             let doc = &docs[&addr];
             let get = |field: Field| doc.get_first(field).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let url = get(self.f.url);
-            let body = get(self.f.body);
-            let snippet_html = match snippets.as_ref().map(|g| g.snippet(&body)) {
+            let body = &text_of(&addr).body;
+            let snippet_html = match snippets.as_ref().map(|g| g.snippet(body)) {
                 Some(s) if !s.highlighted().is_empty() => s.to_html(),
                 _ => {
                     let desc = get(self.f.description);

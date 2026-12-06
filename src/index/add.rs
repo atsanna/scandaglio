@@ -53,6 +53,11 @@ pub fn add_new(data: &Path) -> Result<(usize, usize)> {
     let mut info: BuildInfo = serde_json::from_str(&std::fs::read_to_string(&info_path)?)?;
     let schema = index.schema();
     let f_id = schema.get_field("id")?;
+    // Un indice costruito prima tiene i suoi campi: le pagine aggiunte qui
+    // conservano ancora il testo finché non si ricostruisce tutto.
+    if crate::pagetext::text_stored(&schema) {
+        info!("l'indice conserva ancora il testo delle pagine: una ricostruzione completa (scandaglio index) lo lascia solo nell'archivio e libera spazio");
+    }
 
     // Pagine nell'indice.
     let reader = index.reader()?;

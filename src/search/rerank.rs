@@ -147,12 +147,18 @@ impl Engine {
         }
         let started = Instant::now();
         let budget = Duration::from_millis(r.budget_ms);
-        let mut passages = Vec::with_capacity(n);
+        let mut docs = Vec::with_capacity(n);
         for (_, a) in &top[..n] {
             let Ok(doc) = searcher.doc::<TantivyDocument>(*a) else { return false };
-            let get = |f| doc.get_first(f).and_then(|v| v.as_str()).unwrap_or("");
-            passages.push(passage(get(self.f.title), get(self.f.body), r.passage_tokens));
+            docs.push(doc);
         }
+        // Il testo dei candidati dall'archivio, tutto in una volta.
+        let texts = self.texts_of(&docs.iter().collect::<Vec<_>>());
+        let passages: Vec<String> = docs
+            .iter()
+            .zip(&texts)
+            .map(|(d, t)| passage(d.get_first(self.f.title).and_then(|v| v.as_str()).unwrap_or(""), &t.body, r.passage_tokens))
+            .collect();
         let logits = scores_within(self.data.clone(), q.to_string(), passages, budget.saturating_sub(started.elapsed()));
         // Arrivati in tempo solo i primi punteggi: si riordinano solo quei risultati.
         let n = logits.len().min(n);

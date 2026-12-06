@@ -3,6 +3,8 @@
 //! assemble (pagina dei risultati), spell (correzioni e completamento), open.
 
 mod assemble;
+#[cfg(test)]
+mod bench;
 mod boosts;
 mod build;
 mod extras;
@@ -20,6 +22,7 @@ mod semantic;
 mod sites;
 mod spell;
 mod synonyms;
+mod texts;
 mod translations;
 
 pub use boosts::Boosts;
@@ -237,6 +240,10 @@ pub struct Engine {
     semantic: Option<Semantic>,
     /// Punteggi di qualità dei testi (data/quality.bin), se ci sono.
     quality: Option<quality::QualityIndex>,
+    /// Archivio del crawler, da cui si legge il testo delle pagine.
+    archive: crate::pagetext::Archive,
+    /// Indice costruito prima che il testo restasse solo nell'archivio: lo conserva ancora.
+    text_stored: bool,
 }
 
 impl Engine {

@@ -55,9 +55,12 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
    attivo. *Lavoro: medio.*
 10. **Riconoscimento della lingua migliore** (modello fastText `lid.176`, circa 1 MB):
     più preciso sui testi brevi, per quote, filtri e doppioni tradotti. *Lavoro: piccolo.*
-11. **Testo delle pagine una volta sola.** Oggi il testo sta sia nell'archivio sia
-    nell'indice: leggendo estratti e copia cache dall'archivio l'indice scende di
-    circa 2 GB. *Lavoro: medio.*
+11. ✅ **Testo delle pagine una volta sola** (fatto). L'indice cerca nel testo e
+    nei titoli interni senza conservarli; estratti, copia cache, fonti della
+    panoramica AI, MCP, reranker e vettori li leggono dall'archivio, con una
+    query per gruppo di pagine. Circa 2,2 KB in meno a pagina (2 GB su un milione
+    di pagine) dopo una ricostruzione completa; la ricerca è anche più veloce.
+    *Lavoro: medio.*
 
 ## Ricerca per immagini
 
