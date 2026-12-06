@@ -176,6 +176,7 @@ not_indexable = "no longer an indexable page"
 gone = "no longer exists ({code})"
 unreachable = "unreachable ({n} attempts)"
 response = "response {code}"
+replaced = "replaced by a newer one"
 
 [admin.stored.run]
 in_corso = "running"
@@ -369,8 +370,15 @@ lang_quota_warmup = "The language quota starts after this number of archived pag
 sitemap_max_urls = "Maximum addresses read from a site's sitemaps, and sitemap files per site."
 queue_per_host = "Addresses kept in reserve per site beyond max_per_host: when a site knows max_per_host + queue_per_host of them, its new links are dropped. Keeps memory and archive bounded with millions of pages."
 max_frontier = "Maximum queued addresses overall (all sites): beyond it new links are dropped, except those of suggested sites. Without this limit, with hundreds of thousands of sites the queue grows to tens of millions of addresses."
-prefer_recent = "Newest pages first: sitemaps sorted by date (lastmod, news sitemaps first), and in the queue pages with a date in the address (/2024/05/31/) ahead of older ones."
+prefer_recent = "Newest pages first: sitemaps sorted by date (lastmod, news sitemaps first), and in the queue pages with a date (in the address, /2024/05/31/, or from the sitemap and feeds) ahead of older ones."
 max_age_days = "Drops pages older than this many days, by sitemap or address date; pages without a date are fetched anyway. 0 = no limit."
+renew_full_sites = "Renewal of full sites (only with prefer_recent): a site that already has max_per_host pages accepts a new page if its date (sitemap, feed, address or publication date in the page) is newer than its oldest dated page; once the new one is archived, the oldest leaves the archive and, at the next update, the index. Pages without a date never leave."
+renew_min_gap_days = "How many days, at least, the new page must be newer than the page it replaces: avoids swapping pages of almost the same age."
+renew_per_host = "Maximum replacements attempted per site at each crawl (newest first)."
+suggested_feeds = "RSS and Atom feeds of suggested sites: on the first visit to the site, the feeds declared in the home page (link rel=\"alternate\") are read or, if there are none, those found at the feed_paths paths; their items are queued first, newest in front, right after the suggested page."
+feed_paths = "Paths tried to find the feeds of a suggested site that does not declare them."
+feed_max_per_site = "Maximum feeds read for each suggested site."
+feed_max_items = "Maximum items taken from each feed (also in updates)."
 
 [admin.cfg.refresh]
 older_than_days = "Refresh and cleanup: scandaglio aggiorna (also from the admin). Rechecks pages fetched more than this many days ago."

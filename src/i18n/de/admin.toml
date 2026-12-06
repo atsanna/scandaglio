@@ -176,6 +176,7 @@ not_indexable = "keine indexierbare Seite mehr"
 gone = "existiert nicht mehr ({code})"
 unreachable = "nicht erreichbar ({n} Versuche)"
 response = "Antwort {code}"
+replaced = "durch eine neuere ersetzt"
 
 [admin.stored.run]
 in_corso = "läuft"
@@ -369,8 +370,15 @@ lang_quota_warmup = "Die Sprachquote greift nach dieser Zahl archivierter Seiten
 sitemap_max_urls = "Höchstzahl der Adressen aus den Sitemaps einer Website und Sitemap-Dateien pro Website."
 queue_per_host = "Adressen, die pro Website über max_per_host hinaus vorgehalten werden: Kennt eine Website max_per_host + queue_per_host davon, werden ihre neuen Links verworfen. Begrenzt Speicher und Archiv bei Millionen von Seiten."
 max_frontier = "Höchstzahl der Adressen in der Warteschlange insgesamt (alle Websites): darüber werden neue Links verworfen, außer denen gemeldeter Websites. Ohne diese Grenze wächst die Warteschlange bei Hunderttausenden Websites auf zig Millionen Adressen."
-prefer_recent = "Neueste Seiten zuerst: Sitemaps nach Datum sortiert (lastmod, News-Sitemaps zuerst), und in der Warteschlange Seiten mit Datum in der Adresse (/2024/05/31/) vor älteren."
+prefer_recent = "Neueste Seiten zuerst: Sitemaps nach Datum sortiert (lastmod, News-Sitemaps zuerst), und in der Warteschlange Seiten mit Datum (in der Adresse, /2024/05/31/, oder aus Sitemap und Feeds) vor älteren."
 max_age_days = "Verwirft Seiten, die älter als so viele Tage sind, nach Datum der Sitemap oder der Adresse; Seiten ohne Datum werden trotzdem abgerufen. 0 = keine Grenze."
+renew_full_sites = "Erneuerung voller Websites (nur mit prefer_recent): Eine Website, die schon max_per_host Seiten hat, nimmt eine neue Seite an, wenn deren Datum (Sitemap, Feed, Adresse oder Veröffentlichungsdatum in der Seite) neuer ist als ihre älteste datierte Seite; ist die neue archiviert, verlässt die älteste das Archiv und bei der nächsten Aktualisierung den Index. Seiten ohne Datum werden nie entfernt."
+renew_min_gap_days = "Um wie viele Tage die neue Seite mindestens neuer sein muss als die Seite, die sie ersetzt: verhindert den Tausch fast gleich alter Seiten."
+renew_per_host = "Höchstzahl der Ersetzungen pro Website bei jedem Crawl (neueste zuerst)."
+suggested_feeds = "RSS- und Atom-Feeds vorgeschlagener Websites: Beim ersten Besuch der Website werden die auf der Startseite angegebenen Feeds (link rel=\"alternate\") gelesen oder, falls keine da sind, die unter den Pfaden von feed_paths gefundenen; ihre Einträge kommen zuerst in die Warteschlange, die neuesten vorn, direkt nach der vorgeschlagenen Seite."
+feed_paths = "Pfade, unter denen die Feeds einer vorgeschlagenen Website gesucht werden, die keine angibt."
+feed_max_per_site = "Höchstzahl der gelesenen Feeds pro vorgeschlagener Website."
+feed_max_items = "Höchstzahl der Einträge aus jedem Feed (auch bei Aktualisierungen)."
 
 [admin.cfg.refresh]
 older_than_days = "Aktualisierung und Bereinigung: scandaglio aggiorna (auch aus der Verwaltung). Prüft Seiten erneut, die vor mehr als so vielen Tagen abgerufen wurden."

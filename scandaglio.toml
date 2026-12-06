@@ -99,13 +99,42 @@ queue_per_host = 600
 max_frontier = 2000000
 
 # Pagine più recenti per prime: sitemap ordinate per data (lastmod, prima quelle
-# delle notizie), e in coda le pagine con una data nell'indirizzo (/2024/05/31/)
-# davanti alle più vecchie.
+# delle notizie), e in coda le pagine con una data (nell'indirizzo, /2024/05/31/,
+# o dalla sitemap e dai feed) davanti alle più vecchie.
 prefer_recent = true
 
 # Scarta le pagine più vecchie di questi giorni, secondo la data della sitemap o
 # dell'indirizzo; quelle senza data si scaricano comunque. 0 = nessun limite.
 max_age_days = 0
+
+# Rinnovo dei siti pieni (solo con prefer_recent): un sito che ha già
+# max_per_host pagine accetta una pagina nuova se la sua data (sitemap, feed,
+# indirizzo o data di pubblicazione nella pagina) è più recente della sua pagina
+# datata più vecchia; archiviata la nuova, la più vecchia esce dall'archivio e,
+# al prossimo aggiornamento, dall'indice. Le pagine senza data non escono mai.
+renew_full_sites = true
+
+# Di quanti giorni, almeno, la pagina nuova deve essere più recente della pagina
+# che sostituisce: evita di scambiare pagine quasi coetanee.
+renew_min_gap_days = 30
+
+# Sostituzioni tentate al massimo per sito a ogni crawl (le più recenti per prime).
+renew_per_host = 50
+
+# Feed RSS e Atom dei siti segnalati: alla prima visita del sito si leggono i feed
+# dichiarati nella home page (link rel="alternate") o, se non ce ne sono, quelli
+# trovati ai percorsi di feed_paths; le loro voci vanno in coda per prime, le più
+# recenti davanti, subito dopo la pagina segnalata.
+suggested_feeds = true
+
+# Percorsi provati per trovare i feed di un sito segnalato che non li dichiara.
+feed_paths = ["/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml"]
+
+# Feed letti al massimo per ogni sito segnalato.
+feed_max_per_site = 3
+
+# Voci prese al massimo da ogni feed (anche negli aggiornamenti).
+feed_max_items = 30
 
 [refresh]
 # Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione).

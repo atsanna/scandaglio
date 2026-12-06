@@ -176,6 +176,7 @@ not_indexable = "n'est plus une page indexable"
 gone = "n'existe plus ({code})"
 unreachable = "injoignable ({n} tentatives)"
 response = "réponse {code}"
+replaced = "remplacée par une plus récente"
 
 [admin.stored.run]
 in_corso = "en cours"
@@ -369,8 +370,15 @@ lang_quota_warmup = "Le quota par langue s'applique après ce nombre de pages ar
 sitemap_max_urls = "Adresses lues au maximum dans les sitemaps d'un site, et fichiers sitemap par site."
 queue_per_host = "Adresses gardées en réserve par site au-delà de max_per_host : quand un site en connaît max_per_host + queue_per_host, ses nouveaux liens sont écartés. Limite la mémoire et l'archive quand les pages se comptent en millions."
 max_frontier = "Nombre maximal d'adresses en file d'attente au total (tous les sites) : au-delà, les nouveaux liens sont écartés, sauf ceux des sites signalés. Sans cette limite, avec des centaines de milliers de sites, la file atteint des dizaines de millions d'adresses."
-prefer_recent = "Pages les plus récentes d'abord : sitemaps triés par date (lastmod, d'abord ceux des actualités), et dans la file les pages avec une date dans l'adresse (/2024/05/31/) avant les plus anciennes."
+prefer_recent = "Pages les plus récentes d'abord : sitemaps triés par date (lastmod, d'abord ceux des actualités), et dans la file les pages avec une date (dans l'adresse, /2024/05/31/, ou venant du sitemap et des flux) avant les plus anciennes."
 max_age_days = "Écarte les pages plus anciennes que ce nombre de jours, selon la date du sitemap ou de l'adresse ; les pages sans date sont téléchargées quand même. 0 = aucune limite."
+renew_full_sites = "Renouvellement des sites pleins (seulement avec prefer_recent) : un site qui a déjà max_per_host pages accepte une nouvelle page si sa date (sitemap, flux, adresse ou date de publication dans la page) est plus récente que sa page datée la plus ancienne ; une fois la nouvelle archivée, la plus ancienne sort de l'archive et, à la prochaine mise à jour, de l'index. Les pages sans date ne sortent jamais."
+renew_min_gap_days = "De combien de jours, au moins, la nouvelle page doit être plus récente que la page qu'elle remplace : évite d'échanger des pages presque du même âge."
+renew_per_host = "Remplacements tentés au maximum par site à chaque crawl (les plus récents d'abord)."
+suggested_feeds = "Flux RSS et Atom des sites signalés : à la première visite du site, on lit les flux déclarés dans la page d'accueil (link rel=\"alternate\") ou, s'il n'y en a pas, ceux trouvés aux chemins de feed_paths ; leurs entrées passent en tête de file, les plus récentes devant, juste après la page signalée."
+feed_paths = "Chemins essayés pour trouver les flux d'un site signalé qui ne les déclare pas."
+feed_max_per_site = "Flux lus au maximum pour chaque site signalé."
+feed_max_items = "Entrées prises au maximum dans chaque flux (aussi lors des mises à jour)."
 
 [admin.cfg.refresh]
 older_than_days = "Mise à jour et nettoyage : scandaglio aggiorna (aussi depuis l'administration). Revérifie les pages téléchargées il y a plus de ce nombre de jours."
