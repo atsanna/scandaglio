@@ -111,3 +111,12 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
   lento per un guadagno minimo).
 - ✅ **Mappa nello stile delle mappe più note** (fatto): selettore dei livelli,
   crediti compatti, scala e pulsanti; menu ⋮ dei risultati non più tagliato.
+- ✅ **Conteggi di Kiwix a parte** (fatto): in amministrazione archivio, siti,
+  date, pagine al giorno e tracker sono solo del crawler, con una barra
+  «pacchetti offline» e la colonna «Offline» nell'elenco dei siti; in homepage e
+  nelle statistiche quante delle pagine indicizzate vengono dai pacchetti.
+- ✅ **Conversazione AI che continua** (fatto): passando dalla panoramica alla
+  modalità AI le risposte già scritte restano (si vedono e sono nel contesto);
+  una domanda nuova comincia una conversazione nuova.
+- ✅ **La ricerca resta nella scheda** (fatto): una nuova ricerca da Immagini,
+  Notizie o Video resta lì invece di tornare su Tutti.
