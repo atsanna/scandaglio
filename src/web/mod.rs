@@ -13,6 +13,7 @@ mod guard;
 mod home;
 mod info;
 mod layout;
+pub(crate) use prefs::EFFECTS;
 mod maps;
 mod params;
 mod prefs;
@@ -21,6 +22,9 @@ mod report;
 mod results;
 mod search_cache;
 mod settings;
+mod site;
+pub(crate) use site::favicon as favicon_svg;
+pub(crate) use layout::BRAND_SVG;
 mod similar_sites;
 mod state;
 pub(crate) mod offline;
@@ -49,6 +53,10 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
     tokio::task::spawn_blocking(move || warm.warm_up());
     let app = Router::new()
         .route("/", get(home::home))
+        .route("/favicon.svg", get(site::favicon))
+        .route("/favicon.ico", get(site::favicon_ico))
+        .route("/robots.txt", get(site::robots))
+        .route("/sitemap.xml", get(site::sitemap))
         .route("/search", get(results::search))
         .route("/fortunato", get(api::lucky))
         .route("/suggest", get(api::suggest))
@@ -104,3 +112,4 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
     }
     Ok(())
 }
+

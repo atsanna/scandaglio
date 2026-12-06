@@ -11,7 +11,12 @@ pub(crate) const CSS: &str = include_str!("style.css");
 /// Completamento nella casella di ricerca e chiusura dei menu (web/common.js).
 pub(crate) const COMMON_SCRIPT: &str = concat!("<script>{", include_str!("common.js"), "}</script>");
 
-pub(crate) const BRAND_SVG: &str = r#"<svg viewBox="0 0 20 32" aria-hidden="true"><line class="cord" x1="10" y1="0" x2="10" y2="13"/><path class="bob" d="M6 13h8l3 15a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/></svg>"#;
+/// Il logo «Eco»: il piombo dello scandaglio col suo cordino e due archi, come
+/// l'eco di un sonar. Classi: lf (piombo), ls (cordino), le (eco).
+pub(crate) const BRAND_SVG: &str = r#"<svg viewBox="0 0 32 38" aria-hidden="true"><line class="ls" x1="16" y1="0" x2="16" y2="10"/><path class="lf" d="M12.2 10h7.6l2.7 13.2a3.4 3.4 0 0 1-3.3 4.1h-6.4a3.4 3.4 0 0 1-3.3-4.1z"/><path class="le" d="M7.5 31Q16 35.6 24.5 31"/><path class="le le2" d="M2.5 35Q16 41.5 29.5 35"/></svg>"#;
+
+/// Icona della scheda del browser: il logo su un quadrato blu notte.
+pub(crate) const FAVICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0d1f33"/><g transform="translate(13 8) scale(1.19)" stroke-linecap="round"><line x1="16" y1="0" x2="16" y2="10" stroke="#f36cc3" stroke-width="2.4"/><path d="M12.2 10h7.6l2.7 13.2a3.4 3.4 0 0 1-3.3 4.1h-6.4a3.4 3.4 0 0 1-3.3-4.1z" fill="#f36cc3"/><path d="M7.5 31Q16 35.6 24.5 31" fill="none" stroke="#6fa3d6" stroke-width="2.4"/><path d="M2.5 35Q16 41.5 29.5 35" fill="none" stroke="#6fa3d6" stroke-width="2.2" opacity=".6"/></g></svg>"##;
 
 pub(crate) const SEARCH_ICON: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>"#;
 
@@ -25,6 +30,7 @@ pub(crate) fn page(title: &str, prefs: &Prefs, body: &str, script: &str) -> Html
         r#"<!DOCTYPE html><html lang="{}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <title>{}</title><style>{CSS}</style></head><body data-ac="{}">{body}{COMMON_SCRIPT}{script}</body></html>"#,
         prefs.l.code(),
         esc(title),

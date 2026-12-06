@@ -104,7 +104,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
 | `[gpu]` | scheda grafica per i vettori: auto/gpu/cpu, numero della scheda, memoria minima | dal prossimo calcolo dei vettori |
 | `[mcp]` | strumenti di configurazione nel server MCP, caratteri per pagina | al prossimo avvio del server MCP |
-| `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser | subito |
+| `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser, effetto della home (`home_effect`: carta nautica, onda, particelle, ricerche, nessuno; chi cerca può sceglierne un altro nelle impostazioni) | subito |
 | `[admin]` | indirizzo dell'amministrazione | al riavvio |
 
 **Chiave dell'AI.** Nel campo `ai.api_key` (mascherato nel pannello; il file
@@ -403,6 +403,16 @@ Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
 Protomaps, GeoNames (CC BY 4.0), © ESA WorldCover project / Contains modified
 Copernicus Sentinel data (2021) per le immagini satellitari; MapLibre è sotto licenza BSD-3-Clause.
 
+**Nomi nelle lingue dell'interfaccia.** I punti di interesse si trovano anche
+col nome tradotto di OpenStreetMap (`name:en`, `name:de`…: «colosseum» trova il
+Colosseo) e si mostrano nella lingua attiva; le vie degli indirizzi prendono i
+nomi tradotti scritti nell'indirizzo (`addr:street:de`) o quelli della strada
+con lo stesso nome entro circa 1 km (così «Via Roma» di Cagliari non diventa
+«Romstraße» per colpa di Bolzano); il comune si mostra coi nomi di GeoNames
+(Bolzano → Bozen). Servono gli indirizzi rifatti con questa versione
+(`scandaglio mappe indirizzi --rifai`); gli archivi vecchi continuano a
+funzionare col solo nome locale.
+
 Lo stesso vale per i **punti di interesse** di OpenStreetMap: con «bar vittoria
 nocera inferiore», «farmacia siniscola» o «distributore esso la caletta» la
 scheda mostra il punto sulla mappa, la categoria, il comune e quanti altri ce ne
@@ -451,6 +461,16 @@ docker compose up -d
 
 Non far girare insieme l'amministrazione del container e quella avviata a mano
 sulla stessa cartella dati: fermarne una prima di avviare l'altra.
+
+## Il sito verso l'esterno
+
+Il server pubblico serve anche l'icona della scheda (`/favicon.svg`, il logo;
+`/favicon.ico` rimanda lì), `/robots.txt` e `/sitemap.xml`. La sitemap elenca solo
+le pagine fisse (home, guida, ricerca avanzata, statistiche, impostazioni, e
+mappe e modalità AI se accese) con l'indirizzo con cui il sito è stato raggiunto
+(schema dal proxy, `X-Forwarded-Proto`). robots.txt tiene fuori dagli altri
+motori i risultati, le API, le miniature, i lavori della mappa e le copie offline
+dei pacchetti Kiwix (sono infinite o duplicati delle pagine originali).
 
 ## Server MCP
 

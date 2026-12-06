@@ -564,6 +564,7 @@ image_max_kb = "Images: maximum download size, in KB, and space for thumbnails, 
 [admin.cfg.ui]
 lang = "Default language of the interfaces (search and admin): it, en, fr, de, es, pt, or another one with a catalog."
 follow_browser = "Use the visitor's browser language, if there is a catalog for it. Searchers can still choose another in their settings."
+home_effect = "Home page effect for visitors who have not chosen one in their settings: \"chart\" (nautical chart), \"wave\", \"particles\", \"queries\" (the wave reveals search operators) or \"none\" (still background). Animated effects stop with the system's «reduce motion» and when the tab is not visible."
 
 [admin.cfg.admin]
 disk_dirs = "Extra folders whose size the Overview shows next to the data, relative to the configuration folder (for example ollama, with the docker-compose models) or absolute."

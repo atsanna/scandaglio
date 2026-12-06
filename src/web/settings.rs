@@ -28,6 +28,20 @@ fn ui_options(selected: Option<&str>, l: L) -> String {
     o
 }
 
+/// Scelta dell'effetto della home: quello del sito o uno degli effetti.
+fn effect_field(selected: Option<&str>, l: L) -> String {
+    let site = super::prefs::fx_pref(&crate::config::current().ui.home_effect).unwrap_or_else(|| "chart".into());
+    let opt = |v: &str, label: &str| {
+        let sel = if selected.unwrap_or("") == v { " selected" } else { "" };
+        format!(r#"<option value="{}"{sel}>{}</option>"#, esc(v), esc(label))
+    };
+    let mut o = opt("", &l.f("settings.fx_site", &[("name", &l.t(&format!("settings.fx_{site}")))]));
+    for v in super::prefs::EFFECTS {
+        o.push_str(&opt(v, l.t(&format!("settings.fx_{v}"))));
+    }
+    format!(r#"<label for="fx">{}</label><select id="fx" name="fx">{o}</select><span class="hint">{}</span>"#, l.t("settings.fx_label"), l.t("settings.fx_hint"))
+}
+
 /// Scelta del profilo di ordinamento: quello del sito, nessuno, o uno dei profili.
 /// Vuoto se non ci sono profili.
 fn profile_field(app: &AppState, selected: Option<&str>, l: L) -> String {
@@ -71,6 +85,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
 <form class="form" action="/impostazioni/salva" method="get">
 <h2>{}</h2>
 <label for="ui">{}</label><select id="ui" name="ui">{}</select><span class="hint">{}</span>
+{}
 <h2>{}</h2>
 <span><b>{}</b></span><div class="choices">{per_page}</div><span class="hint">{}</span>
 <span><b>{}</b></span><div class="choices">{}</div><span class="hint">{}</span>
@@ -88,6 +103,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
         t("settings.ui_lang"),
         ui_options(prefs.ui.as_deref(), l),
         t("settings.ui_hint"),
+        effect_field(prefs.fx.as_deref(), l),
         t("settings.results"),
         t("settings.per_page"),
         t("settings.per_page_hint"),
@@ -123,6 +139,8 @@ pub(crate) struct SaveSettings {
     pub(crate) ui: Option<String>,
     /// Profilo di ordinamento (vuoto = quello del sito, "-" = nessuno).
     pub(crate) pr: Option<String>,
+    /// Effetto della home (vuoto = quello del sito).
+    pub(crate) fx: Option<String>,
 }
 
 pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
@@ -137,6 +155,7 @@ pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
         safe: s.safe.as_deref() == Some("1"),
         ui: s.ui.filter(|l| !l.is_empty() && l.len() <= 8 && l.chars().all(|c| c.is_ascii_alphabetic() || c == '-')),
         profile: s.pr.as_deref().and_then(super::prefs::profile_pref),
+        fx: s.fx.as_deref().and_then(super::prefs::fx_pref),
         ..Default::default()
     };
     ([(header::SET_COOKIE, prefs.to_cookie())], Redirect::to("/impostazioni?salvate=1")).into_response()

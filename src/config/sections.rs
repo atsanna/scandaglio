@@ -302,6 +302,8 @@ pub struct McpSection {
 pub struct UiSection {
     pub lang: String,
     pub follow_browser: bool,
+    /// Effetto della home per chi non ne ha scelto uno: chart, wave, particles, queries, none.
+    pub home_effect: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]

@@ -564,6 +564,7 @@ image_max_kb = "Imagens: tamanho máximo transferido, em KB, e espaço para as m
 [admin.cfg.ui]
 lang = "Idioma predefinido das interfaces (pesquisa e administração): it, en, fr, de, es, pt, ou outro para o qual exista catálogo."
 follow_browser = "Usar o idioma do navegador do visitante, se existir o seu catálogo. Quem pesquisa pode sempre escolher outro nas definições."
+home_effect = "Efeito da página inicial para quem não escolheu um nas definições: \"chart\" (carta náutica), \"wave\" (onda), \"particles\" (partículas), \"queries\" (a onda revela operadores de pesquisa) ou \"none\" (fundo parado). Os efeitos animados param com «reduzir movimento» do sistema e quando o separador não está visível."
 
 [admin.cfg.admin]
 disk_dirs = "Pastas adicionais cujo tamanho o Resumo mostra ao lado dos dados, relativas à pasta da configuração (por exemplo ollama, com os modelos do docker-compose) ou absolutas."

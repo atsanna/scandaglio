@@ -11,7 +11,8 @@ use axum::response::Html;
 use std::sync::Arc;
 
 /// Disegno della carta nautica (web/home.js): isobate, fondali, scandagli, sagola.
-const HOME_SCRIPT: &str = concat!("<script>{", include_str!("home.js"), "}</script>");
+/// Effetti della home al posto della carta (web/home_fx.js), secondo data-fx.
+const HOME_SCRIPT: &str = concat!("<script>{", include_str!("home.js"), "}{", include_str!("home_fx.js"), "}</script>");
 
 /// Esempi di operatori: chiavi del catalogo home.opN.q (la ricerca) e home.opN.d (la spiegazione).
 const OPS: [&str; 6] = ["op1", "op2", "op3", "op4", "op5", "op6"];
@@ -45,13 +46,21 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
     } else {
         String::new()
     };
+    // Effetto della home: quello delle impostazioni o quello del sito; per
+    // «Ricerche» gli esempi di operatori nella lingua della pagina e righe
+    // generiche del crawler (nessuna ricerca vera di qualcuno).
+    let fx = prefs.effect();
+    let mut words: Vec<String> = OPS.iter().map(|op| l.t(&format!("home.{op}.q")).to_string()).collect();
+    words.push(format!("lang:{example_lang}"));
+    words.extend(["robots.txt · crawl-delay 1s", "sitemap.xml", "GET / 200 OK", "!w", "filetype:pdf", "intitle:"].map(String::from));
+    let words = serde_json::to_string(&words).unwrap_or_else(|_| "[]".into());
     let buttons = format!(
         r#"<div class="btns"><button class="btn primary" type="submit">{}</button><button class="btn" type="submit" formaction="/fortunato">{}</button></div>"#,
         l.t("home.search_button"),
         l.t("home.lucky")
     );
     let body = format!(
-        r#"<section class="sea" id="sea"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
+        r#"<section class="sea" id="sea" data-fx="{}" data-words="{}"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
 <div class="hero"><span class="brand" role="heading" aria-level="1">{BRAND_SVG}Scandaglio</span>
 <p>{}</p>{}</div></section>
 <section class="below"><div class="wrap grid">
@@ -60,6 +69,8 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
 <div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div></div>
 {offline}<p class="note">{} <a href="/stats">{}</a></p></div>
 </div></section>{}"#,
+        esc(&fx),
+        esc(&words),
         esc(&label),
         l.t("home.tagline"),
         search_form(&Params::default(), true, &buttons, l),

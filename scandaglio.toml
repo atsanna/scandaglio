@@ -695,6 +695,12 @@ lang = "it"
 # può comunque sceglierne un'altra nelle impostazioni.
 follow_browser = true
 
+# Effetto della home per chi non ne ha scelto uno nelle impostazioni: "chart"
+# (carta nautica), "wave" (onda), "particles" (particelle), "queries" (l'onda
+# rivela operatori di ricerca) o "none" (fondo fermo). Gli effetti animati si
+# fermano con «riduci animazioni» del sistema e quando la scheda non si vede.
+home_effect = "chart"
+
 # Per correggere una traduzione o aggiungere una lingua: un file lang/<codice>.toml
 # accanto a questo file, con le stesse chiavi dei cataloghi inclusi (scandaglio
 # lingue li copia in lang/ come punto di partenza). Serve il riavvio.

@@ -58,6 +58,7 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
             v.extend(list.iter().map(|p| (p.key.clone(), format!("{} ({})", p.label(l.code()), p.key))));
             Choices::One(v)
         }
+        "ui.home_effect" => Choices::One(crate::web::EFFECTS.iter().map(|v| (v.to_string(), l.t(&format!("settings.fx_{v}")).to_string())).collect()),
         "ui.lang" => Choices::One(crate::i18n::available().into_iter().map(|(c, n)| (c.to_string(), format!("{n} ({c})"))).collect()),
         "crawl.favor_langs" => {
             let mut v: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();

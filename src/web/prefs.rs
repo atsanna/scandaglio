@@ -18,13 +18,15 @@ pub(crate) struct Prefs {
     pub(crate) ui: Option<String>,
     /// Profilo di ordinamento scelto nelle impostazioni (None = quello del sito, "-" = nessuno).
     pub(crate) profile: Option<String>,
+    /// Effetto della home scelto nelle impostazioni (None = quello del sito, ui.home_effect).
+    pub(crate) fx: Option<String>,
     /// Lingua dell'interfaccia in uso: la scelta, o quella del browser, o la predefinita.
     pub(crate) l: crate::i18n::L,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true, ui: None, profile: None, l: crate::i18n::L::default_lang() }
+        Prefs { per_page: crate::config::current().search.results_per_page, new_tab: false, lang: None, autocomplete: true, safe: true, ui: None, profile: None, fx: None, l: crate::i18n::L::default_lang() }
     }
 }
 
@@ -51,6 +53,7 @@ impl Prefs {
                 "safe" => p.safe = v != "0",
                 "ui" if !v.is_empty() && v.len() <= 8 => p.ui = Some(v.to_lowercase()),
                 "pr" => p.profile = profile_pref(&v),
+                "fx" => p.fx = fx_pref(&v),
                 _ => {}
             }
         }
@@ -70,7 +73,23 @@ impl Prefs {
         s.append_pair("safe", if self.safe { "1" } else { "0" });
         s.append_pair("ui", self.ui.as_deref().unwrap_or(""));
         s.append_pair("pr", self.profile.as_deref().unwrap_or(""));
+        s.append_pair("fx", self.fx.as_deref().unwrap_or(""));
         format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", s.finish())
+    }
+}
+
+/// Effetti della home: carta nautica, onda, particelle, ricerche, nessuno.
+pub(crate) const EFFECTS: [&str; 5] = ["chart", "wave", "particles", "queries", "none"];
+
+/// L'effetto delle impostazioni, se è uno di quelli conosciuti; vuoto = quello del sito.
+pub(crate) fn fx_pref(v: &str) -> Option<String> {
+    EFFECTS.contains(&v.trim()).then(|| v.trim().to_string())
+}
+
+impl Prefs {
+    /// L'effetto della home da usare: quello scelto, altrimenti quello del sito.
+    pub(crate) fn effect(&self) -> String {
+        self.fx.clone().or_else(|| fx_pref(&crate::config::current().ui.home_effect)).unwrap_or_else(|| "chart".into())
     }
 }
 
@@ -95,6 +114,11 @@ mod tests {
         assert_eq!((back.per_page, back.new_tab, back.lang.as_deref(), back.autocomplete, back.safe), (30, true, Some("it"), false, false));
         assert_eq!((back.ui.as_deref(), back.l.code()), (Some("fr"), "fr"));
         assert_eq!(back.profile.as_deref(), Some("notizie"));
+        let p = Prefs { fx: Some("wave".into()), ..Default::default() };
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, p.to_cookie().split(';').next().unwrap().parse().unwrap());
+        assert_eq!(Prefs::from_headers(&h).effect(), "wave");
+        assert_eq!(fx_pref("<b>"), None);
     }
 
     #[test]

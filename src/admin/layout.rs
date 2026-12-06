@@ -37,8 +37,9 @@ pub fn shell(ui: &Ui, title: &str, active: &str, body: &str, refresh: Option<u32
         r#"<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">{meta}
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <title>{} · {}</title><style>{PUBLIC_CSS}{ADMIN_CSS}</style></head>
-<body class="admin"><aside class="side"><div class="brandline">Scandaglio<span>{}</span></div><nav>{nav}</nav>
+<body class="admin"><aside class="side"><div class="brandline"><span class="brand">{brand}Scandaglio</span><span>{}</span></div><nav>{nav}</nav>
 <div class="foot">{}<p class="local">{}</p></div></aside><main class="main">{body}</main></body></html>"#,
         esc(title),
         l.t("admin.shell.title"),
@@ -46,6 +47,7 @@ pub fn shell(ui: &Ui, title: &str, active: &str, body: &str, refresh: Option<u32
         ui::selector(ui),
         l.t("admin.shell.local"),
         lang = l.code(),
+        brand = crate::web::BRAND_SVG,
     ))
 }
 

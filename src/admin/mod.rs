@@ -157,6 +157,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
     });
     let app = Router::new()
         .route("/", get(overview::page))
+        .route("/favicon.svg", get(crate::web::favicon_svg))
         .route("/siti", get(sites::list))
         .route("/sito", get(sites::detail))
         .route("/sito/riscarica", post(refetch::refetch))
