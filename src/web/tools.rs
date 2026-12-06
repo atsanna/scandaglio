@@ -1,4 +1,4 @@
-//! Barra Strumenti (periodo, lingua, alla lettera) e pannello Affina.
+//! Barra Strumenti (periodo, lingua, alla lettera, profilo) e pannello Affina.
 
 use super::layout::more_menu;
 use super::params::{Params, PERIODS};
@@ -61,8 +61,8 @@ fn lang_menu(p: &Params, e: &Engine, res: Option<&Results>, l: L) -> String {
     h
 }
 
-/// Barra Strumenti: periodo, lingua, alla lettera.
-pub(crate) fn tools_bar(p: &Params, e: &Engine, res: Option<&Results>, l: L) -> String {
+/// Barra Strumenti: periodo, lingua, alla lettera e il menu dei profili già pronto.
+pub(crate) fn tools_bar(p: &Params, e: &Engine, res: Option<&Results>, profiles: &str, l: L) -> String {
     let (q, t, lr, v) = (p.q(), p.t(), p.lr(), p.verbatim());
     let mut h = format!(r#"<nav class="tools" aria-label="{}">"#, esc(l.t("tools.label")));
     h.push_str(&period_menu(p, e, l));
@@ -78,6 +78,7 @@ pub(crate) fn tools_bar(p: &Params, e: &Engine, res: Option<&Results>, l: L) -> 
         esc(&p.url(&q, t, lr, true)),
         l.t("tools.verbatim_note")
     ));
+    h.push_str(profiles);
     if t.is_some() || lr.is_some() || v {
         h.push_str(&format!(r#"<a class="clear" href="{}">{}</a>"#, esc(&p.url(&q, None, None, false)), l.t("tools.clear")));
     }

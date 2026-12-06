@@ -1,0 +1,76 @@
+# Profili di ordinamento di Scandaglio: regole salvate che chi cerca sceglie dal
+# menu «Profilo» degli strumenti dei risultati (o nelle impostazioni, o con
+# pr=<chiave> nell'indirizzo). Valgono solo per la ricerca in cui sono scelti.
+#
+# Ogni [[profile]] ha:
+#   key, name, description     chiave (nell'indirizzo), nome e spiegazione
+#   names, descriptions        nome e spiegazione in altre lingue ({ en = "…" })
+#   sites, exclude_sites       solo questi siti / mai questi siti (con i sottodomini)
+#   langs                      solo pagine in queste lingue (codici: it, en…)
+#   filetypes                  solo questi tipi di file (html, pdf, odt, docx…)
+#   kinds, exclude_kinds       tipi di pagina dai dati strutturati: video,
+#                              prodotto, ricetta, evento
+#   max_age_days               solo pagine pubblicate negli ultimi giorni (0 = sempre)
+#   paths, exclude_paths       parole dell'indirizzo, come "/blog/" o "/news/sport/":
+#                              si confrontano con tutte le parole dell'indirizzo,
+#                              nome del sito compreso (quindi "/blog/" vale anche
+#                              per blog.esempio.it); basta che ce ne sia una
+#   boosts                     pesi di siti o elenchi di siti:
+#                              { sites = ["a.it", "b.it"], weight = 1.5 }
+#                              (più di 1 = più in alto, meno di 1 = più in basso)
+#   weights                    valori di ordinamento cambiati, nella forma della
+#                              valutazione: "search.pagerank_weight=0.2 rerank.enabled=true"
+#                              (numeri e sì/no di [search], [semantic], [rerank])
+#
+# Salvando dall'amministrazione il file si riscrive: i commenti non restano.
+
+[[profile]]
+key = "notizie"
+name = "Notizie recenti"
+description = "Solo pagine con una data dell'ultimo anno, le più recenti più in alto."
+names = { en = "Recent news", fr = "Actualités récentes", de = "Aktuelle Nachrichten", es = "Noticias recientes", pt = "Notícias recentes" }
+descriptions = { en = "Only pages dated within the last year, the newest first.", fr = "Seulement les pages datées de la dernière année, les plus récentes en haut.", de = "Nur Seiten mit einem Datum aus dem letzten Jahr, die neuesten zuerst.", es = "Solo páginas con fecha del último año, las más recientes primero.", pt = "Apenas páginas com data do último ano, as mais recentes primeiro." }
+max_age_days = 365
+weights = "search.freshness_all_tabs=true search.news_freshness_boost=2.5 search.news_freshness_days=14"
+
+[[profile]]
+key = "blog"
+name = "Blog e opinioni"
+description = "Pagine di blog, editoriali e commenti, riconosciute dalle parole dell'indirizzo (approssimativo); conta meno la popolarità del sito."
+names = { en = "Blogs and opinion", fr = "Blogs et opinions", de = "Blogs und Meinungen", es = "Blogs y opinión", pt = "Blogs e opinião" }
+descriptions = { en = "Blog posts, editorials and comments, recognised by the words of the address (approximate); the site's popularity counts less.", fr = "Billets de blog, éditoriaux et tribunes, reconnus aux mots de l'adresse (approximatif) ; la popularité du site compte moins.", de = "Blogbeiträge, Leitartikel und Kommentare, erkannt an den Wörtern der Adresse (ungefähr); die Beliebtheit der Website zählt weniger.", es = "Entradas de blog, editoriales y columnas, reconocidas por las palabras de la dirección (aproximado); la popularidad del sitio cuenta menos.", pt = "Posts de blog, editoriais e colunas, reconhecidos pelas palavras do endereço (aproximado); a popularidade do site conta menos." }
+paths = ["/blog/", "/blogs/", "blogspot", "wordpress", "substack", "medium", "/opinioni/", "/opinione/", "/editoriale/", "/editoriali/", "/opinion/", "/opinions/", "/meinung/", "/kommentar/", "/tribune/", "/opiniao/", "/columna/"]
+weights = "search.pagerank_weight=0.15"
+
+[[profile]]
+key = "documentazione"
+name = "Documentazione tecnica"
+description = "Manuali, guide e riferimenti tecnici, riconosciuti dalle parole dell'indirizzo; più in alto i siti di documentazione noti."
+names = { en = "Technical documentation", fr = "Documentation technique", de = "Technische Dokumentation", es = "Documentación técnica", pt = "Documentação técnica" }
+descriptions = { en = "Manuals, guides and technical references, recognised by the words of the address; well-known documentation sites first.", fr = "Manuels, guides et références techniques, reconnus aux mots de l'adresse ; les sites de documentation connus en haut.", de = "Handbücher, Anleitungen und technische Referenzen, erkannt an den Wörtern der Adresse; bekannte Dokumentationsseiten zuerst.", es = "Manuales, guías y referencias técnicas, reconocidos por las palabras de la dirección; primero los sitios de documentación conocidos.", pt = "Manuais, guias e referências técnicas, reconhecidos pelas palavras do endereço; primeiro os sites de documentação conhecidos." }
+paths = ["/docs/", "/doc/", "/documentation/", "/documentazione/", "/manual/", "/manuale/", "/reference/", "/api/", "/guide/", "/handbook/", "/wiki/", "/tutorial/", "readthedocs", "man7"]
+boosts = [
+  { sites = ["developer.mozilla.org", "docs.rs", "doc.rust-lang.org", "docs.python.org", "learn.microsoft.com", "wiki.archlinux.org", "man7.org", "readthedocs.io", "postgresql.org", "kernel.org"], weight = 1.5 },
+]
+
+[[profile]]
+key = "educativi"
+name = "Contenuti educativi"
+description = "Più in alto enciclopedie, dizionari e siti di studio; niente schede di prodotti; conta di più l'autorevolezza (PageRank)."
+names = { en = "Educational content", fr = "Contenus éducatifs", de = "Bildungsinhalte", es = "Contenidos educativos", pt = "Conteúdos educativos" }
+descriptions = { en = "Encyclopedias, dictionaries and study sites first; no product pages; authority (PageRank) counts more.", fr = "Encyclopédies, dictionnaires et sites d'étude en haut ; pas de fiches produit ; l'autorité (PageRank) compte plus.", de = "Enzyklopädien, Wörterbücher und Lernseiten zuerst; keine Produktseiten; Autorität (PageRank) zählt mehr.", es = "Primero enciclopedias, diccionarios y sitios de estudio; sin fichas de producto; la autoridad (PageRank) cuenta más.", pt = "Primeiro enciclopédias, dicionários e sites de estudo; sem páginas de produto; a autoridade (PageRank) conta mais." }
+exclude_kinds = ["prodotto"]
+boosts = [
+  { sites = ["wikipedia.org", "wikibooks.org", "wikiversity.org", "wiktionary.org", "wikisource.org", "treccani.it", "britannica.com", "khanacademy.org", "openstax.org"], weight = 1.6 },
+]
+weights = "search.pagerank_weight=0.5"
+
+[[profile]]
+key = "senza-commercio"
+name = "Senza commercio"
+description = "Toglie negozi online e pagine di vendita: grandi negozi noti, schede di prodotto e indirizzi con parole come shop, carrello, offerte. È un'approssimazione: qualche negozio passa, qualche pagina utile sparisce."
+names = { en = "No shopping", fr = "Sans commerce", de = "Ohne Shopping", es = "Sin comercio", pt = "Sem comércio" }
+descriptions = { en = "Removes online shops and sales pages: well-known big stores, product pages and addresses with words like shop, cart, deals. It is an approximation: some shops get through, some useful pages disappear.", fr = "Retire les boutiques en ligne et les pages de vente : grandes boutiques connues, fiches produit et adresses avec des mots comme shop, panier, offres. C'est une approximation : quelques boutiques passent, quelques pages utiles disparaissent.", de = "Entfernt Onlineshops und Verkaufsseiten: bekannte große Shops, Produktseiten und Adressen mit Wörtern wie shop, warenkorb, angebote. Eine Näherung: manche Shops rutschen durch, manche nützliche Seite verschwindet.", es = "Quita tiendas en línea y páginas de venta: grandes tiendas conocidas, fichas de producto y direcciones con palabras como shop, carrito, ofertas. Es una aproximación: alguna tienda pasa, alguna página útil desaparece.", pt = "Remove lojas online e páginas de venda: grandes lojas conhecidas, páginas de produto e endereços com palavras como shop, carrinho, ofertas. É uma aproximação: algumas lojas passam, algumas páginas úteis desaparecem." }
+exclude_kinds = ["prodotto"]
+exclude_sites = ["amazon.it", "amazon.com", "amazon.de", "amazon.fr", "amazon.es", "amazon.co.uk", "ebay.it", "ebay.com", "ebay.de", "ebay.fr", "aliexpress.com", "alibaba.com", "temu.com", "shein.com", "wish.com", "etsy.com", "zalando.it", "zalando.de", "subito.it", "kijiji.it", "idealo.it", "idealo.de", "trovaprezzi.it", "kelkoo.it", "mediaworld.it", "unieuro.it", "euronics.it", "leroymerlin.it", "manomano.it", "otto.de", "cdiscount.com", "fnac.com", "elcorteingles.es", "mercadolivre.com.br"]
+exclude_paths = ["/shop/", "/store/", "/negozio/", "/carrello/", "/cart/", "/checkout/", "/prodotto/", "/prodotti/", "/product/", "/products/", "/acquista/", "/buy/", "/offerte/", "/offerta/", "/deals/", "/coupon/", "/warenkorb/", "/panier/", "/carrito/", "/carrinho/"]

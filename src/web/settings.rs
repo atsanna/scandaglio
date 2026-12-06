@@ -28,6 +28,28 @@ fn ui_options(selected: Option<&str>, l: L) -> String {
     o
 }
 
+/// Scelta del profilo di ordinamento: quello del sito, nessuno, o uno dei profili.
+/// Vuoto se non ci sono profili.
+fn profile_field(app: &AppState, selected: Option<&str>, l: L) -> String {
+    let list = app.profiles();
+    if list.is_empty() {
+        return String::new();
+    }
+    let lang = l.code();
+    let cfg = crate::config::current();
+    let site = list.iter().find(|p| p.key == cfg.profiles.default.trim()).map(|p| p.label(lang)).unwrap_or(l.t("tools.profile_none"));
+    let opt = |v: &str, label: &str| {
+        let sel = if selected.unwrap_or("") == v { " selected" } else { "" };
+        format!(r#"<option value="{}"{sel}>{}</option>"#, esc(v), esc(label))
+    };
+    let mut o = opt("", &l.f("settings.profile_site", &[("name", &site)]));
+    o.push_str(&opt(crate::profiles::NONE, l.t("tools.profile_none")));
+    for p in list.iter() {
+        o.push_str(&opt(&p.key, p.label(lang)));
+    }
+    format!(r#"<label for="pr">{}</label><select id="pr" name="pr">{o}</select><span class="hint">{}</span>"#, l.t("settings.profile"), l.t("settings.profile_hint"))
+}
+
 pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(sq): Query<SettingsQuery>) -> Html<String> {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
@@ -53,6 +75,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
 <span><b>{}</b></span><div class="choices">{per_page}</div><span class="hint">{}</span>
 <span><b>{}</b></span><div class="choices">{}</div><span class="hint">{}</span>
 <label for="lang">{}</label><select id="lang" name="lang">{}</select><span class="hint">{}</span>
+{}
 <h2>{}</h2>
 <span><b>{}</b></span><div class="choices">{}</div><span class="hint">{}</span>
 <span><b>SafeSearch</b></span><div class="choices">{}</div><span class="hint">{}</span>
@@ -74,6 +97,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
         t("settings.pref_lang"),
         lang_options(&e, prefs.lang.as_deref(), t("settings.no_pref"), l),
         t("settings.pref_lang_hint"),
+        profile_field(&app, prefs.profile.as_deref(), l),
         t("settings.search"),
         t("settings.suggest"),
         check("ac", prefs.autocomplete, "settings.suggest_box"),
@@ -97,6 +121,8 @@ pub(crate) struct SaveSettings {
     pub(crate) safe: Option<String>,
     /// Lingua dell'interfaccia (vuota = automatica).
     pub(crate) ui: Option<String>,
+    /// Profilo di ordinamento (vuoto = quello del sito, "-" = nessuno).
+    pub(crate) pr: Option<String>,
 }
 
 pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
@@ -110,6 +136,7 @@ pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
         autocomplete: s.ac.as_deref() == Some("1"),
         safe: s.safe.as_deref() == Some("1"),
         ui: s.ui.filter(|l| !l.is_empty() && l.len() <= 8 && l.chars().all(|c| c.is_ascii_alphabetic() || c == '-')),
+        profile: s.pr.as_deref().and_then(super::prefs::profile_pref),
         ..Default::default()
     };
     ([(header::SET_COOKIE, prefs.to_cookie())], Redirect::to("/impostazioni?salvate=1")).into_response()

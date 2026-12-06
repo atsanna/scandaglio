@@ -23,6 +23,7 @@ mod mcp;
 mod index;
 mod lists;
 mod parse;
+mod profiles;
 mod search;
 mod semantic;
 mod settings;
@@ -141,6 +142,9 @@ enum Cmd {
         query: Vec<String>,
         #[arg(long, default_value_t = 1)]
         page: usize,
+        /// Profilo di ordinamento (chiave, da data/profili.toml), prima della ricerca
+        #[arg(long)]
+        profilo: Option<String>,
     },
     /// Misura l'ordinamento sull'insieme di prova (data/valutazione.toml) e salva l'esecuzione
     Valuta {
@@ -156,6 +160,9 @@ enum Cmd {
         /// Controlla solo che i risultati attesi siano nell'indice
         #[arg(long)]
         verifica: bool,
+        /// Profilo di ordinamento da applicare a tutte le configurazioni (chiave, da data/profili.toml)
+        #[arg(long)]
+        profilo: Option<String>,
     },
 }
 
@@ -293,17 +300,23 @@ async fn main() -> Result<()> {
             let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone() };
             admin::serve(ctx, &addr, cfg.admin.allow_remote).await
         }
-        Cmd::Valuta { variants, solo, senza_salvare, verifica } => {
+        Cmd::Valuta { variants, solo, senza_salvare, verifica, profilo } => {
             // Le varianti cambiano solo alcuni valori del file di configurazione in uso.
             let text = config_path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-            tokio::task::spawn_blocking(move || eval::command(&data, &text, &variants, solo.as_deref(), !senza_salvare, verifica)).await?
+            let opts = eval::Options { only: solo, save: !senza_salvare, check_only: verifica, profile: profilo };
+            tokio::task::spawn_blocking(move || eval::command(&data, &text, &variants, &opts)).await?
         }
-        Cmd::Search { query, page } => {
+        Cmd::Search { query, page, profilo } => {
             let mut engine = search::Engine::open(&data.join("index"))?;
-            // Come il server pubblico: semantica se accesa, reranker secondo [rerank].
+            // Come il server pubblico: semantica se accesa, pesi dei siti, reranker secondo [rerank].
             engine.set_semantic(cfg.semantic.enabled.then(|| search::Semantic::load(&data)).flatten());
+            engine.set_boosts(search::Boosts::load(&data).unwrap_or_default());
             engine.warm_up();
-            let opts = search::SearchOptions { page, ..Default::default() };
+            let profile = match profilo.as_deref() {
+                Some(k) => Some(std::sync::Arc::new(profiles::Active::new(std::sync::Arc::new(profiles::store::find(&data, k)?), &cfg)?)),
+                None => None,
+            };
+            let opts = search::SearchOptions { page, profile, ..Default::default() };
             let r = engine.search(&query.join(" "), &opts)?;
             println!("{} risultati in {:.1} ms", r.total, r.took_ms);
             if let Some(s) = &r.suggestion {

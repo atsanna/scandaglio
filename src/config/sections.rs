@@ -2,7 +2,7 @@
 //! nel file di esempio stesso (TEMPLATE): un'unica fonte, che è anche ciò che
 //! la pagina Configurazione dell'amministrazione mostra e modifica.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 #[derive(Deserialize, Debug, Clone)]
@@ -75,8 +75,9 @@ pub struct IndexSection {
     pub near_duplicates: bool,
 }
 
-/// Ordinamento e presentazione dei risultati.
-#[derive(Deserialize, Debug, Clone)]
+/// Ordinamento e presentazione dei risultati. Serialize serve ai profili di
+/// ordinamento, che ne cambiano i valori per una sola ricerca.
+#[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct SearchSection {
     pub results_per_page: usize,
@@ -95,13 +96,14 @@ pub struct SearchSection {
     pub pref_lang_boost: f32,
     pub news_freshness_boost: f32,
     pub news_freshness_days: f32,
+    pub freshness_all_tabs: bool,
     pub collapse_translations: bool,
     pub bangs: bool,
     pub tracker_weight: f32,
 }
 
 /// Ricerca semantica (serve il modello: scandaglio modello).
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct SemanticSection {
     pub enabled: bool,
@@ -117,7 +119,7 @@ pub struct SemanticSection {
 
 /// Reranker: un cross-encoder rilegge domanda e pagina per i primi risultati
 /// (serve il modello: scandaglio modello reranker).
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct RerankSection {
     pub enabled: bool,
@@ -139,6 +141,17 @@ pub struct EvalSection {
     /// Configurazioni da confrontare: "nome: sezione.chiave=valore …".
     pub variants: Vec<String>,
     pub keep_runs: usize,
+}
+
+/// Profili di ordinamento (data/profili.toml, pagina Profili dell'amministrazione).
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ProfilesSection {
+    pub enabled: bool,
+    /// Profilo di chi non ne sceglie uno (chiave; vuoto = nessuno).
+    pub default: String,
+    /// Opzioni "sezione.chiave" che un profilo non può cambiare.
+    pub locked: Vec<String>,
 }
 
 /// Import da Common Crawl (scandaglio importa).
@@ -256,6 +269,7 @@ from_template!(
     SemanticSection => semantic,
     RerankSection => rerank,
     EvalSection => eval,
+    ProfilesSection => profiles,
     ImportSection => import,
     ServerSection => server,
     UiSection => ui,

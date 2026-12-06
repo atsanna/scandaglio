@@ -62,7 +62,9 @@
   }
 
   more.onclick = () => { first.classList.remove('clip'); more.hidden = true; };
-  turn(first, b.querySelector('.aio-src-inline'), b.dataset.q, '/ai?q=' + encodeURIComponent(b.dataset.q), {}, true);
+  // Stesso profilo di ordinamento dei risultati della pagina.
+  const pr = b.dataset.pr || '-';
+  turn(first, b.querySelector('.aio-src-inline'), b.dataset.q, '/ai?q=' + encodeURIComponent(b.dataset.q) + '&pr=' + encodeURIComponent(pr), {}, true);
 
   b.querySelector('.aio-ask').onsubmit = e => {
     e.preventDefault();
@@ -78,7 +80,7 @@
     t.querySelector('.aio-q').textContent = q;
     b.querySelector('.aio-thread').appendChild(t);
     t.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    const body = JSON.stringify({ q, history: hist.slice(-6) });
+    const body = JSON.stringify({ q, pr, history: hist.slice(-6) });
     turn(t.querySelector('.aio-text'), t.querySelector('.aio-src-inline'), q, '/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body }, false);
   };
 

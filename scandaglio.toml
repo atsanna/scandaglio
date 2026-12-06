@@ -218,6 +218,10 @@ pref_lang_boost = 1.35
 news_freshness_boost = 3.0
 news_freshness_days = 7.0
 
+# La spinta delle pagine recenti qui sopra vale in tutte le schede, non solo in
+# Notizie. Di solito spenta: la accende per esempio il profilo «Notizie recenti».
+freshness_all_tabs = false
+
 # La stessa pagina tradotta in più lingue (/fr/pagina, fr.sito.it, ?lang=fr)
 # compare una volta sola, nella lingua di chi cerca se c'è.
 collapse_translations = true
@@ -313,6 +317,36 @@ variants = [
 
 # Esecuzioni conservate in data/valutazione/: oltre, si cancellano le più vecchie.
 keep_runs = 50
+
+[profiles]
+# Profili di ordinamento: regole salvate che chi cerca sceglie dal menu
+# «Profilo» degli strumenti dei risultati (o nelle impostazioni, o con pr= nell'indirizzo):
+# filtri (siti, lingue, tipi di file e di pagina, età, parole dell'indirizzo),
+# pesi di siti e valori di ordinamento cambiati per quella sola ricerca.
+# L'elenco sta in data/profili.toml e si modifica dall'amministrazione (Profili);
+# finché il file non c'è valgono quelli di esempio. false = menu nascosto e
+# profili ignorati.
+enabled = true
+
+# Profilo di chi non ne sceglie uno (la sua chiave, per esempio "notizie");
+# vuoto = nessuno, l'ordinamento di sempre.
+default = ""
+
+# Un profilo può cambiare i numeri e i sì/no delle sezioni [search], [semantic]
+# e [rerank] scrivendo "sezione.chiave=valore", come le configurazioni della
+# valutazione. Queste opzioni non riguardano l'ordinamento e restano escluse.
+locked = [
+  "search.results_per_page",
+  "search.max_images",
+  "search.bangs",
+  "semantic.batch",
+  "semantic.passage_tokens",
+  "semantic.threads",
+  "semantic.low_priority",
+  "semantic.similar_min_pages",
+  "rerank.batch",
+  "rerank.max_parallel",
+]
 
 [import]
 # Import da Common Crawl (scandaglio importa): file WET col testo delle pagine.

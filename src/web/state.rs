@@ -2,9 +2,11 @@
 //! Ogni 5 secondi controlla la cartella dei dati e la configurazione: se
 //! l'indice è stato ricostruito o i vettori semantici aggiornati riapre il
 //! motore, se i pesi dei siti sono cambiati li ricarica, se scandaglio.toml è
-//! cambiato (per esempio dall'amministrazione) applica i nuovi valori.
+//! cambiato (per esempio dall'amministrazione) applica i nuovi valori; lo
+//! stesso per i profili di ordinamento (data/profili.toml).
 
 use crate::index::BUILD_INFO;
+use crate::profiles::{Active, Profile};
 use crate::search::{Boosts, Engine, Semantic};
 use crate::settings::Settings;
 use anyhow::Result;
@@ -28,6 +30,8 @@ pub struct AppState {
     pub(crate) limits: super::guard::RateLimit,
     /// Scorciatoie «!bang», ricaricate con i pesi dei siti.
     bangs: RwLock<Arc<std::collections::HashMap<String, crate::bangs::Bang>>>,
+    /// Profili di ordinamento, ricaricati quando cambia data/profili.toml.
+    profiles: RwLock<Arc<Vec<Arc<Profile>>>>,
 }
 
 /// Date di modifica dei file da cui dipende il server.
@@ -37,6 +41,7 @@ struct Stamps {
     vectors: Option<SystemTime>,
     sites: Option<SystemTime>,
     config: Option<SystemTime>,
+    profiles: Option<SystemTime>,
 }
 
 fn modified(p: &Path) -> Option<SystemTime> {
@@ -47,7 +52,7 @@ impl AppState {
     pub fn open(data: &Path, config_path: Option<PathBuf>) -> Result<Arc<Self>> {
         let engine = open_engine(data)?;
         let http = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
-        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default(), cache: Default::default(), limits: Default::default(), bangs: RwLock::new(Arc::new(crate::bangs::map(data))) }))
+        Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default(), cache: Default::default(), limits: Default::default(), bangs: RwLock::new(Arc::new(crate::bangs::map(data))), profiles: RwLock::new(Arc::new(load_profiles(data))) }))
     }
 
     /// Il motore in uso adesso.
@@ -72,6 +77,23 @@ impl AppState {
         bangs.get(&key).map(|b| crate::bangs::target(b, &rest, lang))
     }
 
+    /// I profili di ordinamento in uso (vuoto se spenti da profiles.enabled).
+    pub(crate) fn profiles(&self) -> Arc<Vec<Arc<Profile>>> {
+        if !crate::config::current().profiles.enabled {
+            return Arc::new(Vec::new());
+        }
+        self.profiles.read().unwrap().clone()
+    }
+
+    /// Il profilo per una richiesta: `pr` dell'indirizzo, poi le impostazioni,
+    /// poi profiles.default (profiles::choose); None se nessuno o sconosciuto.
+    pub(crate) fn profile_for(&self, pr: Option<&str>, prefs: &super::prefs::Prefs) -> Option<Arc<Active>> {
+        let cfg = crate::config::current();
+        let key = crate::profiles::choose(pr, prefs.profile.as_deref(), &cfg.profiles.default)?;
+        let p = self.profiles().iter().find(|p| p.key == key)?.clone();
+        Active::new(p, &cfg).map_err(|e| warn!("profilo {key}: {e:#}")).ok().map(Arc::new)
+    }
+
     fn replace(&self, e: Engine) {
         *self.engine.write().unwrap() = Arc::new(e);
         self.cache.clear();
@@ -83,6 +105,7 @@ impl AppState {
             vectors: modified(&self.data.join(crate::semantic::vectors::FILE)),
             sites: modified(&self.data.join(crate::semantic::sites::FILE)),
             config: self.config_path.as_deref().and_then(modified),
+            profiles: modified(&crate::profiles::store::path(&self.data)),
         }
     }
 }
@@ -93,6 +116,17 @@ fn open_engine(data: &Path) -> Result<Engine> {
     e.set_semantic(semantic.then(|| Semantic::load(data)).flatten());
     e.set_boosts(Boosts::load(data)?);
     Ok(e)
+}
+
+/// I profili del file (o quelli di esempio); con un file sbagliato, nessuno.
+fn load_profiles(data: &Path) -> Vec<Arc<Profile>> {
+    match crate::profiles::store::load(data) {
+        Ok(list) => list.into_iter().map(Arc::new).collect(),
+        Err(e) => {
+            warn!("profili di ordinamento non caricati: {e:#}");
+            Vec::new()
+        }
+    }
 }
 
 fn settings_version(data: &Path) -> i64 {
@@ -141,6 +175,12 @@ fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
             Ok(semantic_changed) => reopen |= semantic_changed,
             Err(e) => warn!("configurazione non ricaricata, resta la precedente: {e:#}"),
         }
+    }
+    if now.profiles != old.profiles {
+        let list = load_profiles(&state.data);
+        info!("profili di ordinamento ricaricati: {}", list.len());
+        *state.profiles.write().unwrap() = Arc::new(list);
+        state.cache.clear();
     }
     reopen |= now.index.is_some() && now.index != old.index;
     reopen |= now.vectors != old.vectors || now.sites != old.sites;

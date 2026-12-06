@@ -28,6 +28,7 @@ pub struct Config {
     pub semantic: SemanticSection,
     pub rerank: RerankSection,
     pub eval: EvalSection,
+    pub profiles: ProfilesSection,
     pub import: ImportSection,
     pub ui: UiSection,
     pub gpu: GpuSection,
@@ -45,6 +46,28 @@ impl Default for Config {
 }
 
 static CURRENT: RwLock<Option<Arc<Config>>> = RwLock::new(None);
+
+thread_local! {
+    /// Configurazione di una sola ricerca (profilo di ordinamento), valida solo
+    /// su questo thread finché vive la `Scope` che l'ha impostata.
+    static SCOPED: std::cell::RefCell<Option<Arc<Config>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Finché vive, `current()` su questo thread restituisce la configurazione data
+/// (per i profili di ordinamento: cambiano i pesi di una sola ricerca, senza
+/// toccare quella in uso per le altre). Alla fine torna quella di prima.
+pub struct Scope(Option<Arc<Config>>);
+
+pub fn scoped(cfg: Arc<Config>) -> Scope {
+    Scope(SCOPED.with(|s| s.replace(Some(cfg))))
+}
+
+impl Drop for Scope {
+    fn drop(&mut self) {
+        let prev = self.0.take();
+        SCOPED.with(|s| *s.borrow_mut() = prev);
+    }
+}
 static BASE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// La cartella della configurazione, se impostata.
@@ -69,6 +92,9 @@ pub fn dotenv(name: &str) -> Option<String> {
 
 /// La configurazione in uso (quella predefinita finché non se ne imposta una).
 pub fn current() -> Arc<Config> {
+    if let Some(c) = SCOPED.with(|s| s.borrow().clone()) {
+        return c;
+    }
     if let Some(c) = CURRENT.read().unwrap().as_ref() {
         return c.clone();
     }
@@ -190,6 +216,8 @@ impl Config {
         anyhow::ensure!(r.top_n >= 2, "rerank.top_n deve essere almeno 2");
         anyhow::ensure!((16..=500).contains(&r.passage_tokens), "rerank.passage_tokens va fra 16 e 500");
         anyhow::ensure!(r.max_parallel > 0 && r.batch > 0, "rerank.max_parallel e rerank.batch devono essere maggiori di zero");
+        let d = self.profiles.default.trim();
+        anyhow::ensure!(d.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'), "profiles.default: chiave di profilo non valida");
         anyhow::ensure!(self.eval.keep_runs > 0, "eval.keep_runs deve essere maggiore di zero");
         let i = &self.import;
         anyhow::ensure!(i.max_lang_share > 0.0 && i.max_lang_share <= 1.0, "import.max_lang_share va fra 0 (escluso) e 1");
@@ -245,5 +273,20 @@ mod tests {
         assert_eq!(cfg.rerank.model, "BAAI/bge-reranker-base");
         assert!(parse_with("", &[o("rerank.pesi", "1")]).is_err());
         assert!(parse_with("", &[o("rerank.weight", "3")]).is_err());
+    }
+
+    #[test]
+    fn configurazione_di_una_sola_ricerca() {
+        let mut c = Config::default();
+        c.search.pagerank_weight = 9.0;
+        let before = current().search.pagerank_weight;
+        {
+            let _s = scoped(Arc::new(c));
+            assert_eq!(current().search.pagerank_weight, 9.0);
+            // Su un altro thread vale quella di sempre.
+            let other = std::thread::spawn(|| current().search.pagerank_weight).join().unwrap();
+            assert_eq!(other, before);
+        }
+        assert_eq!(current().search.pagerank_weight, before);
     }
 }

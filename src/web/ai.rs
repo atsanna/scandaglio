@@ -10,6 +10,7 @@ use crate::ai::markdown::{self, Cite};
 use crate::ai::prompt::Turn;
 use crate::ai::{self, Source};
 use crate::i18n::L;
+use crate::profiles::Active;
 use crate::search::SearchOptions;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
@@ -45,12 +46,16 @@ impl AiState {
 #[derive(Deserialize)]
 pub(crate) struct AiParams {
     q: String,
+    /// Profilo di ordinamento dei risultati della pagina ("-" = nessuno).
+    pr: Option<String>,
 }
 
 /// Domanda successiva: il testo nuovo e i turni precedenti.
 #[derive(Deserialize)]
 pub(crate) struct FollowUp {
     q: String,
+    #[serde(default)]
+    pr: Option<String>,
     #[serde(default)]
     history: Vec<Turn>,
 }
@@ -85,9 +90,9 @@ fn topic_words(q: &str) -> Vec<String> {
 /// famoso?" dopo "cosa sono i nuraghi" vuole pagine sui nuraghi famosi); se la
 /// domanda non ha parole d'argomento ("dimmi altro") o nessuna pagina le
 /// contiene, quelli della prima domanda, che restano il contesto.
-fn find_sources(app: &AppState, q: &str, first: Option<&str>) -> (Vec<Source>, Vec<Card>) {
+fn find_sources(app: &AppState, q: &str, first: Option<&str>, profile: Option<Arc<Active>>) -> (Vec<Source>, Vec<Card>) {
     let e = app.engine();
-    let opts = SearchOptions::default();
+    let opts = SearchOptions { profile, ..Default::default() };
     let hits = |query: &str| e.search(query, &opts).map(|r| r.hits).unwrap_or_default();
     let mut picked = Vec::new();
     match first {
@@ -139,11 +144,11 @@ fn cited(text: &str, n: usize) -> Vec<usize> {
 }
 
 /// Genera la risposta mandando gli eventi: sources (HTML), html (testo finora), done (testo), error.
-async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, tx: mpsc::UnboundedSender<Event>) {
+async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profile: Option<Arc<Active>>, tx: mpsc::UnboundedSender<Event>) {
     let conf = crate::config::current();
     let cfg = &conf.ai;
     let send = |ev: &str, data: String| tx.send(Event::default().event(ev).data(data)).is_ok();
-    let key = format!("{}\u{1}{q}", l.code());
+    let key = format!("{}\u{1}{q}\u{1}{profile:?}", l.code());
     if history.is_empty() {
         let hit = app.ai_state.cache.lock().unwrap().get(&key).cloned();
         if let Some((src, html, text)) = hit {
@@ -159,7 +164,7 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, tx: mp
     }
     let first = history.first().map(|t| t.q.clone());
     let (a2, q2) = (app.clone(), q.clone());
-    let (sources, cards) = tokio::task::spawn_blocking(move || find_sources(&a2, &q2, first.as_deref())).await.unwrap_or_default();
+    let (sources, cards) = tokio::task::spawn_blocking(move || find_sources(&a2, &q2, first.as_deref(), profile)).await.unwrap_or_default();
     let src_html = source_cards(&cards, l);
     send("sources", src_html.clone());
     let cites: Vec<(String, String)> = cards.iter().map(|c| (c.url.clone(), c.site.clone())).collect();
@@ -210,27 +215,29 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, tx: mp
     }
 }
 
-fn start(app: Arc<AppState>, l: L, q: &str, history: Vec<Turn>) -> Stream {
+fn start(app: Arc<AppState>, l: L, q: &str, history: Vec<Turn>, profile: Option<Arc<Active>>) -> Stream {
     let (tx, rx) = mpsc::unbounded_channel();
     let q: String = q.trim().chars().take(300).collect();
     if !crate::config::current().ai.enabled || q.is_empty() {
         let _ = tx.send(Event::default().event("error").data(l.t("ai.off")));
     } else {
-        tokio::spawn(produce(app, l, q, history, tx));
+        tokio::spawn(produce(app, l, q, history, profile, tx));
     }
     to_sse(rx)
 }
 
 /// Prima risposta, per la domanda della pagina.
 pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<AiParams>) -> Stream {
-    let l = Prefs::from_headers(&headers).l;
-    start(app, l, &p.q, vec![])
+    let prefs = Prefs::from_headers(&headers);
+    let profile = app.profile_for(p.pr.as_deref(), &prefs);
+    start(app, prefs.l, &p.q, vec![], profile)
 }
 
 /// Domanda successiva nella conversazione.
 pub(crate) async fn ai_follow(State(app): State<Arc<AppState>>, headers: HeaderMap, Json(f): Json<FollowUp>) -> Stream {
-    let l = Prefs::from_headers(&headers).l;
-    start(app, l, &f.q, f.history.into_iter().take(6).collect())
+    let prefs = Prefs::from_headers(&headers);
+    let profile = app.profile_for(f.pr.as_deref(), &prefs);
+    start(app, prefs.l, &f.q, f.history.into_iter().take(6).collect(), profile)
 }
 
 /// Voto alla risposta (utile o no), annotato in data/ai-voti.jsonl.

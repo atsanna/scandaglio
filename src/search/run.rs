@@ -36,10 +36,12 @@ impl Engine {
     ) -> Result<(Vec<(f32, DocAddress)>, usize)> {
         let pref = o.pref_lang.as_deref().map(text::lang_code).unwrap_or(0);
         let boosts = Some(self.boosts()).filter(|b| o.use_boosts && !b.is_empty());
-        let news = o.vertical == super::Vertical::News;
         let now = chrono::Utc::now().timestamp();
         let cfg = crate::config::current();
         let s = cfg.search.clone();
+        // Spinta delle pagine recenti: nella scheda Notizie, o ovunque se
+        // search.freshness_all_tabs (per esempio dal profilo «Notizie recenti»).
+        let news = o.vertical == super::Vertical::News || s.freshness_all_tabs;
         let collector = TopDocs::with_limit(s.max_candidates.max(10)).tweak_score(move |seg: &SegmentReader| {
             let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
             let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
@@ -67,10 +69,21 @@ impl Engine {
         if let Some(b) = &boosts {
             apply_site_weights(searcher, b, &mut top);
         }
+        // Pesi dei siti del profilo di ordinamento, dopo quelli dell'amministrazione.
+        if let Some(p) = o.profile.as_ref().filter(|p| !p.boosts.is_empty()) {
+            apply_site_weights(searcher, &p.boosts, &mut top);
+        }
         Ok((top, count))
     }
 
+    /// Ricerca. Con un profilo di ordinamento, per tutta la ricerca (e solo su
+    /// questo thread) vale la configurazione con i valori cambiati dal profilo.
     pub fn search(&self, q: &str, o: &SearchOptions) -> Result<Results> {
+        let _scope = o.profile.as_ref().and_then(|p| p.config.clone()).map(crate::config::scoped);
+        self.search_now(q, o)
+    }
+
+    fn search_now(&self, q: &str, o: &SearchOptions) -> Result<Results> {
         let start = Instant::now();
         let pq = ParsedQuery::parse(q);
         let searcher = self.reader.searcher();
@@ -98,8 +111,10 @@ impl Engine {
         }
         // Ricerca semantica: riordino per significato; sulle ricerche semplici,
         // anche pagine affini che non contengono le parole.
-        if o.semantic && !o.verbatim {
-            let plain = pq.is_plain() && o.vertical == super::Vertical::All && o.lang.is_none() && o.since.is_none();
+        if o.semantic && !o.verbatim && crate::config::current().semantic.enabled {
+            // Le pagine affini senza le parole non passano dai filtri: non con un profilo che filtra.
+            let filtered = o.profile.as_ref().is_some_and(|p| p.profile.has_filters());
+            let plain = pq.is_plain() && o.vertical == super::Vertical::All && o.lang.is_none() && o.since.is_none() && !filtered;
             let added = self.semantic_rerank(&searcher, q, &mut top, plain, o.safe);
             res.semantic = self.semantic.is_some();
             if added > 0 && total == 0 {
@@ -133,6 +148,7 @@ impl Engine {
 
     /// Pagine simili a una pagina dell'indice (per contenuto).
     pub fn similar(&self, id: u64, o: &SearchOptions) -> Result<Option<(String, Results)>> {
+        let _scope = o.profile.as_ref().and_then(|p| p.config.clone()).map(crate::config::scoped);
         let start = Instant::now();
         let searcher = self.reader.searcher();
         let Some((addr, doc)) = self.find(&searcher, id)? else { return Ok(None) };

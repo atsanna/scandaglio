@@ -55,7 +55,8 @@ function ask(q) {
   const t = bubble(q);
   t.scrollIntoView({ behavior: "smooth", block: "start" });
   const txt = t.querySelector(".aio-text"), src = t.querySelector(".aim-src");
-  const body = JSON.stringify({ q, history: hist.slice(-6).map(h => ({ q: h.q, a: h.a })) });
+  // Profilo di ordinamento dell'indirizzo (pr=), se c'è: altrimenti quello delle impostazioni.
+  const body = JSON.stringify({ q, pr: main.dataset.pr || null, history: hist.slice(-6).map(h => ({ q: h.q, a: h.a })) });
   let html = "", sources = "";
   sse("/ai", { method: "POST", headers: { "content-type": "application/json" }, body }, (ev, d) => {
     if (ev === "sources") { sources = d.includes('class="src') ? `<h3>${T.sources}</h3>${d}` : ""; src.innerHTML = sources; }

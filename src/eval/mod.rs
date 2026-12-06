@@ -6,6 +6,7 @@
 //!   scandaglio valuta                         le configurazioni di eval.variants
 //!   scandaglio valuta --variante "r: rerank.enabled=true"
 //!   scandaglio valuta --verifica              solo: i risultati attesi sono nell'indice?
+//!   scandaglio valuta --profilo notizie       con un profilo di ordinamento
 
 pub mod judgments;
 pub mod metrics;
@@ -18,11 +19,25 @@ pub mod variant;
 use anyhow::Result;
 use std::path::Path;
 
-/// Il comando `valuta`: `specs` le configurazioni (vuoto = eval.variants),
-/// `only` un pezzo di testo per provare solo alcune ricerche.
-pub fn command(data: &Path, config_text: &str, specs: &[String], only: Option<&str>, save: bool, check_only: bool) -> Result<()> {
+/// Scelte del comando `valuta`.
+#[derive(Default)]
+pub struct Options {
+    /// Un pezzo di testo per provare solo alcune ricerche.
+    pub only: Option<String>,
+    /// Salva l'esecuzione in data/valutazione/.
+    pub save: bool,
+    /// Controlla solo che i risultati attesi siano nell'indice.
+    pub check_only: bool,
+    /// Profilo di ordinamento applicato a tutte le configurazioni.
+    pub profile: Option<String>,
+}
+
+/// Il comando `valuta`: `specs` le configurazioni (vuoto = eval.variants).
+pub fn command(data: &Path, config_text: &str, specs: &[String], o: &Options) -> Result<()> {
+    let (only, save, check_only) = (o.only.as_deref(), o.save, o.check_only);
     let cfg = crate::config::current();
     let variants = variant::parse_all(if specs.is_empty() { &cfg.eval.variants } else { specs })?;
+    let profile = o.profile.as_deref().map(|k| crate::profiles::store::find(data, k)).transpose()?;
     if save {
         judgments::ensure(data)?;
     }
@@ -42,7 +57,7 @@ pub fn command(data: &Path, config_text: &str, specs: &[String], only: Option<&s
         }
         return Ok(());
     }
-    let run = runner::run(&engine, &queries, &variants, config_text, &|m| tracing::info!("{m}"))?;
+    let run = runner::run(&engine, &queries, &variants, config_text, profile.as_ref(), &|m| tracing::info!("{m}"))?;
     report::print(&run);
     if save {
         let p = runs::save(data, &run, cfg.eval.keep_runs)?;

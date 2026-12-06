@@ -19,7 +19,7 @@ pub(crate) async fn lucky(State(app): State<Arc<AppState>>, headers: HeaderMap, 
     if let Some(to) = app.bang_target(&q, prefs.l.code()) {
         return Redirect::to(&to).into_response();
     }
-    let opts = options(&p, &prefs);
+    let opts = options(&p, &prefs, app.profile_for(p.pr(), &prefs));
     let _ = e;
     match app.search(q.clone(), opts).await {
         Ok(r) if !r.hits.is_empty() => Redirect::to(&r.hits[0].url).into_response(),
@@ -43,7 +43,7 @@ pub(crate) async fn suggest(State(app): State<Arc<AppState>>, Query(s): Query<Su
 
 pub(crate) async fn api(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<Params>) -> Response {
     let prefs = Prefs::from_headers(&headers);
-    let opts = options(&p, &prefs);
+    let opts = options(&p, &prefs, app.profile_for(p.pr(), &prefs));
     match app.search(p.q(), opts).await {
         Ok(r) => Json(r).into_response(),
         _ => (axum::http::StatusCode::INTERNAL_SERVER_ERROR, "errore").into_response(),

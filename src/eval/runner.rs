@@ -8,7 +8,9 @@ use super::metrics::{self, Scores, DEPTH};
 use super::pattern::Kind;
 use super::runs::{QueryRun, Run, VariantRun};
 use super::variant::Variant;
+use crate::profiles::{Active, Profile};
 use crate::search::{Boosts, Engine, SearchOptions, Semantic};
+use std::sync::Arc;
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::path::Path;
@@ -53,12 +55,13 @@ pub fn missing(engine: &Engine, queries: &[Query]) -> Result<Vec<(String, String
     Ok(out)
 }
 
-/// Una configurazione su tutte le ricerche. `cfg` deve essere già quella in uso.
-fn run_variant(engine: &Engine, v: &Variant, cfg: &crate::config::Config, queries: &[Query], progress: &dyn Fn(&str)) -> Result<VariantRun> {
+/// Una configurazione su tutte le ricerche. `cfg` deve essere già quella in uso;
+/// `profile`, se c'è, è il profilo di ordinamento già preparato su `cfg`.
+fn run_variant(engine: &Engine, v: &Variant, cfg: &crate::config::Config, profile: Option<Arc<Active>>, queries: &[Query], progress: &dyn Fn(&str)) -> Result<VariantRun> {
     engine.warm_up();
     let mut out = Vec::with_capacity(queries.len());
     for (i, q) in queries.iter().enumerate() {
-        let opts = SearchOptions { per_page: DEPTH, ui_lang: Some(q.lang.clone()), semantic: cfg.semantic.enabled, ..Default::default() };
+        let opts = SearchOptions { per_page: DEPTH, ui_lang: Some(q.lang.clone()), semantic: cfg.semantic.enabled, profile: profile.clone(), ..Default::default() };
         let started = Instant::now();
         let r = engine.search(&q.text, &opts).with_context(|| format!("ricerca «{}»", q.text))?;
         let ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -80,9 +83,14 @@ fn run_variant(engine: &Engine, v: &Variant, cfg: &crate::config::Config, querie
         }
     }
     let judged: Vec<&Scores> = out.iter().filter_map(|q| q.scores.as_ref()).collect();
+    // Con un profilo: nel nome e nei valori, per distinguerla nella cronologia.
+    let (name, overrides) = match &profile {
+        Some(p) => (format!("{} · profilo {}", v.name, p.key()), format!("profilo={} {}", p.key(), v.describe()).trim().to_string()),
+        None => (v.name.clone(), v.describe()),
+    };
     Ok(VariantRun {
-        name: v.name.clone(),
-        overrides: v.describe(),
+        name,
+        overrides,
         semantic: cfg.semantic.enabled && engine.semantic_vectors() > 0,
         rerank: cfg.rerank.enabled,
         rerank_weight: cfg.rerank.weight,
@@ -96,7 +104,7 @@ fn run_variant(engine: &Engine, v: &Variant, cfg: &crate::config::Config, querie
 
 /// Tutte le configurazioni su tutte le ricerche. `config_text` è il file di
 /// configurazione in uso, a cui ogni variante cambia solo i suoi valori.
-pub fn run(engine: &Engine, queries: &[Query], variants: &[Variant], config_text: &str, progress: &dyn Fn(&str)) -> Result<Run> {
+pub fn run(engine: &Engine, queries: &[Query], variants: &[Variant], config_text: &str, profile: Option<&Profile>, progress: &dyn Fn(&str)) -> Result<Run> {
     let started = chrono::Utc::now().timestamp();
     let clock = Instant::now();
     let original = crate::config::current();
@@ -104,8 +112,12 @@ pub fn run(engine: &Engine, queries: &[Query], variants: &[Variant], config_text
     let mut out = Vec::with_capacity(variants.len());
     for v in variants {
         let cfg = v.config(config_text, &original).with_context(|| format!("configurazione «{}»", v.name))?;
+        let active = match profile {
+            Some(p) => Some(Arc::new(Active::new(Arc::new(p.clone()), &cfg).with_context(|| format!("profilo «{}» con «{}»", p.key, v.name))?)),
+            None => None,
+        };
         crate::config::set_current(cfg.clone());
-        let r = run_variant(engine, v, &cfg, queries, progress);
+        let r = run_variant(engine, v, &cfg, active, queries, progress);
         crate::config::set_current((*original).clone());
         out.push(r?);
     }
