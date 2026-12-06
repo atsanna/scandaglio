@@ -447,6 +447,7 @@ lang = "Lingua predefinita delle interfacce (ricerca e amministrazione): it, en,
 follow_browser = "Usa la lingua del browser del visitatore, se c'è il suo catalogo. Chi cerca può comunque sceglierne un'altra nelle impostazioni."
 
 [admin.cfg.admin]
+disk_dirs = "Cartelle in più di cui la Panoramica mostra la dimensione accanto ai dati, relative alla cartella della configurazione (per esempio ollama, con i modelli del docker-compose) o assolute."
 addr = "Servizio di amministrazione (scandaglio admin): dati dell'indice, statistiche, pesi dei siti, segnalazioni, avvio di crawl e indicizzazione. È un servizio a parte, senza password: va tenuto su un indirizzo locale. Per usarlo da un altro computer meglio un tunnel SSH o una VPN che esporlo."
 allow_remote = "Permette un indirizzo non locale. Lascialo a false se non sai di averne bisogno."
 auto_crawl_suggestions = "Approvare una segnalazione avvia da sé un crawl (o la passa a quello in corso) e poi aggiorna l'indice con le sole pagine nuove, senza ricostruirlo."
@@ -698,3 +699,17 @@ refresh_at = "Aggiornamento: ricontrolla le pagine vecchie, legge i feed, fa pul
 vectors_at = "Vettori semantici delle pagine nuove o cambiate (corsia in background)."
 maps_at = "Pacchetti di mappe riscaricati dalla build più recente (corsia in background)."
 lists_at = "Lista SafeSearch dei siti per adulti."
+
+[admin.disk]
+title = "Spazio su disco"
+data = "data (tutto)"
+free = "Liberi sul disco dei dati: {free} su {total}"
+index = "indice"
+crawl = "archivio del crawler"
+vectors = "vettori semantici"
+maps = "mappe"
+models = "modelli"
+thumbs = "miniature"
+import = "import Common Crawl"
+logs = "registri"
+other = "altro"

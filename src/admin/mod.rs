@@ -9,6 +9,7 @@ mod choices;
 mod cleanup;
 mod configuration;
 mod data;
+mod disk;
 mod gpu_card;
 mod format;
 mod jobs;
@@ -166,7 +167,12 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         app
     } else {
         tracing::info!("amministrazione sotto il prefisso {base}");
-        Router::new().nest(&base, app).layer(axum::middleware::from_fn(prefix::links))
+        // "/admin/" (con la barra) rinvia a "/admin", la pagina principale.
+        let home = base.clone();
+        Router::new()
+            .route(&format!("{base}/"), get(move || async move { axum::response::Redirect::permanent(&home) }))
+            .nest(&base, app)
+            .layer(axum::middleware::from_fn(prefix::links))
     };
     // Controlla i lavori ogni 2 secondi: fine, esito, indice dopo il crawl.
     stats_cache::spawn(state.clone());

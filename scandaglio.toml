@@ -416,3 +416,8 @@ base_path = ""
 # Indirizzo del sito pubblico per i link dell'amministrazione (copia cache delle
 # pagine), per esempio "https://scandaglio.docker.localdev". Vuoto = http://server.addr.
 public_url = ""
+
+# Cartelle in più di cui la Panoramica mostra la dimensione accanto ai dati,
+# relative alla cartella della configurazione (per esempio ollama, con i modelli
+# del docker-compose) o assolute.
+disk_dirs = ["ollama"]

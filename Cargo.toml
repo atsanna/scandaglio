@@ -43,6 +43,7 @@ axum-server = { version = "0.9.2", features = ["tls-rustls"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 osmpbf = "0.3"
+rustix = { version = "0.38", features = ["fs"] }
 
 [features]
 # Variante con scheda grafica NVIDIA (serve il CUDA Toolkit per compilarla):

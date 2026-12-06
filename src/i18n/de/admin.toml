@@ -438,6 +438,7 @@ lang = "Standardsprache der Oberflächen (Suche und Verwaltung): it, en, fr, de,
 follow_browser = "Die Browsersprache des Besuchers verwenden, wenn es dafür einen Katalog gibt. Suchende können in den Einstellungen trotzdem eine andere wählen."
 
 [admin.cfg.admin]
+disk_dirs = "Zusätzliche Ordner, deren Größe die Übersicht neben den Daten zeigt, relativ zum Konfigurationsordner (zum Beispiel ollama mit den Modellen des docker-compose) oder absolut."
 addr = "Verwaltungsdienst (scandaglio admin): Indexdaten, Statistiken, Website-Gewichte, Vorschläge, Start von Crawl und Indexierung. Ein eigener Dienst ohne Passwort: auf einer lokalen Adresse belassen. Für den Zugriff von einem anderen Computer besser einen SSH-Tunnel oder ein VPN nutzen, statt ihn offenzulegen."
 allow_remote = "Erlaubt eine nicht lokale Adresse. Auf false lassen, wenn Sie es nicht sicher brauchen."
 auto_crawl_suggestions = "Das Genehmigen einer Meldung startet selbst einen Crawl (oder übergibt sie dem laufenden) und aktualisiert danach den Index nur mit den neuen Seiten, ohne ihn neu aufzubauen."
@@ -688,3 +689,17 @@ refresh_at = "Aktualisierung: prüft alte Seiten erneut, liest Feeds, räumt auf
 vectors_at = "Semantische Vektoren neuer oder geänderter Seiten (Hintergrundspur)."
 maps_at = "Kartenpakete erneut aus dem neuesten Build heruntergeladen (Hintergrundspur)."
 lists_at = "SafeSearch-Liste der Seiten für Erwachsene."
+
+[admin.disk]
+title = "Speicherplatz"
+data = "data (gesamt)"
+free = "Frei auf der Datenplatte: {free} von {total}"
+index = "Index"
+crawl = "Crawler-Archiv"
+vectors = "semantische Vektoren"
+maps = "Karten"
+models = "Modelle"
+thumbs = "Vorschaubilder"
+import = "Common-Crawl-Import"
+logs = "Protokolle"
+other = "Sonstiges"

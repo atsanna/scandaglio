@@ -99,6 +99,23 @@ fn langs_section(l: L, langs: &[(String, u32)], total: u64) -> String {
     )
 }
 
+/// Spazio su disco: dati divisi per parte, cartelle in più, spazio libero.
+fn disk_section(l: L, d: &super::disk::Disk) -> String {
+    let max = d.parts.iter().chain(&d.extra).map(|i| i.bytes).max().unwrap_or(1).max(1);
+    let row = |i: &super::disk::Item| {
+        let label = if i.label_is_key { l.t(&i.key).to_string() } else { esc(&i.key) };
+        let pct = (i.bytes as f64 / max as f64 * 100.0).round() as u32;
+        format!(r#"<tr><td>{label}</td><td class="num">{}</td><td class="bar"><span style="width:{pct}%"></span></td></tr>"#, bytes(i.bytes, l))
+    };
+    let mut rows: String = d.parts.iter().map(row).collect();
+    rows.push_str(&format!(r#"<tr class="tot"><td>{}</td><td class="num">{}</td><td></td></tr>"#, l.t("admin.disk.data"), bytes(d.data, l)));
+    for i in &d.extra {
+        rows.push_str(&row(i));
+    }
+    let free = d.free.map(|(f, t)| format!(r#"<p class="sub">{}</p>"#, l.f("admin.disk.free", &[("free", &bytes(f, l)), ("total", &bytes(t, l))]))).unwrap_or_default();
+    format!(r#"<section class="card"><h2>{}</h2><table class="tbl disk">{rows}</table>{free}</section>"#, l.t("admin.disk.title"))
+}
+
 pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> Html<String> {
     let ui = Ui::from(&headers);
     let l = ui.l;
@@ -179,6 +196,9 @@ fn render(state: &AdminState, l: L) -> String {
             h.push_str(&format!(r#"<h1>{}</h1><div class="cards">"#, l.t("admin.overview.no_index")));
             h.push_str(&archive_section(l, &counts));
         }
+    }
+    if let Some(s) = &snap {
+        h.push_str(&disk_section(l, &s.disk));
     }
     h.push_str(&days_section(l, &days));
     h.push_str(&runs_section(l, &runs));

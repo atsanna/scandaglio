@@ -198,6 +198,7 @@ pub struct AdminSection {
     pub auto_crawl_suggestions: bool,
     pub base_path: String,
     pub public_url: String,
+    pub disk_dirs: Vec<String>,
 }
 
 /// `Default` di ogni sezione: quella del file di esempio.

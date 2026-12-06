@@ -438,6 +438,7 @@ lang = "Langue par défaut des interfaces (recherche et administration) : it, en
 follow_browser = "Utiliser la langue du navigateur du visiteur, si son catalogue existe. L'utilisateur peut toujours en choisir une autre dans ses paramètres."
 
 [admin.cfg.admin]
+disk_dirs = "Dossiers supplémentaires dont la Vue d'ensemble affiche la taille à côté des données, relatifs au dossier de la configuration (par exemple ollama, avec les modèles du docker-compose) ou absolus."
 addr = "Service d'administration (scandaglio admin) : données de l'index, statistiques, poids des sites, suggestions, lancement des crawls et de l'indexation. C'est un service à part, sans mot de passe : gardez-le sur une adresse locale. Pour l'utiliser depuis un autre ordinateur, mieux vaut un tunnel SSH ou un VPN que de l'exposer."
 allow_remote = "Autorise une adresse non locale. Laissez false si vous ne savez pas en avoir besoin."
 auto_crawl_suggestions = "Approuver un signalement lance un crawl tout seul (ou le confie à celui en cours), puis met à jour l'index avec les seules nouvelles pages, sans le reconstruire."
@@ -688,3 +689,17 @@ refresh_at = "Mise à jour : revérifie les anciennes pages, lit les flux, fait 
 vectors_at = "Vecteurs sémantiques des pages nouvelles ou modifiées (file en arrière-plan)."
 maps_at = "Paquets de cartes retéléchargés depuis la version la plus récente (file en arrière-plan)."
 lists_at = "Liste SafeSearch des sites pour adultes."
+
+[admin.disk]
+title = "Espace disque"
+data = "data (total)"
+free = "Libres sur le disque des données : {free} sur {total}"
+index = "index"
+crawl = "archive du crawler"
+vectors = "vecteurs sémantiques"
+maps = "cartes"
+models = "modèles"
+thumbs = "miniatures"
+import = "import Common Crawl"
+logs = "journaux"
+other = "autre"

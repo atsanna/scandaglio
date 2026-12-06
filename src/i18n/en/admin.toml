@@ -438,6 +438,7 @@ lang = "Default language of the interfaces (search and admin): it, en, fr, de, e
 follow_browser = "Use the visitor's browser language, if there is a catalog for it. Searchers can still choose another in their settings."
 
 [admin.cfg.admin]
+disk_dirs = "Extra folders whose size the Overview shows next to the data, relative to the configuration folder (for example ollama, with the docker-compose models) or absolute."
 addr = "Admin service (scandaglio admin): index data, statistics, site weights, suggestions, starting crawls and indexing. It is a separate service with no password: keep it on a local address. To use it from another computer, an SSH tunnel or a VPN is better than exposing it."
 allow_remote = "Allows a non-local address. Leave it false unless you know you need it."
 auto_crawl_suggestions = "Approving a suggestion starts a crawl by itself (or hands it to the running one) and then updates the index with only the new pages, without rebuilding it."
@@ -688,3 +689,17 @@ refresh_at = "Refresh: rechecks old pages, reads feeds, cleans up; then updates 
 vectors_at = "Semantic vectors of new or changed pages (background lane)."
 maps_at = "Map packages downloaded again from the latest build (background lane)."
 lists_at = "SafeSearch list of adult sites."
+
+[admin.disk]
+title = "Disk space"
+data = "data (total)"
+free = "Free on the data disk: {free} of {total}"
+index = "index"
+crawl = "crawler archive"
+vectors = "semantic vectors"
+maps = "maps"
+models = "models"
+thumbs = "thumbnails"
+import = "Common Crawl import"
+logs = "logs"
+other = "other"

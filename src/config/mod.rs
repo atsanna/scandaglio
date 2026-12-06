@@ -45,6 +45,11 @@ impl Default for Config {
 static CURRENT: RwLock<Option<Arc<Config>>> = RwLock::new(None);
 static BASE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
+/// La cartella della configurazione, se impostata.
+pub fn base_dir() -> Option<&'static Path> {
+    BASE_DIR.get().map(PathBuf::as_path)
+}
+
 /// Cartella della configurazione (per .env e lang/); da impostare all'avvio.
 pub fn set_base_dir(dir: PathBuf) {
     let _ = BASE_DIR.set(dir);

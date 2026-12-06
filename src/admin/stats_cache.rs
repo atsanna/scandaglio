@@ -14,6 +14,7 @@ pub struct Snapshot {
     pub counts: Counts,
     pub sites: Vec<SiteRow>,
     pub per_day: Vec<(String, i64)>,
+    pub disk: super::disk::Disk,
     /// Quando è stata fatta (secondi Unix).
     pub at: i64,
 }
@@ -29,9 +30,11 @@ impl StatsCache {
     }
 }
 
-fn compute(db: &Path) -> Option<Snapshot> {
+fn compute(db: &Path, data_dir: &Path) -> Option<Snapshot> {
     let c = data::open_ro(db).ok().flatten()?;
+    let extra = crate::config::current().admin.disk_dirs.clone();
     Some(Snapshot {
+        disk: super::disk::compute(data_dir, crate::config::base_dir(), &extra),
         counts: data::counts(&c).unwrap_or_default(),
         sites: data::sites(&c, "", 300).unwrap_or_default(),
         per_day: data::pages_per_day(&c, 14).unwrap_or_default(),
@@ -45,7 +48,7 @@ pub fn spawn(state: Arc<AdminState>) {
         loop {
             let st = state.clone();
             let _ = tokio::task::spawn_blocking(move || {
-                if let Some(s) = compute(&st.crawl_db()) {
+                if let Some(s) = compute(&st.crawl_db(), &st.ctx.data) {
                     *st.stats.snap.write().unwrap() = Some(Arc::new(s));
                 }
                 if let Some(e) = st.engine() {

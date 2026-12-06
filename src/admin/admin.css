@@ -93,3 +93,9 @@ table.grid td .btn{white-space:nowrap}
 .cfgsave{position:sticky;bottom:0;display:flex;gap:14px;align-items:center;padding:12px 0;background:var(--bg)}
 .cfgsave span{color:var(--muted);font-size:14px}
 @media (max-width:720px){.cfgrow{grid-template-columns:1fr}}
+
+/* Spazio su disco nella Panoramica. */
+.disk td.num{text-align:right;white-space:nowrap;padding-right:12px}
+.disk td.bar{width:45%}
+.disk td.bar span{display:block;height:8px;border-radius:4px;background:var(--mag);min-width:2px}
+.disk tr.tot td{font-weight:650;border-top:1px solid var(--line)}
