@@ -444,6 +444,8 @@ feed_max_per_site = "Feed letti al massimo per ogni sito segnalato."
 feed_max_items = "Voci prese al massimo da ogni feed (anche negli aggiornamenti)."
 count_trackers = "Conta in ogni pagina i tracker di terze parti: script, pixel, iframe e fogli di un altro sito che compaiono nella lista dei tracker (scandaglio liste). Senza la lista, o con false, le pagine restano col conteggio sconosciuto, che nella ricerca non pesa né in bene né in male."
 tracker_list = "Lista dei domini traccianti, in formato Adblock Plus: EasyPrivacy, licenza GPLv3 o CC BY-SA 3.0, scaricata e ridotta in data/liste/tracker.txt."
+lang_model = 'Riconoscimento della lingua delle pagine (quote per lingua, filtro lang:, doppioni tradotti). "auto": il modello fastText lid.176 (176 lingue, circa 1 MB, licenza CC BY-SA 3.0, più preciso sui testi brevi) se è in data/models/lid.176/, altrimenti whatlang; "fasttext": come auto, e se manca lo scarica da solo prima di crawl, aggiornamento e Kiwix; "whatlang": sempre whatlang. Il modello si scarica anche con scandaglio modello lingua.'
+lang_min_prob = "Probabilità minima (da 0 a 1) perché la lingua trovata da fastText valga più di quella dichiarata dalla pagina (attributo lang); sotto, vale quella della pagina, se c'è. Con whatlang vale il suo giudizio di affidabilità."
 
 [admin.cfg.refresh]
 older_than_days = "Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione). Ricontrolla le pagine scaricate da più di questi giorni."
@@ -692,6 +694,9 @@ min_free_mb = "Memoria libera minima sulla scheda, in MB: con meno si usa il pro
 gpu_mode_auto = "automatica: la scheda se c'è e funziona, altrimenti il processore"
 gpu_mode_gpu = "scheda grafica (quella indicata sotto)"
 gpu_mode_cpu = "solo processore"
+lang_model_auto = "automatico: fastText lid.176 se scaricato, altrimenti whatlang"
+lang_model_fasttext = "fastText lid.176 (scaricato da solo se manca)"
+lang_model_whatlang = "solo whatlang"
 day_mon = "lunedì"
 day_tue = "martedì"
 day_wed = "mercoledì"

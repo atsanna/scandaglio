@@ -146,6 +146,19 @@ count_trackers = true
 # GPLv3 o CC BY-SA 3.0, scaricata e ridotta in data/liste/tracker.txt.
 tracker_list = "https://easylist.to/easylist/easyprivacy.txt"
 
+# Riconoscimento della lingua delle pagine (quote per lingua, filtro lang:,
+# doppioni tradotti). "auto": il modello fastText lid.176 (176 lingue, circa
+# 1 MB, licenza CC BY-SA 3.0, più preciso sui testi brevi) se è in
+# data/models/lid.176/, altrimenti whatlang; "fasttext": come auto, e se manca lo
+# scarica da solo prima di crawl, aggiornamento e Kiwix; "whatlang": sempre
+# whatlang. Il modello si scarica anche con scandaglio modello lingua.
+lang_model = "auto"
+
+# Probabilità minima (da 0 a 1) perché la lingua trovata da fastText valga più di
+# quella dichiarata dalla pagina (attributo lang); sotto, vale quella della
+# pagina, se c'è. Con whatlang vale il suo giudizio di affidabilità.
+lang_min_prob = 0.5
+
 [refresh]
 # Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione).
 # Ricontrolla le pagine scaricate da più di questi giorni.

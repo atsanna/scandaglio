@@ -3,7 +3,7 @@
 
 use super::extract::collapse;
 use super::{Parsed, Rich};
-use crate::text::iso3_to_2;
+use crate::text::langid;
 use std::io::Read;
 use url::Url;
 
@@ -86,9 +86,7 @@ pub fn parse_document(bytes: &[u8], kind: DocKind, url: &Url) -> Option<Parsed> 
     let title = meta_title
         .or_else(|| lines.iter().find(|l| (8..=150).contains(&l.chars().count())).cloned())
         .unwrap_or(file_name);
-    let lang = whatlang::detect(&body.chars().take(5000).collect::<String>())
-        .map(|i| iso3_to_2(i.lang().code()).to_string())
-        .unwrap_or_default();
+    let lang = langid::detect(&body.chars().take(5000).collect::<String>()).map(|g| g.lang).unwrap_or_default();
     Some(Parsed {
         description: body.chars().take(240).collect(),
         title: title.chars().take(200).collect(),

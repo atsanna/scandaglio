@@ -43,6 +43,8 @@ pub struct CrawlSection {
     pub feed_max_items: usize,
     pub count_trackers: bool,
     pub tracker_list: String,
+    pub lang_model: String,
+    pub lang_min_prob: f64,
 }
 
 impl CrawlSection {

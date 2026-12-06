@@ -27,7 +27,7 @@ l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
 | `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità; alla fine rifà siti simili e punteggi di qualità |
 | `qualita` | rifà i punteggi di qualità dei testi dai vettori semantici (pochi secondi); `qualita --addestra esempi.jsonl` addestra una testa nuova (vedi «Qualità dei testi») |
 | `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
-| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB) e, con `rerank.enabled`, il reranker (altri 470 MB); `modello semantico` o `modello reranker` per uno solo |
+| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB), con `rerank.enabled` il reranker (altri 470 MB) e il modello della lingua fastText lid.176 (circa 1 MB, se `crawl.lang_model` non è `whatlang`); `modello semantico`, `modello reranker` o `modello lingua` per uno solo |
 | `liste` | scarica le liste esterne in `data/liste/`: UT1 dei siti per adulti per SafeSearch ed EasyPrivacy dei tracker di terze parti; `liste safesearch` o `liste tracker` per una sola |
 | `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
 | `mappe` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--rifai` riscarica anche i presenti; `mappe tile`, `mappe luoghi`, `mappe file` per una parte sola |
@@ -70,7 +70,7 @@ un altro); i percorsi relativi valgono rispetto alla sua cartella.
 | Sezione | Contenuto | Quando vale |
 |---|---|---|
 | (in cima) | cartella dei dati | al riavvio |
-| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati, conteggio dei tracker e loro lista | dal prossimo crawl |
+| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati, conteggio dei tracker e loro lista, riconoscimento della lingua (fastText o whatlang) e sua soglia | dal prossimo crawl |
 | `[refresh]` | età delle pagine da ricontrollare, soglie di pulizia, feed | dal prossimo aggiornamento |
 | `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
 | `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie e pagine recenti, doppioni tradotti, penalità dei tracker, peso della qualità dei testi | subito |
@@ -809,6 +809,7 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `crawl/` | ciclo, ripresa e segnalati, scheduler con quote per lingua, robots.txt, richieste con nuovi tentativi, motivi degli scarti (`reasons`), feed, sitemap, aggiornamento |
 | `import/` | file WET di Common Crawl: lettura in streaming, scaricamento, quota per lingua |
 | `parse/` | testo, date, charset, schema.org, immagini, feed, risorse caricate dalla pagina, PDF/DOCX/ODT |
+| `text/` | analizzatori per lingua, simhash, codici e nomi delle lingue, riconoscimento della lingua (`langid`: fastText lid.176 o whatlang) |
 | `trackers/` | lista EasyPrivacy ridotta ai domini, confronto delle risorse, conteggio per pagina, fattore di ordinamento |
 | `index/` | catalogo leggero, PageRank, quasi-duplicati, scrittura a blocchi |
 | `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
@@ -865,6 +866,32 @@ percorsi di `crawl.feed_paths` (`/feed`, `/rss`, `/feed.xml`…). Legge al più
 richiesta alla volta con la pausa del sito. Le voci, le più recenti per prime,
 vanno in coda subito dopo la pagina segnalata; in un sito pieno passano dal
 rinnovo. I feed trovati restano nell'archivio e `aggiorna` li rilegge.
+
+**Lingua delle pagine.** La lingua di ogni pagina e documento (per le quote per
+lingua del crawl, il filtro `lang:`, i doppioni tradotti, le mediane della
+qualità) si riconosce dal titolo e dall'inizio del testo con il modello
+[fastText `lid.176`](https://fasttext.cc/docs/en/language-identification.html)
+(176 lingue, file quantizzato `lid.176.ftz` di circa 1 MB, letto in Rust puro
+dalla libreria `fasttext-pure-rs`, senza C++). Il modello non sta nel codice:
+`scandaglio modello lingua` lo scarica in `data/models/lid.176/` (con ripresa,
+controllandone dimensione e SHA-256); con `crawl.lang_model = "fasttext"` lo
+scaricano da soli crawl, aggiornamento e Kiwix se manca. Con `"auto"` (il
+predefinito) si usa se c'è, altrimenti si resta su
+[whatlang](https://github.com/greyblake/whatlang-rs), con un solo messaggio nel
+registro; `"whatlang"` lo esclude. Se la probabilità della risposta di fastText
+è sotto `crawl.lang_min_prob` (0,5) vince la lingua dichiarata dalla pagina
+(attributo `lang` di `<html>`), se c'è. Le pagine già in archivio tengono la
+lingua di prima finché non si riscaricano. Su un campione di prova di 171 frasi in
+12 lingue (it, en, fr, de, es, pt e altre sei), le 147 brevi (fino a 60
+caratteri, come titoli e voci di menu) sono riconosciute al 96% da lid.176
+contro l'80% di whatlang (che confonde spesso spagnolo e portoghese, o prende
+«About us» per francese); i testi lunghi al 100% da entrambi. Non costa di più:
+circa 0,15 ms per pagina su un core (fastText legge i primi 2000 caratteri;
+whatlang sui suoi 5000 circa 0,2 ms), meno di 3 MB di memoria e 10 ms per
+caricarlo. Il modello lid.176 è di Facebook AI Research, distribuito con licenza
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (A. Joulin,
+E. Grave, P. Bojanowski, T. Mikolov, *Bag of Tricks for Efficient Text
+Classification*, 2016).
 
 ## Buona educazione del crawler
 

@@ -131,9 +131,9 @@ enum Cmd {
         #[arg(long)]
         uscita: Option<PathBuf>,
     },
-    /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB) e, se acceso, il reranker
+    /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB), il reranker se acceso, la lingua (fastText lid.176, circa 1 MB)
     Modello {
-        /// Solo uno: semantico o reranker (senza: il semantico, più il reranker se rerank.enabled)
+        /// Solo uno: semantico, reranker o lingua (senza: il semantico, il reranker se rerank.enabled, la lingua se crawl.lang_model non è "whatlang")
         quale: Option<String>,
     },
     /// Costruisce l'indice dall'archivio del crawler
@@ -232,6 +232,10 @@ async fn main() -> Result<()> {
         }
         _ => None,
     };
+    // Con crawl.lang_model = "fasttext" il modello della lingua serve ai lavori che leggono le pagine.
+    if matches!(cli.cmd, Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Kiwix) {
+        text::langid::ensure_model(&data).await;
+    }
     match cli.cmd {
         Cmd::Init => unreachable!(),
         Cmd::Crawl { seeds, max_pages, max_per_host, concurrency, delay_ms, max_depth, max_lang_share, favor_langs, suggest } => {
@@ -258,12 +262,16 @@ async fn main() -> Result<()> {
             Ok(())
         }
         Cmd::Modello { quale } => {
-            let (sem, rer) = match quale.as_deref() {
-                None => (true, cfg.rerank.enabled),
-                Some("semantico") => (true, false),
-                Some("reranker") => (false, true),
-                Some(x) => anyhow::bail!("modello sconosciuto «{x}»: semantico o reranker"),
+            let (sem, rer, lid) = match quale.as_deref() {
+                None => (true, cfg.rerank.enabled, cfg.crawl.lang_model != "whatlang"),
+                Some("semantico") => (true, false, false),
+                Some("reranker") => (false, true, false),
+                Some("lingua") => (false, false, true),
+                Some(x) => anyhow::bail!("modello sconosciuto «{x}»: semantico, reranker o lingua"),
             };
+            if lid {
+                text::langid::download(&data).await?;
+            }
             if sem {
                 semantic::download::download(&data).await?;
             }
