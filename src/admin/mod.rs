@@ -160,6 +160,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori/avvia", post(jobs::start))
         .route("/lavori/ferma", post(jobs::stop))
         .route("/lavori/mappe", post(maps_card::save))
+        .route("/lavori/pianificazione", post(schedule_card::save))
         .route("/lingua", get(ui::set_lang))
         .with_state(state.clone());
     let base = base_path();

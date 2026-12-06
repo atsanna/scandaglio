@@ -118,6 +118,8 @@ fn render(state: &AdminState, l: L, p: &PageParams) -> String {
         l.t("admin.config.save"),
         l.t("admin.config.save_note")
     ));
+    // Con #sezione nell'indirizzo (link da altre pagine) la sezione si apre già.
+    h.push_str(r#"<script>{const d=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(d&&d.tagName==="DETAILS"){d.open=true;d.scrollIntoView({block:"start"})}}</script>"#);
     h
 }
 

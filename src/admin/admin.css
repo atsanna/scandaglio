@@ -99,3 +99,12 @@ table.grid td .btn{white-space:nowrap}
 .disk td.bar{width:45%}
 .disk td.bar span{display:block;height:8px;border-radius:4px;background:var(--mag);min-width:2px}
 .disk tr.tot td{font-weight:650;border-top:1px solid var(--line)}
+
+/* Pianificazione nel riquadro dei lavori. */
+.sched td{vertical-align:middle}
+.sched td.days{white-space:nowrap}
+.sched label.day{display:inline-block;margin:0 2px 0 0;cursor:pointer}
+.sched label.day input{position:absolute;opacity:0;pointer-events:none}
+.sched label.day span{display:inline-block;min-width:30px;text-align:center;padding:3px 4px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--muted)}
+.sched label.day input:checked+span{background:var(--mag);border-color:var(--mag);color:#fff}
+.sched label.day input:focus-visible+span{outline:2px solid var(--mag);outline-offset:1px}

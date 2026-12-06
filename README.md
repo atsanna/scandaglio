@@ -124,8 +124,9 @@ minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata f
 **Pianificazione.** In Crawl e indice il riquadro Pianificazione mostra per ogni
 lavoro (crawl con indice aggiornato, aggiornamento, vettori, pacchetti di mappe,
 lista SafeSearch) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
-giorni si scelgono in Configurazione → Pianificazione (`[schedule]`, con il fuso
-orario): li esegue l'amministrazione, che quindi deve restare accesa. Un lavoro
+giorni si scelgono direttamente in quel riquadro (menu dell'ora, caselle dei
+giorni, «Salva la pianificazione»; nessun giorno = tutti i giorni) o in
+Configurazione → Pianificazione (`[schedule]`, con il fuso orario): li esegue l'amministrazione, che quindi deve restare accesa. Un lavoro
 la cui corsia è occupata (o mentre un crawl avviato a mano tiene l'archivio) parte
 appena si libera; se l'amministrazione era spenta all'ora giusta, parte appena si
 riaccende nello stesso giorno. L'ultimo giorno di avvio di ogni lavoro sta in

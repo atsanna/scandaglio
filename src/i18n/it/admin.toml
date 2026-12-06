@@ -268,6 +268,7 @@ save_note = "I valori vengono controllati prima di salvare."
 
 # Messaggi di esito (?ok= e ?err=).
 [admin.msg]
+schedule_saved = "Pianificazione salvata."
 bang_saved = "Scorciatoia !{key} salvata"
 site_refetched = "{n} pagine tolte: il sito si riscarica (le più recenti per prime) e poi l'indice si aggiorna da solo"
 busy_writer = "C'è un lavoro in corso che scrive nell'archivio: riprova quando finisce"
@@ -693,6 +694,10 @@ save = "Salva e scarica"
 busy = "c'è un lavoro in corso nella corsia in background"
 
 [admin.schedule]
+col_time = "Ora"
+col_days = "Giorni"
+days_note = "Nessun giorno scelto = tutti i giorni. Il fuso orario e le altre opzioni sono in Configurazione."
+save = "Salva la pianificazione"
 title = "Pianificazione"
 lead = "Lavori avviati da soli all'ora scelta (fuso {tz}), se l'amministrazione è accesa. Se la corsia è occupata partono appena si libera."
 every_day = "ogni giorno"
@@ -703,7 +708,7 @@ col_job = "Lavoro"
 col_plan = "Quando"
 col_next = "Prossimo avvio"
 col_last = "Ultimo avvio"
-edit = "Modifica in Configurazione"
+edit = "Fuso orario e altre opzioni"
 job_crawl = "Crawl e indice aggiornato"
 job_refresh = "Aggiornamento e indice"
 job_vectors = "Vettori semantici"
