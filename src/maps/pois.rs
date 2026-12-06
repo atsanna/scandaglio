@@ -78,6 +78,41 @@ pub fn words(kind: &str) -> &'static str {
     }
 }
 
+/// Categoria tradotta di una categoria OSM (le stesse chiavi di maps.poi.* e
+/// dello script della mappa), per le schede dei risultati.
+pub fn group(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "restaurant" | "fast_food" | "food_court" => "food",
+        "cafe" | "ice_cream" => "cafe",
+        "bar" | "pub" | "biergarten" | "nightclub" => "bar",
+        "hotel" | "hostel" | "guest_house" | "motel" | "camp_site" | "alpine_hut" => "hotel",
+        "museum" | "gallery" | "arts_centre" => "museum",
+        "theatre" | "cinema" => "theatre",
+        "attraction" | "viewpoint" | "artwork" | "monument" | "memorial" | "castle" | "ruins" | "archaeological_site" => "sight",
+        "place_of_worship" | "church" | "cathedral" | "chapel" => "worship",
+        "school" | "kindergarten" | "university" | "college" => "school",
+        "library" => "library",
+        "hospital" | "clinic" | "doctors" => "hospital",
+        "pharmacy" => "pharmacy",
+        "dentist" | "veterinary" => "health",
+        "supermarket" | "convenience" | "marketplace" => "grocery",
+        "clothes" | "shoes" | "shop" | "department_store" | "mall" | "books" | "bakery" | "butcher" | "florist" | "hairdresser" | "jewelry" | "electronics" | "hardware" | "gift" => "shop",
+        "park" | "garden" | "playground" | "nature_reserve" => "park",
+        "beach_resort" | "marina" | "swimming_pool" => "beach",
+        "station" | "train_station" | "halt" => "station",
+        "bus_station" | "bus_stop" => "bus",
+        "ferry_terminal" => "transport",
+        "parking" => "parking",
+        "fuel" | "charging_station" => "fuel",
+        "bank" | "atm" | "bureau_de_change" => "bank",
+        "post_office" => "post",
+        "police" | "fire_station" => "police",
+        "townhall" | "courthouse" | "embassy" | "community_centre" => "townhall",
+        "sports_centre" | "stadium" | "pitch" | "fitness_centre" | "golf_course" => "sport",
+        _ => return None,
+    })
+}
+
 /// Crea le tabelle dei punti di interesse in un archivio degli indirizzi.
 pub fn create(db: &Connection) -> Result<()> {
     db.execute_batch(

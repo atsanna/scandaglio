@@ -476,6 +476,7 @@ match = "{pct}% similar"
 search_in = "Search this site"
 
 [maps]
+more_on_map = "{n} more on the map"
 bpoi = "Points of interest"
 bpoi_title = "Shops, restaurants, churches, museums and other points of interest"
 bnum = "Nos."

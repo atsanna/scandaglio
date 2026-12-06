@@ -474,6 +474,7 @@ match = "{pct} % Ähnlichkeit"
 search_in = "In der Website suchen"
 
 [maps]
+more_on_map = "{n} weitere auf der Karte"
 bpoi = "Sehenswertes"
 bpoi_title = "Geschäfte, Restaurants, Kirchen, Museen und andere interessante Orte"
 bnum = "Nr."

@@ -478,6 +478,7 @@ match = "{pct}% di somiglianza"
 search_in = "Cerca nel sito"
 
 [maps]
+more_on_map = "altri {n} sulla mappa"
 bpoi = "Punti di interesse"
 bpoi_title = "Negozi, ristoranti, chiese, musei e altri punti di interesse"
 bnum = "Civici"

@@ -229,11 +229,14 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
     if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || crate::maps::packages::downloaded(data).is_empty() {
         return None;
     }
-    let found = crate::maps::serve::search(data, q.trim(), country(l), l.code(), 1).ok()?.into_iter().next()?;
+    let found = crate::maps::serve::search(data, q.trim(), country(l), l.code(), 1).ok()?.into_iter().next();
+    let found = match found {
+        // Città, aree, acque, rilievi, zone e luoghi singoli (monumenti, siti antichi…) col nome esatto.
+        Some(f) if f.name.to_lowercase() == q.trim().to_lowercase() && "PAHTLS".contains(f.kind.chars().next().unwrap_or('X')) => f,
+        // Non è il nome di un luogo: forse un punto di interesse («farmacia siniscola»).
+        _ => return poi_card(data, q, l),
+    };
     let class = found.kind.chars().next().unwrap_or('S');
-    if !found.name.eq_ignore_ascii_case(q.trim()) && found.name.to_lowercase() != q.trim().to_lowercase() || !"PAHTL".contains(class) {
-        return None;
-    }
     let z = zoom_for(&found);
     let pop = if found.population > 0 { format!(" · {} {}", super::fmt_int_l(found.population as u64, l), l.t("maps.inhabitants")) } else { String::new() };
     let wx = if crate::config::current().maps.weather {
@@ -257,6 +260,41 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
         esc(&found.name),
         esc(l.t(&format!("maps.kind.{class}"))),
         esc(&found.country),
+    );
+    Some((html, MINI_SCRIPT))
+}
+
+/// Scheda di un punto di interesse: solo se il nome è proprio la ricerca
+/// («pantheon») o se la ricerca ha più parole e le ritrova tutte (nel punto o
+/// nella località: «distributore esso la caletta»). Il clic apre la mappa
+/// centrata sul punto; «altri sulla mappa» rifà la ricerca nella scheda Mappe.
+fn poi_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static str)> {
+    let q = q.trim();
+    let list = crate::maps::serve::search_pois(data, q, 6).ok()?;
+    let p = list.first()?;
+    let bare = p.name.split(", ").next().unwrap_or(&p.name);
+    let kind = p.kind.strip_prefix("S.").unwrap_or(&p.kind);
+    // Una parola sola: il nome deve essere proprio quello e la categoria una vera
+    // (niente armadietti per pacchi «Amazon» cercando «amazon»).
+    if q.split_whitespace().count() < 2 && (bare.to_lowercase() != q.to_lowercase() || crate::maps::pois::group(kind).is_none()) {
+        return None;
+    }
+    let label = crate::maps::pois::group(kind).map(|g| l.t(&format!("maps.poi.{g}")).to_string()).unwrap_or_else(|| kind.replace('_', " "));
+    let town = if p.name.contains(", ") { String::new() } else { crate::maps::serve::nearest_town(data, p.lat, p.lon, l.code()).ok().flatten().map(|t| format!(" · {t}")).unwrap_or_default() };
+    let more = if list.len() > 1 {
+        format!(r#"<span class="more">{}</span>"#, esc(&l.f("maps.more_on_map", &[("n", &(list.len() - 1))])))
+    } else {
+        String::new()
+    };
+    let html = format!(
+        r#"<a class="placecard" href="/mappe?q={}#m=18/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="17"></div><div class="pc"><b>{}</b><span>{}{town}</span>{more}<span class="osm">© OpenStreetMap</span></div></a>"#,
+        super::util::enc(q),
+        p.lat,
+        p.lon,
+        p.lat,
+        p.lon,
+        esc(&p.name),
+        esc(&label),
     );
     Some((html, MINI_SCRIPT))
 }

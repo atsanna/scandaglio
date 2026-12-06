@@ -343,3 +343,4 @@ aside .panel.aio-side{position:static}
 .maplibregl-ctrl-group.layerbar button { width: auto !important; height: 30px; padding: 0 11px; border-top: 0 !important; border-left: 1px solid #ddd; }
 .maplibregl-ctrl-group.layerbar button:first-child { border-left: 0; }
 @media (max-width: 600px) { .maplibregl-ctrl-group.layerbar button { padding: 0 7px; font-size: 11px; } }
+.placecard .pc .more{color:var(--link,#1a5fb4);font-size:.85em;margin-top:2px}

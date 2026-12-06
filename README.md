@@ -250,6 +250,16 @@ Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
 Protomaps, GeoNames (CC BY 4.0), © ESA WorldCover project / Contains modified
 Copernicus Sentinel data (2021) per le immagini satellitari; MapLibre è sotto licenza BSD-3-Clause.
 
+Lo stesso vale per i **punti di interesse** di OpenStreetMap: con «bar vittoria
+nocera inferiore», «farmacia siniscola» o «distributore esso la caletta» la
+scheda mostra il punto sulla mappa, la categoria, il comune e quanti altri ce ne
+sono; un clic apre la scheda Mappe centrata lì. Per non comparire a sproposito
+la scheda di un punto di interesse esce solo se la ricerca ha più parole e le
+ritrova tutte (nel punto o nella località), oppure, con una parola sola, se è
+esattamente il nome di un punto di una categoria vera (niente armadietti per
+pacchi «Amazon» cercando «amazon»). Monumenti e siti di GeoNames col nome
+esatto («pantheon», «colosseo») hanno la scheda come le città.
+
 ## Docker e Traefik
 
 `docker-compose.yml` avvia Scandaglio dietro il Traefik già installato (rete
