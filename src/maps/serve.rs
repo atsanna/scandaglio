@@ -97,16 +97,37 @@ pub fn info(data: &Path) -> Option<(u8, [f64; 4])> {
     Some((max, bounds))
 }
 
-/// Indirizzi con civico dei pacchetti scaricati che li hanno.
+/// Indirizzi con civico dei pacchetti scaricati che li hanno. Se la ricerca
+/// intera non trova niente (molti indirizzi OSM non hanno la città), le ultime
+/// una o due parole si provano come città di GeoNames e la via si cerca intorno.
 pub fn search_addresses(data: &Path, q: &str, limit: usize) -> Result<Vec<Place>> {
-    let mut out = Vec::new();
-    for p in packages::downloaded(data) {
-        if let Some(mut v) = with(&super::addresses::file(data, p.code), |c| super::addresses::search(c, q, p.code, limit))? {
-            out.append(&mut v);
+    let list = packages::downloaded(data);
+    let run = |q: &str, near: Option<(f64, f64)>| -> Result<Vec<Place>> {
+        let mut out = Vec::new();
+        for p in &list {
+            if let Some(mut v) = with(&super::addresses::file(data, p.code), |c| super::addresses::search(c, q, p.code, limit, near))? {
+                out.append(&mut v);
+            }
+        }
+        out.truncate(limit);
+        Ok(out)
+    };
+    let found = run(q, None)?;
+    if !found.is_empty() {
+        return Ok(found);
+    }
+    for n in [1, 2] {
+        let Some((street, city)) = super::addresses::without_last_words(q, n) else { continue };
+        let towns = search(data, &city, "", 5)?;
+        let town = towns.into_iter().find(|t| t.name.eq_ignore_ascii_case(&city) && matches!(t.kind.chars().next(), Some('P' | 'A')));
+        if let Some(t) = town {
+            let near = run(&street, Some((t.lat, t.lon)))?;
+            if !near.is_empty() {
+                return Ok(near);
+            }
         }
     }
-    out.truncate(limit);
-    Ok(out)
+    Ok(vec![])
 }
 
 /// Luoghi dei soli paesi dei pacchetti scaricati.

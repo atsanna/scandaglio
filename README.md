@@ -185,7 +185,11 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   indirizzi, poi i luoghi. Vengono dagli estratti OpenStreetMap per paese di
   Geofabrik (ODbL): il file .pbf si scarica, se ne tengono via, civico, città, CAP e
   coordinate (nodi ed edifici) in `addresses/<PAESE>.db` con ricerca a testo
-  completo, poi si cancella. `scandaglio mappe indirizzi` fa solo questa parte.
+  completo, poi si cancella (l'Italia: 4,65 milioni di indirizzi, 405 MB). Le parole
+  intere contano prima dei prefissi, lo stesso civico compare una volta sola; se la
+  ricerca intera non trova niente (un quarto degli indirizzi OSM non ha la città),
+  le ultime parole si provano come città di GeoNames e la via si cerca entro circa
+  15 km. `scandaglio mappe indirizzi` fa solo questa parte.
 - **Edifici in 3D**: il pulsante **3D** inclina la mappa e alza gli edifici con
   l'altezza dei dati OSM (8 m se manca); agli zoom più alti compaiono i numeri civici.
 - **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.

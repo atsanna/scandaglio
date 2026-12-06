@@ -152,26 +152,56 @@ fn split(q: &str) -> (Option<String>, Vec<String>) {
 }
 
 /// Indirizzi che corrispondono alla ricerca: solo se c'è un numero civico.
-pub fn search(db: &Connection, q: &str, country: &str, limit: usize) -> Result<Vec<Place>> {
+/// Prima le parole intere, poi come prefissi; senza doppioni (lo stesso civico
+/// può essere sia un nodo sia un edificio). `near`: solo entro ~15 km da quel
+/// punto, più vicini prima (quando la città è stata riconosciuta a parte).
+pub fn search(db: &Connection, q: &str, country: &str, limit: usize, near: Option<(f64, f64)>) -> Result<Vec<Place>> {
     let (Some(number), words) = split(q) else { return Ok(vec![]) };
     if words.is_empty() {
         return Ok(vec![]);
     }
-    let fts = words.iter().map(|w| format!("\"{}\"*", w.replace('"', ""))).collect::<Vec<_>>().join(" ");
     let lead: i64 = number.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0);
-    let mut st = db.prepare_cached(
-        "SELECT a.street, a.number, a.city, a.postcode, a.lat, a.lon FROM addr_fts JOIN addr a ON a.id = addr_fts.rowid
-         WHERE addr_fts MATCH ?1
-         ORDER BY (lower(a.number) = ?2) DESC, bm25(addr_fts, 10.0, 1.0, 1.0), abs(CAST(a.number AS INTEGER) - ?3), a.city
-         LIMIT ?4",
-    )?;
-    let rows = st.query_map(params![fts, number, lead, limit as i64], |r| {
-        let (street, num, city, postcode): (String, String, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
-        let place = [postcode, city].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
-        let name = if place.is_empty() { format!("{street} {num}") } else { format!("{street} {num}, {place}") };
-        Ok(Place { name, lat: r.get(4)?, lon: r.get(5)?, kind: "X.ADDR".into(), country: country.to_string(), population: 0 })
-    })?;
-    Ok(rows.collect::<Result<_, _>>()?)
+    let (lat, lon) = near.unwrap_or((0.0, 0.0));
+    let box_ = if near.is_some() { 0.15 } else { 400.0 };
+    let mut out: Vec<Place> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for prefix in [false, true] {
+        let fts = words.iter().map(|w| format!("\"{}\"{}", w.replace('"', ""), if prefix { "*" } else { "" })).collect::<Vec<_>>().join(" ");
+        let mut st = db.prepare_cached(
+            "SELECT a.street, a.number, a.city, a.postcode, a.lat, a.lon FROM addr_fts JOIN addr a ON a.id = addr_fts.rowid
+             WHERE addr_fts MATCH ?1 AND a.lat BETWEEN ?5 - ?7 AND ?5 + ?7 AND a.lon BETWEEN ?6 - ?7 AND ?6 + ?7
+             ORDER BY (lower(a.number) = ?2) DESC, bm25(addr_fts, 10.0, 1.0, 1.0), abs(CAST(a.number AS INTEGER) - ?3),
+                      (a.lat - ?5) * (a.lat - ?5) + (a.lon - ?6) * (a.lon - ?6)
+             LIMIT ?4",
+        )?;
+        let rows = st.query_map(params![fts, number, lead, (limit * 3) as i64, lat, lon, box_], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?))
+        })?;
+        for row in rows {
+            let (street, num, city, postcode, lat, lon) = row?;
+            if out.len() >= limit || !seen.insert((street.to_lowercase(), num.to_lowercase(), city.to_lowercase())) {
+                continue;
+            }
+            let place = [postcode, city].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
+            let name = if place.is_empty() { format!("{street} {num}") } else { format!("{street} {num}, {place}") };
+            out.push(Place { name, lat, lon, kind: "X.ADDR".into(), country: country.to_string(), population: 0 });
+        }
+        if out.len() >= limit {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// La ricerca senza le ultime `n` parole (che si provano come città).
+pub fn without_last_words(q: &str, n: usize) -> Option<(String, String)> {
+    let parts: Vec<&str> = q.split_whitespace().collect();
+    if parts.len() <= n + 1 {
+        return None;
+    }
+    let (rest, city) = parts.split_at(parts.len() - n);
+    let city = city.join(" ").trim_matches(',').to_string();
+    city.chars().next().is_some_and(|c| c.is_alphabetic()).then(|| (rest.join(" ").trim_end_matches(',').to_string(), city))
 }
 
 #[cfg(test)]
@@ -186,5 +216,7 @@ mod tests {
         assert_eq!(split("Triq ir-Repubblika 222").1, vec!["Triq", "ir", "Repubblika"]);
         assert_eq!(split("corso Vittorio Emanuele II 23/b").0.as_deref(), Some("23/b"));
         assert!(split("piazza Yenne").0.is_none());
+        assert_eq!(without_last_words("via Roma 10 Quartu Sant'Elena", 2), Some(("via Roma 10".into(), "Quartu Sant'Elena".into())));
+        assert_eq!(without_last_words("via Roma 10", 1), Some(("via Roma".into(), "10".into())).filter(|_| false));
     }
 }
