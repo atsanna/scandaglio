@@ -70,6 +70,27 @@ fn mark(ctx: &Context, key: &str, day: NaiveDate) {
     }
 }
 
+/// Orario appena salvato: se oggi è già passato, vale da domani (altrimenti il
+/// recupero «nello stesso giorno» avvierebbe il lavoro subito).
+pub fn skip_today_if_passed(ctx: &Context, key: &str) {
+    let Some((t, _)) = when(key) else { return };
+    let local = Utc::now().with_timezone(&tz());
+    if local.time() >= t {
+        mark(ctx, &format!("{key}{SKIP}"), local.date_naive());
+    }
+}
+
+/// Suffisso della voce «oggi saltato» in pianificazione.json (non è un avvio).
+const SKIP: &str = ":saltato";
+
+/// Il giorno da considerare «già fatto» per un lavoro: l'ultimo avvio o il
+/// giorno saltato, il più recente (le date AAAA-MM-GG si confrontano come testo).
+pub fn done_day<'a>(last: &'a HashMap<String, String>, key: &str) -> Option<&'a str> {
+    let run = last.get(key).map(String::as_str);
+    let skip = last.get(&format!("{key}{SKIP}")).map(String::as_str);
+    run.max(skip)
+}
+
 /// Prossimo avvio: "dovuto" se tocca oggi e non è ancora partito.
 pub enum Next {
     Due,
@@ -98,7 +119,7 @@ pub fn tick(state: &AdminState) {
     let mut jobs = state.jobs.lock().unwrap();
     jobs.poll(ctx);
     for p in &PLANNED {
-        if !matches!(next(p.key, now, last.get(p.key).map(String::as_str)), Some(Next::Due)) {
+        if !matches!(next(p.key, now, done_day(&last, p.key)), Some(Next::Due)) {
             continue;
         }
         if !start(&mut jobs, ctx, p) {

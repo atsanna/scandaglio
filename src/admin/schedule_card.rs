@@ -57,7 +57,7 @@ pub fn card(state: &AdminState, l: L) -> String {
     for p in &PLANNED {
         let name = l.t(&format!("admin.schedule.job_{}", p.key));
         let (at, days) = raw(p.key);
-        let nxt = match when(p.key).and_then(|_| next(p.key, now, last.get(p.key).map(String::as_str))) {
+        let nxt = match when(p.key).and_then(|_| next(p.key, now, super::schedule::done_day(&last, p.key))) {
             Some(Next::Due) => l.t("admin.schedule.due").to_string(),
             Some(Next::At(at)) => {
                 let wd = l.t(&format!("admin.choice.day_{}", DAYS[at.weekday().num_days_from_monday() as usize]));
@@ -113,6 +113,7 @@ pub async fn save(
         form.insert(format!("schedule.{}_at", p.key), at);
         form.insert(format!("schedule.{}_days", p.key), days.join("\n"));
     }
+    let before: Vec<(String, Vec<String>)> = PLANNED.iter().map(|p| raw(p.key)).collect();
     let path = state.config_file();
     let result = (|| -> anyhow::Result<()> {
         let old = std::fs::read_to_string(&path).unwrap_or_default();
@@ -120,6 +121,12 @@ pub async fn save(
         if new != old {
             crate::config::form::write(&path, &new)?;
             state.reload_config();
+            // Gli orari cambiati, se oggi sono già passati, partono da domani.
+            for (p, old) in PLANNED.iter().zip(&before) {
+                if raw(p.key) != *old {
+                    super::schedule::skip_today_if_passed(&state.ctx, p.key);
+                }
+            }
         }
         Ok(())
     })();
