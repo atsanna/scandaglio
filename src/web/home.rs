@@ -1,9 +1,8 @@
 //! Pagina iniziale con la carta nautica.
 
-use super::layout::{page, search_form, footer, BRAND_SVG};
-use super::params::Params;
+use super::layout::{page, BRAND_SVG, GEAR_SVG};
 use super::prefs::Prefs;
-use super::util::{enc, esc, fmt_int_l, lang_name_l};
+use super::util::{esc, fmt_int_l};
 use super::state::AppState;
 use axum::extract::State;
 use axum::http::HeaderMap;
@@ -35,10 +34,8 @@ fn look_panel(prefs: &Prefs) -> String {
         .map(|(v, k)| format!(r#"<label><input type="radio" name="lth" value="{v}"{}> {}</label>"#, if *v == th { " checked" } else { "" }, esc(l.t(k))))
         .collect();
     format!(
-        r#"<button class="lookbtn" type="button" aria-expanded="false" aria-controls="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.3"/><circle cx="10" cy="7.5" r="1.3"/><circle cx="14.5" cy="7.5" r="1.3"/><circle cx="17" cy="11" r="1.3"/></svg><span>{}</span></button>
-<div class="look" id="look" role="dialog" aria-label="{}" hidden><div class="lk-top"><h3>{}</h3><button class="lk-x" type="button" aria-label="×">×</button></div>
+        r#"<div class="look" id="look" role="dialog" aria-label="{}" hidden><div class="lk-top"><h3>{}</h3><button class="lk-x" type="button" aria-label="×">×</button></div>
 <p class="lk-h">{}</p><div class="lk-fx">{fx}</div><p class="lk-h">{}</p><div class="lk-th">{theme}</div><p class="lk-more"><a href="/impostazioni">{}</a></p></div>"#,
-        esc(l.t("home.look_btn")),
         esc(l.t("home.look_title")),
         esc(l.t("home.look_title")),
         esc(l.t("home.look_fx")),
@@ -60,25 +57,13 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
     let (docs, hosts, langs) = if offline_mode { (s.offline.docs, s.offline.hosts, &s.offline.langs) } else { (s.docs, s.hosts, &s.langs) };
     let label = l.f("home.depth", &[("n", &fmt_int_l(docs, l))]);
     let example_lang = prefs.lang.clone().or_else(|| langs.first().map(|(c, _)| c.clone())).unwrap_or_else(|| "it".into());
-    let mut ops_html = String::new();
-    for op in OPS {
-        let (q, d) = (l.t(&format!("home.{op}.q")), l.t(&format!("home.{op}.d")));
-        ops_html.push_str(&format!(r#"<dt><a href="/search?q={}">{}</a></dt><dd>{}</dd>"#, enc(q), esc(q), esc(d)));
-    }
-    let lq = format!("{} lang:{example_lang}", l.t("home.lang_word"));
-    ops_html.push_str(&format!(
-        r#"<dt><a href="/search?q={}">{}</a></dt><dd>{}</dd>"#,
-        enc(&lq),
-        esc(&lq),
-        esc(&l.f("home.lang_only", &[("lang", &lang_name_l(&example_lang, l))]))
-    ));
     // Le pagine dei pacchetti offline (Kiwix) sono nel totale: si dice quante sono.
     let n_off = super::offline::pages(&app.data);
     let offline = if offline_mode {
-        format!(r#"<p class="note">{} <a href="/aiuto#offline">{}</a></p>"#, esc(l.t("home.offline_mode")), esc(l.t("home.offline_link")))
+        format!(r#"<p class="figline">{} <a href="/aiuto#offline">{}</a></p>"#, esc(l.t("home.offline_mode")), esc(l.t("home.offline_link")))
     } else if n_off > 0 {
         format!(
-            r#"<p class="note">{}</p>"#,
+            r#"<p class="figline">{}</p>"#,
             l.f("home.offline_note", &[("n", &fmt_int_l(n_off.min(s.docs), l)), ("link", &format!(r#"<a href="/aiuto#offline">{}</a>"#, esc(l.t("home.offline_link"))))])
         )
     } else {
@@ -92,40 +77,54 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
     words.push(format!("lang:{example_lang}"));
     words.extend(["robots.txt · crawl-delay 1s", "sitemap.xml", "GET / 200 OK", "!w", "filetype:pdf", "intitle:"].map(String::from));
     let words = serde_json::to_string(&words).unwrap_or_else(|_| "[]".into());
-    let buttons = format!(
-        r#"<div class="btns"><button class="btn primary" type="submit">{}</button><button class="btn" type="submit" formaction="/fortunato">{}</button></div>"#,
-        l.t("home.search_button"),
-        l.t("home.lucky")
-    );
+    let cfg = crate::config::current();
+    // In alto: guida e ricerca avanzata a sinistra; mappe, modalità AI e impostazioni a destra.
+    let mut right = String::new();
+    if cfg.maps.enabled {
+        right.push_str(&format!(r#"<a href="/mappe">{}</a>"#, esc(l.t("tabs.maps"))));
+    }
+    if cfg.ai.enabled {
+        right.push_str(&format!(r#"<a href="/modalita-ai">{}</a>"#, esc(l.t("tabs.ai_mode"))));
+    }
+    let ai_chip = if cfg.ai.enabled {
+        format!(
+            r#"<a class="chip" href="/modalita-ai" title="{t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>{t}</span></a>"#,
+            t = esc(l.t("tabs.ai_mode"))
+        )
+    } else {
+        String::new()
+    };
+    let ph = esc(l.t("layout.search_web"));
+    let nlangs = langs.iter().filter(|(c, _)| !c.is_empty()).count();
     let body = format!(
-        r#"<section class="sea" id="sea" data-fx="{}" data-words="{}"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
+        r#"<div class="lite"><section class="sea" id="sea" data-fx="{}" data-words="{}"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
+<nav class="topnav" aria-label="{}"><a class="hide-s" href="/aiuto">{}</a><a class="hide-s" href="/avanzata">{}</a><span class="sp"></span>{right}<a class="gear" href="/impostazioni" title="{}" aria-label="{}">{GEAR_SVG}</a></nav>
 <div class="hero"><span class="brand" role="heading" aria-level="1">{BRAND_SVG}Scandaglio</span>
-<p>{}</p>{}</div></section>
-<section class="below"><div class="wrap grid">
-<div><h2>{}</h2><dl class="ops">{ops_html}</dl><p class="note"><a href="/aiuto">{}</a> · <a href="/avanzata">{}</a></p></div>
-<div><h2>{}</h2><div class="figs">
-<div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div><div><b>{}</b><span>{}</span></div></div>
-{offline}<p class="note">{} <a href="/stats">{}</a></p></div>
-</div></section>{}{}"#,
+<p class="tagline">{}</p>
+<form action="/search" method="get" role="search"><div class="search"><svg class="mag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" name="q" type="search" aria-label="{ph}" placeholder="{ph}" autocomplete="off" spellcheck="false" enterkeyhint="search" autofocus>{ai_chip}</div>
+<div class="btns"><button class="btn" type="submit">{}</button><button class="btn" type="submit" formaction="/fortunato">{}</button></div></form>
+<p class="figline">{} {} · {} {} · {} {} · <a href="/stats">{}</a></p>{offline}</div></section>
+{}</div>{}"#,
         esc(&fx),
         esc(&words),
         esc(&label),
+        esc(l.t("tabs.label")),
+        esc(l.t("nav.help")),
+        esc(l.t("nav.advanced")),
+        esc(l.t("nav.settings")),
+        esc(l.t("nav.settings")),
         l.t("home.tagline"),
-        search_form(&Params::default(), true, &buttons, l),
-        l.t("nav.help"),
-        l.t("home.all_operators"),
-        l.t("nav.advanced"),
-        l.t("home.index_today"),
+        l.t("home.search_button"),
+        l.t("home.lucky"),
         fmt_int_l(docs, l),
         l.t("home.pages"),
         fmt_int_l(hosts as u64, l),
         l.t("home.sites"),
-        langs.iter().filter(|(c, _)| !c.is_empty()).count(),
+        nlangs,
         l.t("home.languages"),
-        l.t("home.ranking_note"),
-        l.t("home.full_stats"),
+        esc(&l.t("home.full_stats").to_lowercase()),
+        super::layout::footer_with(l, true),
         look_panel(&prefs),
-        footer(l)
     );
     page("Scandaglio", &prefs, &body, HOME_SCRIPT)
 }

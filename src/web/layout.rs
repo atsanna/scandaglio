@@ -76,15 +76,27 @@ pub(crate) fn search_form(p: &Params, autofocus: bool, extra: &str, l: L) -> Str
 }
 
 pub(crate) fn footer(l: L) -> String {
+    footer_with(l, false)
+}
+
+/// Piè di pagina di tutte le pagine, come quello della home: privacy, come sono
+/// ordinati i risultati, segnalazioni, API, impostazioni; nella home anche
+/// «Aspetto», che apre il pannellino (`look`).
+pub(crate) fn footer_with(l: L, look: bool) -> String {
+    let aspect = if look {
+        format!(r#"<button class="lookbtn" type="button" aria-expanded="false" aria-controls="look">{}</button>"#, esc(l.t("home.look_btn")))
+    } else {
+        String::new()
+    };
     format!(
-        r#"<footer><div class="wrap"><a href="/">Scandaglio</a><a href="/aiuto">{}</a><a href="/avanzata">{}</a><a href="/impostazioni">{}</a><a href="/stats">{}</a><a href="/segnala">{}</a><a href="/api/search?q={}">API JSON</a><a href="/aiuto#privacy">{}</a></div></footer>"#,
-        l.t("nav.help"),
-        l.t("nav.advanced"),
-        l.t("nav.settings"),
-        l.t("nav.stats"),
-        l.t("nav.report"),
+        r#"<footer class="lf"><a href="/aiuto#privacy">{}</a><a href="/aiuto">{}</a><a href="/stats">{}</a><span class="mid"><a href="/aiuto#ranking">{}</a></span><a href="/segnala">{}</a><a href="/api/search?q={}">API</a><a href="/impostazioni">{}</a>{aspect}</footer>"#,
+        esc(l.t("layout.no_tracking")),
+        esc(l.t("nav.help")),
+        esc(l.t("nav.stats")),
+        esc(l.t("help.ranking")),
+        esc(l.t("nav.report")),
         super::util::enc(l.t("layout.api_example")),
-        l.t("layout.no_tracking")
+        esc(l.t("nav.settings")),
     )
 }
 
@@ -96,8 +108,34 @@ pub(crate) fn header(p: &Params, tools: &str, l: L) -> String {
     )
 }
 
+/// Ingranaggio delle impostazioni (in alto a destra, come nella home).
+pub(crate) const GEAR_SVG: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>"#;
+
+/// Link di servizio in alto a destra, come nella home: guida, ricerca avanzata,
+/// mappe e modalità AI se accese, impostazioni.
+pub(crate) fn top_links(l: L) -> String {
+    let cfg = crate::config::current();
+    let mut h = format!(r#"<a class="hide-s" href="/aiuto">{}</a><a class="hide-s" href="/avanzata">{}</a>"#, esc(l.t("nav.help")), esc(l.t("nav.advanced")));
+    if cfg.maps.enabled {
+        h.push_str(&format!(r#"<a href="/mappe">{}</a>"#, esc(l.t("tabs.maps"))));
+    }
+    if cfg.ai.enabled {
+        h.push_str(&format!(r#"<a href="/modalita-ai">{}</a>"#, esc(l.t("tabs.ai_mode"))));
+    }
+    h.push_str(&format!(r#"<a class="gear" href="/impostazioni" title="{t}" aria-label="{t}">{GEAR_SVG}</a>"#, t = esc(l.t("nav.settings"))));
+    h
+}
+
+/// Testata delle pagine di servizio (guida, statistiche, impostazioni…): logo,
+/// ricerca a pillola e link di servizio, nello stile della home.
 pub(crate) fn simple_header(l: L) -> String {
-    header(&Params::default(), &format!(r#"<nav class="tools">{}</nav>"#, more_menu(l)), l)
+    format!(
+        r#"<header class="slim"><div class="wrap">{}{}<nav class="links" aria-label="{}">{}</nav></div></header>"#,
+        brand(l),
+        search_form(&Params::default(), false, "", l),
+        esc(l.t("tabs.label")),
+        top_links(l)
+    )
 }
 
 /// Menu con le pagine di servizio, a destra nella barra Strumenti.

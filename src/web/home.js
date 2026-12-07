@@ -17,9 +17,13 @@ const draw=()=>{
     out+=`<path d="${path(top)}L${bot.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L')}Z" fill="${fills[k+1]}"/>`}
   out+=`<path d="${path(lines[0])}" fill="none" stroke="var(--coast)" stroke-width="1.5"/>`;
   lines.slice(1).forEach((p,i)=>{out+=`<path d="${path(p)}" fill="none" stroke="var(--iso)" stroke-width="1" ${i===1?'stroke-dasharray="6 4"':''} opacity=".8"/>`});
-  const sr=sea.getBoundingClientRect(),hr=hero.getBoundingClientRect(),fr=box.getBoundingClientRect(),br=btns.getBoundingClientRect();
-  const boxr={x0:hr.left-sr.left-30,x1:hr.right-sr.left+30,y0:hr.top-sr.top-10,y1:br.bottom-sr.top+24};
-  const fx=fr.left-sr.left+Math.min(64,fr.width*.12),fy=fr.bottom-sr.top;
+  const sr=sea.getBoundingClientRect(),fr=box.getBoundingClientRect(),br=btns.getBoundingClientRect();
+  // Il riquadro del contenuto centrale (logo, ricerca, pulsanti, cifre), non dell'intera colonna.
+  const kids=[...hero.children].map(c=>c.getBoundingClientRect()).filter(r=>r.height>0);
+  const hr={left:Math.min(...kids.map(r=>r.left)),right:Math.max(...kids.map(r=>r.right)),top:Math.min(...kids.map(r=>r.top)),bottom:Math.max(...kids.map(r=>r.bottom))};
+  const boxr={x0:Math.min(hr.left,fr.left)-sr.left-30,x1:Math.max(hr.right,fr.right)-sr.left+30,y0:hr.top-sr.top-10,y1:Math.max(br.bottom,hr.bottom)-sr.top+16};
+  // La sagola parte sotto il blocco centrale (ricerca, pulsanti e cifre), non lo attraversa.
+  const fx=fr.left-sr.left+Math.min(64,fr.width*.12),fy=Math.max(br.bottom,hr.bottom)-sr.top+10;
   const lb=H-46;
   const clear=(x,y)=>!(x>boxr.x0&&x<boxr.x1&&y>boxr.y0&&y<boxr.y1)&&Math.abs(x-fx)>60&&!(x>fx-20&&x<fx+250&&y>lb-34&&y<lb+20);
   for(let k=1;k<n;k++){const w=waves[k];for(let i=0;i<3;i++){const x=W*(.12+.38*i)+rnd()*60;const y=yAt(w,x);
