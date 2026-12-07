@@ -50,6 +50,7 @@ ranking_note = "Die Ergebnisse werden nach Textrelevanz, Bedeutung der Seite (Pa
 full_stats = "Vollständige Statistik"
 look_btn = "Aussehen"
 look_title = "Aussehen der Startseite"
+look_page = "Darstellung und Sprache"
 look_fx = "Effekt"
 look_theme = "Design"
 look_more = "Alle Einstellungen"

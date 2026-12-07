@@ -35,43 +35,6 @@ fn notice_for(lines: &[String], lang: &str) -> Option<String> {
 }
 
 /// Small «Appearance» panel of the home page: effect and theme, changed on the fly.
-fn look_panel(prefs: &Prefs) -> String {
-    let l = prefs.l;
-    let current = prefs.effect();
-    let fx: String = super::prefs::EFFECTS
-        .iter()
-        .map(|v| {
-            format!(
-                r#"<label><b><input type="radio" name="lfx" value="{v}"{}> {}</b><span>{}</span></label>"#,
-                if *v == current { " checked" } else { "" },
-                esc(l.t(&format!("settings.fx_{v}"))),
-                esc(l.t(&format!("settings.fx_{v}_d")))
-            )
-        })
-        .collect();
-    let th = prefs.theme.as_deref().unwrap_or("");
-    // Interface language: automatic (from the browser) or one of the catalogs, each with its own name.
-    let cur = prefs.ui.as_deref().unwrap_or("");
-    let mut langs = format!(r#"<option value=""{}>{}</option>"#, if cur.is_empty() { " selected" } else { "" }, esc(l.t("settings.ui_auto")));
-    for (code, name) in crate::i18n::available() {
-        langs.push_str(&format!(r#"<option value="{c}" lang="{c}"{}>{}</option>"#, if code == cur { " selected" } else { "" }, esc(name), c = esc(code)));
-    }
-    let theme: String = [("", "settings.theme_system"), ("light", "settings.theme_light"), ("dark", "settings.theme_dark")]
-        .iter()
-        .map(|(v, k)| format!(r#"<label><input type="radio" name="lth" value="{v}"{}> {}</label>"#, if *v == th { " checked" } else { "" }, esc(l.t(k))))
-        .collect();
-    format!(
-        r#"<div class="look" id="look" role="dialog" aria-label="{}" hidden><div class="lk-top"><h3>{}</h3><button class="lk-x" type="button" aria-label="×">×</button></div>
-<p class="lk-h">{}</p><div class="lk-fx">{fx}</div><div class="lk-row"><div><p class="lk-h">{}</p><div class="lk-th">{theme}</div></div><div><p class="lk-h"><label for="lui">{}</label></p><select id="lui" name="lui">{langs}</select></div></div><p class="lk-more"><a href="/settings">{}</a></p></div>"#,
-        esc(l.t("home.look_title")),
-        esc(l.t("home.look_title")),
-        esc(l.t("home.look_fx")),
-        esc(l.t("home.look_theme")),
-        esc(l.t("settings.ui_lang")),
-        esc(l.t("home.look_more")),
-    )
-}
-
 /// Operator examples: catalog keys home.opN.q (the query) and home.opN.d (the explanation).
 const OPS: [&str; 6] = ["op1", "op2", "op3", "op4", "op5", "op6"];
 
@@ -158,7 +121,7 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
         l.t("home.languages"),
         esc(&l.t("home.full_stats").to_lowercase()),
         super::layout::footer_with(l, true),
-        look_panel(&prefs),
+        super::layout::look_panel(&prefs, true),
     );
     page("Scandaglio", &prefs, &body, HOME_SCRIPT)
 }

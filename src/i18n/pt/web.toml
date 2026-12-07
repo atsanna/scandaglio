@@ -50,6 +50,7 @@ ranking_note = "Os resultados são ordenados pela relevância do texto, pela imp
 full_stats = "Estatísticas completas"
 look_btn = "Aspeto"
 look_title = "Aspeto da página inicial"
+look_page = "Aparência e idioma"
 look_fx = "Efeito"
 look_theme = "Tema"
 look_more = "Todas as definições"

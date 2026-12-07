@@ -207,11 +207,11 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
     let top = place_html + &if show_ai { sources_slot(l) } else { String::new() };
     let body = format!(
         r#"{}<div class="wrap layout"><main class="res">{r}</main>{}</div>{}"#,
-        header(&p, &(tabs(&p, l, None) + &tools_bar(&p, &e, Some(&res), &profile_menu(&p, &app.profiles(), current.as_deref(), l), l)), l),
+        header(&p, &(tabs(&p, l, None) + &tools_bar(&p, &e, Some(&res), &profile_menu(&p, &app.profiles(), current.as_deref(), l), l)), &prefs),
         aside_with(&top, &p, &res, l),
         footer(l)
     );
-    page(&format!("{q} · Scandaglio"), &prefs, &body, place_script).into_response()
+    page(&format!("{q} · Scandaglio"), &prefs, &body, &format!("{place_script}{}", super::layout::LOOK_SCRIPT)).into_response()
 }
 
 pub(crate) async fn similar_page(e: Arc<Engine>, prefs: Prefs, p: Params, id: u64, profile: Option<Arc<crate::profiles::Active>>) -> Response {

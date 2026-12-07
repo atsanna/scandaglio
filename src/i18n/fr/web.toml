@@ -50,6 +50,7 @@ ranking_note = "Les résultats sont classés selon la pertinence du texte, l'imp
 full_stats = "Statistiques complètes"
 look_btn = "Apparence"
 look_title = "Apparence de l'accueil"
+look_page = "Apparence et langue"
 look_fx = "Effet"
 look_theme = "Thème"
 look_more = "Tous les paramètres"

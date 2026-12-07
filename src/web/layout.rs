@@ -114,13 +114,61 @@ pub(crate) fn source_url() -> String {
     if u.starts_with("https://") || u.starts_with("http://") { u } else { "/license".into() }
 }
 
-pub(crate) fn header(p: &Params, tools: &str, l: L) -> String {
+/// Header of the results pages; at the top right the gear opens the «Appearance»
+/// panel (theme and language), as on the home page. Pages using it add LOOK_SCRIPT.
+pub(crate) fn header(p: &Params, tools: &str, prefs: &Prefs) -> String {
+    let l = prefs.l;
     format!(
-        r#"<header class="top"><div class="wrap">{}<div class="qcol">{}{tools}</div></div></header>"#,
+        r#"<header class="top"><div class="wrap">{}<div class="qcol">{}{tools}</div><div class="tops"><button class="lookbtn gearbtn" type="button" aria-expanded="false" aria-controls="look" title="{t}" aria-label="{t}">{GEAR_SVG}</button>{}</div></div></header>"#,
         brand(l),
-        search_form(p, false, "", l)
+        search_form(p, false, "", l),
+        look_panel(prefs, false),
+        t = esc(l.t("home.look_page")),
     )
 }
+
+/// Small «Appearance» panel (`look`): theme and interface language, plus the
+/// background effect on the home page; changed on the fly by home_look.js.
+pub(crate) fn look_panel(prefs: &Prefs, effects: bool) -> String {
+    let l = prefs.l;
+    let current = prefs.effect();
+    let fx: String = if !effects { String::new() } else { super::prefs::EFFECTS
+        .iter()
+        .map(|v| {
+            format!(
+                r#"<label><b><input type="radio" name="lfx" value="{v}"{}> {}</b><span>{}</span></label>"#,
+                if *v == current { " checked" } else { "" },
+                esc(l.t(&format!("settings.fx_{v}"))),
+                esc(l.t(&format!("settings.fx_{v}_d")))
+            )
+        })
+        .collect() };
+    let th = prefs.theme.as_deref().unwrap_or("");
+    // Interface language: automatic (from the browser) or one of the catalogs, each with its own name.
+    let cur = prefs.ui.as_deref().unwrap_or("");
+    let mut langs = format!(r#"<option value=""{}>{}</option>"#, if cur.is_empty() { " selected" } else { "" }, esc(l.t("settings.ui_auto")));
+    for (code, name) in crate::i18n::available() {
+        langs.push_str(&format!(r#"<option value="{c}" lang="{c}"{}>{}</option>"#, if code == cur { " selected" } else { "" }, esc(name), c = esc(code)));
+    }
+    let theme: String = [("", "settings.theme_system"), ("light", "settings.theme_light"), ("dark", "settings.theme_dark")]
+        .iter()
+        .map(|(v, k)| format!(r#"<label><input type="radio" name="lth" value="{v}"{}> {}</label>"#, if *v == th { " checked" } else { "" }, esc(l.t(k))))
+        .collect();
+    let title = if effects { "home.look_title" } else { "home.look_page" };
+    let fx_block = if effects { format!(r#"<p class="lk-h">{}</p><div class="lk-fx">{fx}</div>"#, esc(l.t("home.look_fx"))) } else { String::new() };
+    format!(
+        r#"<div class="look" id="look" role="dialog" aria-label="{}" hidden><div class="lk-top"><h3>{}</h3><button class="lk-x" type="button" aria-label="×">×</button></div>
+{fx_block}<div class="lk-row"><div><p class="lk-h">{}</p><div class="lk-th">{theme}</div></div><div><p class="lk-h"><label for="lui">{}</label></p><select id="lui" name="lui">{langs}</select></div></div><p class="lk-more"><a href="/settings">{}</a></p></div>"#,
+        esc(l.t(title)),
+        esc(l.t(title)),
+        esc(l.t("home.look_theme")),
+        esc(l.t("settings.ui_lang")),
+        esc(l.t("home.look_more")),
+    )
+}
+
+/// Script of the «Appearance» panel, for the pages that have it.
+pub(crate) const LOOK_SCRIPT: &str = concat!("<script>{", include_str!("home_look.js"), "}</script>");
 
 /// Settings gear (top right, as on the home page).
 pub(crate) const GEAR_SVG: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>"#;

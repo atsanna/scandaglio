@@ -85,7 +85,7 @@ footer.lf .copy{color:var(--muted);opacity:.85}
 @media (max-width:640px){footer.lf .mid{flex-basis:100%;order:3;text-align:left}}
 /* results header and tools */
 .top{background:var(--bg);border-bottom:1px solid var(--line)}
-.top .wrap{display:grid;grid-template-columns:170px minmax(0,640px) minmax(0,1fr);align-items:start;gap:0 24px;padding-block:16px 0}
+.top .wrap{position:relative;display:grid;grid-template-columns:170px minmax(0,640px) minmax(0,1fr);align-items:start;gap:0 24px;padding-block:16px 0}
 .top .brand{font-size:27px;margin-top:10px}
 .top .qcol{grid-column:2}
 .tools{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;margin:10px 0 0;font-size:14px}
@@ -511,3 +511,10 @@ header.slim .gear:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)
 header.slim .gear svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}
 .wrap.doc{max-width:920px}
 @media (max-width:760px){header.slim .wrap{flex-wrap:wrap;gap:10px 16px}header.slim form{order:3;flex-basis:100%;max-width:none}header.slim .hide-s{display:none}}
+/* Gear at the top right of the results header: opens the «Appearance» panel below it. */
+.top .tops{position:absolute;top:14px;right:max(16px,3vw)}
+.gearbtn{display:inline-grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer;opacity:.85}
+.gearbtn:hover,.gearbtn[aria-expanded=true]{background:color-mix(in srgb,var(--ink) 10%,transparent);opacity:1}
+.gearbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}
+.tops .look{position:absolute;top:44px;right:0;bottom:auto;width:min(400px,calc(100vw - 32px))}
+@media (max-width:600px){.top .tops{top:8px}}

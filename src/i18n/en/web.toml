@@ -50,6 +50,7 @@ ranking_note = "Results are ranked by text relevance, page importance (PageRank)
 full_stats = "Full statistics"
 look_btn = "Appearance"
 look_title = "Home page appearance"
+look_page = "Appearance and language"
 look_fx = "Effect"
 look_theme = "Theme"
 look_more = "All settings"

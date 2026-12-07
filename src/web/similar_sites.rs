@@ -44,6 +44,6 @@ pub(crate) async fn similar_sites(State(app): State<Arc<AppState>>, headers: Hea
         ));
     }
     let p = Params::default();
-    let body = format!(r#"{}<div class="wrap layout"><main class="res">{r}</main></div>{}"#, header(&p, "", l), footer(l));
-    page(&l.f("similar_sites.title", &[("host", &host)]), &prefs, &body, "").into_response()
+    let body = format!(r#"{}<div class="wrap layout"><main class="res">{r}</main></div>{}"#, header(&p, "", &prefs), footer(l));
+    page(&l.f("similar_sites.title", &[("host", &host)]), &prefs, &body, super::layout::LOOK_SCRIPT).into_response()
 }
