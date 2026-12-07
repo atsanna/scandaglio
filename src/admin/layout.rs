@@ -9,8 +9,8 @@ use crate::web::esc;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 
-const PUBLIC_CSS: &str = include_str!("../web/style.css");
-const ADMIN_CSS: &str = include_str!("admin.css");
+pub(crate) const PUBLIC_CSS: &str = include_str!("../web/style.css");
+pub(crate) const ADMIN_CSS: &str = include_str!("admin.css");
 
 /// Voci della barra laterale: indirizzo e chiave del titolo.
 const NAV: [(&str, &str); 10] = [
@@ -42,7 +42,7 @@ pub fn shell(ui: &Ui, title: &str, active: &str, body: &str, refresh: Option<u32
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <title>{} · {}</title><style>{PUBLIC_CSS}{ADMIN_CSS}</style></head>
 <body class="admin"><aside class="side"><div class="brandline"><span class="brand">{brand}Scandaglio</span><span>{}</span></div><nav>{nav}</nav>
-<div class="foot">{}<p class="local">{}</p></div></aside><main class="main">{body}</main></body></html>"#,
+<div class="foot">{}{logout}<p class="local">{}</p></div></aside><main class="main">{body}</main></body></html>"#,
         esc(title),
         l.t("admin.shell.title"),
         l.t("admin.shell.brand"),
@@ -50,6 +50,12 @@ pub fn shell(ui: &Ui, title: &str, active: &str, body: &str, refresh: Option<u32
         l.t("admin.shell.local"),
         lang = l.code(),
         brand = crate::web::BRAND_SVG,
+        // «Esci», solo con la password impostata.
+        logout = if super::auth::stored(&crate::config::current().data).is_some() {
+            format!(r#"<form method="post" action="/esci" class="logout"><button class="btn small" type="submit">{}</button></form>"#, esc(l.t("admin.auth.logout")))
+        } else {
+            String::new()
+        },
     ))
 }
 

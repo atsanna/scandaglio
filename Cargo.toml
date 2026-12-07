@@ -53,6 +53,8 @@ osmpbf = "0.3"
 rustix = { version = "0.38", features = ["fs"] }
 zim = "0.5"
 sha2 = "0.10"
+argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash"] }
+rpassword = "7"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 half = "2"
 

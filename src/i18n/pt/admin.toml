@@ -572,6 +572,7 @@ copyright = "Linha de copyright no rodapé de todas as páginas, por exemplo \"�
 
 [admin.cfg.admin]
 disk_dirs = "Pastas adicionais cujo tamanho o Resumo mostra ao lado dos dados, relativas à pasta da configuração (por exemplo ollama, com os modelos do docker-compose) ou absolutas."
+session_hours = "Horas de validade da sessão depois de entrar com a palavra-passe. A palavra-passe define-se na linha de comandos com scandaglio password (fica só a sua impressão, no ficheiro admin-password da pasta de dados); sem palavra-passe a administração só está aberta num endereço local."
 addr = "Serviço de administração (scandaglio admin): dados do índice, estatísticas, pesos dos sites, sugestões, arranque de rastreamentos e indexação. É um serviço à parte, sem palavra-passe: deve ficar num endereço local. Para o usar a partir de outro computador, é melhor um túnel SSH ou uma VPN do que expô-lo."
 allow_remote = "Permite um endereço não local. Deixe em false se não souber que precisa."
 auto_crawl_suggestions = "Aprovar uma sugestão inicia sozinho um crawl (ou a passa ao que está em andamento) e depois atualiza o índice só com as páginas novas, sem reconstruí-lo."
@@ -1101,3 +1102,17 @@ full = "Completa (também índice e vetores, muito maior)"
 now = "Fazer uma cópia agora"
 busy = "há um trabalho em curso na via em segundo plano"
 restore_note = "Verificar controla as impressões e a integridade das bases de dados sem mexer em nada. Restaurar verifica primeiro e depois repõe os ficheiros; no fim reinicia o servidor e a administração (docker compose restart) para que leiam os ficheiros restaurados."
+
+[admin.auth]
+# Password dell'amministrazione: accesso, uscita, blocco senza password.
+title = "Acesso à administração"
+password = "Palavra-passe"
+enter = "Entrar"
+hint = "A palavra-passe define-se ou altera-se no servidor com o comando scandaglio password."
+wrong = "Palavra-passe errada."
+wait = "Demasiadas tentativas erradas: aguarde alguns minutos e tente de novo."
+logout = "Sair"
+locked_title = "Defina uma palavra-passe"
+locked_p = "A administração é acessível de fora (admin.allow_remote) mas ainda não tem palavra-passe: até a definir mostra só esta página. No servidor, na pasta do Scandaglio:"
+locked_docker = "Com Docker:"
+nopass = "A administração não tem palavra-passe: só está segura enquanto ficar num endereço local. Para a definir, no servidor: scandaglio password"

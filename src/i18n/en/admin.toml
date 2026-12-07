@@ -572,6 +572,7 @@ copyright = "Copyright line in the footer of every page, for example \"© 2026 M
 
 [admin.cfg.admin]
 disk_dirs = "Extra folders whose size the Overview shows next to the data, relative to the configuration folder (for example ollama, with the docker-compose models) or absolute."
+session_hours = "Hours a session stays valid after signing in with the password. The password is set from the command line with scandaglio password (only its hash is kept, in the admin-password file of the data folder); without a password the administration is open only on a local address."
 addr = "Admin service (scandaglio admin): index data, statistics, site weights, suggestions, starting crawls and indexing. It is a separate service with no password: keep it on a local address. To use it from another computer, an SSH tunnel or a VPN is better than exposing it."
 allow_remote = "Allows a non-local address. Leave it false unless you know you need it."
 auto_crawl_suggestions = "Approving a suggestion starts a crawl by itself (or hands it to the running one) and then updates the index with only the new pages, without rebuilding it."
@@ -1101,3 +1102,17 @@ full = "Full (also index and vectors, much larger)"
 now = "Back up now"
 busy = "a job is running in the background lane"
 restore_note = "Verify checks fingerprints and database integrity without touching anything. Restore verifies first, then puts the files back; afterwards restart the server and the administration (docker compose restart) so they read the restored files."
+
+[admin.auth]
+# Password dell'amministrazione: accesso, uscita, blocco senza password.
+title = "Administration sign-in"
+password = "Password"
+enter = "Sign in"
+hint = "The password is set or changed on the server with the command scandaglio password."
+wrong = "Wrong password."
+wait = "Too many wrong attempts: wait a few minutes and try again."
+logout = "Sign out"
+locked_title = "Set a password"
+locked_p = "The administration can be reached from outside (admin.allow_remote) but has no password yet: until you set one it only shows this page. On the server, in the Scandaglio folder:"
+locked_docker = "With Docker:"
+nopass = "The administration has no password: it is safe only while it stays on a local address. To set one, on the server: scandaglio password"

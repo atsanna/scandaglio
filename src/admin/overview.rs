@@ -159,6 +159,10 @@ fn index_cards(state: &AdminState, l: L, e: &Engine, counts: &Counts) -> String 
         figure(&int(counts.queued as u64, l), t("fig_queued")),
         figure(&format!("{boosted} / {excluded}"), t("fig_boosts")),
     );
+    // Senza password l'amministrazione è sicura solo in locale: lo si ricorda.
+    if super::auth::stored(&state.ctx.data).is_none() {
+        h.push_str(&format!(r#"<p class="flash warn" role="status">{}</p>"#, crate::web::esc(l.t("admin.auth.nopass"))));
+    }
     h.push_str(r#"<div class="cards">"#);
     let kv = [
         ("built", time(build.built_at, l)),

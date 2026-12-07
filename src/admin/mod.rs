@@ -6,6 +6,7 @@
 //! server pubblico solo attraverso i file nella cartella dei dati.
 
 mod ai_votes;
+pub mod auth;
 mod assess;
 mod bangs_page;
 mod boosts;
@@ -60,6 +61,8 @@ pub struct AdminState {
     pub jobs: Mutex<jobs::Jobs>,
     /// Conteggi dell'archivio rifatti in background.
     pub stats: stats_cache::StatsCache,
+    /// Sessioni aperte con la password e tentativi sbagliati.
+    pub sessions: auth::Sessions,
 }
 
 impl AdminState {
@@ -156,6 +159,7 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         engine: Mutex::new(None),
         jobs: Mutex::new(jobs::Jobs::default()),
         stats: Default::default(),
+        sessions: Default::default(),
     });
     let app = Router::new()
         .route("/", get(overview::page))
@@ -190,6 +194,10 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/lavori/kiwix/catalogo", post(kiwix_card::load_catalog))
         .route("/lavori/pianificazione", post(schedule_card::save))
         .route("/lingua", get(ui::set_lang))
+        .route("/accesso", get(auth::login_page).post(auth::login))
+        .route("/esci", post(auth::logout))
+        // Password (se impostata) prima di ogni pagina; blocco se raggiungibile da fuori senza.
+        .layer(axum::middleware::from_fn_with_state(state.clone(), auth::guard))
         .with_state(state.clone());
     let base = base_path();
     let app = if base.is_empty() {
@@ -231,7 +239,15 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
     });
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("amministrazione in ascolto su http://{addr} (non esporla all'esterno)");
-    axum::serve(listener, app).await?;
+    if auth::stored(&state.ctx.data).is_none() {
+        if allow_remote {
+            tracing::warn!("amministrazione raggiungibile da fuori senza password: mostra solo come impostarla (scandaglio password)");
+        } else {
+            tracing::warn!("amministrazione senza password: per impostarla, scandaglio password");
+        }
+    }
+    // L'indirizzo di chi si collega serve a limitare i tentativi di accesso sbagliati.
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
     Ok(())
 }
 

@@ -327,6 +327,8 @@ pub struct AdminSection {
     pub base_path: String,
     pub public_url: String,
     pub disk_dirs: Vec<String>,
+    /// Ore di validità di una sessione dopo l'accesso con la password.
+    pub session_hours: u64,
 }
 
 /// `Default` di ogni sezione: quella del file di esempio.

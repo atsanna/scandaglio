@@ -144,6 +144,19 @@ vuoti, il server parla HTTP (per esempio dietro nginx o Caddy, con
 Servizio a parte che non va esposto: ascolta solo su indirizzi locali (salvo
 `admin.allow_remote = true`); da un altro computer meglio un tunnel SSH o una
 VPN. Comunica col server pubblico solo attraverso i file della cartella dati.
+
+**Password.** Si imposta (o si cambia) sul server con `scandaglio password`, che
+la chiede due volte senza mostrarla (o la legge da una riga di stdin, per gli
+script; almeno 10 caratteri) e salva solo la sua impronta Argon2id nel file
+`admin-password` della cartella dei dati, leggibile dal solo proprietario;
+`scandaglio password --rimuovi` la toglie. Con Docker:
+`docker compose exec admin ./scandaglio password`. Con la password, ogni pagina
+chiede l'accesso: la sessione vale `admin.session_hours` ore (12 di serie) in un
+cookie `HttpOnly` e `SameSite=Strict` (`Secure` in HTTPS), «Esci» la chiude,
+cambiare la password chiude tutte le sessioni; dal terzo tentativo sbagliato ci
+sono attese crescenti (fino a 15 minuti). Senza password l'amministrazione resta
+aperta come prima solo su un indirizzo locale (la Panoramica lo ricorda); con
+`admin.allow_remote = true` mostra soltanto la pagina che spiega come impostarla.
 I conteggi dell'archivio (milioni di righe) si rifanno in background ogni 2
 minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata fatta.
 

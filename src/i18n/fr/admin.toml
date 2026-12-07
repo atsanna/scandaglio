@@ -572,6 +572,7 @@ copyright = "Ligne de copyright dans le pied de page de toutes les pages, par ex
 
 [admin.cfg.admin]
 disk_dirs = "Dossiers supplémentaires dont la Vue d'ensemble affiche la taille à côté des données, relatifs au dossier de la configuration (par exemple ollama, avec les modèles du docker-compose) ou absolus."
+session_hours = "Heures de validité de la session après la connexion avec le mot de passe. Le mot de passe se définit en ligne de commande avec scandaglio password (seule son empreinte est conservée, dans le fichier admin-password du dossier des données) ; sans mot de passe, l'administration n'est ouverte que sur une adresse locale."
 addr = "Service d'administration (scandaglio admin) : données de l'index, statistiques, poids des sites, suggestions, lancement des crawls et de l'indexation. C'est un service à part, sans mot de passe : gardez-le sur une adresse locale. Pour l'utiliser depuis un autre ordinateur, mieux vaut un tunnel SSH ou un VPN que de l'exposer."
 allow_remote = "Autorise une adresse non locale. Laissez false si vous ne savez pas en avoir besoin."
 auto_crawl_suggestions = "Approuver un signalement lance un crawl tout seul (ou le confie à celui en cours), puis met à jour l'index avec les seules nouvelles pages, sans le reconstruire."
@@ -1101,3 +1102,17 @@ full = "Complète (aussi index et vecteurs, beaucoup plus grande)"
 now = "Sauvegarder maintenant"
 busy = "un travail est en cours dans la voie en arrière-plan"
 restore_note = "Vérifier contrôle les empreintes et l'intégrité des bases sans rien toucher. Restaurer vérifie d'abord, puis remet les fichiers ; ensuite redémarrez le serveur et l'administration (docker compose restart) pour qu'ils lisent les fichiers restaurés."
+
+[admin.auth]
+# Password dell'amministrazione: accesso, uscita, blocco senza password.
+title = "Connexion à l'administration"
+password = "Mot de passe"
+enter = "Entrer"
+hint = "Le mot de passe se définit ou se change sur le serveur avec la commande scandaglio password."
+wrong = "Mot de passe incorrect."
+wait = "Trop de tentatives incorrectes : attendez quelques minutes et réessayez."
+logout = "Se déconnecter"
+locked_title = "Définissez un mot de passe"
+locked_p = "L'administration est accessible de l'extérieur (admin.allow_remote) mais n'a pas encore de mot de passe : tant que vous n'en définissez pas, elle n'affiche que cette page. Sur le serveur, dans le dossier de Scandaglio :"
+locked_docker = "Avec Docker :"
+nopass = "L'administration n'a pas de mot de passe : elle n'est sûre que tant qu'elle reste sur une adresse locale. Pour en définir un, sur le serveur : scandaglio password"

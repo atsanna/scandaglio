@@ -123,3 +123,11 @@ table.grid td.delta-down{color:var(--mag);font-weight:650}
 .inline-form label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
 td.actions{white-space:nowrap}
 td.actions form{display:inline-block;margin:0 6px 0 0}
+
+/* Accesso e blocco senza password */
+body.auth{display:grid;place-items:center;min-height:100svh;margin:0}
+.authbox{width:min(420px,calc(100vw - 32px));padding:28px 28px 22px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.authbox .brandline{margin-bottom:18px}
+.authbox h1{font-size:20px;margin:0 0 14px}
+.authbox pre{background:var(--chip);padding:8px 12px;border-radius:8px;overflow:auto}
+.side .logout{margin:8px 0}

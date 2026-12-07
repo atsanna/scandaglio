@@ -123,6 +123,12 @@ enum Cmd {
     },
     /// Importa i pacchetti di Kiwix scelti (Wikipedia e altri progetti Wikimedia) e toglie quelli non più scelti
     Kiwix,
+    /// Imposta (o cambia) la password dell'amministrazione; ne salva solo l'impronta
+    Password {
+        /// Toglie la password (l'amministrazione torna aperta, solo su indirizzi locali)
+        #[arg(long)]
+        rimuovi: bool,
+    },
     /// Scarica o aggiorna i dati delle mappe: tile, luoghi, file (senza argomento: tutto)
     Mappe {
         /// Solo una parte: tile, satellite, terreno, indirizzi, luoghi o file
@@ -327,6 +333,7 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
+        Cmd::Password { rimuovi } => admin::auth::set_from_terminal(&data, rimuovi),
         Cmd::Mappe { parte, rifai } => {
             let _lock = lock::Lock::take(&data, "mappe.lock", "scaricamento delle mappe")?;
             maps::download(&data, parte.as_deref(), rifai).await

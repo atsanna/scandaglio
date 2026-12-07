@@ -572,6 +572,7 @@ copyright = "Línea de copyright en el pie de todas las páginas, por ejemplo \"
 
 [admin.cfg.admin]
 disk_dirs = "Carpetas adicionales cuyo tamaño muestra el Resumen junto a los datos, relativas a la carpeta de la configuración (por ejemplo ollama, con los modelos del docker-compose) o absolutas."
+session_hours = "Horas de validez de la sesión tras entrar con la contraseña. La contraseña se establece desde la línea de comandos con scandaglio password (solo se guarda su huella, en el archivo admin-password de la carpeta de datos); sin contraseña la administración solo está abierta en una dirección local."
 addr = "Servicio de administración (scandaglio admin): datos del índice, estadísticas, pesos de los sitios, sugerencias, inicio de rastreos e indexación. Es un servicio aparte, sin contraseña: hay que mantenerlo en una dirección local. Para usarlo desde otro ordenador, mejor un túnel SSH o una VPN que exponerlo."
 allow_remote = "Permite una dirección no local. Déjalo en false si no sabes que lo necesitas."
 auto_crawl_suggestions = "Aprobar una sugerencia inicia por sí solo un rastreo (o la pasa al que está en curso) y luego actualiza el índice solo con las páginas nuevas, sin reconstruirlo."
@@ -1101,3 +1102,17 @@ full = "Completa (también índice y vectores, mucho más grande)"
 now = "Hacer una copia ahora"
 busy = "hay un trabajo en curso en el carril en segundo plano"
 restore_note = "Verificar comprueba las huellas y la integridad de las bases de datos sin tocar nada. Restaurar primero verifica y luego vuelve a poner los archivos; al terminar reinicia el servidor y la administración (docker compose restart) para que lean los archivos restaurados."
+
+[admin.auth]
+# Password dell'amministrazione: accesso, uscita, blocco senza password.
+title = "Acceso a la administración"
+password = "Contraseña"
+enter = "Entrar"
+hint = "La contraseña se establece o se cambia en el servidor con el comando scandaglio password."
+wrong = "Contraseña incorrecta."
+wait = "Demasiados intentos fallidos: espera unos minutos y vuelve a intentarlo."
+logout = "Salir"
+locked_title = "Establece una contraseña"
+locked_p = "La administración es accesible desde fuera (admin.allow_remote) pero aún no tiene contraseña: hasta que la establezcas solo muestra esta página. En el servidor, en la carpeta de Scandaglio:"
+locked_docker = "Con Docker:"
+nopass = "La administración no tiene contraseña: solo es segura mientras permanezca en una dirección local. Para establecerla, en el servidor: scandaglio password"

@@ -19,9 +19,11 @@ Si correggono i problemi sull'ultima versione del ramo principale.
 
 ## Note per chi installa
 
-- L'**amministrazione** non ha password: va lasciata su un indirizzo locale o
-  dietro una rete fidata (`admin.allow_remote` è spento di serie; con Docker,
-  l'accesso è limitato da `SCANDAGLIO_ADMIN_ALLOW`).
+- L'**amministrazione** va protetta con una password (`scandaglio password`): se
+  ne salva solo l'impronta Argon2id, le sessioni scadono e i tentativi sbagliati
+  sono rallentati. Senza password resta aperta solo su un indirizzo locale; con
+  `admin.allow_remote = true` non mostra nulla finché la password non c'è. Meglio
+  comunque lasciarla su una rete fidata (con Docker, `SCANDAGLIO_ADMIN_ALLOW`).
 - Le **chiavi delle API** (panoramica AI) si scrivono nella configurazione, che
   viene salvata leggibile solo dal proprietario, o si leggono da una variabile
   d'ambiente; non finiscono nei registri.

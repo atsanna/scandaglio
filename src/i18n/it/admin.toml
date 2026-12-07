@@ -581,6 +581,7 @@ copyright = "Riga del copyright nel piè di pagina di tutte le pagine, per esemp
 
 [admin.cfg.admin]
 disk_dirs = "Cartelle in più di cui la Panoramica mostra la dimensione accanto ai dati, relative alla cartella della configurazione (per esempio ollama, con i modelli del docker-compose) o assolute."
+session_hours = "Ore di validità della sessione dopo l'accesso con la password. La password si imposta da riga di comando con scandaglio password (resta solo la sua impronta, nel file admin-password della cartella dei dati); senza password l'amministrazione è aperta solo su un indirizzo locale."
 addr = "Servizio di amministrazione (scandaglio admin): dati dell'indice, statistiche, pesi dei siti, segnalazioni, avvio di crawl e indicizzazione. È un servizio a parte, senza password: va tenuto su un indirizzo locale. Per usarlo da un altro computer meglio un tunnel SSH o una VPN che esporlo."
 allow_remote = "Permette un indirizzo non locale. Lascialo a false se non sai di averne bisogno."
 auto_crawl_suggestions = "Approvare una segnalazione avvia da sé un crawl (o la passa a quello in corso) e poi aggiorna l'indice con le sole pagine nuove, senza ricostruirlo."
@@ -1111,3 +1112,17 @@ full = "Completo (anche indice e vettori, molto più grande)"
 now = "Fai un backup adesso"
 busy = "c'è un lavoro in corso nella corsia in background"
 restore_note = "Verifica controlla le impronte e l'integrità dei database senza toccare nulla. Ripristina prima verifica, poi rimette i file; al termine riavvia il server e l'amministrazione (docker compose restart) perché leggano i file ripristinati."
+
+[admin.auth]
+# Password dell'amministrazione: accesso, uscita, blocco senza password.
+title = "Accesso all'amministrazione"
+password = "Password"
+enter = "Entra"
+hint = "La password si imposta o si cambia sul server con il comando scandaglio password."
+wrong = "Password sbagliata."
+wait = "Troppi tentativi sbagliati: aspetta qualche minuto e riprova."
+logout = "Esci"
+locked_title = "Imposta una password"
+locked_p = "L'amministrazione è raggiungibile da fuori (admin.allow_remote) ma non ha ancora una password: finché non la imposti mostra solo questa pagina. Sul server, nella cartella di Scandaglio:"
+locked_docker = "Con Docker:"
+nopass = "L'amministrazione non ha una password: è al sicuro solo finché resta su un indirizzo locale. Per impostarla, sul server: scandaglio password"
