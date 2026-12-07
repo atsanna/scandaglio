@@ -1,8 +1,11 @@
 # Scandaglio
 
-Motore di ricerca generalista e multilingue scritto in Rust: crawler, import da
-Common Crawl, indice, ranking, ricerca semantica, panoramica AI e interfaccia
-web in un solo eseguibile, con un servizio di amministrazione separato.
+Motore di ricerca generalista, multilingue e **rispettoso della privacy**,
+scritto in Rust: crawler, import da Common Crawl, indice, ranking, ricerca
+semantica, panoramica AI e interfaccia web in un solo eseguibile, con un
+servizio di amministrazione separato. **Non traccia nulla**: niente cookie di
+tracciamento, niente statistiche di terzi, niente profili, nessuna ricerca nei
+registri, nessuna risorsa esterna.
 
 *Read in English: [README.md](README.md).*
 
@@ -16,9 +19,37 @@ Versione 1.0.0 · [rilasci](https://github.com/atsanna/scandaglio/releases)
 macchina con poche risorse, quindi le risposte (la panoramica AI soprattutto)
 possono essere lente.
 
-| Pagina iniziale | Ricerca con panoramica AI | Mappe |
-|---|---|---|
-| [![Pagina iniziale](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Risultati con la panoramica AI](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Mappa del centro di Roma](docs/screenshots/maps.jpg)](docs/screenshots/maps.jpg) |
+| Pagina iniziale | Ricerca con panoramica AI |
+|---|---|
+| [![Pagina iniziale](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Risultati con la panoramica AI](docs/screenshots/search.png)](docs/screenshots/search.png) |
+| **Mappe** | **Mappe in 3D: terreno, edifici e punti di interesse** |
+| [![Mappa del centro di Roma](docs/screenshots/maps.jpg)](docs/screenshots/maps.jpg) | [![Vista 3D del Colosseo con terreno, edifici e punti di interesse](docs/screenshots/maps-3d.jpg)](docs/screenshots/maps-3d.jpg) |
+
+**Mappe in 3D sulle immagini aeree** (ortofoto AGEA, 20 cm):
+
+[![Vista 3D del centro di Roma sulle immagini aeree, con terreno, edifici e punti di interesse](docs/screenshots/maps-3d-satellite.jpg)](docs/screenshots/maps-3d-satellite.jpg)
+
+## Privacy: nessun tracciamento
+
+- **Niente tracciamento.** Nessun cookie di tracciamento, nessuna statistica di
+  terzi, nessuna pubblicità, nessun profilo. L'unico cookie contiene le
+  preferenze scelte (lingua, tema, SafeSearch…) e resta nel tuo browser.
+- **Le ricerche non vengono conservate.** Non finiscono nei registri del
+  server: restano pochi minuti in memoria, nella cache delle ricerche ripetute,
+  e poi spariscono. Il limite di ricerche al minuto tiene gli indirizzi IP solo
+  in memoria, per un minuto.
+- **Il browser parla solo con questo server.** Pagine, caratteri, icone,
+  script, mappe e tile arrivano da qui, e la Content-Security-Policy vieta di
+  caricare qualunque cosa da altri domini. Le miniature delle immagini e il
+  meteo li scarica il server, così i siti di origine non vedono né il tuo
+  indirizzo IP né la tua ricerca. I link dei risultati non portano il referrer.
+- **AI anche in locale.** Con un modello locale (Ollama, incluso nella
+  configurazione Docker) la panoramica AI non manda nulla fuori dal server; con
+  un servizio esterno gli arrivano solo la domanda e gli estratti delle pagine,
+  mai il tuo indirizzo IP o i cookie.
+- **In proprio.** Un solo programma sul tuo server: nessun servizio cloud di
+  terzi, nessun dato venduto o condiviso. La pagina «Come cercare» di ogni
+  installazione spiega tutto questo a chi la usa.
 
 ## Uso
 

@@ -1,8 +1,10 @@
 # Scandaglio
 
-A general-purpose, multilingual search engine written in Rust: crawler, Common
-Crawl import, index, ranking, semantic search, AI overview and web interface in
-a single executable, with a separate administration service.
+A general-purpose, multilingual, **privacy-respecting** search engine written in
+Rust: crawler, Common Crawl import, index, ranking, semantic search, AI overview
+and web interface in a single executable, with a separate administration
+service. **It tracks nothing**: no tracking cookies, no analytics, no profiles,
+no searches in the logs, no external resources.
 
 *Leggi in italiano: [README.it.md](README.it.md).*
 
@@ -15,9 +17,37 @@ Version 1.0.0 · [releases](https://github.com/atsanna/scandaglio/releases)
 **Try it:** <https://scandaglio.org>. The demo runs on a modest machine with
 few resources, so answers (the AI overview above all) can be slow.
 
-| Home page | Search with AI overview | Maps |
-|---|---|---|
-| [![Home page](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Search results with the AI overview](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Map of the centre of Rome](docs/screenshots/maps.jpg)](docs/screenshots/maps.jpg) |
+| Home page | Search with AI overview |
+|---|---|
+| [![Home page](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Search results with the AI overview](docs/screenshots/search.png)](docs/screenshots/search.png) |
+| **Maps** | **Maps in 3D: terrain, buildings and points of interest** |
+| [![Map of the centre of Rome](docs/screenshots/maps.jpg)](docs/screenshots/maps.jpg) | [![3D view of the Colosseum with terrain, buildings and points of interest](docs/screenshots/maps-3d.jpg)](docs/screenshots/maps-3d.jpg) |
+
+**Maps in 3D over aerial imagery** (AGEA orthophotos, 20 cm):
+
+[![3D view of the centre of Rome over aerial imagery, with terrain, buildings and points of interest](docs/screenshots/maps-3d-satellite.jpg)](docs/screenshots/maps-3d-satellite.jpg)
+
+## Privacy: nothing is tracked
+
+- **No tracking.** No tracking cookies, no third-party analytics, no ads, no
+  user profiles. The only cookie holds the preferences you choose (language,
+  theme, SafeSearch…) and stays in your browser.
+- **Searches are not stored.** They are not written to the server logs: they
+  stay a few minutes in memory, in the cache of repeated searches, and then
+  disappear. The per-minute search limit keeps IP addresses in memory only,
+  for one minute.
+- **Your browser talks only to this server.** Pages, fonts, icons, scripts
+  and maps (tiles included) are served from here, and the Content-Security-Policy
+  forbids loading anything from other domains. Image thumbnails and the weather
+  are fetched by the server, so the original sites see neither your IP address
+  nor your search. Result links carry no referrer.
+- **Local AI possible.** With a local model (Ollama, included in the Docker
+  setup) the AI overview sends nothing outside the server; with an external
+  service only the question and page excerpts go to it, never your IP address
+  or cookies.
+- **Self-hosted.** One program on your own server: no third-party cloud
+  services, no data sold or shared. The "How to search" page of every
+  installation explains all this to its users.
 
 ## Usage
 
