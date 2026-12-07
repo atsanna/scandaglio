@@ -15,7 +15,9 @@ segnalazioni, correzioni e proposte sono benvenute.
 3. Prima di proporla:
    - `cargo build --release` senza avvisi;
    - `cargo test --release` tutto verde (tra i test c'è anche il controllo che gli
-     aiuti della Configurazione siano uguali ai commenti di `scandaglio.toml`).
+     aiuti della Configurazione siano uguali ai commenti di `scandaglio.toml`);
+   - `cargo audit` senza vulnerabilità (le eccezioni, ciascuna col suo motivo,
+     sono in `.cargo/audit.toml`).
 4. Descrivi cosa cambia e perché, e come l'hai provata.
 
 ## Regole del progetto

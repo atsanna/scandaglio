@@ -1,0 +1,22 @@
+# Eccezioni di `cargo audit`, ciascuna col suo motivo. Da rivedere a ogni
+# aggiornamento delle dipendenze: se arriva una versione corretta, si toglie la riga.
+[advisories]
+ignore = [
+    # rustc-serialize 0.3: stack overflow leggendo JSON molto annidato. Arriva da
+    # zim -> stopwatch -> num 0.1, che lo usano solo per misurare i tempi: nessun
+    # JSON passa da lì. Nessuna versione corretta.
+    "RUSTSEC-2022-0004",
+    "RUSTSEC-2025-0025",
+    # memmap2 0.5 (unsound: offset non controllato in MmapOptions). Arriva da
+    # osmpbf 0.3.8 (ultima versione); Scandaglio legge i .pbf con ElementReader
+    # dal file, senza la funzione interessata.
+    "RUSTSEC-2026-0186",
+    # Librerie senza manutenzione, nessuna falla nota: memmap (da zim), paste (da
+    # candle), ttf-parser (da pdf-extract), chrono e chrono-tz (da sostituire con
+    # calma, per esempio con jiff).
+    "RUSTSEC-2020-0077",
+    "RUSTSEC-2024-0436",
+    "RUSTSEC-2026-0192",
+    "RUSTSEC-2026-0543",
+    "RUSTSEC-2026-0555",
+]

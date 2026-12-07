@@ -17,6 +17,13 @@ permette di fare e, se ne hai una, una proposta di correzione.
 
 Si correggono i problemi sull'ultima versione del ramo principale.
 
+## Dipendenze
+
+Le librerie si controllano con `cargo audit` contro l'archivio RustSec. Le poche
+eccezioni (avvisi senza una versione corretta, in codice che Scandaglio non
+esegue, o librerie senza manutenzione ma senza falle note) sono elencate, con il
+motivo, in `.cargo/audit.toml`.
+
 ## Note per chi installa
 
 - L'**amministrazione** va protetta con una password (`scandaglio password`): se
@@ -27,5 +34,10 @@ Si correggono i problemi sull'ultima versione del ramo principale.
 - Le **chiavi delle API** (panoramica AI) si scrivono nella configurazione, che
   viene salvata leggibile solo dal proprietario, o si leggono da una variabile
   d'ambiente; non finiscono nei registri.
-- Le pagine dei **pacchetti offline** sono servite con una Content Security
-  Policy che non permette richieste verso altri siti.
+- Le pagine dei **pacchetti offline** sono servite in una sandbox (Content
+  Security Policy): niente script, nessuna richiesta verso altri siti, nessun
+  accesso ai cookie del sito.
+- Il **crawler** non scarica indirizzi della rete interna (localhost, reti
+  private, nomi `.local`…), nemmeno dopo un reindirizzamento:
+  `crawl.allow_private_hosts` lo permette solo a chi vuole indicizzare apposta la
+  propria rete.
