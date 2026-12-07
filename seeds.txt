@@ -1,7 +1,7 @@
-# Semi del crawler: un URL per riga. Le righe che iniziano con # sono ignorate.
-# Mescolano lingue e generi diversi per un indice generalista.
+# Crawler seeds: one URL per line. Lines starting with # are ignored.
+# They mix languages and genres for a general-purpose index.
 
-# Enciclopedie in molte lingue
+# Encyclopedias in many languages
 https://en.wikipedia.org/wiki/Main_Page
 https://it.wikipedia.org/wiki/Pagina_principale
 https://de.wikipedia.org/wiki/Wikipedia:Hauptseite
@@ -14,7 +14,7 @@ https://zh.wikipedia.org/wiki/Wikipedia:%E9%A6%96%E9%A1%B5
 https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%81%D8%AD%D8%A9_%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3%D9%8A%D8%A9
 https://www.treccani.it/
 
-# Notizie
+# News
 https://www.bbc.com/news
 https://www.ansa.it/
 https://www.lemonde.fr/
@@ -22,7 +22,7 @@ https://www.spiegel.de/
 https://elpais.com/
 https://news.ycombinator.com/
 
-# Scienza e istituzioni
+# Science and institutions
 https://www.nasa.gov/
 https://www.who.int/
 https://europa.eu/
@@ -31,7 +31,7 @@ https://www.nature.com/
 https://www.istat.it/
 https://www.governo.it/
 
-# Tecnologia e software libero
+# Technology and free software
 https://www.rust-lang.org/
 https://www.python.org/
 https://developer.mozilla.org/en-US/
@@ -43,6 +43,6 @@ https://www.w3.org/
 https://www.kernel.org/
 https://www.mozilla.org/
 
-# Cultura
+# Culture
 https://www.gutenberg.org/
 https://www.openstreetmap.org/

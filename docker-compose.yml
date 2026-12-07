@@ -1,13 +1,13 @@
-# Scandaglio con Docker, senza nulla da installare sul computer oltre a Docker:
-#   cp .env.example .env      # facoltativo: porte, indirizzo, parti aggiuntive
-#   docker compose up -d      # la prima volta compila l'immagine (qualche minuto)
-# Ricerca su http://localhost:8077, amministrazione su http://127.0.0.1:8078
-# (solo da questa macchina). Configurazione e dati in ./dist, creati al primo avvio.
-# Parti facoltative, da aggiungere con -f o con COMPOSE_FILE nel .env:
-#   docker-compose.ollama.yml      modello locale per la panoramica AI (Ollama)
-#   docker-compose.gpu.yml         scheda grafica NVIDIA per i vettori
-#   docker-compose.ollama-gpu.yml  scheda grafica anche per Ollama
-#   docker-compose.traefik.yml     dietro un Traefik già installato, con HTTPS
+# Scandaglio with Docker, with nothing to install on the computer besides Docker:
+#   cp .env.example .env      # optional: ports, address, extra parts
+#   docker compose up -d      # the first time it builds the image (a few minutes)
+# Search on http://localhost:8077, administration on http://127.0.0.1:8078
+# (only from this machine). Configuration and data in ./dist, created on first start.
+# Optional parts, to add with -f or with COMPOSE_FILE in .env:
+#   docker-compose.ollama.yml      local model for the AI overview (Ollama)
+#   docker-compose.gpu.yml         NVIDIA GPU for the vectors
+#   docker-compose.ollama-gpu.yml  GPU for Ollama too
+#   docker-compose.traefik.yml     behind an existing Traefik, with HTTPS
 name: scandaglio
 
 x-app: &app
@@ -39,6 +39,6 @@ services:
   admin:
     <<: *app
     command: ["admin"]
-    # Solo da questa macchina: l'amministrazione non va esposta.
+    # Only from this machine: the administration must not be exposed.
     ports:
       - "127.0.0.1:${SCANDAGLIO_ADMIN_PORT:-8078}:8078"

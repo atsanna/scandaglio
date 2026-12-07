@@ -1,901 +1,930 @@
 # Scandaglio
 
-Motore di ricerca generalista e multilingue scritto in Rust: crawler, import da
-Common Crawl, indice, ranking, ricerca semantica, panoramica AI e interfaccia
-web in un solo eseguibile, con un servizio di amministrazione separato.
+A general-purpose, multilingual search engine written in Rust: crawler, Common
+Crawl import, index, ranking, semantic search, AI overview and web interface in
+a single executable, with a separate administration service.
 
-> **In English.** Scandaglio is a self-hosted, multilingual web search engine
-> written in Rust: a polite crawler, a Tantivy index, semantic search and
-> reranking with local models, an optional AI overview (local or remote LLM),
-> offline maps (OpenStreetMap, orthophotos), Kiwix/ZIM offline content and an
-> admin service that stays on your network. The interface comes in Italian,
-> English, French, German, Spanish and Portuguese; this documentation is in
-> Italian. Free software under the [GNU AGPL-3.0-or-later](LICENSE).
+*Leggi in italiano: [README.it.md](README.it.md).*
 
-Software libero sotto licenza [GNU AGPL-3.0-or-later](LICENSE): vedi
-[Licenza](#licenza) più sotto.
+Free software under the [GNU AGPL-3.0-or-later](LICENSE) license: see
+[License](#license) below.
 
-## Uso
+## Usage
 
 ```bash
-./dist.sh                    # compila e prepara dist/: eseguibile, scandaglio.toml, seeds.txt
+./dist.sh                    # builds and prepares dist/: executable, scandaglio.toml, seeds.txt
 cd dist
-./scandaglio serve           # ricerca pubblica: http://127.0.0.1:8077
-./scandaglio admin           # amministrazione (solo locale): http://127.0.0.1:8078
+./scandaglio serve           # public search: http://127.0.0.1:8077
+./scandaglio admin           # administration (local only): http://127.0.0.1:8078
 ```
 
-`dist/` è autosufficiente: eseguibile, configurazione e dati viaggiano insieme.
-`./dist.sh` si rilancia dopo ogni modifica al codice e aggiorna solo
-l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
-(Crawl e indice); da riga di comando:
+`dist/` is self-contained: executable, configuration and data travel together.
+Run `./dist.sh` again after every code change; it only updates the executable.
+All jobs can also be started from the administration ("Crawl and index"); from
+the command line:
 
-| Comando | Cosa fa |
+| Command | What it does |
 |---|---|
-| `crawl` | scandaglia il web da `seeds.txt` e dai siti segnalati; Ctrl-C lo ferma, al lancio successivo riprende |
-| `importa tutti` | importa pagine da Common Crawl (file WET): fino a `import.max_files` file della raccolta, saltando quelli già importati. Anche `importa ultimo`, un percorso o un indirizzo |
-| `index` | ricostruisce l'indice dall'archivio, a blocchi (memoria costante) |
-| `index --nuove` | aggiorna l'indice senza ricostruirlo: aggiunge le pagine nuove o riscaricate, toglie quelle uscite dall'archivio (secondi invece di minuti; PageRank e duplicati restano quelli dell'ultima ricostruzione) |
-| `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità; alla fine rifà siti simili e punteggi di qualità |
-| `immagini` | con `images.enabled`: scarica le immagini nuove delle pagine indicizzate e ne calcola i vettori, a bassa priorità, per cercarle per contenuto (vedi «Immagini cercate per contenuto») |
-| `qualita` | rifà i punteggi di qualità dei testi dai vettori semantici (pochi secondi); `qualita --addestra esempi.jsonl` addestra una testa nuova (vedi «Qualità dei testi») |
-| `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
-| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB), con `rerank.enabled` il reranker (altri 470 MB) e il modello della lingua fastText lid.176 (circa 1 MB, se `crawl.lang_model` non è `whatlang`), con `images.enabled` il modello immagini–testo SigLIP 2 (circa 1,5 GB); `modello semantico`, `modello reranker`, `modello lingua` o `modello immagini` per uno solo |
-| `liste` | scarica le liste esterne in `data/liste/`: UT1 dei siti per adulti per SafeSearch ed EasyPrivacy dei tracker di terze parti; `liste safesearch` o `liste tracker` per una sola |
-| `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
-| `mappe` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--rifai` riscarica anche i presenti; `mappe tile`, `mappe luoghi`, `mappe file` per una parte sola |
-| `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
-| `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
-| `search …` | ricerca dalla riga di comando, con semantica e reranker come il server |
-| `valuta` | misura l'ordinamento sull'insieme di prova (`data/valutazione.toml`) e confronta più configurazioni; `--verifica` controlla solo che i risultati attesi siano nell'indice (vedi «Valutazione dell'ordinamento») |
-| `init` | crea configurazione e semi accanto all'eseguibile se mancano |
+| `crawl` | crawls the web from `seeds.txt` and from suggested sites; Ctrl-C stops it, the next run resumes |
+| `importa tutti` | imports pages from Common Crawl (WET files): up to `import.max_files` files of the collection, skipping those already imported. Also `importa ultimo`, a path or a URL |
+| `index` | rebuilds the index from the archive, in blocks (constant memory) |
+| `index --nuove` | updates the index without rebuilding it: adds new or refetched pages, removes those that left the archive (seconds instead of minutes; PageRank and duplicates stay as of the last rebuild) |
+| `vettori` | computes the semantic vectors of new or changed pages, at low priority; at the end it redoes similar sites and quality scores |
+| `immagini` | with `images.enabled`: downloads the new images of indexed pages and computes their vectors, at low priority, so they can be searched by content (see "Images searched by content") |
+| `qualita` | redoes the text quality scores from the semantic vectors (a few seconds); `qualita --addestra esempi.jsonl` trains a new head (see "Text quality") |
+| `aggiorna` | rechecks old pages, reads feeds, cleans up pages and sites that have disappeared |
+| `modello` | downloads the semantic model multilingual-e5-small (about 470 MB), with `rerank.enabled` the reranker (another 470 MB) and the fastText lid.176 language model (about 1 MB, if `crawl.lang_model` is not `whatlang`), with `images.enabled` the SigLIP 2 image–text model (about 1.5 GB); `modello semantico`, `modello reranker`, `modello lingua` or `modello immagini` for just one |
+| `liste` | downloads the external lists into `data/liste/`: UT1 adult sites for SafeSearch and EasyPrivacy third-party trackers; `liste safesearch` or `liste tracker` for just one |
+| `lingue` | copies the translation catalogues into `lang/` to correct them or add languages |
+| `mappe` | downloads the chosen map packages into `data/mappe/` (OpenStreetMap tiles, GeoNames places, MapLibre and fonts) and removes those no longer chosen; `--rifai` downloads the existing ones again too; `mappe tile`, `mappe luoghi`, `mappe file` for a single part |
+| `mcp` | MCP server on stdin/stdout for Claude and other assistants (see below) |
+| `compatta` | compresses the archive, trims the URL queue (per site and in total, `crawl.max_frontier`), VACUUM |
+| `search …` | search from the command line, with semantics and reranker like the server |
+| `valuta` | measures ranking on the test set (`data/valutazione.toml`) and compares several configurations; `--verifica` only checks that the expected results are in the index (see "Ranking evaluation") |
+| `init` | creates configuration and seeds next to the executable if missing |
 
-Il server pubblico carica da solo, entro 5 secondi e senza riavvio, un indice
-ricostruito, i vettori aggiornati, i pesi dei siti e la configurazione cambiata.
+The public server picks up a rebuilt index, updated vectors, site weights and
+changed configuration on its own, within 5 seconds and without a restart.
 
-**Il testo delle pagine sta solo nell'archivio.** L'indice cerca nel testo e nei
-titoli interni delle pagine ma non li conserva: conserva solo i campi brevi
-(indirizzo, titolo, descrizione, lingua, date, dati strutturati, immagini).
-Quando il testo serve lo legge da `crawl.db` (colonna `body_z`, compressa con
-zstd), solo per le pagine che lo usano e con una query sola: estratti dei
-risultati mostrati, «Le persone hanno chiesto anche» e risposta in evidenza dai
-primi risultati, brani del reranker, scheda di Wikipedia, pagine simili, copia
-cache, fonti della panoramica AI, `get_page` dell'MCP e calcolo dei vettori.
-La lettura aggiunge meno di un decimo di millisecondo a pagina; la ricerca è
-anzi più veloce, perché i documenti conservati sono sei volte più piccoli. Una
-pagina riscaricata dopo l'indice mostra nella copia cache il testo nuovo; una
-pagina uscita dall'archivio ma non ancora dall'indice mostra la descrizione. Un
-indice costruito prima di questa modifica conserva ancora il testo e funziona
-come sempre (anche `index --nuove` lo aggiorna con lo schema che ha): per
-liberare lo spazio, circa 2,2 KB a pagina (2 GB su un milione di pagine), serve
-una ricostruzione completa con `scandaglio index`.
+**Page text lives only in the archive.** The index searches the text and the
+internal headings of pages but does not store them: it stores only the short
+fields (URL, title, description, language, dates, structured data, images).
+When the text is needed it is read from `crawl.db` (column `body_z`, compressed
+with zstd), only for the pages that use it and with a single query: snippets of
+the results shown, "People also ask" and the featured answer from the top
+results, reranker passages, the Wikipedia panel, similar pages, cached copy, AI
+overview sources, the MCP `get_page` and vector computation. Reading adds less
+than a tenth of a millisecond per page; search is actually faster, because the
+stored documents are six times smaller. A page refetched after indexing shows
+the new text in its cached copy; a page that left the archive but not yet the
+index shows its description. An index built before this change still stores
+the text and works as always (`index --nuove` also updates it with the schema
+it has): to free the space, about 2.2 KB per page (2 GB per million pages), a
+full rebuild with `scandaglio index` is needed.
 
-## Un milione di pagine
+## One million pages
 
-L'indice di riferimento ha circa un milione di pagine: la maggior parte da
-Common Crawl (circa 18.000 pagine per file WET da 60 MB, cancellato dopo
-l'import), il resto dal crawler, che porta freschezza, link per il PageRank e i
-siti segnalati. Misure su questo computer (i9-9880H, 61 GB di RAM):
+The reference index has about one million pages: most from Common Crawl (about
+18,000 pages per 60 MB WET file, deleted after import), the rest from the
+crawler, which brings freshness, links for PageRank and the suggested sites.
+Measurements on this computer (i9-9880H, 61 GB of RAM):
 
 | | |
 |---|---|
-| spazio | circa 12 KB a pagina: archivio 3,9 GB e indice 5,8 GB a 876.000 pagine; con il testo solo nell'archivio l'indice scende di circa 2,2 KB a pagina (6,2 → circa 4,2 GB a 938.000 pagine) |
-| import | circa 8 s per file WET |
-| indicizzazione | 7,5 minuti per 876.000 pagine, circa 550 MB di memoria |
-| vettori semantici | 13–20 al secondo: circa 14 ore la prima volta, poi solo le pagine nuove |
-| ricerca | 0,25–0,5 s (0,6 ms se già in cache) |
-| qualità dei testi | 938.000 punteggi in 1–3 s e 40 MB di memoria, dai vettori già calcolati |
-| reranker sul processore | 30 risultati in circa 0,8–1 s con brani da 64 token, 1,6–2 s con 128 (misurato col processore già carico) |
-| vettori delle immagini | sul processore 0,25–0,5 s per immagine, sulla scheda grafica (Quadro RTX 3000) circa 20 ms; 1,5 KB per immagine su disco e in memoria (vedi «Immagini cercate per contenuto») |
+| disk space | about 12 KB per page: archive 3.9 GB and index 5.8 GB at 876,000 pages; with the text only in the archive the index shrinks by about 2.2 KB per page (6.2 → about 4.2 GB at 938,000 pages) |
+| import | about 8 s per WET file |
+| indexing | 7.5 minutes for 876,000 pages, about 550 MB of memory |
+| semantic vectors | 13–20 per second: about 14 hours the first time, then only new pages |
+| search | 0.25–0.5 s (0.6 ms if already cached) |
+| text quality | 938,000 scores in 1–3 s and 40 MB of memory, from the vectors already computed |
+| reranker on the CPU | 30 results in about 0.8–1 s with 64-token passages, 1.6–2 s with 128 (measured with the CPU already busy) |
+| image vectors | on the CPU 0.25–0.5 s per image, on the graphics card (Quadro RTX 3000) about 20 ms; 1.5 KB per image on disk and in memory (see "Images searched by content") |
 
-## Configurazione
+## Configuration
 
-Tutte le opzioni stanno in `scandaglio.toml`, commentate, e si modificano
-anche dalla pagina **Configurazione** dell'amministrazione, che riscrive il
-file conservando commenti e formattazione e controlla i valori prima di
-salvare. I valori predefiniti sono quelli del file di esempio incluso
-nell'eseguibile: un'opzione tolta dal file torna al predefinito. Il file si
-cerca accanto all'eseguibile, poi nella cartella corrente (`--config` ne indica
-un altro); i percorsi relativi valgono rispetto alla sua cartella.
+All options live in `scandaglio.toml`, with comments, and can also be changed
+from the administration's **Configuration** page, which rewrites the file
+keeping comments and formatting and checks the values before saving. The
+defaults are those of the example file built into the executable: an option
+removed from the file goes back to its default. The file is looked for next to
+the executable, then in the current directory (`--config` points to another
+one); relative paths are relative to its directory.
 
-| Sezione | Contenuto | Quando vale |
+| Section | Contents | When it applies |
 |---|---|---|
-| (in cima) | cartella dei dati | al riavvio |
-| `[crawl]` | pagine totali e per sito, parallelismo, pause, profondità, quota per lingua, lingue favorite, siti segnalati, User-Agent, limiti di dimensione, coda per sito, pagine recenti, rinnovo dei siti pieni, feed dei siti segnalati, conteggio dei tracker e loro lista, riconoscimento della lingua (fastText o whatlang) e sua soglia | dal prossimo crawl |
-| `[refresh]` | età delle pagine da ricontrollare, soglie di pulizia, feed | dal prossimo aggiornamento |
-| `[index]` | memoria, thread, pagine per blocco, PageRank, quasi-duplicati | dalla prossima indicizzazione |
-| `[search]` | risultati per pagina e per sito, pesi dei campi, PageRank, notizie e pagine recenti, doppioni tradotti, penalità dei tracker, peso della qualità dei testi | subito |
-| `[semantic]` | accesa/spenta, lotti, priorità, soglie della ricerca semantica | subito / dal prossimo calcolo |
-| `[quality]` | classificatore di qualità dei testi: acceso/spento, testa da usare, pagine minime per la mediana di una lingua | dal prossimo calcolo dei punteggi; le mediane per lingua subito |
-| `[rerank]` | reranker: acceso/spento, modello, risultati riletti, token del brano, lotto, peso, tempo massimo, riordini in parallelo | subito; il modello nuovo al riavvio |
-| `[images]` | immagini cercate per contenuto: accese/spente, modello, immagini per esecuzione, limiti di dimensione, siti in parallelo e pausa, lotto, nuovi tentativi, soglia di somiglianza, candidati, peso nella fusione | subito per la ricerca; dal prossimo calcolo per i vettori |
-| `[eval]` | valutazione dell'ordinamento: configurazioni da confrontare, esecuzioni conservate | dalla prossima valutazione |
-| `[profiles]` | profili di ordinamento: accesi/spenti, profilo predefinito, opzioni che i profili non possono cambiare | subito |
-| `[import]` | raccolta Common Crawl, numero di file, quota per lingua | dal prossimo import |
-| `[ai]` | panoramica AI: fornitore, modello, chiave, limiti | subito |
-| `[server]` | indirizzo, HTTPS, cache, limite per IP, compressione, immagini | subito; indirizzo e HTTPS al riavvio |
-| `[gpu]` | scheda grafica per i vettori: auto/gpu/cpu, numero della scheda, memoria minima | dal prossimo calcolo dei vettori |
-| `[mcp]` | strumenti di configurazione nel server MCP, caratteri per pagina | al prossimo avvio del server MCP |
-| `[ui]` | lingua predefinita delle interfacce, uso della lingua del browser, effetto della home (`home_effect`: carta nautica, onda, particelle, ricerche, nessuno; chi cerca può sceglierne un altro, e il tema chiaro o scuro, dal pulsante «Aspetto» della home o nelle impostazioni) | subito |
-| `[admin]` | indirizzo dell'amministrazione | al riavvio |
+| (at the top) | data directory | on restart |
+| `[crawl]` | total and per-site pages, parallelism, delays, depth, per-language quota, preferred languages, suggested sites, User-Agent, size limits, per-site queue, recent pages, renewal of full sites, feeds of suggested sites, tracker counting and its list, language detection (fastText or whatlang) and its threshold | from the next crawl |
+| `[refresh]` | age of pages to recheck, cleanup thresholds, feeds | from the next refresh |
+| `[index]` | memory, threads, pages per block, PageRank, near-duplicates | from the next indexing |
+| `[search]` | results per page and per site, field weights, PageRank, news and recent pages, translated duplicates, tracker penalty, weight of text quality | immediately |
+| `[semantic]` | on/off, batches, priority, semantic search thresholds | immediately / from the next computation |
+| `[quality]` | text quality classifier: on/off, head to use, minimum pages for a language's median | from the next score computation; per-language medians immediately |
+| `[rerank]` | reranker: on/off, model, results reread, passage tokens, batch, weight, maximum time, reranks in parallel | immediately; a new model on restart |
+| `[images]` | images searched by content: on/off, model, images per run, size limits, sites in parallel and delay, batch, retries, similarity threshold, candidates, weight in the fusion | immediately for search; from the next computation for vectors |
+| `[eval]` | ranking evaluation: configurations to compare, runs kept | from the next evaluation |
+| `[profiles]` | ranking profiles: on/off, default profile, options profiles cannot change | immediately |
+| `[import]` | Common Crawl collection, number of files, per-language quota | from the next import |
+| `[ai]` | AI overview: provider, model, key, limits | immediately |
+| `[server]` | address, HTTPS, cache, per-IP limit, compression, images | immediately; address and HTTPS on restart |
+| `[gpu]` | graphics card for vectors: auto/gpu/cpu, card number, minimum memory | from the next vector computation |
+| `[mcp]` | configuration tools in the MCP server, characters per page | at the next start of the MCP server |
+| `[ui]` | default interface language, use of the browser language, home page effect (`home_effect`: nautical chart, wave, particles, searches, none; searchers can pick another one, and the light or dark theme, from the home page's "Appearance" button or in the settings) | immediately |
+| `[admin]` | administration address | on restart |
 
-**Chiave dell'AI.** Nel campo `ai.api_key` (mascherato nel pannello; il file
-viene salvato leggibile solo dal proprietario), oppure in una variabile
-d'ambiente indicata da `ai.api_key_env`, oppure in un file `.env` accanto a
-`scandaglio.toml` con la riga `ANTHROPIC_API_KEY=…`. Per un modello locale:
-`provider = "openai"`, `base_url = "http://localhost:11434/v1"` (Ollama),
-`model = "…"`, chiave vuota.
+**AI key.** In the `ai.api_key` field (masked in the panel; the file is saved
+readable only by its owner), or in an environment variable named by
+`ai.api_key_env`, or in a `.env` file next to `scandaglio.toml` with the line
+`ANTHROPIC_API_KEY=…`. For a local model: `provider = "openai"`,
+`base_url = "http://localhost:11434/v1"` (Ollama), `model = "…"`, empty key.
 
-**Scheda grafica.** Il calcolo dei vettori semantici (e di quelli delle immagini) può usare una scheda
-NVIDIA (sezione `[gpu]`: `mode` = auto, gpu o cpu; `device` = numero della
-scheda). Il supporto CUDA sta nella variante `scandaglio-cuda`, che `dist.sh`
-compila accanto a `scandaglio` solo se è installato il CUDA Toolkit (`nvcc`),
-perché si lega alle librerie CUDA e non partirebbe dove mancano. La pagina
-Configurazione mostra le schede riconosciute (con `nvidia-smi`), la memoria
-libera, se la variante c'è e dove gireranno i vettori; se scheda, variante o
-memoria mancano si usa il processore, e il lotto si adatta alla memoria libera.
-Installazione del toolkit su Ubuntu: `sudo apt install nvidia-cuda-toolkit`.
+**Graphics card.** Computing semantic vectors (and image vectors) can use an
+NVIDIA card (section `[gpu]`: `mode` = auto, gpu or cpu; `device` = card
+number). CUDA support lives in the `scandaglio-cuda` variant, which `dist.sh`
+builds next to `scandaglio` only if the CUDA Toolkit (`nvcc`) is installed,
+because it links against the CUDA libraries and would not start where they are
+missing. The Configuration page shows the detected cards (via `nvidia-smi`),
+free memory, whether the variant is present and where vectors will run; if the
+card, the variant or memory is missing the CPU is used, and the batch adapts to
+free memory. Installing the toolkit on Ubuntu: `sudo apt install nvidia-cuda-toolkit`.
 
-**HTTPS.** `server.tls_cert` e `server.tls_key` con i percorsi dei file PEM;
-vuoti, il server parla HTTP (per esempio dietro nginx o Caddy, con
-`server.trust_proxy = true` per il limite per IP).
+**HTTPS.** `server.tls_cert` and `server.tls_key` with the paths to the PEM
+files; when empty, the server speaks HTTP (for example behind nginx or Caddy,
+with `server.trust_proxy = true` for the per-IP limit).
 
-## Amministrazione
+## Administration
 
-Servizio a parte che non va esposto: ascolta solo su indirizzi locali (salvo
-`admin.allow_remote = true`); da un altro computer meglio un tunnel SSH o una
-VPN. Comunica col server pubblico solo attraverso i file della cartella dati.
+A separate service that must not be exposed: it listens only on local addresses
+(unless `admin.allow_remote = true`); from another computer an SSH tunnel or a
+VPN is better. It communicates with the public server only through the files in
+the data directory.
 
-**Password.** Si imposta (o si cambia) sul server con `scandaglio password`, che
-la chiede due volte senza mostrarla (o la legge da una riga di stdin, per gli
-script; almeno 10 caratteri) e salva solo la sua impronta Argon2id nel file
-`admin-password` della cartella dei dati, leggibile dal solo proprietario;
-`scandaglio password --rimuovi` la toglie. Con Docker:
-`docker compose exec admin /opt/scandaglio/entrypoint.sh password`. Con la password, ogni pagina
-chiede l'accesso: la sessione vale `admin.session_hours` ore (12 di serie) in un
-cookie `HttpOnly` e `SameSite=Strict` (`Secure` in HTTPS), «Esci» la chiude,
-cambiare la password chiude tutte le sessioni; dal terzo tentativo sbagliato ci
-sono attese crescenti (fino a 15 minuti). Senza password l'amministrazione resta
-aperta come prima solo su un indirizzo locale (la Panoramica lo ricorda); con
-`admin.allow_remote = true` mostra soltanto la pagina che spiega come impostarla.
-I conteggi dell'archivio (milioni di righe) si rifanno in background ogni 2
-minuti: Panoramica e Siti mostrano l'ultima fotografia e l'ora in cui è stata fatta.
+**Password.** Set (or change) it on the server with `scandaglio password`, which
+asks for it twice without echoing it (or reads it from one line of stdin, for
+scripts; at least 10 characters) and saves only its Argon2id hash in the
+`admin-password` file in the data directory, readable only by its owner;
+`scandaglio password --rimuovi` removes it. With Docker:
+`docker compose exec admin /opt/scandaglio/entrypoint.sh password`. With a
+password set, every page asks you to sign in: the session lasts
+`admin.session_hours` hours (12 by default) in an `HttpOnly`, `SameSite=Strict`
+cookie (`Secure` over HTTPS), "Sign out" ends it, changing the password ends all
+sessions; from the third wrong attempt there are increasing waits (up to 15
+minutes). Without a password the administration stays open as before only on a
+local address (the Overview reminds you); with `admin.allow_remote = true` it
+shows only the page explaining how to set one.
+Archive counts (millions of rows) are recomputed in the background every 2
+minutes: Overview and Sites show the latest snapshot and the time it was taken.
 
-| Pagina | Cosa fa |
+| Page | What it does |
 |---|---|
-| Panoramica | pagine, siti, lingue, ultima indicizzazione, archivio del crawler, esecuzioni, tracker di terze parti (pagine contate, con e senza tracker, i più diffusi), qualità dei testi (pagine col punteggio, mediana, pagine per fascia); spazio su disco: la cartella dei dati divisa per parti (indice, mappe, archivio, modelli, vettori…), le cartelle di `admin.disk_dirs` (predefinita `ollama`) e lo spazio libero, aggiornati ogni 2 minuti |
-| Siti | pagine archiviate e indicizzate, PageRank medio, peso di ogni sito; «Riscarica il sito» toglie le sue pagine e lo riscarica da capo (le più recenti per prime), poi l'indice si aggiorna da solo |
-| Pesi dei siti | promuove (> 1), retrocede (< 1) o esclude (0) un sito e i sottodomini, con anteprima |
-| Segnalazioni | approva, rifiuta o aggiunge siti da indicizzare; mostra perché un sito non è ancora indicizzato |
-| Pulizia | pagine e siti in osservazione, rimozioni |
-| Scorciatoie | scorciatoie `!bang`: chiave, nome e indirizzo di ricerca (`{q}` la ricerca, `{lang}` la lingua) |
-| Profili | profili di ordinamento: elenco con le regole in breve, aggiunta, modifica ed eliminazione, anteprima di una ricerca senza e con il profilo (primi 10 affiancati), valutazione del profilo sull'insieme di prova |
-| Crawl e indice | lavori su due corsie: principale (crawl, import, indice, liste, uno alla volta) e in background (vettori, vettori delle immagini, punteggi di qualità, mappe, valutazione); registri in `data/logs/`. I lavori sono processi a sé (gruppo proprio): Ctrl-C sull'amministrazione non li interrompe |
-| Valutazione | insieme di prova per l'ordinamento: medie delle ultime esecuzioni, confronto ricerca per ricerca fra due esecuzioni o configurazioni (menu A e B, differenze in verde e in rosso), aggiunta, modifica ed eliminazione delle ricerche e dei risultati attesi, avvio di una nuova esecuzione |
-| Configurazione | tutte le opzioni |
+| Overview | pages, sites, languages, last indexing, crawler archive, runs, third-party trackers (pages counted, with and without trackers, the most common), text quality (pages with a score, median, pages per band); disk space: the data directory split by part (index, maps, archive, models, vectors…), the directories in `admin.disk_dirs` (default `ollama`) and free space, updated every 2 minutes |
+| Sites | archived and indexed pages, average PageRank, weight of each site; "Refetch the site" removes its pages and fetches it again from scratch (newest first), then the index updates itself |
+| Site weights | promotes (> 1), demotes (< 1) or excludes (0) a site and its subdomains, with preview |
+| Suggestions | approves, rejects or adds sites to index; shows why a site is not indexed yet |
+| Cleanup | pages and sites under watch, removals |
+| Shortcuts | `!bang` shortcuts: key, name and search URL (`{q}` the query, `{lang}` the language) |
+| Profiles | ranking profiles: list with the rules in brief, add, edit and delete, preview of a search without and with the profile (top 10 side by side), evaluation of the profile on the test set |
+| Crawl and index | jobs in two lanes: main (crawl, import, index, lists, one at a time) and background (vectors, image vectors, quality scores, maps, evaluation); logs in `data/logs/`. Jobs are separate processes (in their own group): Ctrl-C on the administration does not interrupt them |
+| Evaluation | test set for ranking: averages of the latest runs, search-by-search comparison between two runs or configurations (menus A and B, differences in green and red), adding, editing and deleting searches and expected results, starting a new run |
+| Configuration | all options |
 
-**Pianificazione.** In Crawl e indice il riquadro Pianificazione mostra per ogni
-lavoro (crawl con indice aggiornato, aggiornamento, vettori, vettori delle
-immagini, punteggi di qualità, pacchetti di mappe, liste SafeSearch e tracker) quando è pianificato, il prossimo e l'ultimo avvio. Orari e
-giorni si scelgono direttamente in quel riquadro (menu dell'ora, caselle dei
-giorni, «Salva la pianificazione»; nessun giorno = tutti i giorni) o in
-Configurazione → Pianificazione (`[schedule]`, con il fuso orario): li esegue l'amministrazione, che quindi deve restare accesa. Un lavoro
-la cui corsia è occupata (o mentre un crawl avviato a mano tiene l'archivio) parte
-appena si libera; se l'amministrazione era spenta all'ora giusta, parte appena si
-riaccende nello stesso giorno. L'ultimo giorno di avvio di ogni lavoro sta in
-`data/pianificazione.json`. Nessun cron di sistema da configurare.
+**Schedule.** In "Crawl and index" the "Schedule" box shows, for each job
+(crawl with updated index, refresh, vectors, image vectors, quality scores, map
+packages, SafeSearch and tracker lists), when it is scheduled, and its next and
+last start. Times and days are chosen directly in that box (hour menu, day
+checkboxes, "Save the schedule"; no day = every day) or in Configuration →
+Schedule (`[schedule]`, with the time zone): the administration runs them, so it
+must stay on. A job whose lane is busy (or while a manually started crawl holds
+the archive) starts as soon as it is free; if the administration was off at the
+scheduled time, the job starts as soon as it comes back on the same day. The
+last start day of each job is stored in `data/pianificazione.json`. No system
+cron to configure.
 
-Dietro un proxy che la serve sotto il sito pubblico (per esempio Traefik su
-`/admin`, vedi «Avvio con Docker») si imposta `admin.base_path = "/admin"`:
-l'amministrazione aggiunge il prefisso ai suoi link e ai rinvii.
-`admin.public_url` è l'indirizzo del sito pubblico per i link alle copie cache.
+Behind a proxy that serves it under the public site (for example Traefik on
+`/admin`, see "Running with Docker"), set `admin.base_path = "/admin"`: the
+administration adds the prefix to its links and redirects.
+`admin.public_url` is the address of the public site, for links to cached
+copies.
 
-**Quando vengono prese in carico le segnalazioni.** Approvare una segnalazione
-(o aggiungerne una) avvia da sé un crawl, che poi aggiorna l'indice con le sole
-pagine nuove (`index --nuove`) e calcola i loro vettori: in pochi minuti il sito
-è cercabile. Se un crawl è già in corso, la prende entro un minuto (il crawler
-controlla ogni minuto) e la mette in testa alla coda; se gira un altro lavoro,
-il crawl parte appena quello finisce. Si spegne con
-`admin.auto_crawl_suggestions = false`. La
-pagina segnalata si scarica (o si riscarica), il sito si visita per primo fino a
-`max_per_host` pagine, anche oltre `max_pages`. Alla prima visita del sito il
-crawler cerca anche i suoi feed RSS e Atom (`crawl.suggested_feeds`, vedi «Come
-funziona»): le voci dei feed passano in coda subito dopo la pagina segnalata, così
-gli articoli più recenti arrivano per primi anche senza sitemap. Se il sito ha già
-`max_per_host` pagine, le voci più recenti possono prendere il posto delle sue
-pagine più vecchie (rinnovo dei siti pieni). Diventa «indicizzata» quando
-la pagina è archiviata; compare nei risultati dopo la successiva indicizzazione.
-Raggiunto `max_pages`, un crawl visita solo i siti segnalati e si ferma quando
-non ne restano: le segnalazioni approvate dopo aspettano il prossimo crawl
-avviato (dall'amministrazione o con `scandaglio crawl`), e ogni sito segnalato
-può aggiungere fino a `max_per_host` pagine oltre il limite.
-Se non viene archiviata, sotto la segnalazione compare il motivo: la pagina
-chiede `noindex`, il sito non risponde, risposta HTTP diversa da 200, errore
-DNS o di rete, robots.txt, testo troppo breve, limite raggiunto.
+**When suggestions are picked up.** Approving a suggestion (or adding one)
+starts a crawl by itself, which then updates the index with only the new pages
+(`index --nuove`) and computes their vectors: within a few minutes the site is
+searchable. If a crawl is already running, it picks the suggestion up within a
+minute (the crawler checks every minute) and puts it at the front of the queue;
+if another job is running, the crawl starts as soon as that one finishes. Turn
+it off with `admin.auto_crawl_suggestions = false`. The suggested page is
+fetched (or fetched again) and the site is visited first, up to `max_per_host`
+pages, even beyond `max_pages`. On its first visit to the site the crawler also
+looks for its RSS and Atom feeds (`crawl.suggested_feeds`, see "How it works"):
+the feed entries join the queue right after the suggested page, so the newest
+articles arrive first even without a sitemap. If the site already has
+`max_per_host` pages, the newest entries can take the place of its oldest pages
+(renewal of full sites). It becomes "indexed" when the page is archived; it
+appears in the results after the next indexing.
+Once `max_pages` is reached, a crawl visits only suggested sites and stops when
+none are left: suggestions approved afterwards wait for the next crawl started
+(from the administration or with `scandaglio crawl`), and each suggested site
+can add up to `max_per_host` pages beyond the limit.
+If the page is not archived, the reason appears under the suggestion: the page
+asks for `noindex`, the site does not respond, an HTTP response other than 200,
+a DNS or network error, robots.txt, text too short, page limit reached.
 
-## Backup e ripristino
+## Backup and restore
 
-`scandaglio backup` salva in un solo file (`backup/scandaglio-AAAAMMGG-HHMMSS.tar.zst`,
-accanto alla configurazione; `backup.dir`) ciò che non si ricostruisce:
+`scandaglio backup` saves into a single file
+(`backup/scandaglio-YYYYMMDD-HHMMSS.tar.zst`, next to the configuration;
+`backup.dir`) what cannot be rebuilt:
 
-- l'archivio del crawler (`crawl.db`) e le impostazioni dell'amministrazione
-  (`settings.db`), copiati con `VACUUM INTO` di SQLite: copie coerenti e
-  compattate anche mentre il crawler scrive;
-- la configurazione (`scandaglio.toml`, `scandaglio.docker.toml`, `seeds.txt`) e
-  i file di stato (`valutazione.toml` e le esecuzioni della valutazione,
-  `profili.toml`, `pianificazione.json`, voti alla panoramica AI, stato di Kiwix,
-  file WET importati);
-- con `--completo` (o `backup.full = true`) anche indice, vettori, qualità e
-  siti simili, per ripartire senza ricalcoli.
+- the crawler archive (`crawl.db`) and the administration settings
+  (`settings.db`), copied with SQLite's `VACUUM INTO`: consistent, compacted
+  copies even while the crawler is writing;
+- the configuration (`scandaglio.toml`, `scandaglio.docker.toml`, `seeds.txt`)
+  and the state files (`valutazione.toml` and the evaluation runs,
+  `profili.toml`, `pianificazione.json`, AI overview votes, Kiwix state,
+  imported WET files);
+- with `--completo` (or `backup.full = true`) also the index, vectors, quality
+  and similar sites, to start again without recomputing.
 
-Mappe, modelli e file di Kiwix non entrano: si riscaricano. Un manifesto dentro
-l'archivio ha dimensione e impronta SHA-256 di ogni file; si tengono gli ultimi
-`backup.keep` backup (7). Si pianifica come gli altri lavori (`schedule.backup_at`,
-`schedule.backup_days`).
+Maps, models and Kiwix files are not included: they are downloaded again. A
+manifest inside the archive holds the size and SHA-256 hash of each file; the
+last `backup.keep` backups (7) are kept. It is scheduled like the other jobs
+(`schedule.backup_at`, `schedule.backup_days`).
 
-`scandaglio ripristina <file>` estrae il backup in una cartella di lavoro e lo
-**verifica** (impronte di tutti i file, `PRAGMA quick_check` dei database) senza
-toccare nulla; con `--si` poi rimette i file al loro posto. Quelli che c'erano
-non si cancellano: vanno in `prima-del-ripristino-<data>/` accanto ai dati. Il
-ripristino prende il lucchetto dei lavori che scrivono (non parte se ne gira
-uno); se il backup non conteneva l'indice va ricostruito (`scandaglio index`,
-poi `scandaglio vettori`); alla fine si riavviano server e amministrazione
-(`docker compose restart`) perché leggano i file ripristinati.
+`scandaglio ripristina <file>` extracts the backup into a working directory and
+**verifies** it (hashes of all files, `PRAGMA quick_check` of the databases)
+without touching anything; with `--si` it then puts the files back in place.
+Files that were there are not deleted: they go to `prima-del-ripristino-<data>/`
+next to the data. The restore takes the lock of the writing jobs (it does not
+start if one is running); if the backup did not contain the index, it must be
+rebuilt (`scandaglio index`, then `scandaglio vettori`); finally restart the
+server and the administration (`docker compose restart`) so they read the
+restored files.
 
-Nell'amministrazione, **Crawl e indice → Backup**: elenco dei backup con data,
-dimensione e tipo, «Fai un backup adesso» (anche completo), e per ognuno
-«Verifica» e «Ripristina» (con conferma; dopo il ripristino parte da sola la
-ricostruzione dell'indice se serve).
+In the administration, **Crawl and index → Backup**: list of backups with date,
+size and type, "Back up now" (full too), and for each one "Verify" and
+"Restore" (with confirmation; after the restore the index rebuild starts by
+itself if needed).
 
-## Contenuti di Kiwix (Wikipedia offline)
+## Kiwix content (offline Wikipedia)
 
-Wikipedia e gli altri progetti Wikimedia (Wikivoyage, Wikizionario, Wikiquote,
-Wikisource, Wikibooks, Wikiversità, Vikidia), i siti di Stack Exchange (Stack
-Overflow, Math, TeX, Super User, Ask Ubuntu…), la documentazione di DevDocs e i
-siti archiviati con zimit si possono importare dai file ZIM di
-[Kiwix](https://kiwix.org), invece di scaricarli pagina per pagina: il crawler si
-ferma a 200 pagine per sito e Wikimedia chiede di non fare crawling massivo. Nell'amministrazione, **Crawl e indice → Contenuti di
-Kiwix**: «Leggi il catalogo» legge il catalogo OPDS di Kiwix (poi si rilegge da
-solo una volta al giorno, in `data/kiwix/catalogo.json`); due menu filtrano per
-lingua e progetto e nell'elenco si scelgono i pacchetti, con versione
-(«senza immagini», «solo introduzioni», «con immagini»), dimensione, voci e data.
-«Salva e importa» scrive `kiwix.packages` e avvia `scandaglio kiwix`, poi
-l'aggiornamento dell'indice e i vettori:
+Wikipedia and the other Wikimedia projects (Wikivoyage, Wiktionary, Wikiquote,
+Wikisource, Wikibooks, Wikiversity, Vikidia), the Stack Exchange sites (Stack
+Overflow, Math, TeX, Super User, Ask Ubuntu…), the DevDocs documentation and
+sites archived with zimit can be imported from [Kiwix](https://kiwix.org) ZIM
+files, instead of fetching them page by page: the crawler stops at 200 pages per
+site and Wikimedia asks not to crawl massively. In the administration,
+**Crawl and index → Kiwix content**: "Read the catalogue" reads the Kiwix OPDS
+catalogue (afterwards it is reread by itself once a day, in
+`data/kiwix/catalogo.json`); two menus filter by language and project, and in
+the list you choose the packages, with variant ("no pictures", "introductions
+only", "with pictures"), size, entries and date. "Save and import" writes
+`kiwix.packages` and starts `scandaglio kiwix`, then the index update and the
+vectors:
 
-- scarica i pacchetti nuovi o con una versione più recente da un mirror vicino,
-  con ripresa, e verifica l'impronta SHA-256 pubblicata nel metalink;
-- importa le voci (non i rinvii) con il loro indirizzo vero
-  (`https://it.wikipedia.org/wiki/Roma`), il testo letto dallo stesso parser
-  delle pagine scaricate e, al posto della descrizione che Wikimedia non ha,
-  l'inizio del testo; le immagini della voce (testo alternativo e didascalia)
-  entrano nella scheda Immagini con un indirizzo locale `/offline/<pacchetto>/…`:
-  le miniature si leggono dal file ZIM, senza scaricare niente; le voci sparite
-  nella versione nuova escono;
-- toglie le pagine dei pacchetti non più scelti.
+- it downloads new packages, or those with a newer version, from a nearby
+  mirror, with resume, and verifies the SHA-256 hash published in the metalink;
+- it imports the entries (not the redirects) with their real URL
+  (`https://it.wikipedia.org/wiki/Roma`), the text read by the same parser as
+  fetched pages and, in place of the description Wikimedia does not have, the
+  beginning of the text; the entry's images (alt text and caption) go into the
+  Images tab with a local URL `/offline/<pacchetto>/…`: thumbnails are read from
+  the ZIM file, without downloading anything; entries that disappeared in the
+  new version are removed;
+- it removes the pages of packages no longer chosen.
 
-Le pagine dei pacchetti hanno l'origine `kiwix:<pacchetto>` (`urls.origin`):
-stanno nell'archivio e nell'indice ma **non contano** nel limite di pagine, nella
-quota per lingua né nel limite per sito, e «aggiorna» non le ricontrolla sui
-siti (si aggiornano col pacchetto nuovo). Una voce già trovata dal crawler
-diventa del pacchetto, senza doppioni. Lo stato dei pacchetti importati è in
-`data/kiwix/stato.json`.
+Package pages have the origin `kiwix:<pacchetto>` (`urls.origin`): they are in
+the archive and in the index but **do not count** towards the page limit, the
+per-language quota or the per-site limit, and `aggiorna` does not recheck them
+on the sites (they are updated with the new package). An entry already found by
+the crawler becomes part of the package, without duplicates. The state of the
+imported packages is in `data/kiwix/stato.json`.
 
-**Leggi offline**: con `kiwix.keep_files = true` (di serie) i file ZIM restano in
-`data/kiwix/` e nei risultati le voci dei pacchetti hanno il link «Leggi offline»,
-che apre la voce letta dal file all'indirizzo `/offline/<pacchetto>/<voce>`, con
-il suo stile e i link interni: la pagina arriva da questo server, il sito originale
-non riceve richieste, e la voce si legge anche se il server non è collegato a
-internet (rete locale, installazione isolata).
+**Read offline**: with `kiwix.keep_files = true` (the default) the ZIM files
+stay in `data/kiwix/` and in the results the package entries have the "Read
+offline" link, which opens the entry read from the file at
+`/offline/<pacchetto>/<voce>`, with its style and internal links: the page comes
+from this server, the original site receives no requests, and the entry can be
+read even if the server is not connected to the internet (local network,
+isolated installation).
 
-Indirizzi per tipo di file (metadato «Scraper»): mwoffliner (Wikimedia)
+URLs by file type ("Scraper" metadata): mwoffliner (Wikimedia)
 `https://<Source>/wiki/<voce>`; sotoki (Stack Exchange) `https://<sito>/<percorso>`
-con il sito dal nome del pacchetto, solo le domande (non le pagine di utenti e
-tag); devdocs2zim `https://devdocs.io/<documentazione>/<pagina>`; warc2zim/zimit
-`https://<percorso>` (il percorso comincia col dominio). Il tipo nel catalogo si
-riconosce dalla cartella di scaricamento (`/zim/stack_exchange/`, `/zim/devdocs/`,
-`/zim/zimit/`…). Gutenberg, iFixit, video (TED, Khan Academy) e mappe non si
-importano.
+with the site taken from the package name, questions only (not user and tag
+pages); devdocs2zim `https://devdocs.io/<documentazione>/<pagina>`;
+warc2zim/zimit `https://<percorso>` (the path starts with the domain). The type
+in the catalogue is recognised from the download directory
+(`/zim/stack_exchange/`, `/zim/devdocs/`, `/zim/zimit/`…). Gutenberg, iFixit,
+videos (TED, Khan Academy) and maps are not imported.
 
-Dimensioni (catalogo di dicembre 2026): Wikipedia italiana senza immagini 10,8 GB
-(circa un'ora di import a 460 voci al secondo), solo introduzioni 3,5 GB;
-Wikivoyage italiano 0,1 GB; Wikipedia inglese senza immagini 52,7 GB; Stack
-Overflow 115 GB, Math Stack Exchange 7,4 GB, Ask Ubuntu 2,8 GB. Lettura
-dei file con il crate `zim` (Rust puro, zstd e xz).
+Sizes (December 2026 catalogue): Italian Wikipedia without pictures 10.8 GB
+(about an hour of import at 460 entries per second), introductions only 3.5 GB;
+Italian Wikivoyage 0.1 GB; English Wikipedia without pictures 52.7 GB; Stack
+Overflow 115 GB, Math Stack Exchange 7.4 GB, Ask Ubuntu 2.8 GB. Files are read
+with the `zim` crate (pure Rust, zstd and xz).
 
-### Modalità offline
+### Offline mode
 
-Dalla scheda Kiwix in Crawl e indice (o con `kiwix.offline_mode = true`) Scandaglio
-diventa una biblioteca dei pacchetti scaricati: si cerca solo nelle loro pagine,
-i risultati, le fonti della panoramica AI e le immagini aprono la copia offline
-(`/offline/<pacchetto>/…`) invece del sito originale, e le cifre della home e
-delle statistiche contano solo quelle pagine. Utile in una rete senza internet,
-in una scuola o in una biblioteca di consultazione. Le pagine dei pacchetti sono
-contrassegnate nell'indice: alla prima accensione, se l'indice è di una versione
-precedente, si ricostruisce da solo (qualche minuto). Spegnendola si torna alla
-ricerca in tutto l'indice, con il link «Leggi offline» accanto alle voci dei pacchetti.
+From the Kiwix box in "Crawl and index" (or with `kiwix.offline_mode = true`)
+Scandaglio becomes a library of the downloaded packages: search covers only
+their pages, results, AI overview sources and images open the offline copy
+(`/offline/<pacchetto>/…`) instead of the original site, and the figures on the
+home page and in the statistics count only those pages. Useful on a network
+without internet, in a school or in a reference library. Package pages are
+flagged in the index: the first time it is turned on, if the index comes from an
+earlier version, it rebuilds itself (a few minutes). Turning it off goes back to
+searching the whole index, with the "Read offline" link next to package entries.
 
-## Mappe
+## Maps
 
-La scheda **Mappe** (`/mappe`) cerca luoghi e li mostra su una mappa vettoriale,
-tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
+The **Maps** tab (`/mappe`) searches for places and shows them on a vector map,
+entirely served by our own server: no requests to external map servers.
 
-- **Pacchetti**: uno per paese (31 in catalogo, dall'Italia alla Tunisia), scelti
-  nell'amministrazione (Crawl e indice → Pacchetti di mappe, oppure
-  `maps.packages`). Le tile sono OpenStreetMap nello schema v4 di Protomaps,
-  estratte dall'ultima build del planet (`maps.planet` vuoto) con richieste a
-  intervalli, senza scaricare il planet intero: `data/mappe/tiles/<PAESE>.db` fino a
-  `maps.max_zoom` (15: strade, edifici, punti di interesse), più
-  `tiles/world.db` col mondo fino a `maps.world_max_zoom` (6). L'Italia sono circa
-  2,1 milioni di tile, 5,2 GB, scaricati in una decina di minuti.
-- **Limiti**: la mappa non esce dal riquadro dei pacchetti scaricati (con un po' di
-  margine) e la ricerca dei luoghi mostra solo i loro paesi.
-- **Luoghi**: GeoNames, i file dei paesi scelti (con gli staterelli che contengono:
-  San Marino e Vaticano con l'Italia), con ricerca a testo completo su nomi, nomi
-  senza accenti e nomi alternativi; prima le corrispondenze esatte, il paese della
-  lingua dell'interfaccia, le città più abitate.
-- **Satellite** (`maps.satellite`, o la casella nella scheda dei pacchetti): il
-  mosaico Sentinel-2 2021 di ESA WorldCover (10 m, fino allo zoom 14, CC BY 4.0),
-  letto a intervalli dal bucket pubblico `esa-worldcover-s2` e convertito con GDAL
-  (`gdal-bin`, già nell'immagine Docker) in `tiles/sat-<PAESE>.mbtiles`, tile WEBP
-  trasparenti dove non ci sono dati. Il pulsante **Satellite** della mappa le mostra
-  sotto strade ed etichette (vista ibrida). Per l'Italia circa 30 GB letti, alcuni
-  GB su disco, più di un'ora; `scandaglio mappe satellite` fa solo questa parte.
-  Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le vecchie
-  ortofoto del PCN non si possono salvare né ospitare: non si usano.
-- **Avviso di mappe più recenti** (`maps.update_check`, `maps.update_days` = 30):
-  una volta al giorno l'amministrazione confronta le copie locali con le fonti (la
-  build del planet di Protomaps scritta negli archivi, la data degli estratti
-  Geofabrik degli indirizzi, i file di GeoNames, l'elenco dei voli AGEA) con poche
-  richieste leggere e scrive l'esito in `mappe/aggiornamenti.json`. Se una fonte
-  è più recente della nostra copia di almeno `update_days` giorni (build ed
-  estratti escono ogni giorno), la Panoramica mostra un avviso con cosa aggiornare
-  e il rimando a Crawl e indice → Pacchetti di mappe. WorldCover e il terreno non
-  cambiano e non si controllano.
-- **Ortofoto AGEA** (foto aeree dei voli 2022–2024, originali a 20 cm): dal 26
-  agosto 2026 sono in CC BY 4.0 (note legali del GeoPortale AGEA, «dati di elevato
-  valore» del regolamento UE 2023/138). Si preparano con `tools/ortofoto.py` dalla
-  copia nazionale di MindEarth su source.coop (Zarr v3 in Web Mercator, livello 0 =
-  zoom 18, scaricabile senza credenziali), senza pesare sui server AGEA: lo script
-  taglia le tile WebP dello zoom massimo nel riquadro chiesto, salta il mare e
-  costruisce gli zoom più bassi rimpicciolendole. Va su una macchina con molti
-  processori (pacchetti `zarr>=3 obstore numpy pillow`), poi il file si copia in
-  `tiles/orto-<PAESE>.mbtiles`:
+- **Packages**: one per country (31 in the catalogue, from Italy to Tunisia),
+  chosen in the administration (Crawl and index → Map packages, or
+  `maps.packages`). The tiles are OpenStreetMap in the Protomaps v4 schema,
+  extracted from the latest planet build (`maps.planet` empty) with range
+  requests, without downloading the whole planet: `data/mappe/tiles/<PAESE>.db`
+  up to `maps.max_zoom` (15: roads, buildings, points of interest), plus
+  `tiles/world.db` with the world up to `maps.world_max_zoom` (6). Italy is
+  about 2.1 million tiles, 5.2 GB, downloaded in about ten minutes.
+- **Limits**: the map does not go beyond the bounding box of the downloaded
+  packages (with a little margin) and place search shows only their countries.
+- **Places**: GeoNames, the files of the chosen countries (with the
+  microstates they contain: San Marino and Vatican City with Italy), with
+  full-text search on names, names without accents and alternate names; exact
+  matches first, then the country of the interface language, then the most
+  populous cities.
+- **Satellite** (`maps.satellite`, or the checkbox in the packages box): the
+  ESA WorldCover Sentinel-2 2021 mosaic (10 m, up to zoom 14, CC BY 4.0), read
+  with range requests from the public `esa-worldcover-s2` bucket and converted
+  with GDAL (`gdal-bin`, already in the Docker image) into
+  `tiles/sat-<PAESE>.mbtiles`, WEBP tiles transparent where there is no data.
+  The map's **Satellite** button shows them under roads and labels (hybrid
+  view). For Italy about 30 GB read, a few GB on disk, more than an hour;
+  `scandaglio mappe satellite` does only this part. Imagery from commercial
+  services (Google, Bing, Esri, Mapbox) and the old PCN orthophotos cannot be
+  stored or hosted: they are not used.
+- **Newer maps notice** (`maps.update_check`, `maps.update_days` = 30): once a
+  day the administration compares the local copies with the sources (the
+  Protomaps planet build recorded in the archives, the date of the Geofabrik
+  address extracts, the GeoNames files, the AGEA flight list) with a few
+  lightweight requests and writes the result to `mappe/aggiornamenti.json`. If a
+  source is newer than our copy by at least `update_days` days (builds and
+  extracts come out every day), the Overview shows a notice saying what to
+  update, with a pointer to Crawl and index → Map packages. WorldCover and the
+  terrain do not change and are not checked.
+- **AGEA orthophotos** (aerial photos from the 2022–2024 flights, 20 cm
+  originals): since 26 August 2026 they are CC BY 4.0 (legal notes of the AGEA
+  GeoPortale, "high-value datasets" under EU regulation 2023/138). They are
+  prepared with `tools/ortofoto.py` from MindEarth's national copy on
+  source.coop (Zarr v3 in Web Mercator, level 0 = zoom 18, downloadable without
+  credentials), without putting load on the AGEA servers: the script cuts the
+  WebP tiles of the maximum zoom in the requested bounding box, skips the sea
+  and builds the lower zooms by downscaling them. It runs on a machine with
+  many CPUs (packages `zarr>=3 obstore numpy pillow`), then the file is copied
+  to `tiles/orto-<PAESE>.mbtiles`:
 
-      # sulla macchina potente, una regione alla volta nello stesso archivio di lavoro:
+      # on the powerful machine, one region at a time in the same working archive:
       python3 tools/ortofoto.py lavoro.mbtiles 11.44 40.78 14.03 42.84 --delta delta-lazio.mbtiles
-      # qui, dopo aver copiato il delta in tiles/:
+      # here, after copying the delta into tiles/:
       python3 tools/ortofoto.py orto-IT.mbtiles --unisci delta-lazio.mbtiles --pota sat-IT.mbtiles
 
-  I blocchi seguono una griglia comune a tutte le regioni, quindi le parti già fatte
-  da una regione vicina si saltano; gli zoom bassi si rifanno solo dove cambia
-  qualcosa e il delta contiene solo le tile nuove o rifatte.
+  The blocks follow a grid shared by all regions, so parts already done by a
+  neighbouring region are skipped; the low zooms are redone only where
+  something changes and the delta contains only the new or redone tiles.
 
-  Alla fine lo script **verifica gli zoom**: ognuno fra il minimo e il massimo deve
-  esserci, con una tile per ogni gruppo di figlie dello zoom sopra; conta anche le
-  tile con trasparenze (costa, bordi, lacune) ed esce con errore se qualcosa non
-  torna, e allora l'archivio non va installato. Con `--pota` toglie poi dal
-  satellite WorldCover le tile coperte per intero da un'ortofoto dello stesso zoom:
-  restano il mare aperto, i bordi e le zone non ancora coperte (si recuperano con
-  `scandaglio mappe satellite`). Il server mostra le ortofoto col pulsante
-  Satellite, dallo zoom 0, sopra WorldCover e solo nel riquadro che coprono; da
-  lontano il mare aperto prende un solo colore scuro (i fotogrammi lungo la costa
-  lascerebbero riquadri più chiari), da vicino si vede il mare vero. Funziona anche
-  con le sole ortofoto, senza WorldCover. Campania allo zoom 17: circa 1100
-  blocchi, 35 minuti su 32 processori, 4,3 GB. Nitidezza reale 40–60 cm (la copia
-  viene dalle tile pubbliche AGEA); anni diversi per regione, quindi cuciture di
-  colore; Basilicata più sfocata. AGEA stessa ha qualche striscia senza immagini
-  (il suo servizio dà tile vuote per tutti gli anni e gli zoom): lì resta WorldCover.
-- **Punti di interesse cercabili**: dallo stesso file OSM degli indirizzi si
-  tengono i punti con un nome o una marca e una categoria (amenity, shop, tourism,
-  leisure, historic, office, craft, healthcare), con parole di ricerca della
-  categoria nelle sei lingue: «distributore esso la caletta» trova il distributore
-  Esso (fuel → distributore, benzina, carburante, Tankstelle…). Se le parole non
-  bastano, le ultime una o due si provano come località di GeoNames e il resto si
-  cerca entro circa 15 km. Il nome esatto di un luogo viene prima dei punti di
-  interesse.
-- **Nomi nella lingua dell'interfaccia**: con i luoghi si importano anche i nomi
-  alternativi di GeoNames per paese (Roma, Rome, Rom…), usati nei risultati e nel
-  comune aggiunto a «Cerca sul web».
-- **Indirizzi** (`maps.addresses`): con un numero civico nella ricerca («via Roma
-  10 Cagliari», «corso Vittorio Emanuele 23/b») la scheda Mappe trova prima gli
-  indirizzi, poi i luoghi. Vengono dagli estratti OpenStreetMap per paese di
-  Geofabrik (ODbL): il file .pbf si scarica, se ne tengono via, civico, città, CAP e
-  coordinate (nodi ed edifici) in `addresses/<PAESE>.db` con ricerca a testo
-  completo, poi si cancella (l'Italia: 4,65 milioni di indirizzi, 405 MB). Le parole
-  intere contano prima dei prefissi, lo stesso civico compare una volta sola; se la
-  ricerca intera non trova niente (un quarto degli indirizzi OSM non ha la città),
-  le ultime parole si provano come città di GeoNames e la via si cerca entro circa
-  15 km. `scandaglio mappe indirizzi` fa solo questa parte.
-- **Vista 3D**: **Edifici 3D** inclina la mappa e alza gli edifici con l'altezza dei
-  dati OSM (8 m se manca), con le pareti più scure in basso, la luce quasi dall'alto
-  e un'ombra morbida a terra attorno alla base (`maps.shadow_3d`, 35%; 0 la toglie); **Rilievo**, se il terreno è scaricato (`maps.terrain`),
-  mette in rilievo montagne e colline con l'ombreggiatura. Accesi insieme, gli edifici
-  stanno appoggiati sul terreno. Il terreno viene dalle «Terrain Tiles» di AWS Open Data (EU-DEM
-  Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA, attribuzione sulla mappa) fino a
-  `maps.terrain_max_zoom` (11, circa 75 m per pixel), in `tiles/dem-<PAESE>.mbtiles`;
-  `scandaglio mappe terreno` fa solo questa parte.
-- **Livelli**: in basso a sinistra, come nelle mappe più note, un riquadro con l'anteprima **Satellite** (diventa **Mappa** quando il satellite è acceso); passandoci sopra col mouse (o al primo tocco) si apre il pannello, che si richiude uscendo, con **Rilievo** (il terreno in 3D, ombreggiato, dai dati di quota), Punti di interesse, Civici, **Edifici 3D** (solo gli edifici in rilievo; con Rilievo acceso si posano sul terreno) ed **Etichette**: col satellite acceso è la vista ibrida; spente le etichette, resta solo l'immagine satellitare. In basso a destra, nello stile delle mappe più note: bussola, posizione e zoom in pulsanti bianchi arrotondati, poi la scala e i crediti in una pillola con «© OpenStreetMap» sempre in vista e le altre fonti (AGEA, ESA, Protomaps, GeoNames, rilievo) dietro il pulsante (i); toccando o spostando la mappa si richiudono. Accendendo Rilievo o Edifici 3D la mappa si inclina (`maps.tilt_3d`, 45°) e quella massima a mano (`maps.max_pitch`, fino a 85°) si scelgono in Configurazione.
-- **Civici**: il pulsante **Civici** mostra i numeri civici (dallo zoom 16, in evidenza e sempre visibili).
-- **Punti di interesse**: col pulsante **Punti di interesse** (spenti all'apertura), dallo zoom 15 uno spillo per categoria (ristoranti, bar,
-  alberghi, musei, chiese, scuole, ospedali, farmacie, negozi, parchi, stazioni,
-  parcheggi…) col nome, che compare anche passandoci sopra col mouse; un clic apre un riquadro con il tipo e «Cerca sul web», che cerca nome e comune («Pantheon Roma»). Panchine, alberi, attraversamenti e altro arredo urbano senza nome non si mostrano.
-- **MapLibre GL JS** 5.24.1 e i font Noto Sans, scaricati una volta.
-- Etichette nella lingua dell'interfaccia (`name:it`, `name:en`…) con ripiego sul
-  nome locale. Il browser deve avere WebGL attivo.
+  At the end the script **verifies the zooms**: each one between the minimum
+  and the maximum must be present, with a tile for every group of children in
+  the zoom above; it also counts tiles with transparency (coast, edges, gaps)
+  and exits with an error if something does not add up, in which case the
+  archive must not be installed. With `--pota` it then removes from the
+  WorldCover satellite layer the tiles entirely covered by an orthophoto at the
+  same zoom: what remains is open sea, edges and areas not yet covered (they
+  can be recovered with `scandaglio mappe satellite`). The server shows the
+  orthophotos with the Satellite button, from zoom 0, above WorldCover and only
+  in the bounding box they cover; from afar the open sea takes a single dark
+  colour (the frames along the coast would leave lighter squares), up close you
+  see the real sea. It also works with orthophotos alone, without WorldCover.
+  Campania at zoom 17: about 1100 blocks, 35 minutes on 32 CPUs, 4.3 GB. Real
+  sharpness 40–60 cm (the copy comes from the public AGEA tiles); different
+  years per region, hence colour seams; Basilicata is blurrier. AGEA itself has
+  a few strips without imagery (its service returns empty tiles for all years
+  and zooms): WorldCover stays there.
+- **Searchable points of interest**: from the same OSM file as the addresses,
+  the points with a name or a brand and a category (amenity, shop, tourism,
+  leisure, historic, office, craft, healthcare) are kept, with search words for
+  the category in the six languages: "distributore esso la caletta" (an Esso
+  filling station in La Caletta) finds the Esso station (fuel → distributore,
+  benzina, carburante, Tankstelle…). If the words are not enough, the last one
+  or two are tried as a GeoNames place and the rest is searched within about 15
+  km. The exact name of a place comes before points of interest.
+- **Names in the interface language**: together with the places, the GeoNames
+  alternate names per country are imported too (Roma, Rome, Rom…), used in the
+  results and in the municipality added to "Search the web".
+- **Addresses** (`maps.addresses`): with a house number in the query ("via Roma
+  10 Cagliari", "corso Vittorio Emanuele 23/b") the Maps tab finds addresses
+  first, then places. They come from Geofabrik's per-country OpenStreetMap
+  extracts (ODbL): the .pbf file is downloaded, street, house number, city,
+  postcode and coordinates (nodes and buildings) are kept in
+  `addresses/<PAESE>.db` with full-text search, then it is deleted (Italy: 4.65
+  million addresses, 405 MB). Whole words count before prefixes, and the same
+  house number appears only once; if the whole query finds nothing (a quarter of
+  OSM addresses have no city), the last words are tried as a GeoNames city and
+  the street is searched within about 15 km. `scandaglio mappe indirizzi` does
+  only this part.
+- **3D view**: **3D buildings** tilts the map and raises the buildings to the
+  height in the OSM data (8 m if missing), with walls darker at the bottom,
+  light from almost directly above and a soft ground shadow around the base
+  (`maps.shadow_3d`, 35%; 0 removes it); **Terrain**, if the terrain has been
+  downloaded (`maps.terrain`), raises mountains and hills with hillshading. When
+  both are on, the buildings sit on the terrain. The terrain comes from the AWS
+  Open Data "Terrain Tiles" (EU-DEM Copernicus, SRTM and GMTED2010 USGS, ETOPO1
+  NOAA, attribution on the map) up to `maps.terrain_max_zoom` (11, about 75 m
+  per pixel), in `tiles/dem-<PAESE>.mbtiles`; `scandaglio mappe terreno` does
+  only this part.
+- **Layers**: at the bottom left, as in the best-known map apps, a box with the
+  **Satellite** preview (it becomes **Map** when satellite is on); hovering over
+  it with the mouse (or on the first tap) opens the panel, which closes again
+  when you leave it, with **Terrain** (terrain in 3D, shaded, from elevation
+  data), Points of interest, House numbers, **3D buildings** (only the raised
+  buildings; with Terrain on they rest on the terrain) and **Labels**: with
+  satellite on, this is the hybrid view; with labels off, only the satellite
+  image remains. At the bottom right, in the style of the best-known map apps:
+  compass, location and zoom in rounded white buttons, then the scale and the
+  credits in a pill with "© OpenStreetMap" always visible and the other sources
+  (AGEA, ESA, Protomaps, GeoNames, terrain) behind the (i) button; touching or
+  moving the map closes them. The tilt applied when turning on Terrain or 3D
+  buildings (`maps.tilt_3d`, 45°) and the maximum manual tilt (`maps.max_pitch`,
+  up to 85°) are set in Configuration.
+- **House numbers**: the **Nos.** button shows house numbers (from zoom 16,
+  highlighted and always visible).
+- **Points of interest**: with the **Points of interest** button (off when the
+  map opens), from zoom 15 a pin per category (restaurants, bars, hotels,
+  museums, churches, schools, hospitals, pharmacies, shops, parks, stations,
+  car parks…) with the name, which also appears on mouse hover; a click opens a
+  box with the type and "Search the web", which searches for the name and the
+  municipality ("Pantheon Roma"). Benches, trees, crossings and other unnamed
+  street furniture are not shown.
+- **MapLibre GL JS** 5.24.1 and the Noto Sans fonts, downloaded once.
+- Labels in the interface language (`name:it`, `name:en`…) falling back to the
+  local name. The browser must have WebGL enabled.
 
-Si scarica con `scandaglio mappe` o salvando la scelta dei pacchetti
-nell'amministrazione: si aggiungono i pacchetti nuovi, si tolgono quelli non più
-scelti, si rifanno i luoghi. `scandaglio mappe --rifai` (o la casella «Riscarica»)
-riprende anche i pacchetti presenti dalla build più recente; ogni archivio nuovo
-sostituisce il vecchio solo a fine scaricamento.
+Download with `scandaglio mappe` or by saving the package selection in the
+administration: new packages are added, those no longer chosen are removed,
+places are redone. `scandaglio mappe --rifai` (or the "Download the existing
+packages again too" checkbox) also fetches the existing packages again from the
+latest build; each new archive replaces the old one only when its download has
+finished.
 
-**Scheda del luogo nei risultati.** Cercando il nome esatto di una città, un'area,
-un lago o un monte dei pacchetti scaricati, a destra dei risultati compare una
-piccola mappa col segnaposto, il tipo di luogo, gli abitanti e il meteo (adesso,
-minima e massima, vento e i tre giorni successivi); un clic apre la scheda Mappe.
-Sui telefoni la scheda sta prima dei risultati. Il meteo (`maps.weather`) viene da
-Open-Meteo (CC BY 4.0): lo chiede il nostro server da `/meteo` con le sole
-coordinate del luogo e lo tiene 30 minuti, il browser non contatta nessuno.
-Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
+**Place panel in the results.** Searching for the exact name of a city, an
+area, a lake or a mountain in the downloaded packages, a small map with a
+marker appears to the right of the results, with the type of place, the
+population and the weather (now, minimum and maximum, wind and the next three
+days); a click opens the Maps tab. On phones the panel comes before the
+results. The weather (`maps.weather`) comes from Open-Meteo (CC BY 4.0): our
+server requests it from `/meteo` with only the coordinates of the place and
+keeps it for 30 minutes; the browser contacts no one.
+Attributions, shown on the map: © OpenStreetMap contributors (ODbL),
 Protomaps, GeoNames (CC BY 4.0), © ESA WorldCover project / Contains modified
-Copernicus Sentinel data (2021) per le immagini satellitari; MapLibre è sotto licenza BSD-3-Clause.
+Copernicus Sentinel data (2021) for the satellite imagery; MapLibre is under the
+BSD-3-Clause license.
 
-**Nomi nelle lingue dell'interfaccia.** I punti di interesse si trovano anche
-col nome tradotto di OpenStreetMap (`name:en`, `name:de`…: «colosseum» trova il
-Colosseo) e si mostrano nella lingua attiva; le vie degli indirizzi prendono i
-nomi tradotti scritti nell'indirizzo (`addr:street:de`) o quelli della strada
-con lo stesso nome entro circa 1 km (così «Via Roma» di Cagliari non diventa
-«Romstraße» per colpa di Bolzano); il comune si mostra coi nomi di GeoNames
-(Bolzano → Bozen). Servono gli indirizzi rifatti con questa versione
-(`scandaglio mappe indirizzi --rifai`); gli archivi vecchi continuano a
-funzionare col solo nome locale.
+**Names in the interface languages.** Points of interest can also be found by
+their translated OpenStreetMap name (`name:en`, `name:de`…: "colosseum" finds
+the Colosseo) and are shown in the active language; address streets take the
+translated names written in the address (`addr:street:de`) or those of the
+street with the same name within about 1 km (so Cagliari's "Via Roma" does not
+become "Romstraße" because of Bolzano); the municipality is shown with the
+GeoNames names (Bolzano → Bozen). This needs addresses rebuilt with this version
+(`scandaglio mappe indirizzi --rifai`); old archives keep working with the
+local name only.
 
-Lo stesso vale per i **punti di interesse** di OpenStreetMap: con «bar vittoria
-nocera inferiore», «farmacia siniscola» o «distributore esso la caletta» la
-scheda mostra il punto sulla mappa, la categoria, il comune e quanti altri ce ne
-sono; un clic apre la scheda Mappe centrata lì. Per non comparire a sproposito
-la scheda di un punto di interesse esce solo se la ricerca ha più parole e le
-ritrova tutte (nel punto o nella località), oppure, con una parola sola, se è
-esattamente il nome di un punto di una categoria vera (niente armadietti per
-pacchi «Amazon» cercando «amazon»). Monumenti e siti di GeoNames col nome
-esatto («pantheon», «colosseo») hanno la scheda come le città. La stessa scheda è anche la
-prima fonte della **panoramica AI** (nome, categoria, comune, coordinate e i punti
-simili vicini, citata come «Mappe · OpenStreetMap» con il link alla mappa):
-così a «bar vittoria nocera inferiore» la risposta dice dov'è il bar anche se
-nessuna pagina web dell'indice ne parla.
+The same goes for OpenStreetMap **points of interest**: with "bar vittoria
+nocera inferiore", "farmacia siniscola" (a pharmacy in Siniscola) or
+"distributore esso la caletta" the panel shows the point on the map, the
+category, the municipality and how many others there are; a click opens the
+Maps tab centred there. To avoid showing up out of place, a point-of-interest
+panel appears only if the query has several words and all of them are found (in
+the point or in the place), or, with a single word, if it is exactly the name of
+a point in a real category (no "Amazon" parcel lockers when searching for
+"amazon"). GeoNames monuments and sites with the exact name ("pantheon",
+"colosseo") get the panel like cities. The same panel is also the first source
+of the **AI overview** (name, category, municipality, coordinates and similar
+points nearby, cited as "Maps · OpenStreetMap" with the link to the map): so for
+"bar vittoria nocera inferiore" the answer says where the bar is even if no web
+page in the index mentions it.
 
-## Avvio con Docker
+## Running with Docker
 
-Serve solo Docker (con Compose v2): l'immagine compila Scandaglio da sé.
+All you need is Docker (with Compose v2): the image builds Scandaglio itself.
 
 ```bash
-cp .env.example .env          # facoltativo: porte, indirizzo, parti aggiuntive
-docker compose up -d          # la prima volta compila l'immagine (qualche minuto)
-docker compose exec admin /opt/scandaglio/entrypoint.sh password   # password dell'amministrazione
+cp .env.example .env          # optional: ports, address, extra parts
+docker compose up -d          # the first time it builds the image (a few minutes)
+docker compose exec admin /opt/scandaglio/entrypoint.sh password   # administration password
 ```
 
-- **Ricerca** su <http://localhost:8077>, **amministrazione** su
-  <http://127.0.0.1:8078> (solo da questa macchina; finché la password non c'è
-  mostra come impostarla).
-- **Configurazione e dati** stanno in `./dist`: al primo avvio si creano
-  `scandaglio.toml`, `seeds.txt` e `scandaglio.docker.toml` (la configurazione dei
-  container, fatta da `docker/prepara.py`); le modifiche fatte
-  dall'amministrazione vanno in quest'ultimo.
-- **Primi passi**, dall'amministrazione (Crawl e indice) o da riga di comando:
-  `docker compose exec admin /opt/scandaglio/entrypoint.sh modello` (modelli
-  semantici), poi «Avvia crawl» con «Poi ricostruisci l'indice». Finché non c'è un
-  indice la ricerca risponde con zero pagine.
-- I container girano con l'utente 1000 (`UID`/`GID` nel `.env` per cambiarlo),
-  come i file di `dist/`.
+- **Search** on <http://localhost:8077>, **administration** on
+  <http://127.0.0.1:8078> (only from this machine; until the password is set it
+  shows how to set it).
+- **Configuration and data** live in `./dist`: on first start `scandaglio.toml`,
+  `seeds.txt` and `scandaglio.docker.toml` are created (the containers'
+  configuration, made by `docker/prepara.py`); changes made from the
+  administration go into the latter.
+- **First steps**, from the administration ("Crawl and index") or from the
+  command line: `docker compose exec admin /opt/scandaglio/entrypoint.sh modello`
+  (semantic models), then "Start crawl" with "Then rebuild the index". Until
+  there is an index, search answers with zero pages.
+- The containers run as user 1000 (`UID`/`GID` in `.env` to change it), like
+  the files in `dist/`.
 
-**Parti facoltative**, da aggiungere con `-f` o una volta per tutte con
-`COMPOSE_FILE` nel `.env` (file separati da `:`):
+**Optional parts**, added with `-f` or once and for all with `COMPOSE_FILE` in
+`.env` (files separated by `:`):
 
-| File | Cosa aggiunge |
+| File | What it adds |
 |---|---|
-| `docker-compose.ollama.yml` | Ollama col modello locale per la panoramica AI (`OLLAMA_MODEL`, predefinito `qwen3:4b-instruct`, scaricato al primo avvio), sul processore |
-| `docker-compose.gpu.yml` | scheda grafica NVIDIA per i vettori (serve NVIDIA Container Toolkit). I vettori sulla scheda usano `scandaglio-cuda`: compilarlo sul computer con `./dist.sh` (CUDA Toolkit) e usare `SCANDAGLIO_DOCKERFILE=docker/Dockerfile.cuda` con `SCANDAGLIO_BIN=./scandaglio` (gli eseguibili di `dist/`); con l'immagine di serie si usa il processore |
-| `docker-compose.ollama-gpu.yml` | scheda grafica anche per Ollama, insieme a `docker-compose.ollama.yml` |
-| `docker-compose.traefik.yml` | dietro un Traefik già installato (rete esterna `web`, certificati del file provider): ricerca su `https://$SCANDAGLIO_HOST`, amministrazione su `/admin` solo dalle reti in `SCANDAGLIO_ADMIN_ALLOW`; le porte non si pubblicano più e l'IP di chi cerca arriva da X-Forwarded-For |
+| `docker-compose.ollama.yml` | Ollama with the local model for the AI overview (`OLLAMA_MODEL`, default `qwen3:4b-instruct`, downloaded on first start), on the CPU |
+| `docker-compose.gpu.yml` | NVIDIA graphics card for vectors (requires the NVIDIA Container Toolkit). Vectors on the card use `scandaglio-cuda`: build it on the host with `./dist.sh` (CUDA Toolkit) and use `SCANDAGLIO_DOCKERFILE=docker/Dockerfile.cuda` with `SCANDAGLIO_BIN=./scandaglio` (the executables in `dist/`); with the standard image the CPU is used |
+| `docker-compose.ollama-gpu.yml` | graphics card for Ollama too, together with `docker-compose.ollama.yml` |
+| `docker-compose.traefik.yml` | behind an already installed Traefik (external network `web`, certificates from the file provider): search on `https://$SCANDAGLIO_HOST`, administration on `/admin` only from the networks in `SCANDAGLIO_ADMIN_ALLOW`; ports are no longer published and the searcher's IP comes from X-Forwarded-For |
 
-Per esempio, tutto insieme:
+For example, everything together:
 
 ```bash
 COMPOSE_FILE=docker-compose.yml:docker-compose.ollama.yml:docker-compose.gpu.yml:docker-compose.ollama-gpu.yml:docker-compose.traefik.yml
 ```
 
-Non far girare insieme l'amministrazione del container e quella avviata a mano
-sulla stessa cartella dati: fermarne una prima di avviare l'altra.
+Do not run the container's administration and one started by hand on the same
+data directory at the same time: stop one before starting the other.
 
-## Il sito verso l'esterno
+## The public-facing site
 
-Il server pubblico serve anche l'icona della scheda (`/favicon.svg`, il logo;
-`/favicon.ico` rimanda lì), `/robots.txt` e `/sitemap.xml`. La sitemap elenca solo
-le pagine fisse (home, guida, ricerca avanzata, statistiche, impostazioni, e
-mappe e modalità AI se accese) con l'indirizzo con cui il sito è stato raggiunto
-(schema dal proxy, `X-Forwarded-Proto`). robots.txt tiene fuori dagli altri
-motori i risultati, le API, le miniature, i lavori della mappa e le copie offline
-dei pacchetti Kiwix (sono infinite o duplicati delle pagine originali).
+The public server also serves the tab icon (`/favicon.svg`, the logo;
+`/favicon.ico` redirects there), `/robots.txt` and `/sitemap.xml`. The sitemap
+lists only the fixed pages (home, help, advanced search, statistics, settings,
+and maps and AI Mode if enabled) with the address the site was reached at
+(scheme from the proxy, `X-Forwarded-Proto`). robots.txt keeps results, APIs,
+thumbnails, map jobs and the offline copies of Kiwix packages out of other
+search engines (they are infinite or duplicates of the original pages).
 
-## Server MCP
+## MCP server
 
-`scandaglio mcp` è un server MCP (Model Context Protocol) su stdin/stdout:
-Claude Code, Claude Desktop e gli altri client MCP lo avviano e lo usano come
-strumento. In Claude Code:
+`scandaglio mcp` is an MCP (Model Context Protocol) server on stdin/stdout:
+Claude Code, Claude Desktop and other MCP clients start it and use it as a
+tool. In Claude Code:
 
 ```bash
-claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp
+claude mcp add scandaglio -- /path/to/dist/scandaglio mcp
 ```
 
-| Strumento | Cosa fa |
+| Tool | What it does |
 |---|---|
-| `search` | ricerca con gli operatori della pagina web; titolo, indirizzo, estratto, lingua, data |
-| `get_page` | testo di una pagina dell'indice (fino a `mcp.page_chars` caratteri) |
-| `index_stats` | pagine, siti, lingue, vettori, ultima costruzione |
-| `similar_sites` | siti dal tema più vicino a quello indicato |
-| `list_weights`, `set_weight`, `delete_weight` | pesi dei siti |
-| `list_suggestions`, `add_suggestion` | segnalazioni (aggiunte già approvate) |
-| `get_config`, `set_config` | opzioni di `scandaglio.toml`, controllate come nella pagina Configurazione; le chiavi non si mostrano |
-| `start_job`, `job_status` | avvio dei lavori (crawl, aggiornamento, indice, solo pagine nuove, vettori, punteggi di qualità, import) e loro stato |
+| `search` | search with the operators of the web page; title, URL, snippet, language, date |
+| `get_page` | text of a page in the index (up to `mcp.page_chars` characters) |
+| `index_stats` | pages, sites, languages, vectors, last build |
+| `similar_sites` | sites whose topic is closest to the one given |
+| `list_weights`, `set_weight`, `delete_weight` | site weights |
+| `list_suggestions`, `add_suggestion` | suggestions (added already approved) |
+| `get_config`, `set_config` | options in `scandaglio.toml`, checked as on the Configuration page; keys are not shown |
+| `start_job`, `job_status` | starting jobs (crawl, refresh, index, new pages only, vectors, quality scores, import) and their status |
 
-Gli strumenti di configurazione ci sono solo con `mcp.allow_admin = true`.
+The configuration tools are available only with `mcp.allow_admin = true`.
 
-## Interfacce multilingua
+## Multilingual interfaces
 
-Ricerca pubblica e amministrazione sono in italiano, inglese, francese,
-tedesco, spagnolo e portoghese. La lingua è quella scelta nelle Impostazioni
-(o nel selettore in fondo alla barra dell'amministrazione), altrimenti quella
-del browser, altrimenti `ui.lang`. I testi stanno in `src/i18n/<lingua>/*.toml`;
-`scandaglio lingue` li copia in `lang/` accanto alla configurazione, dove si
-possono correggere o si aggiunge una lingua nuova (le chiavi mancanti restano in
-italiano). Anche la panoramica AI risponde nella lingua dell'interfaccia.
+Public search and administration are in Italian, English, French, German,
+Spanish and Portuguese. The language is the one chosen in Settings (or in the
+selector at the bottom of the administration sidebar), otherwise the browser's,
+otherwise `ui.lang`. The texts live in `src/i18n/<lingua>/*.toml`;
+`scandaglio lingue` copies them into `lang/` next to the configuration, where
+they can be corrected or a new language can be added (missing keys stay in
+Italian). The AI overview also answers in the interface language.
 
-## Panoramica e modalità AI
+## AI overview and AI Mode
 
-Con `ai.enabled` la ricerca mostra in cima la **panoramica AI**: il modello
-(Claude, o un modello locale compatibile OpenAI come quello di Ollama nel
-`docker-compose.yml`) riassume i primi risultati citandoli, e sotto si possono fare
-domande successive. La scheda **Modalità AI** (`/modalita-ai`, la prima delle schede)
-è la stessa cosa a pagina intera, come conversazione: ogni domanda cerca
-nell'indice e la risposta cita le pagine; per le domande successive le fonti
-devono contenere sia l'argomento della prima domanda sia una parola della nuova
-(«qual è il più famoso?» dopo «cosa sono i nuraghi» cerca nuraghi famosi). La
-conversazione resta nella scheda del browser finché non si preme «Nuova
-conversazione». Vale lo stesso limite di risposte al minuto (`ai.max_per_minute`).
+With `ai.enabled` the search shows the **AI overview** at the top: the model
+(Claude, or a local OpenAI-compatible model such as the Ollama one in
+`docker-compose.yml`) summarises the top results, citing them, and follow-up
+questions can be asked below. The **AI Mode** tab (`/modalita-ai`, the first of
+the tabs) is the same thing on a full page, as a conversation: each question
+searches the index and the answer cites the pages; for follow-up questions the
+sources must contain both the topic of the first question and a word from the
+new one ("qual è il più famoso?", "which is the most famous?", after "cosa sono
+i nuraghi", "what are nuraghi", searches for famous nuraghi). The conversation
+stays in the browser tab until "New conversation" is pressed. The same limit of
+answers per minute applies (`ai.max_per_minute`).
 
-## Ricerca
+## Search
 
-Operatori, come su Google:
+Operators, as on Google:
 
-| Query | Effetto |
+| Query | Effect |
 |---|---|
-| `gatto nero` | tutte le parole |
-| `"gatto nero"` | frase esatta |
-| `gatto OR cane` | almeno una delle parole (anche `\|`) |
-| `gatto -cane` | esclude una parola |
-| `intitle:gatto`, `allintitle: gatto nero` | nel titolo |
-| `inurl:wiki`, `allinurl:` | nell'indirizzo |
-| `intext:gatto`, `allintext:` | nel testo |
-| `gatto site:wikipedia.org` | solo un sito, sottodomini compresi |
-| `gatto -site:esempio.it` | esclude un sito |
-| `gatto lang:it` | solo una lingua |
-| `gatto after:2024-01-01`, `before:2025` | per data di pubblicazione |
-| `"il * di roma"` | frase con una parola qualsiasi al posto di `*` |
-| `olimpiadi 2020..2024` | uno qualsiasi dei numeri dell'intervallo |
-| `define:entropia` | la frase che definisce la parola |
-| `relazione filetype:pdf` | solo un tipo di documento |
+| `black cat` | all the words |
+| `"black cat"` | exact phrase |
+| `cat OR dog` | at least one of the words (also `\|`) |
+| `cat -dog` | excludes a word |
+| `intitle:cat`, `allintitle: black cat` | in the title |
+| `inurl:wiki`, `allinurl:` | in the URL |
+| `intext:cat`, `allintext:` | in the text |
+| `cat site:wikipedia.org` | one site only, subdomains included |
+| `cat -site:example.com` | excludes a site |
+| `cat lang:it` | one language only |
+| `cat after:2024-01-01`, `before:2025` | by publication date |
+| `"the * of rome"` | phrase with any word in place of `*` |
+| `olympics 2020..2024` | any of the numbers in the range |
+| `define:entropy` | the sentence that defines the word |
+| `report filetype:pdf` | one document type only |
 
-Nella pagina dei risultati: Strumenti (periodo, lingua, alla lettera, profilo di ordinamento), Affina
-(lingue e siti), menu ⋮ (copia cache, pagine simili, stesso sito), ricerche
-correlate, «Forse cercavi», completamento, sinonimi, SafeSearch, sitelink,
-«Le persone hanno chiesto anche», scheda informativa, risultati arricchiti
-schema.org, risposte immediate (calcoli, conversioni, ora nelle città), schede
-Immagini, Notizie e Video, **siti simili** (menu ⋮: siti dal tema più vicino, dai vettori semantici medi delle loro pagine) e **scorciatoie `!bang`** (`!w roma` apre la ricerca su Wikipedia, `!gh rust` su GitHub; elenco nella pagina Scorciatoie dell'amministrazione). La stessa pagina tradotta in più lingue compare una
-volta sola, nella lingua di chi cerca (`search.collapse_translations`).
+On the results page: Tools (period, language, verbatim, ranking profile), Refine
+(languages and sites), ⋮ menu (cached copy, similar pages, same site), related
+searches, "Did you mean", autocomplete, synonyms, SafeSearch, sitelinks,
+"People also ask", knowledge panel, schema.org rich results, instant answers
+(calculations, conversions, time in cities), Images, News and Videos tabs,
+**similar sites** (⋮ menu: sites with the closest topic, from the average
+semantic vectors of their pages) and **`!bang` shortcuts** (`!w roma` opens the
+search on Wikipedia, `!gh rust` on GitHub; list on the administration's
+Shortcuts page). The same page translated into several languages appears only
+once, in the searcher's language (`search.collapse_translations`).
 
-**Panoramica AI** (sezione `[ai]`, spenta di default): in cima ai risultati,
-in streaming, con elenchi, citazioni come etichette col nome del sito e le
-fonti a lato (a risposta finita restano quelle citate). «Mostra di più»,
-copia, voto (`data/ai-voti.jsonl`: domanda, voto, ora, modello e fonti citate, niente
-indirizzi né cookie) e «Chiedi qualsiasi cosa» per continuare la
-conversazione: le domande successive cercano fonti nuove insieme al contesto
-della prima, e se sono generiche («dimmi altro») riusano le fonti iniziali.
-Claude via API Anthropic, con ripiego automatico, o qualsiasi modello con API
-compatibile OpenAI, anche locale. Accesa, invia domanda e testi dei primi
-risultati al fornitore scelto.
+**AI overview** (section `[ai]`, off by default): at the top of the results,
+streamed, with lists, citations as labels with the site name and the sources
+alongside (once the answer is complete, the cited ones remain). "Show more",
+copy, vote (`data/ai-voti.jsonl`: question, vote, time, model and cited sources,
+no addresses or cookies) and "Ask anything" to continue the conversation:
+follow-up questions look for new sources together with the context of the
+first one, and if they are generic ("tell me more") they reuse the initial
+sources. Claude via the Anthropic API, with automatic fallback, or any model
+with an OpenAI-compatible API, including local ones. When on, it sends the
+question and the texts of the top results to the chosen provider.
 
-**Voti alla panoramica AI** (amministrazione, Valutazione): quanti «utile» e
-«non utile» in tutto e negli ultimi 30 giorni, per modello, e le ultime risposte
-non utili con le fonti citate, per capire se sbagliava la ricerca o il modello.
-«Aggiungi alla valutazione» apre una ricerca nuova dell'insieme di prova già
-scritta con quella domanda: indicando i risultati attesi, la correzione si misura
-con `scandaglio valuta`. I voti non cambiano le risposte da soli.
+**Votes on the AI overview** (administration, Evaluation): how many "useful" and
+"not useful" in total and in the last 30 days, by model, and the latest answers
+judged not useful with their cited sources, to tell whether the search or the
+model was wrong. "Add to evaluation" opens a new search of the test set already
+filled in with that question: by giving the expected results, the fix can be
+measured with `scandaglio valuta`. Votes do not change the answers by
+themselves.
 
-**Ricerca semantica.** Con il modello locale multilingual-e5-small ogni pagina
-ha un vettore di significato: i risultati si riordinano tenendone conto, e se
-nessuna pagina contiene le parole cercate compaiono pagine affini.
+**Semantic search.** With the local multilingual-e5-small model every page has a
+meaning vector: results are reordered taking it into account, and if no page
+contains the words searched for, related pages appear.
 
-**Reranker** (sezione `[rerank]`, spento di default). Dopo la ricerca, un
-modello cross-encoder multilingue
+**Reranker** (section `[rerank]`, off by default). After the search, a
+multilingual cross-encoder model
 ([cross-encoder/mmarco-mMiniLMv2-L12-H384-v1](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1),
-licenza Apache-2.0, circa 470 MB, `scandaglio modello reranker`) legge insieme
-la domanda e ciascuno dei primi `top_n` risultati (titolo e inizio del testo,
-`passage_tokens` token) e dà a ognuno un giudizio di pertinenza. Il giudizio
-(portato fra 0 e 1) si mescola alla posizione che il risultato aveva, col peso
-`weight`: le pagine che il modello trova davvero pertinenti salgono, quelle
-che giudica estranee scendono, e quando non è sicuro l'ordine resta quasi
-quello di prima. Il modello si carica una volta sola, al primo uso (o
-all'avvio del server), sulla scheda grafica se `[gpu]` lo permette, altrimenti
-sul processore. Il calcolo procede a lotti di `batch` risultati su un thread a
-parte, al massimo per `budget_ms` millisecondi: se il tempo finisce si
-riordinano solo i lotti già valutati, e se il modello manca, è occupato da
-`max_parallel` ricerche o non risponde, i risultati escono nell'ordine di
-prima. Sul processore costa circa un secondo per ricerca con i valori
-predefiniti (30 risultati, brani da 64 token): per questo è spento; con 20
-risultati il tempo scende di un terzo. `RUST_LOG=scandaglio=trace` mostra il
-giudizio del modello su ogni risultato. Altri modelli XLM-RoBERTa (per esempio
-`BAAI/bge-reranker-base` o `BAAI/bge-reranker-v2-m3`, più grandi e adatti alla
-scheda grafica) si scelgono con `rerank.model`, si scaricano con lo stesso
-comando e valgono dal riavvio.
+Apache-2.0 license, about 470 MB, `scandaglio modello reranker`) reads the query
+together with each of the top `top_n` results (title and beginning of the text,
+`passage_tokens` tokens) and gives each one a relevance judgement. The judgement
+(scaled between 0 and 1) is blended with the position the result had, with
+weight `weight`: pages the model finds truly relevant move up, those it judges
+unrelated move down, and when it is unsure the order stays almost as before.
+The model is loaded only once, on first use (or at server start), on the
+graphics card if `[gpu]` allows it, otherwise on the CPU. The computation
+proceeds in batches of `batch` results on a separate thread, for at most
+`budget_ms` milliseconds: if time runs out only the batches already scored are
+reordered, and if the model is missing, busy with `max_parallel` searches or
+not responding, the results come out in the previous order. On the CPU it costs
+about one second per search with the default values (30 results, 64-token
+passages): that is why it is off; with 20 results the time drops by a third.
+`RUST_LOG=scandaglio=trace` shows the model's judgement on each result. Other
+XLM-RoBERTa models (for example `BAAI/bge-reranker-base` or
+`BAAI/bge-reranker-v2-m3`, larger and suited to a graphics card) are chosen with
+`rerank.model`, downloaded with the same command and take effect on restart.
 
-**Immagini cercate per contenuto** (sezione `[images]`, spenta di default).
-Nella scheda Immagini si trovano di solito le immagini il cui testo
-alternativo o la cui didascalia contiene le parole cercate. Con questa
-funzione si trovano anche quelle che *mostrano* ciò che si cerca: «tramonto sul
-mare» trova le foto di tramonti anche senza alcun testo, e lo stesso per
-«sunset over the sea», «coucher de soleil sur la mer» o «Sonnenuntergang am
-Meer», perché il modello è multilingue. Un modello immagini–testo trasforma
-ogni immagine e ogni ricerca in un vettore dello stesso spazio; immagine e
-testo che si somigliano hanno vettori vicini.
+**Images searched by content** (section `[images]`, off by default).
+The Images tab usually finds images whose alt text or caption contains the
+words searched for. With this feature it also finds those that *show* what you
+are looking for: "tramonto sul mare" finds photos of sunsets even without any
+text, and the same goes for "sunset over the sea", "coucher de soleil sur la
+mer" or "Sonnenuntergang am Meer", because the model is multilingual. An
+image–text model turns every image and every query into a vector in the same
+space; an image and a text that resemble each other have nearby vectors.
 
-- *Modello*: [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256)
-  di Google (`google/siglip2-base-patch16-256`, licenza Apache-2.0, circa 1,5 GB:
-  parte visiva 93 milioni di parametri, parte testuale 282 milioni, vettori da
-  768 numeri), eseguito in locale con candle, sul processore o sulla scheda
-  grafica (variante `scandaglio-cuda`, come i vettori semantici). Si scarica
-  da Hugging Face con `scandaglio modello immagini` in `data/models/` (ripreso se
-  interrotto, dimensioni e impronte SHA-256 controllate); i pesi non stanno nel
-  repository. Riferimento: M. Tschannen e altri, «SigLIP 2: Multilingual
+- *Model*: [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-256)
+  by Google (`google/siglip2-base-patch16-256`, Apache-2.0 license, about 1.5 GB:
+  vision part 93 million parameters, text part 282 million, 768-number
+  vectors), run locally with candle, on the CPU or on the graphics card
+  (`scandaglio-cuda` variant, like the semantic vectors). It is downloaded from
+  Hugging Face with `scandaglio modello immagini` into `data/models/` (resumed
+  if interrupted, sizes and SHA-256 hashes checked); the weights are not in the
+  repository. Reference: M. Tschannen et al., "SigLIP 2: Multilingual
   Vision-Language Encoders with Improved Semantic Understanding, Localization,
-  and Dense Features», 2025. In alternativa `images.model` accetta altri modelli
-  della stessa famiglia: `google/siglip2-base-patch16-224` (immagini a 224 pixel,
-  circa un quarto più veloce) o `google/siglip-base-patch16-256-multilingual`
-  (la prima versione multilingue, Apache-2.0); cambiandolo, i vettori si
-  ricalcolano tutti.
-- *Calcolo* (`scandaglio immagini`, dall'amministrazione «Calcola i vettori
-  delle immagini nuove» in Crawl e indice, o pianificato con
-  `schedule.images_at`): per le immagini delle pagine indicizzate e la loro
-  anteprima (`og:image`) scarica quelle che non hanno ancora un vettore, con lo
-  User-Agent del crawler, rispettando robots.txt, una alla volta per sito con
-  `images.delay_ms` di pausa (`images.concurrency` siti insieme), al massimo
-  `images.max_kb` per immagine; salta SVG, icone e immagini più piccole di
-  `images.min_side` pixel. Le immagini dei pacchetti Kiwix si leggono dal file
-  ZIM, senza rete. Al massimo `images.max_per_run` immagini per esecuzione, prese
-  a turno dai siti; le altre la volta dopo. I vettori già calcolati si riusano,
-  le immagini che non si leggono si riprovano dopo `images.retry_days` giorni, i
-  progressi si salvano ogni 15 minuti e Ctrl-C (o «Ferma») salva ciò che è
-  pronto. Gira a bassa priorità.
-- *Immagini senza descrizione*: il crawler di solito tiene solo le immagini con
-  un testo alternativo o una didascalia. Con `images.enabled` tiene anche le
-  altre, nei posti lasciati liberi (`crawl.max_images_per_page`): entrano dalle
-  pagine scaricate o ricontrollate dopo l'accensione (`scandaglio aggiorna`,
-  «Riscarica il sito»), poi `scandaglio index` e `scandaglio immagini`.
-- *Ricerca*: la ricerca diventa un vettore con la parte testuale del modello
-  (su un altro thread, mentre si cerca per testo; le ultime 512 ricerche restano
-  in memoria), si confronta con tutti i vettori delle immagini (in parallelo:
-  circa 35 ms con 200.000 immagini; oltre qualche milione servirebbe un indice
-  approssimato come HNSW) e si tengono le `images.candidates` più vicine sopra la
-  soglia `images.min_logit` (nella scala del modello, così vale anche per gli
-  altri modelli SigLIP). Restano solo quelle delle pagine che passano gli stessi
-  filtri della ricerca: SafeSearch, lingua, `site:` e `-site:`, date, profilo di
-  ordinamento, siti esclusi. Poi le immagini trovate per testo e quelle trovate
-  per contenuto si fondono per posizione (reciprocal rank fusion, costante
-  `semantic.fusion_k`, peso `images.weight`): le immagini trovate in tutti e due
-  i modi salgono in cima. Con «alla lettera» si cerca solo per testo.
-- *Spazio e tempi* (misurati su questo computer, i9-9880H col processore già
-  carico): circa 1,5 KB per immagine in `data/image_vectors.bin`, la stessa
-  quantità in memoria nel server, più circa 1,2 GB per la parte testuale del
-  modello. Sul processore 0,25–0,5 s per immagine (0,4 s in media), sulla
-  scheda grafica circa 20 ms con lotti da 8–32 immagini (1,2 GB di memoria
-  della scheda); il vettore di una ricerca costa 0,1–0,15 s sul processore. Con
-  le circa 160.000 immagini distinte dell'indice di riferimento: circa 250 MB
-  su disco, 18 ore di calcolo sul processore o meno di 3 sulla scheda grafica,
-  ma lo scaricamento educato (una immagine al secondo per sito) può durare di
-  più quando un solo sito ha decine di migliaia di immagini.
+  and Dense Features", 2025. Alternatively `images.model` accepts other models
+  of the same family: `google/siglip2-base-patch16-224` (224-pixel images,
+  about a quarter faster) or `google/siglip-base-patch16-256-multilingual` (the
+  first multilingual version, Apache-2.0); changing it recomputes all vectors.
+- *Computation* (`scandaglio immagini`, from the administration "Compute vectors
+  of new images" in "Crawl and index", or scheduled with `schedule.images_at`):
+  for the images of indexed pages and their preview (`og:image`) it downloads
+  those that do not have a vector yet, with the crawler's User-Agent, respecting
+  robots.txt, one at a time per site with a pause of `images.delay_ms`
+  (`images.concurrency` sites at once), at most `images.max_kb` per image; it
+  skips SVGs, icons and images smaller than `images.min_side` pixels. Images
+  from Kiwix packages are read from the ZIM file, without network access. At
+  most `images.max_per_run` images per run, taken from the sites in turn; the
+  others the next time. Vectors already computed are reused, images that cannot
+  be read are retried after `images.retry_days` days, progress is saved every
+  15 minutes and Ctrl-C (or "Stop") saves what is ready. It runs at low
+  priority.
+- *Images without a description*: the crawler usually keeps only images with
+  alt text or a caption. With `images.enabled` it also keeps the others, in the
+  free slots (`crawl.max_images_per_page`): they come in from pages fetched or
+  rechecked after it is turned on (`scandaglio aggiorna`, "Refetch the site"),
+  then `scandaglio index` and `scandaglio immagini`.
+- *Search*: the query becomes a vector with the text part of the model (on
+  another thread, while the text search runs; the last 512 queries stay in
+  memory), it is compared with all the image vectors (in parallel: about 35 ms
+  with 200,000 images; beyond a few million an approximate index such as HNSW
+  would be needed) and the `images.candidates` closest ones above the
+  `images.min_logit` threshold are kept (on the model's scale, so it also
+  applies to the other SigLIP models). Only those from pages that pass the same
+  filters as the search remain: SafeSearch, language, `site:` and `-site:`,
+  dates, ranking profile, excluded sites. Then the images found by text and
+  those found by content are merged by position (reciprocal rank fusion,
+  constant `semantic.fusion_k`, weight `images.weight`): images found both ways
+  rise to the top. With "verbatim" only text search is used.
+- *Space and time* (measured on this computer, i9-9880H with the CPU already
+  busy): about 1.5 KB per image in `data/image_vectors.bin`, the same amount in
+  memory in the server, plus about 1.2 GB for the text part of the model. On
+  the CPU 0.25–0.5 s per image (0.4 s on average), on the graphics card about
+  20 ms with batches of 8–32 images (1.2 GB of card memory); a query vector
+  costs 0.1–0.15 s on the CPU. With the roughly 160,000 distinct images of the
+  reference index: about 250 MB on disk, 18 hours of computation on the CPU or
+  less than 3 on the graphics card, but polite downloading (one image per
+  second per site) can take longer when a single site has tens of thousands of
+  images.
 
-Per accenderla: `images.enabled = true` (Configurazione dell'amministrazione o
-`scandaglio.toml`), `scandaglio modello immagini`, poi `scandaglio immagini`
-(anche più volte, fino a esaurire le immagini). Il server usa i vettori entro 5
-secondi da ogni salvataggio, senza riavvio.
+To turn it on: `images.enabled = true` (administration Configuration or
+`scandaglio.toml`), `scandaglio modello immagini`, then `scandaglio immagini`
+(several times if needed, until the images run out). The server uses the
+vectors within 5 seconds of each save, without a restart.
 
-**Siti con tracker più in basso.** Il crawler conta in ogni pagina i tracker
-di terze parti: script, immagini (i «pixel»), iframe e fogli di stile caricati
-da un altro sito, più gli indirizzi scritti negli script in linea e nei blocchi
-`noscript` (così si vedono anche il pixel di Facebook e Google Tag Manager
-inseriti da codice), confrontati con la lista
-[EasyPrivacy](https://easylist.to/) (licenza GPLv3 o CC BY-SA 3.0).
-`scandaglio liste` la scarica da `crawl.tracker_list` e ne tiene solo le regole
-per dominio (`||dominio^`) o dominio e percorso (`||facebook.com/tr?`), circa
-52.000, in `data/liste/tracker.txt`; le regole limitate a certi siti
-(`domain=`), le espressioni regolari e i filtri cosmetici si scartano. Una
-risorsa conta solo se sta su un altro sito (dominio registrabile diverso:
-`cdn.esempio.it` è lo stesso sito di `www.esempio.it`), e si contano i siti
-traccianti distinti: due script di `doubleclick.net` valgono uno. L'archivio
-salva quanti sono e quali (colonne `trackers` e `tracker_hosts` di `pages`,
-aggiunte da sole all'apertura senza riscrivere la tabella; -1 = non si sa),
-l'indice li tiene in un campo veloce. La ricerca moltiplica il punteggio per
-1 / (1 + `search.tracker_weight` × ln(1 + tracker)): con il peso predefinito
-0,15 una pagina con un tracker vale circa il 91%, con tre l'83%, con dieci il
-74%; 0 spegne la penalità. Le pagine di cui non si sa restano come sono: quelle
-importate da Common Crawl (il file WET ha solo il testo) e quelle archiviate
-prima di questa funzione, perché l'archivio conserva il testo estratto e non
-l'HTML, quindi non si possono ricontare senza riscaricarle: si contano da sole
-quando vengono riscaricate (`aggiorna` riprende le pagine cambiate, «Riscarica
-il sito» e le pagine segnalate le riprendono comunque). Il menu ⋮ di ogni risultato dice quanti
-tracker ha la pagina, se si sa. Serve una ricostruzione completa dell'indice
-(`scandaglio index`) perché il campo entri nell'indice: con un indice più
-vecchio la ricerca funziona come prima e la penalità non ha effetto.
+**Sites with trackers rank lower.** The crawler counts the third-party trackers
+on each page: scripts, images ("pixels"), iframes and stylesheets loaded from
+another site, plus the URLs written in inline scripts and in `noscript` blocks
+(so the Facebook pixel and Google Tag Manager inserted by code are seen too),
+matched against the [EasyPrivacy](https://easylist.to/) list (GPLv3 or
+CC BY-SA 3.0 license). `scandaglio liste` downloads it from `crawl.tracker_list`
+and keeps only the rules by domain (`||domain^`) or by domain and path
+(`||facebook.com/tr?`), about 52,000, in `data/liste/tracker.txt`; rules
+restricted to certain sites (`domain=`), regular expressions and cosmetic
+filters are discarded. A resource counts only if it is on another site
+(different registrable domain: `cdn.example.com` is the same site as
+`www.example.com`), and distinct tracking sites are counted: two scripts from
+`doubleclick.net` count as one. The archive stores how many there are and which
+ones (columns `trackers` and `tracker_hosts` of `pages`, added by themselves on
+opening without rewriting the table; -1 = unknown), and the index keeps them in
+a fast field. Search multiplies the score by
+1 / (1 + `search.tracker_weight` × ln(1 + trackers)): with the default weight of
+0.15 a page with one tracker is worth about 91%, with three 83%, with ten 74%;
+0 turns the penalty off. Pages whose count is unknown stay as they are: those
+imported from Common Crawl (the WET file has only the text) and those archived
+before this feature, because the archive keeps the extracted text and not the
+HTML, so they cannot be recounted without fetching them again: they are counted
+automatically when they are refetched (`aggiorna` fetches changed pages again,
+"Refetch the site" and suggested pages fetch them in any case). The ⋮ menu of
+each result says how many trackers the page has, if known. A full index rebuild
+(`scandaglio index`) is needed for the field to enter the index: with an older
+index search works as before and the penalty has no effect.
 
-**Qualità dei testi** (sezione `[quality]`). Ogni pagina riceve un punteggio da
-0 a 5 sul valore del suo contenuto, come fa il classificatore di
-[FineWeb-Edu](https://huggingface.co/HuggingFaceFW/fineweb-edu-classifier) ma
-in tutte le lingue: 0 problematico (spam, testo rotto, pornografia, casinò), 1
-nessun valore (menu, pagine di accesso, negozi senza testo), 2 minimo, 3 di
-base, 4 buono, 5 eccellente. Serve soprattutto per le pagine di Common Crawl,
-che non hanno link per il PageRank, e affianca le regole a mano di sempre
-(pagine troppo corte, fatte di link, d'errore), che restano.
+**Text quality** (section `[quality]`). Every page gets a score from 0 to 5 on
+the value of its content, like the
+[FineWeb-Edu](https://huggingface.co/HuggingFaceFW/fineweb-edu-classifier)
+classifier does but in all languages: 0 problematic (spam, broken text,
+pornography, casinos), 1 no value (menus, login pages, shops without text), 2
+minimal, 3 basic, 4 good, 5 excellent. It is mainly useful for Common Crawl
+pages, which have no links for PageRank, and complements the usual hand-written
+rules (pages that are too short, made of links, error pages), which remain.
 
-- *Il modello.* Non c'è un secondo modello da far girare sui testi: il
-  punteggio è una regressione lineare (una «testa», 384 pesi e un termine noto,
-  inclusa nell'eseguibile in `src/quality/testa.json`) sul vettore
-  multilingual-e5-small che la pagina ha già per la ricerca semantica. È la
-  stessa ricetta di FineWeb-Edu (modello di vettori fermo, testa addestrata
-  sopra). La testa viene dai giudizi umani di
+- *The model.* There is no second model to run on the texts: the score is a
+  linear regression (a "head", 384 weights and an intercept, built into the
+  executable in `src/quality/testa.json`) on the multilingual-e5-small vector
+  the page already has for semantic search. It is the same recipe as
+  FineWeb-Edu (frozen embedding model, head trained on top). The head comes
+  from the human judgements of
   [FineWeb-C](https://huggingface.co/datasets/data-is-better-together/fineweb-c)
-  (volontari che hanno giudicato pagine di Common Crawl, licenza ODC-By 1.0):
-  19.803 pagine nelle 32 lingue con almeno lo 0,2% dell'indice; le lingue rare
-  restano fuori perché lì «problematico» vuol dire quasi sempre «lingua
-  sbagliata». Il classificatore inglese di FineWeb-Edu non si usa: è solo
-  inglese (un terzo dell'indice) e chiede un secondo modello sui testi.
-- *Quanto ci azzecca.* Su un insieme di prova mai visto (511 pagine giudicate da
-  tre persone, [JQL](https://huggingface.co/datasets/JQL-AI/JQL-Human-Edu-Annotations),
-  ODC-By, con le traduzioni nelle altre lingue) l'ordine dei punteggi somiglia a
-  quello umano con una correlazione di Spearman di 0,63 in inglese (che
-  nell'addestramento non c'è), 0,65–0,68 in tedesco, spagnolo, francese,
-  italiano, portoghese, olandese e polacco, 0,63 in cinese. Vuol dire: separa
-  bene spam, pornografia, pagine vuote o di servizio dagli articoli e dalle
-  pagine informative, ma fra due pagine discrete sbaglia spesso. Russo e
-  giapponese non sono in JQL: sul decimo di FineWeb-C tenuto fuori (giudizi di
-  una persona sola, più rumorosi) stanno a 0,54 e 0,53, come l'italiano (0,51)
-  e lo spagnolo (0,47). Il testo letto è lo stesso del vettore (titolo e primi 128
-  token): una pagina che comincia con un lungo menu sembra peggiore di quel che è.
-- *Lingue diverse.* La testa non dà lo stesso punteggio alla stessa pagina
-  scritta in lingue diverse (sulle traduzioni di JQL la media va da 1,5
-  dell'ucraino e 1,65 dell'inglese a 2,4 del cinese), e nell'indice la pagina
-  tipica vale 1,1 in inglese e spagnolo, 1,5 in italiano, 1,7 in tedesco. Per
-  questo nell'ordinamento ogni pagina si confronta con la pagina tipica (la
-  mediana) della sua lingua, calcolata dal motore all'apertura per le lingue
-  con almeno `quality.per_language_min` pagine (1000); le altre usano la
-  mediana di tutto l'indice.
-- *Nell'ordinamento.* Il punteggio si moltiplica per ((1 + punteggio) /
-  (1 + mediana della lingua)) elevato a `search.quality_weight` (0 = spento):
-  con 0,4 una pagina inglese da 0 varrebbe circa il 75%, una da 2,5 il 123%.
-  **È spento di proposito**: sull'insieme di prova (6 dicembre 2026) ogni peso
-  peggiora l'ordine, sia nelle ricerche di un sito preciso sia in quelle
-  informative (nDCG@10: 0,766 spento, 0,740 con 0,2, 0,696 con 0,4, 0,628 con
-  0,7; nelle informative da 0,902 a 0,827 con 0,4). Le home page e le pagine
-  brevi ma giuste prendono punteggi bassi. Resta disponibile per i profili di
-  ordinamento (per esempio `weights = "search.quality_weight=0.3"`). Il
-  fattore si applica al punteggio delle parole e di nuovo dopo la fusione con
-  la ricerca semantica, che guarda solo le posizioni e altrimenti lo
-  cancellerebbe (e lascerebbe passare le pagine di accesso che la semantica
-  trova «affini» a tutto). Il peso è dolce di proposito: sposta di qualche
-  posizione, non rovescia la pertinenza. Le pagine senza punteggio (senza
-  vettore) restano come sono.
-- *Calcolo e file.* I punteggi stanno in `data/quality.bin` (id e punteggio in
-  un byte, circa 9 byte a pagina), accanto a `vectors.bin`: niente
-  ricostruzione dell'indice, e senza il file la ricerca funziona come prima. Si
-  rifanno da soli alla fine di ogni `scandaglio vettori` (e a ogni suo
-  salvataggio intermedio), oppure con `scandaglio qualita` o dal riquadro
-  «Qualità dei testi» in Crawl e indice: si rifà tutto ogni volta, perché per
-  938.000 pagine bastano un paio di secondi (leggere `vectors.bin` costa più del
-  calcolo). La parte costosa sono i vettori, già calcolati a parte solo per le
-  pagine nuove o cambiate: 13–20 al secondo sul processore (circa 14 ore la
-  prima volta per un milione di pagine), 150–250 al secondo sulla Quadro RTX
-  3000 (circa un'ora e un quarto). Il server pubblico ricarica il file entro 5
-  secondi.
-- *Rifare la testa.* `python3 -I tools/esempi_qualita.py addestramento
-  esempi.jsonl` scarica gli esempi (circa 40 minuti, con pause per il limite di
-  richieste di Hugging Face), `prova prova.jsonl` l'insieme di JQL; poi
-  `scandaglio qualita --addestra esempi.jsonl --prova prova.jsonl` calcola i
-  vettori degli esempi (sulla scheda grafica se `[gpu]` lo permette; la prima
-  volta un paio di minuti sulla scheda, mezz'ora o più sul processore, poi
-  restano in `esempi.jsonl.vettori`), sceglie la regolarizzazione su un decimo
-  degli esempi tenuto fuori, stampa le misure lingua per lingua e scrive la
-  testa in `data/models/qualita.json`; `quality.head = "models/qualita.json"`
-  la usa al posto di quella inclusa. Il formato degli esempi è una riga JSON
-  per pagina con `text`, `score` (0–5) e `lang`: si può addestrare su giudizi
-  propri.
+  (volunteers who rated Common Crawl pages, ODC-By 1.0 license): 19,803 pages
+  in the 32 languages with at least 0.2% of the index; rare languages are left
+  out because there "problematic" almost always means "wrong language". The
+  English FineWeb-Edu classifier is not used: it is English-only (a third of
+  the index) and requires a second model on the texts.
+- *How accurate it is.* On a never-seen test set (511 pages rated by three
+  people, [JQL](https://huggingface.co/datasets/JQL-AI/JQL-Human-Edu-Annotations),
+  ODC-By, with translations into the other languages) the order of the scores
+  resembles the human one with a Spearman correlation of 0.63 in English (which
+  is not in the training data), 0.65–0.68 in German, Spanish, French, Italian,
+  Portuguese, Dutch and Polish, 0.63 in Chinese. This means: it separates spam,
+  pornography, empty or utility pages well from articles and informative pages,
+  but between two decent pages it is often wrong. Russian and Japanese are not
+  in JQL: on the tenth of FineWeb-C held out (single-person judgements, noisier)
+  they are at 0.54 and 0.53, like Italian (0.51) and Spanish (0.47). The text
+  read is the same as for the vector (title and first 128 tokens): a page that
+  starts with a long menu looks worse than it is.
+- *Different languages.* The head does not give the same score to the same page
+  written in different languages (on the JQL translations the average ranges
+  from 1.5 for Ukrainian and 1.65 for English to 2.4 for Chinese), and in the
+  index the typical page scores 1.1 in English and Spanish, 1.5 in Italian, 1.7
+  in German. That is why, in ranking, each page is compared with the typical
+  page (the median) of its language, computed by the engine at startup for
+  languages with at least `quality.per_language_min` pages (1000); the others
+  use the median of the whole index.
+- *In ranking.* The score is multiplied by ((1 + score) / (1 + language
+  median)) raised to `search.quality_weight` (0 = off): with 0.4 an English page
+  scoring 0 would be worth about 75%, one scoring 2.5 about 123%. **It is off on
+  purpose**: on the test set (6 December 2026) every weight makes the order
+  worse, both in searches for a specific site and in informational ones
+  (nDCG@10: 0.766 off, 0.740 with 0.2, 0.696 with 0.4, 0.628 with 0.7; for
+  informational searches from 0.902 to 0.827 with 0.4). Home pages and short
+  but correct pages get low scores. It remains available for ranking profiles
+  (for example `weights = "search.quality_weight=0.3"`). The factor is applied
+  to the keyword score and again after the fusion with semantic search, which
+  looks only at positions and would otherwise cancel it (and let through login
+  pages that semantic search finds "related" to everything). The weight is
+  gentle on purpose: it moves results by a few positions, it does not overturn
+  relevance. Pages without a score (without a vector) stay as they are.
+- *Computation and files.* The scores live in `data/quality.bin` (id and score
+  in one byte, about 9 bytes per page), next to `vectors.bin`: no index rebuild,
+  and without the file search works as before. They are redone automatically at
+  the end of every `scandaglio vettori` (and at each of its intermediate saves),
+  or with `scandaglio qualita` or from the "Text quality" box in "Crawl and
+  index": everything is redone each time, because for 938,000 pages a couple of
+  seconds are enough (reading `vectors.bin` costs more than the computation).
+  The expensive part is the vectors, already computed separately and only for
+  new or changed pages: 13–20 per second on the CPU (about 14 hours the first
+  time for a million pages), 150–250 per second on the Quadro RTX 3000 (about an
+  hour and a quarter). The public server reloads the file within 5 seconds.
+- *Retraining the head.* `python3 -I tools/esempi_qualita.py addestramento
+  esempi.jsonl` downloads the examples (about 40 minutes, with pauses for the
+  Hugging Face rate limit), `prova prova.jsonl` the JQL set; then
+  `scandaglio qualita --addestra esempi.jsonl --prova prova.jsonl` computes the
+  vectors of the examples (on the graphics card if `[gpu]` allows it; the first
+  time a couple of minutes on the card, half an hour or more on the CPU, then
+  they stay in `esempi.jsonl.vettori`), chooses the regularisation on a tenth of
+  the examples held out, prints the measurements language by language and
+  writes the head to `data/models/qualita.json`;
+  `quality.head = "models/qualita.json"` uses it instead of the built-in one.
+  The example format is one JSON line per page with `text`, `score` (0–5) and
+  `lang`: you can train on your own judgements.
 
-La Panoramica mostra quante pagine hanno il punteggio, la mediana, le pagine per
-fascia e la pagina tipica delle lingue principali; `scandaglio search` scrive il
-punteggio di ogni risultato e l'API lo restituisce nel campo `quality`.
+The Overview shows how many pages have a score, the median, the pages per band
+and the typical page of the main languages; `scandaglio search` prints the
+score of each result and the API returns it in the `quality` field.
 
-API: `/api/search?q=…` (parametri `p`, `t`, `lr`, `v`, `pr`), `/suggest?q=…`.
+API: `/api/search?q=…` (parameters `p`, `t`, `lr`, `v`, `pr`), `/suggest?q=…`.
 
-## Profili di ordinamento
+## Ranking profiles
 
-Un profilo è un insieme di regole salvate che chi cerca sceglie per la sua
-ricerca (idea presa dalle «optics» di Stract, senza codice): dal menu
-**Profilo** degli Strumenti dei risultati, con `pr=<chiave>` nell'indirizzo
-(`pr=-` = nessuno), o come predefinito nelle Impostazioni (salvato nel cookie
-come le altre preferenze). Chi non sceglie usa `profiles.default` (vuoto =
-nessun profilo, l'ordinamento di sempre). Un profilo vale solo per quella
-ricerca, anche per le pagine successive, le altre schede, la panoramica AI e la
-modalità AI, che cercano le fonti con lo stesso profilo; le altre ricerche nello
-stesso momento non ne risentono.
+A profile is a set of saved rules that searchers choose for their search (an
+idea taken from Stract's "optics", without its code): from the **Ranking
+profile** menu in the results' search tools, with `pr=<chiave>` in the URL
+(`pr=-` = none), or as the default in Settings (saved in the cookie like the
+other preferences). Those who do not choose use `profiles.default` (empty = no
+profile, the usual ranking). A profile applies only to that search, including
+the following pages, the other tabs, the AI overview and AI Mode, which look for
+sources with the same profile; other searches running at the same time are not
+affected.
 
-Ogni profilo combina:
+Each profile combines:
 
-| Regola | Effetto |
+| Rule | Effect |
 |---|---|
-| `sites`, `exclude_sites` | solo questi siti / mai questi siti, sottodomini compresi |
-| `langs` | solo pagine in queste lingue |
-| `filetypes` | solo questi tipi di file (`html`, `pdf`, `docx`, `odt`…) |
-| `kinds`, `exclude_kinds` | tipi di pagina dai dati strutturati schema.org: `video`, `prodotto`, `ricetta`, `evento` (molte pagine non li dichiarano) |
-| `max_age_days` | solo pagine pubblicate negli ultimi giorni (contano solo le pagine con una data) |
-| `paths`, `exclude_paths` | parole dell'indirizzo, come `/blog/` o `/news/sport/` (più parole: di seguito). Si confrontano con le parole di tutto l'indirizzo, nome del sito compreso: `/blog/` vale anche per `blog.esempio.it`; basta che ce ne sia una |
-| `boosts` | pesi di siti o elenchi di siti: `{ sites = ["a.it", "b.it"], weight = 1.5 }` (più di 1 sale, meno di 1 scende; si aggiungono a quelli della pagina Pesi dei siti) |
-| `weights` | valori di ordinamento cambiati, nella forma della valutazione: `"search.pagerank_weight=0.2 rerank.enabled=true"` |
+| `sites`, `exclude_sites` | only these sites / never these sites, subdomains included |
+| `langs` | only pages in these languages |
+| `filetypes` | only these file types (`html`, `pdf`, `docx`, `odt`…) |
+| `kinds`, `exclude_kinds` | page types from schema.org structured data: `video`, `prodotto` (product), `ricetta` (recipe), `evento` (event) (many pages do not declare them) |
+| `max_age_days` | only pages published in the last days (only pages with a date count) |
+| `paths`, `exclude_paths` | URL words, such as `/blog/` or `/news/sport/` (several words: consecutive). They are matched against the words of the whole URL, site name included: `/blog/` also matches `blog.example.com`; one match is enough |
+| `boosts` | weights of sites or site lists: `{ sites = ["a.it", "b.it"], weight = 1.5 }` (above 1 moves up, below 1 moves down; they add to those on the Site weights page) |
+| `weights` | changed ranking values, in the evaluation format: `"search.pagerank_weight=0.2 rerank.enabled=true"` |
 
-I valori di `weights` possono essere tutti i numeri e i sì/no delle sezioni
-`[search]`, `[semantic]` e `[rerank]`, anche quelli aggiunti in futuro, tranne
-quelli di `profiles.locked` che non riguardano l'ordinamento (risultati per
-pagina, lotti, thread…); si controllano come la configurazione (stessi limiti).
-Durante la ricerca con un profilo la configurazione con quei valori vale solo
-sul thread di quella ricerca. `search.freshness_all_tabs` porta la spinta delle
-pagine recenti della scheda Notizie in tutte le schede.
+The values in `weights` can be any of the numbers and yes/no options of the
+`[search]`, `[semantic]` and `[rerank]` sections, including those added in the
+future, except those in `profiles.locked`, which do not concern ranking
+(results per page, batches, threads…); they are checked like the configuration
+(same limits). During a search with a profile, the configuration with those
+values applies only on that search's thread. `search.freshness_all_tabs`
+brings the recent-pages boost of the News tab to all tabs.
 
-I profili stanno in `data/profili.toml`: un file TOML perché un profilo è fatto
-di elenchi, si legge e si corregge bene a mano e si copia da un'installazione
-all'altra, come l'insieme di prova della valutazione. Finché il file manca
-valgono i profili di esempio inclusi nell'eseguibile (`profili.toml` del
-progetto, con il formato spiegato in cima); la pagina **Profili**
-dell'amministrazione lo scrive (in modo atomico) e il server pubblico lo
-ricarica entro pochi secondi. I profili di esempio, con nome e spiegazione nelle
-sei lingue:
+Profiles live in `data/profili.toml`: a TOML file because a profile is made of
+lists, it reads and edits well by hand and can be copied from one installation
+to another, like the evaluation test set. While the file is missing, the example
+profiles built into the executable apply (the project's `profili.toml`, with the
+format explained at the top); the administration's **Profiles** page writes it
+(atomically) and the public server reloads it within a few seconds. The example
+profiles, with name and description in the six languages:
 
-| Profilo | Regole |
+| Profile | Rules |
 |---|---|
-| Notizie recenti (`notizie`) | solo pagine con una data dell'ultimo anno; spinta delle pagine recenti in tutte le schede (`news_freshness_boost` 2,5, `news_freshness_days` 14) |
-| Blog e opinioni (`blog`) | parole dell'indirizzo come `/blog/`, `blogspot`, `wordpress`, `substack`, `medium`, `/opinioni/`, `/editoriale/`; PageRank meno importante (0,15), così emergono anche i blog piccoli |
-| Documentazione tecnica (`documentazione`) | parole dell'indirizzo come `/docs/`, `/manual/`, `/reference/`, `/api/`, `/wiki/`, `readthedocs`; MDN, docs.rs, docs.python.org, Microsoft Learn, ArchWiki e altri siti noti ×1,5 |
-| Contenuti educativi (`educativi`) | Wikipedia e progetti fratelli, Treccani, Britannica, Khan Academy, OpenStax ×1,6; niente schede di prodotto; PageRank più importante (0,5) |
-| Senza commercio (`senza-commercio`) | niente schede di prodotto, una trentina di grandi negozi online (Amazon, eBay, AliExpress, Temu, Zalando, Subito, comparatori di prezzi…) e indirizzi con parole come `/shop/`, `/cart/`, `/carrello/`, `/prodotto/`, `/offerte/`. È un'approssimazione: qualche negozio passa, qualche pagina utile sparisce |
+| Recent news (`notizie`) | only pages with a date in the last year; recent-pages boost in all tabs (`news_freshness_boost` 2.5, `news_freshness_days` 14) |
+| Blogs and opinion (`blog`) | URL words such as `/blog/`, `blogspot`, `wordpress`, `substack`, `medium`, `/opinioni/`, `/editoriale/`; PageRank less important (0.15), so small blogs come up too |
+| Technical documentation (`documentazione`) | URL words such as `/docs/`, `/manual/`, `/reference/`, `/api/`, `/wiki/`, `readthedocs`; MDN, docs.rs, docs.python.org, Microsoft Learn, ArchWiki and other well-known sites ×1.5 |
+| Educational content (`educativi`) | Wikipedia and sister projects, Treccani, Britannica, Khan Academy, OpenStax ×1.6; no product pages; PageRank more important (0.5) |
+| No shopping (`senza-commercio`) | no product pages, about thirty large online shops (Amazon, eBay, AliExpress, Temu, Zalando, Subito, price comparison sites…) and URLs with words such as `/shop/`, `/cart/`, `/carrello/`, `/prodotto/`, `/offerte/`. It is an approximation: some shops get through, some useful pages disappear |
 
-Le parole dell'indirizzo e i tipi di pagina sono euristiche: riconoscono molte
-pagine ma non tutte. Con un profilo che filtra, le pagine affini trovate dalla
-ricerca semantica senza le parole cercate passano anch'esse dai filtri.
+URL words and page types are heuristics: they recognise many pages but not all.
+With a filtering profile, related pages found by semantic search without the
+searched words go through the filters too.
 
-Dalla riga di comando: `scandaglio search --profilo notizie elezioni sardegna`
-e `scandaglio valuta --profilo blog` (ogni configurazione con quel profilo; il
-nome dell'esecuzione lo ricorda). La pagina Profili ha lo stesso pulsante
-«Valuta con l'insieme di prova».
+From the command line: `scandaglio search --profilo notizie elezioni sardegna`
+and `scandaglio valuta --profilo blog` (every configuration with that profile;
+the run name records it). The Profiles page has the same "Evaluate with the
+test set" button.
 
-## Valutazione dell'ordinamento
+## Ranking evaluation
 
-Un insieme di prova di circa cento ricerche, ciascuna con i risultati attesi e il
-loro voto, misura se una modifica all'ordinamento (pesi, semantica, reranker,
-profili) migliora o peggiora i risultati. Si usa prima e dopo ogni
-modifica e per decidere se accendere il reranker.
+A test set of about a hundred searches, each with its expected results and
+their grade, measures whether a ranking change (weights, semantics, reranker,
+profiles) improves or worsens the results. It is used before and after every
+change and to decide whether to turn on the reranker.
 
-**Le ricerche di prova** stanno in `data/valutazione.toml`; se il file manca si
-usa quello incluso nell'eseguibile (`valutazione.toml` del progetto), copiato
-nella cartella dei dati alla prima esecuzione. Si modifica a mano o dalla pagina
-Valutazione dell'amministrazione, che lo riscrive in modo atomico (file
-temporaneo e poi rinomina, come la configurazione). Ogni ricerca ha il testo, la
-lingua di chi cerca (usata come lingua dell'interfaccia nella ricerca di prova),
-il tipo (`nav`: si cerca un sito preciso; `info`: un'informazione), le note e i
-risultati attesi:
+**The test searches** live in `data/valutazione.toml`; if the file is missing,
+the one built into the executable is used (the project's `valutazione.toml`),
+copied into the data directory on the first run. It can be edited by hand or
+from the administration's Evaluation page, which rewrites it atomically
+(temporary file and then rename, like the configuration). Each search has the
+text, the searcher's language (used as the interface language in the test
+search), the type (`nav`: looking for a specific site; `info`: looking for
+information), notes and the expected results:
 
 ```toml
 [[query]]
@@ -903,251 +932,253 @@ text = "la nuova sardegna"
 lang = "it"
 kind = "nav"
 expected = [
-  { url = "https://www.lanuovasardegna.it/", grade = 3 },  # una pagina precisa
-  { host = "lanuovasardegna.it", grade = 2 },             # tutto il sito, sottodomini compresi
-]                                                         # anche { prefix = "https://…/", grade = 1 }
+  { url = "https://www.lanuovasardegna.it/", grade = 3 },  # one specific page
+  { host = "lanuovasardegna.it", grade = 2 },             # the whole site, subdomains included
+]                                                         # also { prefix = "https://…/", grade = 1 }
 ```
 
-Il voto va da 1 (utile) a 3 (la risposta giusta). Nel confronto degli indirizzi
-non contano http o https, «www.», la barra finale, il frammento (`#…`) e i
-caratteri scritti come `%C3%A0`. Ogni risultato atteso vale una volta sola: il
-primo risultato che lo soddisfa prende il suo voto (due pagine dello stesso sito
-atteso non contano due volte). Una ricerca senza risultati attesi dice che
-nell'indice non c'è una buona risposta (scritto nelle note): non entra nelle
-medie, ma il riassunto mostra che cosa restituisce il motore, per vedere che non
-ne inventi. L'insieme di partenza ha 115 ricerche adatte a questo indice
-(siti ufficiali, notizie sarde e italiane, documentazione tecnica, pagine in
-inglese, francese, tedesco, spagnolo, portoghese, polacco, russo, giapponese e
-cinese, qualche parafrasi che non usa le parole del titolo), con 180 risultati
-attesi controllati uno per uno sull'indice; 9 non hanno una buona risposta.
+The grade goes from 1 (useful) to 3 (the right answer). When comparing URLs,
+http or https, "www.", the trailing slash, the fragment (`#…`) and characters
+written as `%C3%A0` do not matter. Each expected result counts only once: the
+first result that matches it takes its grade (two pages from the same expected
+site do not count twice). A search without expected results says that the index
+has no good answer (written in the notes): it does not enter the averages, but
+the summary shows what the engine returns, to check that it does not make one
+up. The starting set has 115 searches suited to this index (official sites,
+Sardinian and Italian news, technical documentation, pages in English, French,
+German, Spanish, Portuguese, Polish, Russian, Japanese and Chinese, a few
+paraphrases that do not use the words of the title), with 180 expected results
+checked one by one against the index; 9 have no good answer.
 
-**Le misure**, per ogni ricerca e in media, vanno da 0 a 1 (più alto è meglio)
-e guardano i primi 10 risultati, come la prima pagina:
+**The measures**, per search and on average, range from 0 to 1 (higher is
+better) and look at the top 10 results, like the first page:
 
-| Misura | Che cosa dice |
+| Measure | What it says |
 |---|---|
-| nDCG@10 | quanto l'ordine dei primi 10 risultati si avvicina a quello ideale. Ogni risultato atteso vale 2^voto − 1 (1, 3 o 7) diviso per il logaritmo in base 2 della posizione più uno: in cima vale tutto, al secondo posto il 63%, al decimo il 29%. La somma si divide per quella dell'ordine perfetto (i risultati attesi in fila, dal voto più alto) |
-| MRR | il reciproco della posizione del primo risultato utile: 1 se è il primo, 0,5 se è il secondo, 0,33 se è il terzo, 0 se non ce n'è nei primi 10 |
-| P@5 | la quota dei primi 5 risultati che sono attesi (con una sola risposta giusta il massimo è 0,2) |
-| Recall@10 | la quota dei risultati attesi che compaiono fra i primi 10 |
+| nDCG@10 | how close the order of the top 10 results is to the ideal one. Each expected result is worth 2^grade − 1 (1, 3 or 7) divided by the base-2 logarithm of its position plus one: at the top it is worth everything, in second place 63%, in tenth place 29%. The sum is divided by that of the perfect order (the expected results in a row, highest grade first) |
+| MRR | the reciprocal of the position of the first useful result: 1 if it is first, 0.5 if second, 0.33 if third, 0 if there is none in the top 10 |
+| P@5 | the share of the top 5 results that are expected (with a single right answer the maximum is 0.2) |
+| Recall@10 | the share of the expected results that appear in the top 10 |
 
-**Il comando** `scandaglio valuta` passa ogni ricerca al motore come il server
-pubblico (pesi dei siti, SafeSearch, semantica e reranker secondo la
-configurazione), una volta per ogni configurazione da confrontare, e stampa
-medie, nDCG di ogni ricerca con le differenze, le 5 migliori e le 5 peggiori, le
-ricerche senza risposta e i risultati attesi che non sono più nell'indice.
-L'indice si apre solo in lettura. Le configurazioni sono quelle di
-`eval.variants`, oppure quelle date con `--variante` (ripetibile), nella forma
-`"nome: sezione.chiave=valore …"`: `base` è la configurazione in uso così com'è,
-le altre ne cambiano solo i valori indicati.
+**The command** `scandaglio valuta` passes each search to the engine like the
+public server does (site weights, SafeSearch, semantics and reranker according
+to the configuration), once for each configuration to compare, and prints
+averages, the nDCG of each search with the differences, the 5 best and the 5
+worst, the searches without an answer and the expected results that are no
+longer in the index. The index is opened read-only. The configurations are
+those in `eval.variants`, or those given with `--variante` (repeatable), in the
+form `"name: section.key=value …"`: `base` is the configuration in use as it is,
+the others change only the values given.
 
 ```bash
-scandaglio valuta                                       # le configurazioni di eval.variants
+scandaglio valuta                                       # the configurations in eval.variants
 scandaglio valuta --variante base --variante "r05: rerank.enabled=true rerank.weight=0.5"
-scandaglio valuta --solo cagliari --senza-salvare       # solo alcune ricerche, senza salvare
-scandaglio valuta --verifica                            # i risultati attesi sono nell'indice?
-scandaglio valuta --profilo notizie                     # con un profilo di ordinamento
+scandaglio valuta --solo cagliari --senza-salvare       # only some searches, without saving
+scandaglio valuta --verifica                            # are the expected results in the index?
+scandaglio valuta --profilo notizie                     # with a ranking profile
 ```
 
-Ogni esecuzione si salva in `data/valutazione/AAAAMMGG-HHMMSS.json` (data,
-pagine nell'indice, per ogni configurazione i valori cambiati, le medie e per
-ogni ricerca misure, tempo e primi 10 risultati con il voto preso); se ne
-tengono `eval.keep_runs`. Il reranker usa un solo modello per esecuzione:
-varianti con `rerank.model` diversi vanno provate in esecuzioni separate.
-Conviene dare al reranker un `budget_ms` largo (come nella variante predefinita)
-per misurarne la qualità e non i tempi del processore in quel momento.
+Each run is saved in `data/valutazione/YYYYMMDD-HHMMSS.json` (date, pages in
+the index, and for each configuration the changed values, the averages and, for
+each search, measures, time and top 10 results with the grade obtained);
+`eval.keep_runs` of them are kept. The reranker uses a single model per run:
+variants with different `rerank.model` values must be tried in separate runs.
+It is best to give the reranker a generous `budget_ms` (as in the default
+variant) so as to measure its quality and not the CPU timings of the moment.
 
-**La pagina Valutazione** dell'amministrazione mostra le medie delle ultime
-esecuzioni, un confronto ricerca per ricerca fra due configurazioni scelte nei
-menu A e B (anche della stessa esecuzione: per esempio base e reranker), dalla
-più peggiorata alla più migliorata, il modulo per aggiungere, modificare o
-togliere ricerche e risultati attesi, e il pulsante per avviare un'esecuzione.
-L'esecuzione gira come lavoro nella corsia in background di Crawl e indice: legge
-l'indice senza scriverlo, quindi non deve aspettare né fermare crawl, import e
-indice della corsia principale, che durano ore; la corsia in background ospita
-vettori e mappe ed è libera quasi sempre.
+**The administration's Evaluation page** shows the averages of the latest runs,
+a search-by-search comparison between two configurations chosen in menus A and
+B (even from the same run: for example base and reranker), from the most
+worsened to the most improved, the form to add, edit or remove searches and
+expected results, and the button to start a run. The run executes as a job in
+the background lane of "Crawl and index": it reads the index without writing
+it, so it does not have to wait for or stop crawls, imports and indexing in the
+main lane, which take hours; the background lane hosts vectors and maps and is
+almost always free.
 
-**Prima misura** (6 dicembre 2026, 938.415 pagine, 106 ricerche con risultati
-attesi; reranker con i valori predefiniti di `[rerank]` e tempo massimo largo):
+**First measurement** (6 December 2026, 938,415 pages, 106 searches with
+expected results; reranker with the default `[rerank]` values and a generous
+maximum time):
 
-| Configurazione | nDCG@10 | MRR | P@5 | Recall@10 | ms a ricerca |
+| Configuration | nDCG@10 | MRR | P@5 | Recall@10 | ms per search |
 |---|---|---|---|---|---|
-| base (semantica accesa, reranker spento) | 0,766 | 0,873 | 0,249 | 0,821 | 190–360 |
-| senza semantica | 0,733 | 0,857 | 0,238 | 0,784 | 30–60 |
-| reranker, peso 0,7 (predefinito) | 0,758 | 0,872 | 0,242 | 0,818 | 830–3.100 |
-| reranker, peso 0,5 | 0,759 | 0,884 | 0,245 | 0,804 | 2.900 |
-| reranker, peso 0,3 | 0,765 | 0,883 | 0,247 | 0,809 | 1.900 |
-| reranker, brani da 128 token | 0,759 | 0,870 | 0,247 | 0,813 | 2.200 |
+| base (semantics on, reranker off) | 0.766 | 0.873 | 0.249 | 0.821 | 190–360 |
+| without semantics | 0.733 | 0.857 | 0.238 | 0.784 | 30–60 |
+| reranker, weight 0.7 (default) | 0.758 | 0.872 | 0.242 | 0.818 | 830–3,100 |
+| reranker, weight 0.5 | 0.759 | 0.884 | 0.245 | 0.804 | 2,900 |
+| reranker, weight 0.3 | 0.765 | 0.883 | 0.247 | 0.809 | 1,900 |
+| reranker, 128-token passages | 0.759 | 0.870 | 0.247 | 0.813 | 2,200 |
 
-I tempi dipendono dal carico del processore in quel momento. La semantica
-aiuta soprattutto le informazioni (nDCG 0,902 contro 0,849) e le parafrasi; i
-siti precisi restano il punto debole (nDCG 0,641: «der spiegel», «el mundo
-periódico», «le monde», «united nations» non trovano la home del sito, che pure
-è nell'indice). Il reranker migliora alcune ricerche (unione sarda, raiplay,
-bbc news, claude api) ma ne peggiora altrettante, soprattutto di navigazione
-(mozilla, sqlite, trenitalia, faz: preferisce pagine interne alla home): con
-questi pesi non vale il secondo in più a ricerca e resta spento.
+Times depend on the CPU load at that moment. Semantics helps above all with
+informational searches (nDCG 0.902 versus 0.849) and paraphrases; specific
+sites remain the weak point (nDCG 0.641: "der spiegel", "el mundo periódico",
+"le monde", "united nations" do not find the site's home page, even though it
+is in the index). The reranker improves some searches (unione sarda, raiplay,
+bbc news, claude api) but worsens just as many, especially navigational ones
+(mozilla, sqlite, trenitalia, faz: it prefers inner pages to the home page):
+with these weights it is not worth the extra second per search and stays off.
 
-## Come funziona
+## How it works
 
 ```
-seeds.txt, segnalati ─► crawl ─┐
+seeds.txt, suggested ─► crawl ─┐
 Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─► data/index ─► serve
                                                     vettori ─► data/vectors.bin ─┤
                                                     qualita ─► data/quality.bin ─┘
 ```
 
-| Modulo | Compito |
+| Module | Role |
 |---|---|
-| `crawl/` | ciclo, ripresa e segnalati, scheduler con quote per lingua, robots.txt, richieste con nuovi tentativi, motivi degli scarti (`reasons`), feed, sitemap, aggiornamento |
-| `import/` | file WET di Common Crawl: lettura in streaming, scaricamento, quota per lingua |
-| `parse/` | testo, date, charset, schema.org, immagini, feed, risorse caricate dalla pagina, PDF/DOCX/ODT |
-| `text/` | analizzatori per lingua, simhash, codici e nomi delle lingue, riconoscimento della lingua (`langid`: fastText lid.176 o whatlang) |
-| `trackers/` | lista EasyPrivacy ridotta ai domini, confronto delle risorse, conteggio per pagina, fattore di ordinamento |
-| `index/` | catalogo leggero, PageRank, quasi-duplicati, scrittura a blocchi |
-| `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
-| `eval/` | valutazione dell'ordinamento: ricerche di prova, confronto degli indirizzi, misure, configurazioni da confrontare, esecuzioni salvate |
-| `semantic/` | modelli (vettori e cross-encoder del reranker), scaricamento, calcolo dei vettori a bassa priorità con salvataggi periodici |
-| `vision/` | immagini cercate per contenuto: modello SigLIP (parte visiva e testuale), scaricamento con controllo delle impronte, lavoro `immagini` (scaricamento educato, decodifica, vettori), archivio `image_vectors.bin` in mezza precisione, fusione per posizione |
-| `quality/` | classificatore di qualità dei testi: testa lineare sui vettori, punteggi in quality.bin, addestramento, fattore di ordinamento |
-| `ai/` | prompt, streaming Anthropic e OpenAI, Markdown sicuro |
-| `web/` | server pubblico: pagine, panoramica AI, cache, limite per IP, HTTPS |
-| `admin/` | amministrazione: una pagina per file |
-| `config/` | sezioni, valori dal file di esempio, modulo della pagina Configurazione |
-| `i18n/` | cataloghi delle lingue e scelta della lingua |
-| `store.rs`, `settings.rs` | archivio SQLite del crawler; pesi e segnalazioni |
-| `pagetext.rs` | testo delle pagine letto dall'archivio in sola lettura, a gruppi, per estratti, copia cache, fonti e vettori |
+| `crawl/` | loop, resume and suggested sites, scheduler with per-language quotas, robots.txt, requests with retries, discard reasons (`reasons`), feeds, sitemaps, refresh |
+| `import/` | Common Crawl WET files: streaming reading, downloading, per-language quota |
+| `parse/` | text, dates, charset, schema.org, images, feeds, resources loaded by the page, PDF/DOCX/ODT |
+| `text/` | per-language analyzers, simhash, language codes and names, language detection (`langid`: fastText lid.176 or whatlang) |
+| `trackers/` | EasyPrivacy list reduced to domains, resource matching, per-page count, ranking factor |
+| `index/` | lightweight catalogue, PageRank, near-duplicates, writing in blocks |
+| `search/` | operators, ranking, site weights on candidates, semantics, reranker, translated duplicates, results page |
+| `eval/` | ranking evaluation: test searches, URL comparison, measures, configurations to compare, saved runs |
+| `semantic/` | models (vectors and the reranker's cross-encoder), downloading, low-priority vector computation with periodic saves |
+| `vision/` | images searched by content: SigLIP model (vision and text parts), downloading with hash checks, the `immagini` job (polite downloading, decoding, vectors), the half-precision `image_vectors.bin` store, fusion by position |
+| `quality/` | text quality classifier: linear head on the vectors, scores in quality.bin, training, ranking factor |
+| `ai/` | prompts, Anthropic and OpenAI streaming, safe Markdown |
+| `web/` | public server: pages, AI overview, cache, per-IP limit, HTTPS |
+| `admin/` | administration: one page per file |
+| `config/` | sections, values from the example file, the Configuration page form |
+| `i18n/` | language catalogues and language selection |
+| `store.rs`, `settings.rs` | the crawler's SQLite archive; weights and suggestions |
+| `pagetext.rs` | page text read from the archive read-only, in groups, for snippets, cached copy, sources and vectors |
 
-**Pagine recenti per prime.** Con `crawl.prefer_recent` le sitemap si leggono
-dalla più recente (prima quelle delle notizie, poi per `lastmod`) e i loro
-indirizzi dal più nuovo; nella coda di un sito le pagine con una data
-(nell'indirizzo, `/2024/05/31/`, o dalla sitemap e dai feed) passano davanti
-alle più vecchie.
-`crawl.max_age_days` scarta le pagine più vecchie di N giorni (0 = nessun limite).
+**Recent pages first.** With `crawl.prefer_recent` sitemaps are read starting
+from the most recent (news sitemaps first, then by `lastmod`) and their URLs
+from the newest; in a site's queue, pages with a date (in the URL,
+`/2024/05/31/`, or from the sitemap and feeds) go ahead of older ones.
+`crawl.max_age_days` discards pages older than N days (0 = no limit).
 
-**Rinnovo dei siti pieni.** Un sito che ha già `max_per_host` pagine non ne
-prende di nuove; con `crawl.prefer_recent` e `crawl.renew_full_sites` (attivi per
-predefinito) una pagina più recente può però sostituirne una vecchia. Le regole:
+**Renewal of full sites.** A site that already has `max_per_host` pages takes no
+new ones; with `crawl.prefer_recent` and `crawl.renew_full_sites` (on by
+default), however, a more recent page can replace an old one. The rules:
 
-- *ammissione:* una pagina entra in un sito pieno solo se ha una data nota prima
-  di scaricarla (`lastmod` della sitemap, data della voce del feed o data
-  nell'indirizzo) e questa è più recente, di almeno `crawl.renew_min_gap_days`
-  giorni, della pagina datata più vecchia del sito. Scaricata la pagina, vale la
-  data di pubblicazione che dichiara, se c'è: se non basta più, la pagina non si
-  archivia (motivo «limite raggiunto»). Le pagine senza data non entrano;
-- *sostituzione:* archiviata la nuova, esce dall'archivio la pagina più vecchia
-  del sito fra quelle con una data (pubblicazione dichiarata, altrimenti data
-  nell'indirizzo; a parità, quella scoperta prima). Le pagine senza data (home,
-  sezioni, pagine sempre valide) non escono mai. Il sito resta a `max_per_host`
-  pagine; le pagine tolte compaiono in Pulizia con il motivo «sostituita da una
-  più recente» e spariscono dall'indice al prossimo `index --nuove`;
-- *misura:* ogni crawl tenta al più `crawl.renew_per_host` sostituzioni per sito,
-  le più recenti per prime, con le stesse regole di sempre (robots.txt,
-  `noindex`, testo minimo, pausa fra le richieste). Le candidate arrivano dai link
-  delle pagine visitate, dalle sitemap e dai feed (anche quelli letti da
-  `aggiorna`); alla ripresa di un crawl passano dal rinnovo anche gli indirizzi
-  ancora in coda dei siti pieni.
+- *admission:* a page enters a full site only if it has a date known before
+  fetching it (sitemap `lastmod`, feed entry date or date in the URL) and that
+  date is newer, by at least `crawl.renew_min_gap_days` days, than the oldest
+  dated page of the site. Once the page is fetched, the publication date it
+  declares applies, if present: if that is no longer enough, the page is not
+  archived (reason "page limit reached"). Pages without a date do not enter;
+- *replacement:* once the new page is archived, the oldest page of the site
+  among those with a date (declared publication date, otherwise the date in the
+  URL; on a tie, the one discovered first) leaves the archive. Pages without a
+  date (home pages, sections, evergreen pages) never leave. The site stays at
+  `max_per_host` pages; the removed pages appear in Cleanup with the reason
+  "replaced by a newer one" and disappear from the index at the next
+  `index --nuove`;
+- *budget:* each crawl attempts at most `crawl.renew_per_host` replacements per
+  site, newest first, with the usual rules (robots.txt, `noindex`, minimum text,
+  pause between requests). Candidates come from the links of visited pages, from
+  sitemaps and from feeds (including those read by `aggiorna`); when a crawl
+  resumes, URLs of full sites still in the queue also go through renewal.
 
-Una sostituzione non fa crescere l'archivio, ma segue `max_pages` come ogni altra
-visita: raggiunto il limite, il crawl visita solo i siti segnalati, quindi si
-rinnovano solo quelli.
+A replacement does not make the archive grow, but it counts towards
+`max_pages` like any other visit: once the limit is reached, the crawl visits
+only suggested sites, so only those are renewed.
 
-**Feed dei siti segnalati.** Con `crawl.suggested_feeds` (attivo per predefinito),
-alla prima visita di un sito segnalato, dopo robots.txt e sitemap, il crawler legge
-la home page (se robots.txt lo permette) e ne prende i feed dichiarati
-(`<link rel="alternate">` RSS o Atom dello stesso sito); se non ce ne sono prova i
-percorsi di `crawl.feed_paths` (`/feed`, `/rss`, `/feed.xml`…). Legge al più
-`crawl.feed_max_per_site` feed e `crawl.feed_max_items` voci per feed, una
-richiesta alla volta con la pausa del sito. Le voci, le più recenti per prime,
-vanno in coda subito dopo la pagina segnalata; in un sito pieno passano dal
-rinnovo. I feed trovati restano nell'archivio e `aggiorna` li rilegge.
+**Feeds of suggested sites.** With `crawl.suggested_feeds` (on by default), on
+the first visit to a suggested site, after robots.txt and sitemaps, the crawler
+reads the home page (if robots.txt allows it) and takes the declared feeds from
+it (`<link rel="alternate">` RSS or Atom on the same site); if there are none it
+tries the paths in `crawl.feed_paths` (`/feed`, `/rss`, `/feed.xml`…). It reads
+at most `crawl.feed_max_per_site` feeds and `crawl.feed_max_items` entries per
+feed, one request at a time with the site's pause. The entries, newest first,
+join the queue right after the suggested page; on a full site they go through
+renewal. The feeds found stay in the archive and `aggiorna` rereads them.
 
-**Lingua delle pagine.** La lingua di ogni pagina e documento (per le quote per
-lingua del crawl, il filtro `lang:`, i doppioni tradotti, le mediane della
-qualità) si riconosce dal titolo e dall'inizio del testo con il modello
+**Page language.** The language of each page and document (for the crawl's
+per-language quotas, the `lang:` filter, translated duplicates, quality medians)
+is detected from the title and the beginning of the text with the
 [fastText `lid.176`](https://fasttext.cc/docs/en/language-identification.html)
-(176 lingue, file quantizzato `lid.176.ftz` di circa 1 MB, letto in Rust puro
-dalla libreria `fasttext-pure-rs`, senza C++). Il modello non sta nel codice:
-`scandaglio modello lingua` lo scarica in `data/models/lid.176/` (con ripresa,
-controllandone dimensione e SHA-256); con `crawl.lang_model = "fasttext"` lo
-scaricano da soli crawl, aggiornamento e Kiwix se manca. Con `"auto"` (il
-predefinito) si usa se c'è, altrimenti si resta su
-[whatlang](https://github.com/greyblake/whatlang-rs), con un solo messaggio nel
-registro; `"whatlang"` lo esclude. Se la probabilità della risposta di fastText
-è sotto `crawl.lang_min_prob` (0,5) vince la lingua dichiarata dalla pagina
-(attributo `lang` di `<html>`), se c'è. Le pagine già in archivio tengono la
-lingua di prima finché non si riscaricano. Su un campione di prova di 171 frasi in
-12 lingue (it, en, fr, de, es, pt e altre sei), le 147 brevi (fino a 60
-caratteri, come titoli e voci di menu) sono riconosciute al 96% da lid.176
-contro l'80% di whatlang (che confonde spesso spagnolo e portoghese, o prende
-«About us» per francese); i testi lunghi al 100% da entrambi. Non costa di più:
-circa 0,15 ms per pagina su un core (fastText legge i primi 2000 caratteri;
-whatlang sui suoi 5000 circa 0,2 ms), meno di 3 MB di memoria e 10 ms per
-caricarlo. Il modello lid.176 è di Facebook AI Research, distribuito con licenza
-[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (A. Joulin,
-E. Grave, P. Bojanowski, T. Mikolov, *Bag of Tricks for Efficient Text
-Classification*, 2016).
+model (176 languages, quantized file `lid.176.ftz` of about 1 MB, read in pure
+Rust by the `fasttext-pure-rs` library, without C++). The model is not in the
+code: `scandaglio modello lingua` downloads it into `data/models/lid.176/`
+(with resume, checking its size and SHA-256); with
+`crawl.lang_model = "fasttext"` crawl, refresh and Kiwix download it by
+themselves if it is missing. With `"auto"` (the default) it is used if present,
+otherwise it falls back to
+[whatlang](https://github.com/greyblake/whatlang-rs), with a single message in
+the log; `"whatlang"` excludes it. If the
+probability of fastText's answer is below `crawl.lang_min_prob` (0.5), the
+language declared by the page (the `lang` attribute of `<html>`) wins, if
+present. Pages already in the archive keep their previous language until they
+are refetched. On a test sample of 171 sentences in 12 languages (it, en, fr,
+de, es, pt and six others), the 147 short ones (up to 60 characters, like titles
+and menu items) are recognised 96% of the time by lid.176 against 80% for
+whatlang (which often confuses Spanish and Portuguese, or takes "About us" for
+French); long texts 100% by both. It costs no more: about 0.15 ms per page on
+one core (fastText reads the first 2000 characters; whatlang on its 5000 about
+0.2 ms), less than 3 MB of memory and 10 ms to load it. The lid.176 model is by
+Facebook AI Research, distributed under the
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) license
+(A. Joulin, E. Grave, P. Bojanowski, T. Mikolov, *Bag of Tricks for Efficient
+Text Classification*, 2016).
 
-## Buona educazione del crawler
+## Crawler etiquette
 
-Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta
-`robots.txt` (anche `Crawl-delay`, fino a `crawl.max_crawl_delay_secs`),
-`noindex`/`nofollow` e i link `rel=nofollow`, fa una sola richiesta alla volta
-per sito con almeno `crawl.delay_ms` di pausa, e scarica al massimo
-`crawl.max_page_kb` per pagina. Anche la ricerca dei feed dei siti segnalati e le
-sostituzioni nei siti pieni passano da robots.txt e dalla stessa pausa. Il
-lavoro `immagini` scarica le immagini con lo stesso User-Agent, rispetta
-robots.txt (e il suo `Crawl-delay`), una alla volta per sito con almeno
-`images.delay_ms` di pausa, al massimo `images.max_kb` per immagine.
+It identifies itself with `crawl.user_agent` (default `ScandaglioBot/0.1`),
+respects `robots.txt` (including `Crawl-delay`, up to
+`crawl.max_crawl_delay_secs`), `noindex`/`nofollow` and `rel=nofollow` links,
+makes only one request at a time per site with a pause of at least
+`crawl.delay_ms`, and downloads at most `crawl.max_page_kb` per page. The feed
+discovery for suggested sites and the replacements on full sites also go
+through robots.txt and the same pause. The `immagini` job downloads images with
+the same User-Agent, respects robots.txt (and its `Crawl-delay`), one at a time
+per site with a pause of at least `images.delay_ms`, at most `images.max_kb` per
+image.
 
-## Prossimi passi
+## Next steps
 
-Le idee per gli sviluppi futuri, con priorità e stima del lavoro, sono in
+Ideas for future development, with priority and effort estimates, are in
 [ROADMAP.md](ROADMAP.md).
 
-## Licenza
+## License
 
-Copyright © 2026 Antonio Sanna e chi ha contribuito.
+Copyright © 2026 Antonio Sanna and contributors.
 
-Scandaglio è software libero: si può ridistribuire e modificare secondo la
-[GNU Affero General Public License](LICENSE) pubblicata dalla Free Software
-Foundation, versione 3 o (a scelta) una versione successiva
-(`SPDX-License-Identifier: AGPL-3.0-or-later`, in testa a ogni file sorgente).
-È distribuito nella speranza che sia utile, ma SENZA ALCUNA GARANZIA; per i
-dettagli vedere il testo della licenza.
+Scandaglio is free software: you can redistribute it and/or modify it under the
+terms of the [GNU Affero General Public License](LICENSE) as published by the
+Free Software Foundation, either version 3 or (at your option) any later version
+(`SPDX-License-Identifier: AGPL-3.0-or-later`, at the top of every source file).
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+see the license text for details.
 
-**Chi lo offre in rete.** La sezione 13 dell'AGPL chiede di offrire il codice
-sorgente a chi usa il servizio attraverso la rete. Scandaglio lo fa da sé: in
-fondo a ogni pagina c'è il link «Codice sorgente», che porta a
-`server.source_url` (l'indirizzo del proprio repository, da indicare in
-Configurazione se si modifica il programma) o, se vuoto, alla pagina `/licenza`
-con la licenza e il testo completo (`/licenza.txt`). La nota in fondo alla home
-(`ui.home_notice`, una riga per lingua: «it: …», «en: …», e una riga senza codice
-per le altre) e la riga del copyright (`ui.copyright`) si scelgono in
-Configurazione.
+**If you offer it over a network.** Section 13 of the AGPL requires offering the
+source code to those who use the service over a network. Scandaglio does this
+by itself: at the bottom of every page there is the "Source code" link, which
+leads to `server.source_url` (the address of your own repository, to be set in
+Configuration if you modify the program) or, if empty, to the `/licenza` page
+with the license and the full text (`/licenza.txt`). The note at the bottom of
+the home page (`ui.home_notice`, one line per language: "it: …", "en: …", and a
+line without a code for the others) and the copyright line (`ui.copyright`) are
+set in Configuration.
 
-**Dati, modelli e librerie di terzi.** Restano sotto le loro licenze (OpenStreetMap
-ODbL, GeoNames, ESA WorldCover e AGEA CC BY 4.0, contenuti Kiwix secondo i
-progetti d'origine, modelli scaricati con le loro licenze, librerie Rust MIT,
-Apache-2.0, BSD e simili): l'elenco è in [THIRD-PARTY.md](THIRD-PARTY.md). Il
-repository non contiene dati né modelli, a parte la piccola testa del
-classificatore di qualità (addestrata su FineWeb-C, ODC-By 1.0): si scaricano
-all'uso, dalle fonti originali.
+**Third-party data, models and libraries.** They remain under their own
+licenses (OpenStreetMap ODbL, GeoNames, ESA WorldCover and AGEA CC BY 4.0, Kiwix
+content according to the original projects, downloaded models under their own
+licenses, Rust libraries MIT, Apache-2.0, BSD and similar): the list is in
+[THIRD-PARTY.md](THIRD-PARTY.md). The repository contains no data or models,
+apart from the small head of the quality classifier (trained on FineWeb-C,
+ODC-By 1.0): they are downloaded on use, from the original sources.
 
-**Contribuire.** Vedi [CONTRIBUTING.md](CONTRIBUTING.md); per le vulnerabilità
+**Contributing.** See [CONTRIBUTING.md](CONTRIBUTING.md); for vulnerabilities
 [SECURITY.md](SECURITY.md).
 
-## Problemi comuni
+## Troubleshooting
 
-- **Un sito segnalato non entra.** Guardare il motivo nella pagina
-  Segnalazioni. Molti siti WordPress hanno attiva l'opzione «Scoraggia i
-  motori di ricerca» (Impostazioni → Lettura), che mette `noindex` su ogni
-  pagina: Scandaglio la rispetta, come Google.
-- **«Il sito non risponde».** Il crawler non riesce a connettersi: server
-  spento, firewall o instradamento. Resta in coda e si riprova al crawl
-  successivo.
-- **Errori DNS a raffica.** Il crawler riprova robots.txt e pagine fino a 3
-  volte con pause crescenti; se continuano, ridurre `crawl.concurrency`.
-- **La panoramica AI non compare.** Controllare `ai.enabled` e la chiave
-  (amministrazione, Configurazione); gli errori sono nel registro del server,
-  senza mai la chiave.
+- **A suggested site does not get in.** Check the reason on the Suggestions
+  page. Many WordPress sites have the "Discourage search engines from indexing
+  this site" option turned on (Settings → Reading), which puts `noindex` on
+  every page: Scandaglio respects it, as Google does.
+- **"The site does not respond".** The crawler cannot connect: server down,
+  firewall or routing. It stays in the queue and is retried at the next crawl.
+- **Bursts of DNS errors.** The crawler retries robots.txt and pages up to 3
+  times with increasing pauses; if they continue, reduce `crawl.concurrency`.
+- **The AI overview does not appear.** Check `ai.enabled` and the key
+  (administration, Configuration); errors are in the server log, never with the
+  key.

@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Antonio Sanna
-# Prepara dist/: l'eseguibile con accanto configurazione, semi e dati.
-# Si può rilanciare dopo ogni modifica al codice: aggiorna solo l'eseguibile,
-# configurazione, semi e dati già presenti restano come sono.
+# Prepares dist/: the executable with the configuration, seeds and data next to it.
+# Can be run again after every code change: it updates only the executable;
+# existing configuration, seeds and data stay as they are.
 set -euo pipefail
 cd "$(dirname "$0")"
 cargo build --release
 mkdir -p dist
 cp target/release/scandaglio dist/scandaglio.new
 mv dist/scandaglio.new dist/scandaglio
-# Variante con scheda grafica NVIDIA, solo se c'è il CUDA Toolkit (nvcc).
+# NVIDIA GPU variant, only if the CUDA Toolkit (nvcc) is installed.
 if command -v nvcc >/dev/null 2>&1; then
-    echo "CUDA Toolkit trovato: compilo anche scandaglio-cuda"
+    echo "CUDA Toolkit found: building scandaglio-cuda too"
     cargo build --release --features cuda --target-dir target/cuda
     cp target/cuda/release/scandaglio dist/scandaglio-cuda.new
     mv dist/scandaglio-cuda.new dist/scandaglio-cuda
 else
-    echo "CUDA Toolkit non trovato: solo la versione per processore (vedi README, Scheda grafica)"
+    echo "CUDA Toolkit not found: CPU version only (see the README, GPU section)"
 fi
 dist/scandaglio init
 echo
-echo "Pronto. Da dist/:"
+echo "Ready. From dist/:"
 echo "  ./scandaglio crawl && ./scandaglio index && ./scandaglio serve"

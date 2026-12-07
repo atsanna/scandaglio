@@ -1,16 +1,16 @@
-# Insieme di prova per l'ordinamento di Scandaglio (scandaglio valuta).
+# Scandaglio ranking test set (scandaglio valuta).
 #
-# Ogni [[query]] è una ricerca: text, lang (lingua di chi cerca), kind (nav =
-# si cerca un sito preciso, info = un'informazione), notes, e i risultati
-# attesi con il loro voto (1 utile, 2 molto utile, 3 la risposta giusta):
-#   { url = "https://…", grade = 3 }       una pagina precisa
-#   { prefix = "https://…/", grade = 2 }   le pagine il cui indirizzo comincia così
-#   { host = "esempio.it", grade = 1 }     tutte le pagine del sito (e dei sottodomini)
-# http/https, «www.» e la barra finale non contano. Una ricerca senza risultati
-# attesi dice che nell'indice non c'è una buona risposta: si guarda che il
-# motore non ne inventi, ma non entra nelle medie.
-# Salvando dall'amministrazione il file si riscrive: i commenti fuori dal
-# campo notes non restano.
+# Each [[query]] is a search: text, lang (searcher's language), kind (nav =
+# looking for a specific site, info = looking for information), notes, and the
+# expected results with their grade (1 useful, 2 very useful, 3 the right answer):
+#   { url = "https://…", grade = 3 }       one specific page
+#   { prefix = "https://…/", grade = 2 }   pages whose address starts like this
+#   { host = "example.com", grade = 1 }    every page of the site (and subdomains)
+# http/https, «www.» and the trailing slash don't count. A search without
+# expected results says the index has no good answer: we check that the engine
+# doesn't make one up, but it doesn't count in the averages.
+# Saving from the administration rewrites the file: comments outside the notes
+# field are not kept.
 
 [[query]]
 text = "la nuova sardegna"

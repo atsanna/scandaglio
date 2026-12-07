@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Antonio Sanna
-# Immagine con la scheda grafica NVIDIA: solo il sistema; gli eseguibili
-# (scandaglio e scandaglio-cuda, compilati sul computer con ./dist.sh e il CUDA
-# Toolkit) e i dati stanno in dist/, montata in /app (SCANDAGLIO_BIN=./scandaglio).
-# Base CUDA runtime perché i vettori semantici usino la scheda grafica quando il
-# container la riceve; GDAL per le immagini satellitari delle mappe.
+# Image for an NVIDIA GPU: only the system; the executables (scandaglio and
+# scandaglio-cuda, built on the computer with ./dist.sh and the CUDA Toolkit)
+# and the data live in dist/, mounted on /app (SCANDAGLIO_BIN=./scandaglio).
+# CUDA runtime base so that the semantic vectors use the GPU when the
+# container is given one; GDAL for the satellite imagery of the maps.
 FROM nvidia/cuda:12.6.3-runtime-ubuntu24.04
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tzdata gdal-bin python3 \

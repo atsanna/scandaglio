@@ -164,10 +164,11 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
 mod tests {
     use super::*;
 
-    /// Gli aiuti italiani del catalogo devono restare uguali ai commenti del file di esempio.
+    /// Gli aiuti inglesi del catalogo devono restare uguali ai commenti del file di
+    /// esempio (scandaglio.toml è commentato in inglese); le altre lingue ne sono la traduzione.
     #[test]
     fn aiuti_allineati_al_file_di_esempio() {
-        let it = L::get("it");
+        let it = L::get("en");
         for s in form::describe("").unwrap() {
             assert!(it.try_t(&format!("admin.cfgsec.{}.title", section_key(&s.name))).is_some(), "sezione {} senza titolo", s.name);
             for f in &s.fields {

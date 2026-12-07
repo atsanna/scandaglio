@@ -1,28 +1,28 @@
-# Profili di ordinamento di Scandaglio: regole salvate che chi cerca sceglie dal
-# menu «Profilo» degli strumenti dei risultati (o nelle impostazioni, o con
-# pr=<chiave> nell'indirizzo). Valgono solo per la ricerca in cui sono scelti.
+# Scandaglio ranking profiles: saved rules that searchers pick from the
+# «Profile» menu of the results tools (or in the settings, or with
+# pr=<key> in the address). They apply only to the search they are chosen for.
 #
-# Ogni [[profile]] ha:
-#   key, name, description     chiave (nell'indirizzo), nome e spiegazione
-#   names, descriptions        nome e spiegazione in altre lingue ({ en = "…" })
-#   sites, exclude_sites       solo questi siti / mai questi siti (con i sottodomini)
-#   langs                      solo pagine in queste lingue (codici: it, en…)
-#   filetypes                  solo questi tipi di file (html, pdf, odt, docx…)
-#   kinds, exclude_kinds       tipi di pagina dai dati strutturati: video,
-#                              prodotto, ricetta, evento
-#   max_age_days               solo pagine pubblicate negli ultimi giorni (0 = sempre)
-#   paths, exclude_paths       parole dell'indirizzo, come "/blog/" o "/news/sport/":
-#                              si confrontano con tutte le parole dell'indirizzo,
-#                              nome del sito compreso (quindi "/blog/" vale anche
-#                              per blog.esempio.it); basta che ce ne sia una
-#   boosts                     pesi di siti o elenchi di siti:
+# Each [[profile]] has:
+#   key, name, description     key (in the address), name and explanation
+#   names, descriptions        name and explanation in other languages ({ en = "…" })
+#   sites, exclude_sites       only these sites / never these sites (with subdomains)
+#   langs                      only pages in these languages (codes: it, en…)
+#   filetypes                  only these file types (html, pdf, odt, docx…)
+#   kinds, exclude_kinds       page types from structured data: video,
+#                              product, recipe, event
+#   max_age_days               only pages published in the last days (0 = always)
+#   paths, exclude_paths       words of the address, like "/blog/" or "/news/sport/":
+#                              compared with all the words of the address,
+#                              site name included (so "/blog/" also matches
+#                              blog.example.com); one is enough
+#   boosts                     weights of sites or site lists:
 #                              { sites = ["a.it", "b.it"], weight = 1.5 }
-#                              (più di 1 = più in alto, meno di 1 = più in basso)
-#   weights                    valori di ordinamento cambiati, nella forma della
-#                              valutazione: "search.pagerank_weight=0.2 rerank.enabled=true"
-#                              (numeri e sì/no di [search], [semantic], [rerank])
+#                              (more than 1 = higher, less than 1 = lower)
+#   weights                    ranking values changed, in the evaluation's form:
+#                              "search.pagerank_weight=0.2 rerank.enabled=true"
+#                              (numbers and yes/no of [search], [semantic], [rerank])
 #
-# Salvando dall'amministrazione il file si riscrive: i commenti non restano.
+# Saving from the administration rewrites the file: comments are not kept.
 
 [[profile]]
 key = "notizie"

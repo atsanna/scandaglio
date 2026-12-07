@@ -1,136 +1,144 @@
-# Prossimi passi
+# Next steps
 
-Idee raccolte per Scandaglio, in ordine di priorità indicativa. Ogni voce dice
-cosa fa, perché serve e quanto lavoro richiede a occhio. Le idee prese da altri
-progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
+Ideas collected for Scandaglio, in rough order of priority. Each item says what
+it does, why it is useful and a rough estimate of the work it takes. Ideas taken
+from other projects (for example Stract, AGPL-3.0) are ideas only: no code was
+copied.
 
-## Ordinamento e risultati
+## Ranking and results
 
-1. ✅ **Profili di ordinamento** (fatto, ispirati alle «optics» di Stract). Regole
-   salvate in `data/profili.toml` e scelte da chi cerca (menu «Profilo» degli
-   strumenti, `pr=` nell'indirizzo, predefinito nelle impostazioni o in
-   `profiles.default`): filtri (siti, lingue, tipi di file e di pagina, età,
-   parole dell'indirizzo), pesi di siti e valori di ordinamento cambiati nella
-   forma della valutazione (PageRank, freschezza, semantica, reranker, e ogni
-   opzione futura come la qualità). Cinque profili di esempio (notizie recenti,
-   blog, documentazione, contenuti educativi, senza commercio), pagina Profili
-   nell'amministrazione con anteprima e valutazione. *Lavoro: medio.*
-2. ✅ **Siti con tracker più in basso** (fatto). Il crawler conta gli script e i pixel di
-   tracciamento di terze parti di ogni pagina (lista EasyPrivacy, scaricata
-   con `scandaglio liste` come la lista SafeSearch); l'ordinamento abbassa le
-   pagine che ne hanno col peso `search.tracker_weight`, il menu ⋮ dei
-   risultati e la Panoramica mostrano i conteggi. *Lavoro: medio.*
-3. ✅ **Siti simili** (fatto). Per ogni sito un vettore medio delle sue pagine (dai vettori
-   semantici già calcolati); «siti simili a questo» nel menu ⋮ dei risultati e
-   nell'amministrazione. *Lavoro: piccolo.*
-4. ✅ **Scorciatoie `!bang`** (fatto). `!w roma` apre Wikipedia, `!gh scandaglio` GitHub e
-   così via; elenco modificabile dall'amministrazione. *Lavoro: piccolo.*
-5. ✅ **Reranker multilingue** (fatto). Un modello cross-encoder
-   (mmarco-mMiniLMv2-L12-H384-v1) rilegge domanda e pagina insieme per i primi
-   30 risultati e li riordina, mescolando il suo giudizio all'ordine di prima
-   (sezione `[rerank]`, spento di default perché sul processore costa circa un
-   secondo per ricerca). *Lavoro: medio.*
-6. ✅ **Classificatore di qualità dei testi** (fatto). Una testa lineare sui
-   vettori semantici multilingual-e5-small già calcolati, addestrata sui giudizi
-   umani di FineWeb-C (circa 90 lingue, ODC-By), dà a ogni pagina un punteggio da
-   0 a 5 sul valore del contenuto, come il classificatore di FineWeb-Edu: pochi
-   secondi per tutto l'indice, in `data/quality.bin` (`scandaglio qualita`, e da
-   solo dopo i vettori). L'ordinamento lo usa col peso `search.quality_weight`,
-   accanto alle regole a mano; misurato anche sulle lingue diverse
-   dall'inglese. *Lavoro: medio.*
-7. ✅ **Insieme di prova per l'ordinamento** (fatto). Un centinaio di ricerche con i
-   risultati attesi e il loro voto (`data/valutazione.toml`), il comando
-   `scandaglio valuta` che misura nDCG@10, MRR, P@5 e Recall@10 confrontando più
-   configurazioni, e la pagina Valutazione dell'amministrazione con la cronologia,
-   i confronti e la modifica delle ricerche (base per un eventuale *learning to
-   rank*). *Lavoro: medio.*
+1. ✅ **Ranking profiles** (done, inspired by Stract's "optics"). Rules saved in
+   `data/profili.toml` and chosen by the searcher («Profile» menu in the search
+   tools, `pr=` in the address, default in the settings or in
+   `profiles.default`): filters (sites, languages, file and page types, age,
+   words in the address), site weights and ranking values changed in the same
+   form as the evaluation (PageRank, freshness, semantics, reranker, and any
+   future option such as quality). Five example profiles (recent news, blogs,
+   documentation, educational content, no commerce), a Profiles page in the
+   administration with preview and evaluation. *Work: medium.*
+2. ✅ **Sites with trackers ranked lower** (done). The crawler counts the
+   third-party tracking scripts and pixels on each page (EasyPrivacy list,
+   downloaded with `scandaglio liste` like the SafeSearch list); ranking pushes
+   down the pages that have them with the weight `search.tracker_weight`, and
+   the ⋮ menu of the results and the Overview show the counts. *Work: medium.*
+3. ✅ **Similar sites** (done). For each site, an average vector of its pages
+   (from the semantic vectors already computed); «Similar sites» in the ⋮ menu
+   of the results and in the administration. *Work: small.*
+4. ✅ **`!bang` shortcuts** (done). `!w roma` opens Wikipedia, `!gh scandaglio`
+   GitHub and so on; the list can be edited from the administration.
+   *Work: small.*
+5. ✅ **Multilingual reranker** (done). A cross-encoder model
+   (mmarco-mMiniLMv2-L12-H384-v1) reads query and page together for the top 30
+   results and reorders them, blending its judgement with the previous order
+   (`[rerank]` section, off by default because on the CPU it costs about one
+   second per search). *Work: medium.*
+6. ✅ **Text quality classifier** (done). A linear head on the
+   multilingual-e5-small semantic vectors already computed, trained on the
+   human judgements of FineWeb-C (about 90 languages, ODC-By), gives each page a
+   score from 0 to 5 for the value of its content, like the FineWeb-Edu
+   classifier: a few seconds for the whole index, in `data/quality.bin`
+   (`scandaglio qualita`, and automatically after the vectors). Ranking uses it
+   with the weight `search.quality_weight`, alongside the hand-written rules;
+   also measured on languages other than English. *Work: medium.*
+7. ✅ **Test set for ranking** (done). About a hundred searches with their
+   expected results and grades (`data/valutazione.toml`), the
+   `scandaglio valuta` command, which measures nDCG@10, MRR, P@5 and Recall@10
+   comparing several configurations, and the Evaluation page of the
+   administration with history, comparisons and editing of the searches (a
+   basis for possible *learning to rank*). *Work: medium.*
 
-## Crawler e dati
+## Crawler and data
 
-8. ✅ **Feed RSS e Atom dei siti segnalati letti subito** (fatto) durante il crawl, per avere
-   gli articoli più recenti anche senza sitemap. *Lavoro: piccolo.*
-9. ✅ **Rinnovo dei siti pieni** (fatto). Un sito che ha già `max_per_host` pagine (come
-   lanuovasardegna.it, riempito di articoli del 2014) non ne prende di nuove:
-   sostituire le pagine più vecchie con le più recenti quando `prefer_recent` è
-   attivo. *Lavoro: medio.*
-10. ✅ **Riconoscimento della lingua migliore** (fatto). Il modello fastText `lid.176`
-    (circa 1 MB, CC BY-SA 3.0, letto in Rust puro con `fasttext-pure-rs`), scaricato
-    con `scandaglio modello lingua`, riconosce la lingua di pagine e documenti; senza
-    il modello resta whatlang (`crawl.lang_model`, soglia `crawl.lang_min_prob`).
-    Sulle frasi brevi di prova: 96% contro l'80% di whatlang. *Lavoro: piccolo.*
-11. ✅ **Testo delle pagine una volta sola** (fatto). L'indice cerca nel testo e
-    nei titoli interni senza conservarli; estratti, copia cache, fonti della
-    panoramica AI, MCP, reranker e vettori li leggono dall'archivio, con una
-    query per gruppo di pagine. Circa 2,2 KB in meno a pagina (2 GB su un milione
-    di pagine) dopo una ricostruzione completa; la ricerca è anche più veloce.
-    *Lavoro: medio.*
+8. ✅ **RSS and Atom feeds of suggested sites read right away** (done) during
+   the crawl, to get the latest articles even without a sitemap. *Work: small.*
+9. ✅ **Refreshing full sites** (done). A site that already has `max_per_host`
+   pages (like lanuovasardegna.it, filled with articles from 2014) takes no new
+   ones: replace the oldest pages with the most recent when `prefer_recent` is
+   on. *Work: medium.*
+10. ✅ **Better language detection** (done). The fastText `lid.176` model
+    (about 1 MB, CC BY-SA 3.0, read in pure Rust with `fasttext-pure-rs`),
+    downloaded with `scandaglio modello lingua`, detects the language of pages
+    and documents; without the model whatlang is used (`crawl.lang_model`,
+    threshold `crawl.lang_min_prob`). On short test sentences: 96% against
+    whatlang's 80%. *Work: small.*
+11. ✅ **Page text stored only once** (done). The index searches the text and
+    internal headings without storing them; snippets, cached copy, AI overview
+    sources, MCP, reranker and vectors read them from the archive, with one
+    query per group of pages. About 2.2 KB less per page (2 GB on a million
+    pages) after a full rebuild; search is also faster. *Work: medium.*
 
-## Ricerca per immagini
+## Image search
 
-12. ✅ **Immagini cercate per contenuto** (fatto). Con `[images]` accesa (spenta
-    di serie) il modello multilingue SigLIP 2 (`google/siglip2-base-patch16-256`,
-    Apache-2.0, circa 1,5 GB, in locale con candle), scaricato con
-    `scandaglio modello immagini`, trasforma immagini e ricerche in vettori dello
-    stesso spazio: «tramonto sul mare» trova le foto anche senza testo
-    alternativo, in tutte le lingue. `scandaglio immagini` scarica con
-    educazione le immagini delle pagine indicizzate (robots.txt, pausa per sito,
-    quelle di Kiwix dal file ZIM) e salva i vettori in mezza precisione
-    (1,5 KB per immagine), riusandoli; nella scheda Immagini le immagini trovate
-    per contenuto passano dai filtri della ricerca e si fondono per posizione
-    con quelle trovate per testo. Sul processore circa 0,4 s per immagine, sulla
-    scheda grafica circa 20 ms. *Lavoro: grande.*
+12. ✅ **Images searched by content** (done). With `[images]` on (off by
+    default) the multilingual SigLIP 2 model
+    (`google/siglip2-base-patch16-256`, Apache-2.0, about 1.5 GB, run locally
+    with candle), downloaded with `scandaglio modello immagini`, turns images
+    and searches into vectors in the same space: «sunset over the sea» finds the
+    photos even without alt text, in every language. `scandaglio immagini`
+    politely downloads the images of indexed pages (robots.txt, pause per site,
+    Kiwix images from the ZIM file) and stores the vectors in half precision
+    (1.5 KB per image), reusing them; in the Images tab, images found by content
+    go through the search filters and are merged by position with those found
+    by text. On the CPU about 0.4 s per image, on the GPU about 20 ms.
+    *Work: large.*
 
-## Fatto fuori programma
+## Done outside the plan
 
-- ✅ **Mappe in locale** (fatto): tile vettoriali OpenStreetMap per pacchetto,
-  luoghi GeoNames, indirizzi e punti di interesse da Geofabrik cercabili, scheda
-  del luogo nei risultati e nella panoramica AI, meteo, edifici e rilievo in 3D
-  (con ombra morbida a terra), civici, selettore dei livelli e controlli nello
-  stile delle mappe più note, avviso di mappe più recenti nella Panoramica.
-- ✅ **Immagini dall'alto** (fatto): satellite ESA WorldCover (10 m) e ortofoto
-  AGEA (20 cm, CC BY 4.0) preparate a regioni su una macchina a parte, con
-  verifica degli zoom e potatura del satellite coperto; tutta l'Italia coperta (zoom 0–17).
-- ✅ **Voti alla panoramica AI** (fatto): scheda in Valutazione con totali, voti
-  per modello e risposte non utili da trasformare in ricerche di prova.
-- ✅ **Contenuti di Kiwix** (fatto): Wikipedia e gli altri progetti Wikimedia,
-  Stack Exchange (solo le domande), DevDocs e siti archiviati con zimit dai file
-  ZIM, scelti dal catalogo nell'amministrazione (menu lingua e progetto), con
-  scaricamento verificato (SHA-256), fuori dai limiti del crawler; «Leggi
-  offline» (la voce letta dal file, solo se c'è davvero, spiegato in Come
-  cercare), le immagini delle voci nella scheda Immagini con miniature lette dal
-  file ZIM.
-- ✅ **Backup e ripristino** (fatto): `scandaglio backup` (archivio e
-  impostazioni con copie coerenti, configurazione, file di stato; completo con
-  indice e vettori; manifesto con impronte SHA-256, rotazione, pianificazione) e
-  `scandaglio ripristina` (verifica, poi con conferma rimette i file lasciando da
-  parte quelli di prima); scheda Backup nell'amministrazione.
-- ✅ **Panoramica AI più attinente** (fatto): fonti con prima la voce
-  enciclopedica dell'argomento e le pagine nella lingua di chi cerca, istruzioni
-  per partire dalla definizione e ignorare le fonti fuori tema; confronto misurato
-  fra quantizzazioni del modello locale (Q4_K_M tenuto: Q8_0 quasi il doppio più
-  lento per un guadagno minimo).
-- ✅ **Mappa nello stile delle mappe più note** (fatto): selettore dei livelli,
-  crediti compatti, scala e pulsanti; menu ⋮ dei risultati non più tagliato.
-- ✅ **Conteggi di Kiwix a parte** (fatto): in amministrazione archivio, siti,
-  date, pagine al giorno e tracker sono solo del crawler, con una barra
-  «pacchetti offline» e la colonna «Offline» nell'elenco dei siti; in homepage e
-  nelle statistiche quante delle pagine indicizzate vengono dai pacchetti.
-- ✅ **Conversazione AI che continua** (fatto): passando dalla panoramica alla
-  modalità AI le risposte già scritte restano (si vedono e sono nel contesto);
-  una domanda nuova comincia una conversazione nuova.
-- ✅ **La ricerca resta nella scheda** (fatto): una nuova ricerca da Immagini,
-  Notizie o Video resta lì invece di tornare su Tutti.
-- ✅ **Nomi nelle lingue dell'interfaccia sulla mappa** (fatto): punti di
-  interesse cercati e mostrati col nome tradotto, vie tradotte (dall'indirizzo o
-  dalla strada vicina con lo stesso nome), comuni coi nomi di GeoNames.
-- ✅ **Logo «Eco», effetti e aspetto della home** (fatto): il piombo con l'eco
-  del sonar, icona della scheda, robots.txt e sitemap.xml; effetti onda,
-  particelle, ricerche o carta nautica e tema chiaro/scuro dal pannello «Aspetto».
-- ✅ **Modalità offline** (fatto): dall'amministrazione, solo le pagine dei
-  pacchetti scaricati, link alla copia offline e cifre coerenti.
-- ✅ **Home leggera e stile comune** (fatto): logo e ricerca a tutto schermo,
-  pochi link in alto e in fondo, stessa testata e piè di pagina in tutte le pagine.
-- ✅ **Barra di Scandaglio sulle pagine offline** (fatto): home, ricerca nel
-  pacchetto, pagina originale e indice del pacchetto.
-- ✅ **Ricerca immagini più pertinente** (fatto): didascalie con tutte le parole o
-  pagine sull'argomento, niente ripiego su parole sparse.
+- ✅ **Local maps** (done): OpenStreetMap vector tiles by package, searchable
+  GeoNames places and Geofabrik addresses and points of interest, place card in
+  the results and in the AI overview, weather, 3D buildings and terrain (with a
+  soft ground shadow), house numbers, layer switcher and controls in the style
+  of the best-known maps, a notice of newer maps in the Overview.
+- ✅ **Aerial imagery** (done): ESA WorldCover satellite (10 m) and AGEA
+  orthophotos (20 cm, CC BY 4.0) prepared by region on a separate machine, with
+  zoom-level checks and pruning of satellite tiles that are covered; all of
+  Italy covered (zoom 0–17).
+- ✅ **Votes on the AI overview** (done): a card in Evaluation with totals,
+  votes per model and unhelpful answers that can be turned into test searches.
+- ✅ **Kiwix content** (done): Wikipedia and the other Wikimedia projects,
+  Stack Exchange (questions only), DevDocs and sites archived with zimit, from
+  ZIM files chosen from the catalogue in the administration (language and
+  project menus), with verified downloads (SHA-256), outside the crawler's
+  limits; «Read offline» (the entry read from the file, only if it is really
+  there, explained in How to search), images of the entries in the Images tab
+  with thumbnails read from the ZIM file.
+- ✅ **Backup and restore** (done): `scandaglio backup` (archive and settings
+  with consistent copies, configuration, state files; full mode with index and
+  vectors; manifest with SHA-256 fingerprints, rotation, scheduling) and
+  `scandaglio ripristina` (verifies, then after confirmation puts the files
+  back, setting the previous ones aside); a Backup tab in the administration.
+- ✅ **More relevant AI overview** (done): sources led by the encyclopedia entry
+  on the topic and by pages in the searcher's language, instructions to start
+  from the definition and ignore off-topic sources; measured comparison between
+  quantizations of the local model (Q4_K_M kept: Q8_0 almost twice as slow for
+  a minimal gain).
+- ✅ **Map in the style of the best-known maps** (done): layer switcher,
+  compact credits, scale and buttons; the ⋮ menu of the results no longer cut
+  off.
+- ✅ **Kiwix counts kept separate** (done): in the administration, archive,
+  sites, dates, pages per day and trackers count only the crawler's pages, with
+  an «offline packages (Kiwix)» bar and the «Offline» column in the site list;
+  the home page and the statistics show how many of the indexed pages come from
+  the packages.
+- ✅ **AI conversation that continues** (done): when switching from the overview
+  to AI Mode the answers already written stay (visible and in the context); a
+  new question starts a new conversation.
+- ✅ **Search stays in the tab** (done): a new search from Images, News or
+  Videos stays there instead of going back to All.
+- ✅ **Map names in the interface languages** (done): points of interest
+  searched and shown with their translated name, translated streets (from the
+  address or from the nearby road with the same name), municipalities with
+  their GeoNames names.
+- ✅ **«Eco» logo, effects and home page look** (done): the sounding lead with
+  the sonar echo, tab icon, robots.txt and sitemap.xml; Wave, Particles,
+  Searches or Nautical chart effects and a light/dark theme from the
+  «Appearance» panel.
+- ✅ **Offline mode** (done): set from the administration; only pages from
+  downloaded packages, links to the offline copy and consistent figures.
+- ✅ **Light home page and shared style** (done): full-screen logo and search
+  box, few links at the top and bottom, the same header and footer on every
+  page.
+- ✅ **Scandaglio bar on offline pages** (done): home, search within the
+  package, original page and package index.
+- ✅ **More relevant image search** (done): captions with all the words or pages
+  on the topic, no fallback to scattered words.

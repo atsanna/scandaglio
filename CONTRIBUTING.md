@@ -1,45 +1,41 @@
-# Contribuire a Scandaglio
+# Contributing to Scandaglio
 
-Grazie dell'interesse! Scandaglio è un progetto personale e non commerciale:
-segnalazioni, correzioni e proposte sono benvenute.
+Thanks for your interest! Scandaglio is a personal, non-commercial project:
+bug reports, fixes and proposals are welcome, in English or Italian.
 
-> **In English.** Issues and pull requests are welcome in English too. Code
-> comments and documentation are in Italian; the interface strings exist in six
-> languages (it, en, fr, de, es, pt). By contributing you agree that your work is
-> released under the project license, GNU AGPL-3.0-or-later.
+## How to propose a change
 
-## Come proporre una modifica
+1. Open an issue to discuss it first, unless the change is small.
+2. Work on your own branch and keep each change limited to one topic.
+3. Before proposing it:
+   - `cargo build --release` with no warnings;
+   - `cargo test --release` all green (the tests include a check that the help
+     texts of the Configuration page match the comments in `scandaglio.toml`);
+   - `cargo audit` with no vulnerabilities (the exceptions, each with its
+     reason, are in `.cargo/audit.toml`).
+4. Describe what changes and why, and how you tested it.
 
-1. Apri una segnalazione per discuterne, se la modifica non è piccola.
-2. Lavora su un ramo tuo e tieni ogni modifica circoscritta a un argomento.
-3. Prima di proporla:
-   - `cargo build --release` senza avvisi;
-   - `cargo test --release` tutto verde (tra i test c'è anche il controllo che gli
-     aiuti della Configurazione siano uguali ai commenti di `scandaglio.toml`);
-   - `cargo audit` senza vulnerabilità (le eccezioni, ciascuna col suo motivo,
-     sono in `.cargo/audit.toml`).
-4. Descrivi cosa cambia e perché, e come l'hai provata.
+## Project rules
 
-## Regole del progetto
+- **License.** Every contribution is released under GNU AGPL-3.0-or-later, the
+  project license. New files start with
+  `SPDX-License-Identifier: AGPL-3.0-or-later` and the copyright line.
+- **Configurable, and off if heavy.** Every option lives in `scandaglio.toml`
+  with a comment that explains it and can be changed from the administration;
+  heavy features (models, large downloads, long computations) are off by
+  default and documented in the README for whoever installs.
+- **Six languages.** Interface strings go in the catalogues
+  `src/i18n/<language>/` for all six languages (it, en, fr, de, es, pt).
+- **Privacy.** Public pages load no external resources and do not track
+  searchers; personal data does not end up in the logs.
+- **Polite crawler.** The crawler respects robots.txt, `Crawl-delay` and the
+  sites' rules; no change may get around them.
+- **Third-party data and models.** They are not added to the repository: they
+  are downloaded when used from the original sources, with license and
+  attribution in [THIRD-PARTY.md](THIRD-PARTY.md).
+- **Style.** Code comments and messages are in Italian, clear and short;
+  explicit names.
 
-- **Licenza.** Ogni contributo è rilasciato sotto GNU AGPL-3.0-or-later, la
-  licenza del progetto. I file nuovi cominciano con
-  `SPDX-License-Identifier: AGPL-3.0-or-later` e la riga del copyright.
-- **Configurabile e spento se pesante.** Ogni opzione sta in `scandaglio.toml`
-  con un commento che la spiega ed è modificabile dall'amministrazione; le
-  funzioni pesanti (modelli, grandi scaricamenti, calcoli lunghi) sono spente di
-  serie e documentate nel README per chi installa.
-- **Sei lingue.** I testi dell'interfaccia vanno nei cataloghi
-  `src/i18n/<lingua>/` per tutte e sei le lingue.
-- **Privacy.** Le pagine pubbliche non caricano risorse esterne e non tracciano
-  chi cerca; i dati personali non finiscono nei registri.
-- **Crawler educato.** Il crawler rispetta robots.txt, `Crawl-delay` e le regole
-  dei siti; nessuna modifica deve aggirarle.
-- **Dati e modelli di terzi.** Non si aggiungono al repository: si scaricano
-  all'uso dalle fonti originali, con licenza e attribuzione in
-  [THIRD-PARTY.md](THIRD-PARTY.md).
-- **Stile.** Commenti e messaggi in italiano, chiari e brevi; nomi espliciti.
+## Reporting a vulnerability
 
-## Segnalare una vulnerabilità
-
-Non aprire una segnalazione pubblica: vedi [SECURITY.md](SECURITY.md).
+Do not open a public issue: see [SECURITY.md](SECURITY.md).

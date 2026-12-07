@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Antonio Sanna
-"""Crea dist/scandaglio.docker.toml, la configurazione usata dai container, come
-copia di dist/scandaglio.toml con gli indirizzi e il modello locale per Docker.
-Non tocca un file già esistente (le modifiche fatte dall'amministrazione restano);
---forza lo rifà da capo."""
+"""Creates dist/scandaglio.docker.toml, the configuration used by the containers,
+as a copy of dist/scandaglio.toml with the addresses and the local model for
+Docker. Does not touch an existing file (changes made from the administration
+are kept); --forza recreates it from scratch."""
 import os, re, shutil, sys
 
 DIST = os.environ.get("SCANDAGLIO_DIST") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dist")
@@ -12,17 +12,17 @@ SRC, DST = os.path.join(DIST, "scandaglio.toml"), os.path.join(DIST, "scandaglio
 URL = os.environ.get("SCANDAGLIO_URL", "http://localhost:8077")
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:4b-instruct")
 
-# Amministrazione sotto /admin dietro Traefik (SCANDAGLIO_ADMIN_BASE), altrimenti
-# sulla sua porta; panoramica AI sul modello locale solo con Ollama (SCANDAGLIO_AI).
+# Administration under /admin behind Traefik (SCANDAGLIO_ADMIN_BASE), otherwise
+# on its own port; AI overview on the local model only with Ollama (SCANDAGLIO_AI).
 BASE = os.environ.get("SCANDAGLIO_ADMIN_BASE", "")
 SET = {
-    # Dietro Traefik l'IP di chi cerca arriva in X-Forwarded-For; senza proxy non ci si fida.
+    # Behind Traefik the searcher's IP arrives in X-Forwarded-For; without a proxy it is not trusted.
     "server": {"addr": '"0.0.0.0:8077"', "trust_proxy": "true" if os.environ.get("SCANDAGLIO_TRUST_PROXY") == "1" else "false"},
     "admin": {"addr": '"0.0.0.0:8078"', "allow_remote": "true", "base_path": f'"{BASE}"', "public_url": f'"{URL}"'},
 }
 if os.environ.get("SCANDAGLIO_AI") == "ollama":
-    # La chiave Anthropic non va al modello locale: si rimette dall'amministrazione
-    # se si torna a provider = "anthropic".
+    # The Anthropic key is not sent to the local model: set it again from the
+    # administration if you switch back to provider = "anthropic".
     SET["ai"] = {"enabled": "true", "provider": '"openai"', "base_url": '"http://ollama:11434/v1"', "model": f'"{MODEL}"', "api_key": '""', "api_key_env": '""'}
 
 def put(text, section, key, value):
@@ -37,13 +37,13 @@ def put(text, section, key, value):
     return text[:head.end()] + body + text[stop:]
 
 if os.path.exists(DST) and "--forza" not in sys.argv:
-    print(f"{DST} esiste già: lo lascio com'è (--forza per rifarlo)")
+    print(f"{DST} already exists: leaving it as it is (--forza to recreate it)")
     sys.exit(0)
 text = open(SRC, encoding="utf-8").read() if os.path.exists(SRC) else ""
 for section, keys in SET.items():
     for k, v in keys.items():
         text = put(text, section, k, v)
 with open(DST, "w", encoding="utf-8") as f:
-    f.write("# Configurazione dei container (docker compose), creata da docker/prepara.py.\n" + text)
+    f.write("# Container configuration (docker compose), created by docker/prepara.py.\n" + text)
 os.chmod(DST, 0o600)
-print(f"creato {DST}")
+print(f"created {DST}")

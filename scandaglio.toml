@@ -1,225 +1,222 @@
-# Configurazione di Scandaglio.
+# Scandaglio configuration.
 #
-# Scandaglio cerca questo file accanto al proprio eseguibile, poi nella cartella
-# corrente. I percorsi relativi scritti qui (data, seeds) valgono rispetto alla
-# cartella che contiene questo file.
+# Scandaglio looks for this file next to its executable, then in the current
+# folder. Relative paths written here (data, seeds) are relative to the folder
+# that contains this file.
 #
-# Ogni valore si può sovrascrivere dalla riga di comando, per esempio
+# Every value can be overridden on the command line, for example
 #   scandaglio crawl --max-pages 2000 --favor-langs it,fr
-# Un valore tolto da questo file torna al suo predefinito (quello scritto qui).
-# Per usare un altro file:  scandaglio --config altro.toml crawl
+# A value removed from this file goes back to its default (the one written here).
+# To use another file:  scandaglio --config other.toml crawl
 
-# Cartella dei dati: archivio del crawler (crawl.db) e indice (index/).
+# Data folder: crawler archive (crawl.db) and index (index/).
 data = "data"
 
 [crawl]
-# File con i siti di partenza, un URL per riga.
+# File with the starting sites, one URL per line.
 seeds = "seeds.txt"
 
-# Pagine da archiviare in tutto. Raggiunto il numero, il crawl si ferma.
+# Total pages to archive. Once reached, the crawl stops.
 max_pages = 10000
 
-# Pagine massime per sito: tiene vario l'indice.
+# Maximum pages per site: keeps the index varied.
 max_per_host = 200
 
-# Siti scaricati in parallelo (ogni sito riceve una sola richiesta alla volta).
+# Sites fetched in parallel (each site gets one request at a time).
 concurrency = 48
 
-# Pausa minima fra due richieste allo stesso sito, in millisecondi.
-# Se il robots.txt del sito chiede di più (Crawl-delay), vale il suo valore, fino a 10 s.
+# Minimum pause between two requests to the same site, in milliseconds. If the
+# site's robots.txt asks for more (Crawl-delay), its value applies, up to 10 s.
 delay_ms = 1000
 
-# Distanza massima, in numero di link, dai siti di partenza.
+# Maximum distance, in links, from the starting sites.
 max_depth = 6
 
-# Quota massima di una sola lingua sulle pagine archiviate (da 0 a 1).
-# Con 0.35 nessuna lingua supera il 35%: i siti di quella lingua aspettano
-# finché ci sono siti in altre lingue da visitare. 1 = nessuna quota.
-# La quota scatta dopo le prime 300 pagine.
+# Maximum share of a single language among archived pages (0 to 1). With 0.35 no
+# language exceeds 35%: sites in that language wait while there are sites in
+# other languages to visit. 1 = no quota. The quota starts after the first 300
+# pages.
 max_lang_share = 0.35
 
-# Lingue da visitare per prime, con il codice a due lettere: ["it"], ["it", "fr"].
-# Restano soggette alla quota qui sopra.
+# Languages to visit first, as two-letter codes: ["it"], ["it", "fr"]. Still
+# subject to the quota above.
 favor_langs = []
 
-# Siti o pagine segnalati per l'indicizzazione, come in una richiesta di
-# indicizzazione. A ogni avvio del crawl:
-#   - la pagina segnalata viene scaricata, o riscaricata se è già in archivio;
-#   - il sito passa davanti a tutti e se ne seguono i link interni
-#     (fino a max_per_host pagine);
-#   - non vale la quota per lingua, e il crawl continua sui siti segnalati
-#     anche quando max_pages è raggiunto.
-# Esempio:
-#   suggest = [
-#     "https://www.esempio.it/",
-#     "https://www.altro-sito.org/pagina-nuova",
-#   ]
+# Sites or pages suggested for indexing, like an indexing request. At every
+# crawl start: the suggested page is fetched, or fetched again if already
+# archived; the site jumps ahead of all others and its internal links are
+# followed (up to max_per_host pages); the language quota does not apply, and
+# the crawl continues on suggested sites even when max_pages is reached.
+# Example: suggest = ["https://www.example.com/",
+# "https://www.other-site.org/new-page"]
 suggest = []
 
-# Come si presenta il crawler ai siti (intestazione User-Agent). La prima
-# parola è il nome cercato nelle regole di robots.txt.
+# How the crawler introduces itself to sites (User-Agent header). The first word
+# is the name looked up in robots.txt rules.
 user_agent = "ScandaglioBot/0.1 (motore di ricerca sperimentale)"
 
-# Scarica anche indirizzi della rete interna (localhost, 10.x, 192.168.x, nomi
-# .local…). Spento: link e segnalazioni verso la rete interna si scartano, così
-# nessuno può far finire nell'indice pagine dell'amministrazione, del router o di
-# altri servizi interni. Da accendere solo per indicizzare apposta la propria rete.
+# Also fetch addresses on the internal network (localhost, 10.x, 192.168.x,
+# .local names…). Off: links and suggestions pointing to the internal network
+# are dropped, so nobody can get pages of the administration, the router or
+# other internal services into the index. Turn on only to index your own network
+# on purpose.
 allow_private_hosts = false
 
-# Tempo massimo per scaricare una pagina, in secondi.
+# Maximum time to fetch a page, in seconds.
 timeout_secs = 20
 
-# Pausa massima concessa al Crawl-delay di robots.txt, in secondi.
+# Maximum pause granted to the robots.txt Crawl-delay, in seconds.
 max_crawl_delay_secs = 10
 
-# Dimensione massima di una pagina HTML e di un documento (PDF, DOCX, ODT), in KB.
+# Maximum size of an HTML page and of a document (PDF, DOCX, ODT), in KB.
 max_page_kb = 3072
 max_document_kb = 10240
 
-# Scarica e indicizza anche i documenti PDF, DOCX e ODT.
+# Also fetch and index PDF, DOCX and ODT documents.
 documents = true
 
-# Caratteri di testo conservati al massimo per pagina, e minimo per indicizzarla.
+# Maximum text characters kept per page, and minimum to index it.
 max_text_chars = 100000
 min_text_chars = 30
 
-# Link e immagini letti al massimo da ogni pagina.
+# Maximum links and images read from each page.
 max_links_per_page = 1500
 max_images_per_page = 8
 
-# La quota per lingua scatta dopo questo numero di pagine archiviate.
+# The language quota starts after this number of archived pages.
 lang_quota_warmup = 300
 
-# Indirizzi letti al massimo dalle sitemap di un sito, e file sitemap per sito.
+# Maximum addresses read from a site's sitemaps, and sitemap files per site.
 sitemap_max_urls = 500
 sitemap_max_files = 3
 
-# Indirizzi da tenere in serbo per sito oltre a max_per_host: quando un sito ne
-# conosce max_per_host + queue_per_host, i suoi link nuovi si scartano. Tiene
-# limitati memoria e archivio quando le pagine sono milioni.
+# Addresses kept in reserve per site beyond max_per_host: when a site knows
+# max_per_host + queue_per_host of them, its new links are dropped. Keeps memory
+# and archive bounded with millions of pages.
 queue_per_host = 600
 
-# Indirizzi in coda al massimo in tutto (tutti i siti): oltre, i link nuovi si
-# scartano, salvo quelli dei siti segnalati. Senza questo limite, con centinaia
-# di migliaia di siti la coda arriva a decine di milioni di indirizzi.
+# Maximum queued addresses overall (all sites): beyond it new links are dropped,
+# except those of suggested sites. Without this limit, with hundreds of
+# thousands of sites the queue grows to tens of millions of addresses.
 max_frontier = 2000000
 
-# Pagine più recenti per prime: sitemap ordinate per data (lastmod, prima quelle
-# delle notizie), e in coda le pagine con una data (nell'indirizzo, /2024/05/31/,
-# o dalla sitemap e dai feed) davanti alle più vecchie.
+# Newest pages first: sitemaps sorted by date (lastmod, news sitemaps first),
+# and in the queue pages with a date (in the address, /2024/05/31/, or from the
+# sitemap and feeds) ahead of older ones.
 prefer_recent = true
 
-# Scarta le pagine più vecchie di questi giorni, secondo la data della sitemap o
-# dell'indirizzo; quelle senza data si scaricano comunque. 0 = nessun limite.
+# Drops pages older than this many days, by sitemap or address date; pages
+# without a date are fetched anyway. 0 = no limit.
 max_age_days = 0
 
-# Rinnovo dei siti pieni (solo con prefer_recent): un sito che ha già
-# max_per_host pagine accetta una pagina nuova se la sua data (sitemap, feed,
-# indirizzo o data di pubblicazione nella pagina) è più recente della sua pagina
-# datata più vecchia; archiviata la nuova, la più vecchia esce dall'archivio e,
-# al prossimo aggiornamento, dall'indice. Le pagine senza data non escono mai.
+# Renewal of full sites (only with prefer_recent): a site that already has
+# max_per_host pages accepts a new page if its date (sitemap, feed, address or
+# publication date in the page) is newer than its oldest dated page; once the
+# new one is archived, the oldest leaves the archive and, at the next update,
+# the index. Pages without a date never leave.
 renew_full_sites = true
 
-# Di quanti giorni, almeno, la pagina nuova deve essere più recente della pagina
-# che sostituisce: evita di scambiare pagine quasi coetanee.
+# How many days, at least, the new page must be newer than the page it replaces:
+# avoids swapping pages of almost the same age.
 renew_min_gap_days = 30
 
-# Sostituzioni tentate al massimo per sito a ogni crawl (le più recenti per prime).
+# Maximum replacements attempted per site at each crawl (newest first).
 renew_per_host = 50
 
-# Feed RSS e Atom dei siti segnalati: alla prima visita del sito si leggono i feed
-# dichiarati nella home page (link rel="alternate") o, se non ce ne sono, quelli
-# trovati ai percorsi di feed_paths; le loro voci vanno in coda per prime, le più
-# recenti davanti, subito dopo la pagina segnalata.
+# RSS and Atom feeds of suggested sites: on the first visit to the site, the
+# feeds declared in the home page (link rel="alternate") are read or, if there
+# are none, those found at the feed_paths paths; their items are queued first,
+# newest in front, right after the suggested page.
 suggested_feeds = true
 
-# Percorsi provati per trovare i feed di un sito segnalato che non li dichiara.
+# Paths tried to find the feeds of a suggested site that does not declare them.
 feed_paths = ["/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml"]
 
-# Feed letti al massimo per ogni sito segnalato.
+# Maximum feeds read for each suggested site.
 feed_max_per_site = 3
 
-# Voci prese al massimo da ogni feed (anche negli aggiornamenti).
+# Maximum items taken from each feed (also in updates).
 feed_max_items = 30
 
-# Conta in ogni pagina i tracker di terze parti: script, pixel, iframe e fogli
-# di un altro sito che compaiono nella lista dei tracker (scandaglio liste).
-# Senza la lista, o con false, le pagine restano col conteggio sconosciuto, che
-# nella ricerca non pesa né in bene né in male.
+# Counts third-party trackers on every page: scripts, pixels, iframes and
+# stylesheets from another site that appear in the tracker list (scandaglio
+# liste). Without the list, or with false, pages keep an unknown count, which
+# neither helps nor hurts them in search.
 count_trackers = true
 
-# Lista dei domini traccianti, in formato Adblock Plus: EasyPrivacy, licenza
-# GPLv3 o CC BY-SA 3.0, scaricata e ridotta in data/liste/tracker.txt.
+# List of tracking domains, in Adblock Plus format: EasyPrivacy, licensed GPLv3
+# or CC BY-SA 3.0, downloaded and reduced into data/liste/tracker.txt.
 tracker_list = "https://easylist.to/easylist/easyprivacy.txt"
 
-# Riconoscimento della lingua delle pagine (quote per lingua, filtro lang:,
-# doppioni tradotti). "auto": il modello fastText lid.176 (176 lingue, circa
-# 1 MB, licenza CC BY-SA 3.0, più preciso sui testi brevi) se è in
-# data/models/lid.176/, altrimenti whatlang; "fasttext": come auto, e se manca lo
-# scarica da solo prima di crawl, aggiornamento e Kiwix; "whatlang": sempre
-# whatlang. Il modello si scarica anche con scandaglio modello lingua.
+# Language detection for pages (per-language quotas, lang: filter, translated
+# duplicates). "auto": the fastText lid.176 model (176 languages, about 1 MB,
+# licensed CC BY-SA 3.0, more accurate on short texts) if it is in
+# data/models/lid.176/, otherwise whatlang; "fasttext": like auto, and if
+# missing it is downloaded automatically before crawl, refresh and Kiwix;
+# "whatlang": always whatlang. The model can also be downloaded with scandaglio
+# modello lingua.
 lang_model = "auto"
 
-# Probabilità minima (da 0 a 1) perché la lingua trovata da fastText valga più di
-# quella dichiarata dalla pagina (attributo lang); sotto, vale quella della
-# pagina, se c'è. Con whatlang vale il suo giudizio di affidabilità.
+# Minimum probability (0 to 1) for the language found by fastText to override
+# the one declared by the page (lang attribute); below it, the page's language
+# wins, if there is one. With whatlang its own reliability judgement applies.
 lang_min_prob = 0.5
 
 [refresh]
-# Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione).
-# Ricontrolla le pagine scaricate da più di questi giorni.
+# Refresh and cleanup: scandaglio aggiorna (also from the admin). Rechecks pages
+# fetched more than this many days ago.
 older_than_days = 7
 
-# Pagine ricontrollate al massimo per ogni aggiornamento.
+# Maximum pages rechecked per refresh.
 max_pages = 2000
 
-# Una pagina che risponde 404 o 410 si toglie subito. Una che non risponde
-# (errore di rete o del server) si toglie dopo questo numero di tentativi
-# falliti, distanziati di almeno failure_spacing_hours ore l'uno dall'altro.
+# A page answering 404 or 410 is removed at once. One that does not answer
+# (network or server error) is removed after this number of failed attempts, at
+# least failure_spacing_hours hours apart.
 failures_before_removal = 3
 failure_spacing_hours = 24
 
-# Un sito intero irraggiungibile perde tutte le sue pagine dopo questo numero
-# di tentativi falliti, con la stessa distanza minima.
+# An entire unreachable site loses all its pages after this number of failed
+# attempts, with the same minimum spacing.
 site_failures_before_removal = 3
 
-# Feed RSS o Atom letti al massimo per ogni aggiornamento, per le novità.
+# Maximum RSS or Atom feeds read per refresh, for news.
 max_feeds = 50
 
 [index]
-# Memoria per la scrittura dell'indice, in MB (più memoria, meno passaggi su disco).
+# Memory for writing the index, in MB (more memory, fewer passes on disk).
 memory_mb = 512
 
-# Thread per la scrittura dell'indice; 0 = automatico.
+# Threads for writing the index; 0 = automatic.
 threads = 0
 
-# Pagine lette dall'archivio per volta durante l'indicizzazione: limita la RAM
-# usata quando le pagine sono milioni.
+# Pages read from the archive at a time while indexing: limits the RAM used with
+# millions of pages.
 batch_pages = 20000
 
-# Passaggi del calcolo del PageRank.
+# Iterations of the PageRank computation.
 pagerank_iterations = 40
 
-# Scarta le pagine quasi identiche a un'altra (stesso testo con piccole differenze).
+# Drop pages nearly identical to another (same text with small differences).
 near_duplicates = true
 
 [search]
-# Risultati per pagina predefiniti (l'utente li cambia nelle impostazioni).
+# Default results per page (users change it in their settings).
 results_per_page = 10
 
-# Risultati al massimo dallo stesso sito in una pagina di risultati.
+# Maximum results from the same site in one results page.
 max_results_per_site = 2
 
-# Candidati valutati per ogni ricerca prima del riordino finale.
+# Candidates scored for each search before the final reranking.
 max_candidates = 300
 
-# Le notizie sono le pagine pubblicate negli ultimi giorni indicati.
+# News are the pages published within the given number of days.
 news_days = 90
 
-# Immagini al massimo nella scheda Immagini.
+# Maximum images in the Images tab.
 max_images = 60
 
-# Peso delle parole trovate in ciascuna parte della pagina.
+# Weight of words found in each part of the page.
 weight_title = 3.0
 weight_anchor = 2.0
 weight_headings = 1.5
@@ -227,196 +224,194 @@ weight_url = 1.5
 weight_description = 1.2
 weight_body = 1.0
 
-# Quanto conta il PageRank (0 = niente), penalità per ogni livello di
-# profondità dell'indirizzo, spinta della lingua preferita dall'utente.
+# How much PageRank counts (0 = not at all), penalty for each depth level of the
+# address, boost for the user's preferred language.
 pagerank_weight = 0.35
 depth_penalty = 0.04
 pref_lang_boost = 1.35
 
-# Scheda Notizie: spinta delle pagine recenti e giorni in cui si dimezza circa.
+# News tab: boost for recent pages and the number of days after which it roughly
+# halves.
 news_freshness_boost = 3.0
 news_freshness_days = 7.0
 
-# La spinta delle pagine recenti qui sopra vale in tutte le schede, non solo in
-# Notizie. Di solito spenta: la accende per esempio il profilo «Notizie recenti».
+# The boost of recent pages above applies to every tab, not only News. Usually
+# off: the «Recent news» profile, for example, turns it on.
 freshness_all_tabs = false
 
-# La stessa pagina tradotta in più lingue (/fr/pagina, fr.sito.it, ?lang=fr)
-# compare una volta sola, nella lingua di chi cerca se c'è.
+# The same page translated into several languages (/fr/page, fr.site.com,
+# ?lang=fr) appears only once, in the searcher's language when available.
 collapse_translations = true
 
-# Scorciatoie «!bang»: «!w roma» apre la ricerca su Wikipedia, «!gh rust» su
-# GitHub. L'elenco si modifica dall'amministrazione (Scorciatoie).
+# "!bang" shortcuts: "!w rome" opens the search on Wikipedia, "!gh rust" on
+# GitHub. The list is edited in the admin (Shortcuts).
 bangs = true
 
-# Quanto si abbassano le pagine con tracker di terze parti (0 = niente). La
-# penalità cresce piano col numero di tracker: con 0.15 una pagina con un
-# tracker vale circa il 91%, con tre l'83%, con dieci il 74%. Le pagine di cui
-# non si sa (importate da Common Crawl o archiviate prima del conteggio) non
-# cambiano. Il conteggio entra nell'indice da una ricostruzione completa
-# (scandaglio index) in poi.
+# How much pages with third-party trackers are lowered (0 = not at all). The
+# penalty grows slowly with the number of trackers: with 0.15 a page with one
+# tracker is worth about 91%, with three 83%, with ten 74%. Pages whose count is
+# unknown (imported from Common Crawl or stored before counting) do not change.
+# The count enters the index from a full rebuild (scandaglio index) onward.
 tracker_weight = 0.15
 
-# Quanto conta il punteggio di qualità dei testi ([quality]) nell'ordinamento
-# (0 = niente). Il punteggio di una pagina va da 0 a 5; la pagina tipica
-# della sua lingua (la mediana) vale 1, le altre (1 + punteggio) / (1 + mediana)
-# elevato a questo peso: con 0.4 e mediana 1.5 una pagina da 0 vale circa il
-# 69%, da 3 il 126%, da 5 il 142%. Le pagine senza punteggio non cambiano.
-# Spento di proposito: sull'insieme di prova peggiora l'ordine (nDCG@10 da 0,766
-# a 0,696 con 0.4), anche nelle ricerche informative; resta per i profili.
+# How much the text quality score ([quality]) counts in ranking (0 = not at
+# all). A page's score goes from 0 to 5; the typical page of the index (the
+# median) is worth 1, the others (1 + score) / (1 + median) raised to this
+# weight: with 0.4 and median 1.5 a page scoring 0 is worth about 69%, 3 about
+# 126%, 5 about 142%. Pages without a score do not change. Off on purpose: on
+# the test set it worsens the ranking (nDCG@10 from 0.766 to 0.696 with 0.4),
+# informational queries included; it stays available for profiles.
 quality_weight = 0.0
 
 [semantic]
-# Ricerca semantica con il modello multilingual-e5-small, in locale.
-# Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta.
-# I vettori delle pagine si calcolano a ogni ricostruzione dell'indice
-# (riusando quelli delle pagine non cambiate).
+# Semantic search with the multilingual-e5-small model, run locally. Requires
+# the model (scandaglio modello, about 470 MB); without it, it stays off. Page
+# vectors are computed at every index rebuild (reusing those of unchanged
+# pages).
 enabled = true
 
-# Pagine elaborate insieme e lunghezza del brano usato per ogni pagina (token).
+# Pages processed together and length of the passage used for each page
+# (tokens).
 batch = 32
 passage_tokens = 128
 
-# Thread per il calcolo dei vettori; 0 = automatico.
+# Threads for computing vectors; 0 = automatic.
 threads = 0
 
-# Calcolo dei vettori a bassa priorità, per non rallentare il resto del computer.
+# Compute vectors at low priority, so as not to slow down the rest of the
+# computer.
 low_priority = true
 
-# Somiglianza minima (da 0 a 1) per proporre una pagina che non contiene le
-# parole cercate, e quante al massimo.
+# Minimum similarity (0 to 1) to propose a page that does not contain the
+# searched words, and how many at most.
 recall_min = 0.82
 recall_max = 20
 
-# Costante della fusione fra ordinamento per parole e per significato:
-# più è alta, più i due ordinamenti contano allo stesso modo.
+# Constant for fusing word-based and meaning-based rankings: the higher it is,
+# the more equally the two rankings count.
 fusion_k = 60.0
 
-# Siti simili: si calcolano per i siti con almeno queste pagine indicizzate.
+# Similar sites: computed for sites with at least this many indexed pages.
 similar_min_pages = 3
 
 [rerank]
-# Reranker: un modello cross-encoder multilingue rilegge insieme la domanda e
-# ciascuno dei primi risultati e li riordina. Serve il modello (scandaglio
-# modello reranker, circa 470 MB); senza, l'ordine resta quello di prima.
-# Spento di default: sul processore costa circa un secondo per ricerca con i
-# valori qui sotto; usa la scheda grafica se [gpu] lo permette.
+# Reranker: a multilingual cross-encoder model reads the query together with
+# each of the top results and reorders them. Requires the model (scandaglio
+# modello reranker, about 470 MB); without it, the order stays as before. Off by
+# default: on the CPU it costs about one second per search with the values
+# below; it uses the graphics card if [gpu] allows it.
 enabled = false
 
-# Modello su Hugging Face, di architettura XLM-RoBERTa, con i file
-# model.safetensors e tokenizer.json. Cambiarlo richiede di scaricarlo e di
-# riavviare il server.
+# Model on Hugging Face, with XLM-RoBERTa architecture and the files
+# model.safetensors and tokenizer.json. Changing it requires downloading it and
+# restarting the server.
 model = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
-# Risultati riletti dal modello, a partire dal primo.
+# Results re-read by the model, starting from the first.
 top_n = 30
 
-# Token del brano letto per ogni pagina: il titolo e l'inizio del testo. Il
-# tempo cresce con i token: 128 costa circa il doppio di 64.
+# Tokens of the passage read for each page: the title and the beginning of the
+# text. Time grows with tokens: 128 costs about twice as much as 64.
 passage_tokens = 64
 
-# Risultati valutati insieme in un lotto: se il tempo finisce a metà, si
-# riordinano solo i lotti già valutati.
+# Results evaluated together in a batch: if time runs out halfway, only the
+# batches already evaluated are reordered.
 batch = 15
 
-# Quanto conta il giudizio del modello rispetto all'ordine di prima, da 0 a 1
-# (0 = niente, 1 = solo il modello).
+# How much the model's judgement counts compared with the previous order, from 0
+# to 1 (0 = not at all, 1 = only the model).
 weight = 0.7
 
-# Attesa massima del modello per ogni ricerca, in millisecondi: oltre, i
-# risultati escono nell'ordine di prima.
+# Maximum wait for the model on each search, in milliseconds: beyond it, results
+# come out in the previous order.
 budget_ms = 1000
 
-# Riordini al massimo in corso nello stesso momento: le ricerche in più
-# escono nell'ordine di prima, senza aspettare.
+# Maximum reorderings running at the same time: extra searches come out in the
+# previous order, without waiting.
 max_parallel = 2
 
 [images]
-# Immagini cercate per contenuto: nella scheda Immagini si trovano anche le foto
-# che mostrano ciò che si cerca («tramonto sul mare»), non solo quelle con le
-# parole nel testo alternativo, in tutte le lingue. Servono il modello
-# (scandaglio modello immagini, circa 1,5 GB) e i vettori delle immagini
-# (scandaglio immagini, che scarica le immagini delle pagine indicizzate).
-# Spenta di default.
+# Images searched by content: in the Images tab you also find the photos that
+# show what you are looking for («sunset over the sea»), not only those with the
+# words in their alternative text, in every language. It needs the model
+# (scandaglio modello immagini, about 1.5 GB) and the image vectors (scandaglio
+# immagini, which downloads the images of indexed pages). Off by default.
 enabled = false
 
-# Modello immagini–testo su Hugging Face, della famiglia SigLIP (multilingue),
-# con i file model.safetensors e tokenizer.json. Cambiarlo richiede di
-# scaricarlo e di ricalcolare tutti i vettori delle immagini.
+# Image–text model on Hugging Face, of the SigLIP family (multilingual), with
+# the files model.safetensors and tokenizer.json. Changing it requires
+# downloading it and recomputing all image vectors.
 model = "google/siglip2-base-patch16-256"
 
-# Immagini elaborate al massimo da ogni esecuzione di scandaglio immagini (le
-# altre alla prossima); 0 = tutte. Sul processore ogni immagine costa circa
-# mezzo secondo.
+# Images processed at most by each run of scandaglio immagini (the others next
+# time); 0 = all. On the processor each image costs about half a second.
 max_per_run = 5000
 
-# Dimensione massima di un'immagine da scaricare, in kB: le più grandi si saltano.
+# Maximum size of an image to download, in kB: larger ones are skipped.
 max_kb = 4096
 
-# Lato minimo in pixel: le immagini più piccole (icone, pulsanti) si saltano.
+# Minimum side in pixels: smaller images (icons, buttons) are skipped.
 min_side = 100
 
-# Siti da cui si scaricano immagini nello stesso momento (sempre una alla volta
-# per sito).
+# Sites images are downloaded from at the same time (always one at a time per
+# site).
 concurrency = 8
 
-# Pausa minima fra due immagini dello stesso sito, in millisecondi; se il
-# robots.txt del sito chiede una pausa più lunga, vale quella.
+# Minimum pause between two images of the same site, in milliseconds; if the
+# site's robots.txt asks for a longer pause, that one applies.
 delay_ms = 1000
 
-# Immagini elaborate insieme dal modello sul processore (sulla scheda grafica
-# il lotto è più grande).
+# Images processed together by the model on the processor (on the graphics card
+# the batch is larger).
 batch = 8
 
-# Giorni prima di riprovare un'immagine che non si è potuta scaricare o leggere.
+# Days before retrying an image that could not be downloaded or read.
 retry_days = 30
 
-# Somiglianza minima fra ricerca e immagine, nella scala del modello (logit):
-# più è bassa, più immagini entrano; -10 lascia passare quasi tutto, -6 solo le
-# immagini molto pertinenti.
+# Minimum similarity between query and image, on the model's scale (logit): the
+# lower it is, the more images get in; -10 lets almost everything through, -6
+# only very relevant images.
 min_logit = -8.5
 
-# Immagini più vicine alla ricerca considerate, prima dei filtri (SafeSearch,
-# lingua, sito…).
+# Images closest to the query considered, before the filters (SafeSearch,
+# language, site…).
 candidates = 300
 
-# Peso delle immagini trovate per contenuto nella fusione con quelle trovate
-# per testo: 1 = alla pari, 0 = solo per testo. La costante della fusione è
-# semantic.fusion_k.
+# Weight of the images found by content in the fusion with those found by text:
+# 1 = equal, 0 = text only. The fusion constant is semantic.fusion_k.
 weight = 1.0
 
 [eval]
-# Valutazione dell'ordinamento (scandaglio valuta, pagina Valutazione
-# dell'amministrazione): un centinaio di ricerche con i risultati attesi, in
-# data/valutazione.toml. Configurazioni confrontate a ogni esecuzione, una per
-# riga, nella forma "nome: sezione.chiave=valore …". "base" è la configurazione
-# di questo file così com'è; le altre cambiano solo i valori indicati.
+# Ranking evaluation (scandaglio valuta, Evaluation page of the administration):
+# about a hundred searches with their expected results, in
+# data/valutazione.toml. Configurations compared at every run, one per line, in
+# the form "name: section.key=value …". "base" is the configuration of this file
+# as it is; the others change only the values given.
 variants = [
   "base",
   "senza semantica: semantic.enabled=false",
   "reranker: rerank.enabled=true rerank.budget_ms=20000",
 ]
 
-# Esecuzioni conservate in data/valutazione/: oltre, si cancellano le più vecchie.
+# Runs kept in data/valutazione/: beyond this, the oldest are deleted.
 keep_runs = 50
 
 [profiles]
-# Profili di ordinamento: regole salvate che chi cerca sceglie dal menu
-# «Profilo» degli strumenti dei risultati (o nelle impostazioni, o con pr= nell'indirizzo):
-# filtri (siti, lingue, tipi di file e di pagina, età, parole dell'indirizzo),
-# pesi di siti e valori di ordinamento cambiati per quella sola ricerca.
-# L'elenco sta in data/profili.toml e si modifica dall'amministrazione (Profili);
-# finché il file non c'è valgono quelli di esempio. false = menu nascosto e
-# profili ignorati.
+# Ranking profiles: saved rules that searchers pick from the «Profile» menu of
+# the results tools (or in the settings, or with pr= in the address): filters
+# (sites, languages, file and page types, age, words of the address), site
+# weights and ranking values changed for that search only. The list is in
+# data/profili.toml and is edited from the administration (Profiles); until the
+# file exists the example ones apply. false = menu hidden and profiles ignored.
 enabled = true
 
-# Profilo di chi non ne sceglie uno (la sua chiave, per esempio "notizie");
-# vuoto = nessuno, l'ordinamento di sempre.
+# Profile for those who don't pick one (its key, for example "notizie"); empty =
+# none, the usual ranking.
 default = ""
 
-# Un profilo può cambiare i numeri e i sì/no delle sezioni [search], [semantic]
-# e [rerank] scrivendo "sezione.chiave=valore", come le configurazioni della
-# valutazione. Queste opzioni non riguardano l'ordinamento e restano escluse.
+# A profile can change the numbers and yes/no values of the [search], [semantic]
+# and [rerank] sections by writing "section.key=value", like the evaluation
+# configurations. These options are not about ranking and stay excluded.
 locked = [
   "search.results_per_page",
   "search.max_images",
@@ -431,337 +426,339 @@ locked = [
 ]
 
 [quality]
-# Classificatore di qualità dei testi: dà a ogni pagina un punteggio da 0 a 5
-# sul valore del contenuto (0 problematico: spam, testo rotto; 1 nessun valore;
-# 2 minimo; 3 di base; 4 buono; 5 eccellente), come il classificatore di
-# FineWeb-Edu. Lo calcola una testa lineare dai vettori semantici, in pochi
-# secondi, alla fine di ogni calcolo dei vettori o con scandaglio qualita; i
-# punteggi vanno in data/quality.bin e pesano con search.quality_weight.
-# Con false non si calcolano e la ricerca non li usa.
+# Text quality classifier: gives every page a score from 0 to 5 for the value of
+# its content (0 problematic: spam, broken text; 1 no value; 2 minimal; 3 basic;
+# 4 good; 5 excellent), like the FineWeb-Edu classifier. A linear head computes
+# it from the semantic vectors, in a few seconds, at the end of every vector
+# computation or with scandaglio qualita; the scores go to data/quality.bin and
+# weigh with search.quality_weight. With false they are not computed and search
+# does not use them.
 enabled = true
 
-# File JSON di una testa diversa da quella inclusa, addestrata con
-# scandaglio qualita --addestra; percorso dentro la cartella dei dati (per
-# esempio models/qualita.json). Vuoto = la testa inclusa, addestrata sui
-# giudizi umani di FineWeb-C. Dopo averla cambiata, rifare i punteggi.
+# JSON file of a head other than the built-in one, trained with scandaglio
+# qualita --addestra; a path inside the data folder (for example
+# models/qualita.json). Empty = the built-in head, trained on the human
+# judgements of FineWeb-C. After changing it, recompute the scores.
 head = ""
 
-# Nell'ordinamento il punteggio si confronta con quello della pagina tipica
-# (la mediana) della stessa lingua, perché la testa non dà lo stesso punteggio
-# alla stessa pagina scritta in lingue diverse: una lingua ha la sua mediana se
-# ha almeno queste pagine col punteggio, le altre usano quella di tutto
-# l'indice. 0 = una mediana sola per tutte le lingue.
+# In ranking the score is compared with that of the typical page (the median) of
+# the same language, because the head does not give the same score to the same
+# page written in different languages: a language has its own median if it has
+# at least this many scored pages, the others use the median of the whole index.
+# 0 = a single median for all languages.
 per_language_min = 1000
 
 [import]
-# Import da Common Crawl (scandaglio importa): file WET col testo delle pagine.
-# Raccolta da usare, per esempio "CC-MAIN-2026-47"; vuoto = la più recente.
+# Import from Common Crawl (scandaglio importa): WET files with page text.
+# Collection to use, e.g. "CC-MAIN-2026-47"; empty = the latest.
 collection = ""
 
-# File WET importati al massimo con "scandaglio importa tutti".
+# Maximum WET files imported with "scandaglio importa tutti".
 max_files = 60
 
-# Caratteri minimi di testo per importare una pagina.
+# Minimum text characters to import a page.
 min_text_chars = 200
 
-# Quota massima di una sola lingua fra le pagine importate (da 0 a 1).
+# Maximum share of a single language among imported pages (0 to 1).
 max_lang_share = 0.35
 
-# Tieni i file WET dopo l'import (circa 60 MB l'uno); false = cancellali.
+# Keep WET files after import (about 60 MB each); false = delete them.
 keep_files = false
 
 [backup]
-# Backup (scandaglio backup): l'archivio del crawler e le impostazioni
-# dell'amministrazione (copie coerenti anche mentre il motore lavora), la
-# configurazione e i file di stato, in un solo archivio compresso. Cartella dei
-# backup, relativa a quella della configurazione.
+# Backup (scandaglio backup): the crawler archive and the administration
+# settings (consistent copies even while the engine is working), the
+# configuration and the state files, in a single compressed archive. Backup
+# folder, relative to the configuration folder.
 dir = "backup"
 
-# Backup da tenere: i più vecchi si cancellano (0 = tutti).
+# Backups to keep: older ones are deleted (0 = all).
 keep = 7
 
-# Backup completo: anche indice, vettori, qualità e siti simili, per ripartire
-# senza ricostruire nulla (molto più grande). Mappe, modelli e file di Kiwix non
-# entrano mai: si riscaricano.
+# Full backup: also index, vectors, quality and similar sites, to restart
+# without rebuilding anything (much larger). Maps, models and Kiwix files are
+# never included: they are downloaded again.
 full = false
 
 [kiwix]
-# Pacchetti di Kiwix da importare (scandaglio kiwix): Wikipedia e gli altri
-# progetti Wikimedia in file ZIM, uno per riga col nome e la versione, per
-# esempio "wikipedia_it_all_nopic". Si scelgono dal catalogo in Crawl e indice.
-# Le voci entrano con il loro indirizzo vero e non contano nel limite di pagine.
+# Kiwix packages to import (scandaglio kiwix): Wikipedia and the other Wikimedia
+# projects as ZIM files, one per line with name and flavour, for example
+# "wikipedia_en_all_nopic". They are chosen from the catalogue in Crawl and
+# index. Articles come in with their real address and do not count towards the
+# page limit.
 packages = []
 
-# Catalogo dei pacchetti (OPDS di Kiwix).
+# Package catalogue (Kiwix OPDS).
 catalog = "https://opds.library.kiwix.org/catalog/v2"
 
-# Caratteri minimi di testo perché una voce entri nell'indice.
+# Minimum characters of text for an article to enter the index.
 min_text_chars = 200
 
-# Tieni i file ZIM dopo l'import: servono per «Leggi offline» (le voci lette
-# dal file, senza internet) e per rifare l'import senza riscaricarli; false =
-# cancellali e risparmia spazio, ma il link «Leggi offline» sparisce.
+# Keep the ZIM files after the import: they are needed for «Read offline»
+# (articles read from the file, without internet) and to redo the import without
+# downloading them again; false = delete them and save space, but the «Read
+# offline» link disappears.
 keep_files = true
 
-# Modalità offline: si cerca solo nelle pagine dei pacchetti scaricati e i
-# risultati aprono la loro copia offline invece del sito originale; anche le
-# cifre della home contano solo quelle pagine. Per una rete senza internet o una
-# biblioteca di consultazione. Serve un indice ricostruito dopo l'import.
+# Offline mode: search only the pages of the downloaded packages, and results
+# open their offline copy instead of the original site; the home page figures
+# also count only those pages. For a network without internet or a reference
+# library. Needs an index rebuilt after the import.
 offline_mode = false
 
 [gpu]
-# Scheda grafica per calcolare i vettori semantici: "auto" (la usa se c'è e
-# funziona, altrimenti il processore), "gpu" (quella indicata da device) o "cpu".
-# Serve la variante scandaglio-cuda accanto all'eseguibile (dist.sh la compila
-# se è installato il CUDA Toolkit); senza, si usa sempre il processore.
+# Graphics card for computing semantic vectors: "auto" (uses it if present and
+# working, otherwise the processor), "gpu" (the one set by device) or "cpu".
+# Needs the scandaglio-cuda variant next to the executable (dist.sh builds it if
+# the CUDA Toolkit is installed); without it the processor is always used.
 mode = "auto"
 
-# Numero della scheda (0 = la prima), come la elenca la pagina Configurazione.
+# Card number (0 = the first), as listed on the Configuration page.
 device = 0
 
-# Memoria libera minima sulla scheda, in MB: con meno si usa il processore.
+# Minimum free memory on the card, in MB: below it the processor is used.
 min_free_mb = 1024
 
 [ai]
-# Risposta generata da un'AI in cima ai risultati, dai primi cinque risultati.
-# Spenta di default: quando è accesa, la domanda e i testi dei primi risultati
-# vengono inviati al fornitore scelto.
+# AI-generated answer above the results, from the top five results. Off by
+# default: when on, the query and the texts of the top results are sent to the
+# chosen provider.
 enabled = false
 
-# "anthropic" per Claude, oppure "openai" per qualsiasi server compatibile:
-# Ollama (base_url = "http://localhost:11434/v1"), llama.cpp, LM Studio, vLLM…
+# "anthropic" for Claude, or "openai" for any compatible server: Ollama
+# (base_url = "http://localhost:11434/v1"), llama.cpp, LM Studio, vLLM…
 provider = "anthropic"
 model = "claude-opus-5-5"
 
-# La chiave dell'API, scritta qui (il file viene salvato leggibile solo dal suo
-# proprietario). Vuota = si legge dalla variabile d'ambiente qui sotto.
+# The API key, written here (the file is saved readable only by its owner).
+# Empty = read it from the environment variable below.
 api_key = ""
 
-# Nome della variabile d'ambiente con la chiave, se api_key è vuota; vale anche
-# una riga NOME=chiave nel file .env accanto a questo file. Vuoto per i modelli
-# locali senza chiave.
+# Name of the environment variable holding the key, if api_key is empty; a
+# NAME=key line in the .env file next to this file also works. Empty for local
+# models without a key.
 api_key_env = "ANTHROPIC_API_KEY"
 base_url = "https://api.anthropic.com"
 
 max_tokens = 8000
-# Solo per Claude: low, medium, high, xhigh, max. "low" basta a riassumere.
+# Claude only: low, medium, high, xhigh, max. "low" is enough for summaries.
 effort = "low"
 
-# Secondi di attesa al massimo senza ricevere niente dal modello: la connessione
-# o una pausa fra un pezzo e l'altro della risposta. Una risposta lunga ma che
-# continua ad arrivare non viene interrotta.
+# Maximum seconds to wait without receiving anything from the model: the
+# connection or a pause between one piece of the answer and the next. A long
+# answer that keeps arriving is not interrupted.
 timeout_secs = 60
 
-# Risposte al massimo al minuto, contro costi imprevisti.
+# Maximum answers per minute, against unexpected costs.
 max_per_minute = 20
 
 [server]
-# Indirizzo e porta del server di ricerca pubblico. Cambiarlo richiede il riavvio.
+# Address and port of the public search server. Changing it requires a restart.
 addr = "127.0.0.1:8077"
 
-# HTTPS: percorsi del certificato e della chiave in formato PEM. Vuoti = HTTP.
-# Cambiarli richiede il riavvio.
+# HTTPS: paths of the certificate and key in PEM format. Empty = HTTP. Changing
+# them requires a restart.
 tls_cert = ""
 tls_key = ""
 
-# Ricerche ricordate in memoria e per quanti secondi.
+# Searches kept in memory, and for how many seconds.
 cache_entries = 2000
 cache_secs = 300
 
-# Richieste al minuto per indirizzo IP; 0 = nessun limite.
+# Requests per minute per IP address; 0 = no limit.
 requests_per_minute = 120
 
-# Dietro un proxy (nginx, Caddy): prendi l'IP del visitatore da X-Forwarded-For.
+# Behind a proxy (nginx, Caddy): take the visitor's IP from X-Forwarded-For.
 trust_proxy = false
 
-# Comprimi le risposte (gzip, brotli).
+# Compress responses (gzip, brotli).
 compression = true
 
-# Segnalazioni di siti accettate al massimo all'ora dal modulo pubblico.
+# Maximum site suggestions accepted per hour from the public form.
 reports_per_hour = 30
 
-# Immagini: dimensione massima scaricata, in KB, e spazio per le miniature, in MB.
+# Images: maximum download size, in KB, and space for thumbnails, in MB.
 image_max_kb = 4096
 thumbs_cache_mb = 500
 
-# Indirizzo del codice sorgente di questa installazione, mostrato come «Codice
-# sorgente» in fondo a ogni pagina: la licenza AGPL chiede di offrirlo a chi usa
-# il servizio in rete. Con modifiche proprie va indicato il proprio repository.
-# Vuoto = il link porta alla pagina /licenza.
+# Address of the source code of this installation, shown as «Source code» at the
+# bottom of every page: the AGPL license asks to offer it to whoever uses the
+# service over a network. With your own changes, point to your own repository.
+# Empty = the link goes to the /licenza page.
 source_url = ""
 
 [schedule]
-# Pianificazione dei lavori, eseguiti dall'amministrazione (deve essere accesa):
-# ogni lavoro parte all'ora indicata (HH:MM) nei giorni scelti; ora vuota = mai,
-# nessun giorno = tutti i giorni. Se la sua corsia è occupata, o un crawl avviato
-# a mano tiene l'archivio, parte appena si libera; se all'ora giusta
-# l'amministrazione era spenta, parte appena si riaccende nello stesso giorno.
-# Fuso orario degli orari.
+# Job schedule, run by the admin (it must be running): each job starts at the
+# given time (HH:MM) on the chosen days; empty time = never, no days = every
+# day. If its lane is busy, or a crawl started by hand holds the archive, it
+# starts as soon as it frees up; if the admin was off at the right time, it
+# starts as soon as it is back on the same day. Time zone of the times.
 timezone = "Europe/Rome"
 
-# Crawl, poi l'indice aggiornato con le sole pagine nuove e i loro vettori.
+# Crawl, then the index updated with only the new pages and their vectors.
 crawl_at = ""
 crawl_days = []
 
-# Aggiornamento: ricontrolla le pagine vecchie, legge i feed, fa pulizia; poi
-# aggiorna l'indice.
+# Refresh: rechecks old pages, reads feeds, cleans up; then updates the index.
 refresh_at = ""
 refresh_days = []
 
-# Vettori semantici delle pagine nuove o cambiate (corsia in background).
+# Semantic vectors of new or changed pages (background lane).
 vectors_at = ""
 vectors_days = []
 
-# Vettori delle immagini nuove, se images.enabled (corsia in background).
+# Vectors of new images, if images.enabled (background lane).
 images_at = ""
 images_days = []
 
-# Punteggi di qualità dei testi dai vettori semantici (corsia in background):
-# si rifanno già dopo ogni calcolo dei vettori, servono dopo un cambio di testa.
+# Text quality scores from the semantic vectors (background lane): they are
+# already redone after every vector computation, this is useful after changing
+# the head.
 quality_at = ""
 quality_days = []
 
-# Pacchetti di mappe riscaricati dalla build più recente (corsia in background).
+# Map packages downloaded again from the latest build (background lane).
 maps_at = ""
 maps_days = []
 
-# Liste: SafeSearch dei siti per adulti e tracker di terze parti.
+# Lists: SafeSearch adult sites and third-party trackers.
 lists_at = ""
 lists_days = []
 
-# Backup (corsia in background), completo se backup.full.
+# Backup (background lane), full if backup.full.
 backup_at = ""
 backup_days = []
 
 [maps]
-# Scheda Mappe: tile vettoriali OpenStreetMap (© OpenStreetMap contributors,
-# ODbL) estratte dal planet di Protomaps, luoghi da GeoNames (CC BY 4.0),
-# MapLibre GL JS: tutto scaricato in data/mappe con «scandaglio mappe» (o
-# dall'amministrazione) e servito dal nostro server.
+# Maps tab: OpenStreetMap vector tiles (© OpenStreetMap contributors, ODbL)
+# extracted from the Protomaps planet, places from GeoNames (CC BY 4.0),
+# MapLibre GL JS: all downloaded into data/mappe with «scandaglio mappe» (or
+# from the admin) and served by our server.
 enabled = true
 
-# Pacchetti da scaricare, uno per paese (IT, FR, DE…): nei loro confini il
-# dettaglio arriva a max_zoom, il resto del mondo fino a world_max_zoom. La
-# mappa e la ricerca dei luoghi si limitano ai pacchetti scaricati.
+# Packages to download, one per country (IT, FR, DE…): within their borders
+# detail goes up to max_zoom, the rest of the world up to world_max_zoom. The
+# map and place search are limited to the downloaded packages.
 packages = ["IT"]
 
-# Immagini satellitari dei pacchetti: mosaico Sentinel-2 2021 di ESA WorldCover
-# (10 m, fino allo zoom 14, CC BY 4.0), letto dal bucket pubblico e convertito
-# con GDAL (gdal-bin). Per l'Italia circa 30 GB letti e alcuni GB su disco, più
-# di un'ora di lavoro.
+# Satellite imagery of the packages: the 2021 Sentinel-2 mosaic of ESA
+# WorldCover (10 m, up to zoom 14, CC BY 4.0), read from the public bucket and
+# converted with GDAL (gdal-bin). For Italy about 30 GB read and a few GB on
+# disk, more than an hour of work.
 satellite = false
 
-# Terreno in rilievo nella vista 3D (con gli edifici appoggiati sopra): tile di
-# elevazione «Terrain Tiles» (AWS Open Data; fonti EU-DEM Copernicus, SRTM e
-# GMTED2010 USGS, ETOPO1 NOAA) dei pacchetti, fino a terrain_max_zoom (11:
-# circa 75 m per pixel, poi ingrandite). Per l'Italia allo zoom 11 circa 1 GB.
+# 3D terrain in the 3D view (with the buildings standing on it): «Terrain Tiles»
+# elevation tiles (AWS Open Data; sources EU-DEM Copernicus, SRTM and GMTED2010
+# USGS, ETOPO1 NOAA) of the packages, up to terrain_max_zoom (11: about 75 m per
+# pixel, then enlarged). For Italy at zoom 11 about 1 GB.
 terrain = true
 terrain_max_zoom = 11
 
-# Inclinazione della vista col pulsante «Edifici 3D», in gradi (0 = dall'alto).
+# Tilt of the view with the «3D buildings» button, in degrees (0 = from above).
 tilt_3d = 45
 
-# Ombra morbida a terra attorno agli edifici della vista «Edifici 3D», in
-# percentuale (0 = niente ombra).
+# Soft ground shadow around the buildings of the «3D buildings» view, as a
+# percentage (0 = no shadow).
 shadow_3d = 35
 
-# Avviso nella Panoramica dell'amministrazione quando ci sono mappe più recenti
-# (build del planet di Protomaps, estratti di Geofabrik, GeoNames, voli AGEA):
-# un controllo al giorno, con poche richieste leggere.
+# Notice on the administration Overview when newer maps exist (Protomaps planet
+# build, Geofabrik extracts, GeoNames, AGEA flights): one check a day, with a
+# few light requests.
 update_check = true
 
-# Età minima, in giorni, della nostra copia perché una fonte più recente faccia
-# scattare l'avviso (build ed estratti escono ogni giorno).
+# Minimum age, in days, of our copy for a newer source to trigger the notice
+# (builds and extracts come out every day).
 update_days = 30
 
-# Inclinazione massima che si può dare alla mappa a mano (trascinando col tasto
-# destro o con due dita), in gradi: fino a 85.
+# Maximum tilt the map can be given by hand (dragging with the right button or
+# with two fingers), in degrees: up to 85.
 max_pitch = 85
 
-# Ricerca per indirizzo con numero civico ("via Roma 10 Cagliari"): indirizzi
-# OpenStreetMap dagli estratti per paese di Geofabrik (ODbL). Per l'Italia circa
-# 2 GB da scaricare (poi cancellati) e qualche centinaio di MB su disco.
+# Address search with house number ("via Roma 10 Cagliari"): OpenStreetMap
+# addresses from Geofabrik's per-country extracts (ODbL). For Italy about 2 GB
+# to download (then deleted) and a few hundred MB on disk.
 addresses = true
 
-# Meteo nella scheda del luogo accanto ai risultati: condizioni attuali e
-# prossimi giorni da Open-Meteo (CC BY 4.0), chiesti dal nostro server con le sole
-# coordinate del luogo, tenuti 30 minuti. Il browser non contatta nessuno.
+# Weather in the place card next to the results: current conditions and the next
+# days from Open-Meteo (CC BY 4.0), requested by our server with only the
+# place's coordinates, kept for 30 minutes. The browser contacts no one.
 weather = true
 max_zoom = 15
 world_max_zoom = 6
 
-# Archivio PMTiles da cui estrarre; vuoto = l'ultima build di Protomaps.
+# PMTiles archive to extract from; empty = the latest Protomaps build.
 planet = ""
 
 [mcp]
-# Server MCP (scandaglio mcp) per Claude e altri assistenti: si avvia dal client,
-# per esempio in Claude Code con
-#   claude mcp add scandaglio -- /percorso/di/dist/scandaglio mcp
-# Offre sempre ricerca, lettura delle pagine e statistiche. Con allow_admin anche
-# la configurazione: pesi dei siti, segnalazioni, opzioni e avvio dei lavori.
+# MCP server (scandaglio mcp) for Claude and other assistants: the client starts
+# it, e.g. in Claude Code with claude mcp add scandaglio --
+# /path/to/dist/scandaglio mcp. It always offers search, page reading and
+# statistics. With allow_admin also configuration: site weights, suggestions,
+# options and starting jobs.
 allow_admin = true
 
-# Caratteri al massimo restituiti per una pagina (get_page).
+# Maximum characters returned for a page (get_page).
 page_chars = 8000
 
 [ui]
-# Lingua predefinita delle interfacce (ricerca e amministrazione): it, en, fr,
-# de, es, pt, o un'altra di cui esiste il catalogo.
+# Default language of the interfaces (search and admin): it, en, fr, de, es, pt,
+# or another one with a catalog.
 lang = "it"
 
-# Usa la lingua del browser del visitatore, se c'è il suo catalogo. Chi cerca
-# può comunque sceglierne un'altra nelle impostazioni.
+# Use the visitor's browser language, if there is a catalog for it. Searchers
+# can still choose another in their settings.
 follow_browser = true
 
-# Effetto della home per chi non ne ha scelto uno nelle impostazioni: "chart"
-# (carta nautica), "wave" (onda), "particles" (particelle), "queries" (l'onda
-# rivela operatori di ricerca) o "none" (fondo fermo). Gli effetti animati si
-# fermano con «riduci animazioni» del sistema e quando la scheda non si vede.
+# Home page effect for visitors who have not chosen one in their settings:
+# "chart" (nautical chart), "wave", "particles", "queries" (the wave reveals
+# search operators) or "none" (still background). Animated effects stop with the
+# system's «reduce motion» and when the tab is not visible.
 home_effect = "chart"
 
-# Nota di chi gestisce questa installazione, in fondo alla home (testo semplice),
-# per esempio chi la offre e a che titolo: una riga per lingua col codice davanti
-# («it: …», «en: …»); una riga senza codice vale per le lingue che non ne hanno
-# una propria. Vuota = nessuna.
+# Note from whoever runs this installation, at the bottom of the home page
+# (plain text), for example who offers it and in what capacity: one line per
+# language with its code in front («it: …», «en: …»); a line without a code
+# applies to languages that have none of their own. Empty = none.
 home_notice = []
 
-# Riga del copyright nel piè di pagina di tutte le pagine, per esempio
-# "© 2026 Il mio motore". Vuota = nessuna.
+# Copyright line in the footer of every page, for example "© 2026 My engine".
+# Empty = none.
 copyright = ""
 
-# Per correggere una traduzione o aggiungere una lingua: un file lang/<codice>.toml
-# accanto a questo file, con le stesse chiavi dei cataloghi inclusi (scandaglio
-# lingue li copia in lang/ come punto di partenza). Serve il riavvio.
+# To fix a translation or add a language: a lang/<code>.toml file next to this
+# one, with the same keys as the built-in catalogs (scandaglio lingue copies them
+# into lang/ as a starting point). Needs a restart.
 
 [admin]
-# Servizio di amministrazione (scandaglio admin): dati dell'indice, statistiche,
-# pesi dei siti, segnalazioni, avvio di crawl e indicizzazione. È un servizio a
-# parte, senza password: va tenuto su un indirizzo locale. Per usarlo da un altro
-# computer meglio un tunnel SSH o una VPN che esporlo.
+# Admin service (scandaglio admin): index data, statistics, site weights,
+# suggestions, starting crawls and indexing. It is a separate service with no
+# password: keep it on a local address. To use it from another computer, an SSH
+# tunnel or a VPN is better than exposing it.
 addr = "127.0.0.1:8078"
 
-# Permette un indirizzo non locale. Lascialo a false se non sai di averne bisogno.
+# Allows a non-local address. Leave it false unless you know you need it.
 allow_remote = false
 
-# Approvare una segnalazione avvia da sé un crawl (o la passa a quello in corso)
-# e poi aggiorna l'indice con le sole pagine nuove, senza ricostruirlo.
+# Approving a suggestion starts a crawl by itself (or hands it to the running
+# one) and then updates the index with only the new pages, without rebuilding
+# it.
 auto_crawl_suggestions = true
 
-# Prefisso dei percorsi quando un proxy (per esempio Traefik) serve
-# l'amministrazione sotto il sito pubblico: "/admin". Vuoto = alla radice.
+# Path prefix when a proxy (for example Traefik) serves the admin under the
+# public site: "/admin". Empty = at the root.
 base_path = ""
 
-# Indirizzo del sito pubblico per i link dell'amministrazione (copia cache delle
-# pagine), per esempio "https://cerca.esempio.it". Vuoto = http://server.addr.
+# Address of the public site for the admin's links (cached copy of pages), for
+# example "https://cerca.esempio.it". Empty = http://server.addr.
 public_url = ""
 
-# Cartelle in più di cui la Panoramica mostra la dimensione accanto ai dati,
-# relative alla cartella della configurazione (per esempio ollama, con i modelli
-# del docker-compose) o assolute.
+# Extra folders whose size the Overview shows next to the data, relative to the
+# configuration folder (for example ollama, with the docker-compose models) or
+# absolute.
 disk_dirs = ["ollama"]
 
-# Ore di validità della sessione dopo l'accesso con la password. La password si
-# imposta da riga di comando con scandaglio password (resta solo la sua impronta,
-# nel file admin-password della cartella dei dati); senza password
-# l'amministrazione è aperta solo su un indirizzo locale.
+# Hours a session stays valid after signing in with the password. The password
+# is set from the command line with scandaglio password (only its hash is kept,
+# in the admin-password file of the data folder); without a password the
+# administration is open only on a local address.
 session_hours = 12

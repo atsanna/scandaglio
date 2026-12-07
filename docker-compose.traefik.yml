@@ -1,6 +1,6 @@
-# Dietro un Traefik già installato (rete esterna «web», certificati del file
-# provider): ricerca su https://$SCANDAGLIO_HOST, amministrazione su /admin solo
-# dalle reti in SCANDAGLIO_ADMIN_ALLOW. Le porte non si pubblicano più.
+# Behind an existing Traefik (external network «web», certificates from the file
+# provider): search on https://$SCANDAGLIO_HOST, administration on /admin only
+# from the networks in SCANDAGLIO_ADMIN_ALLOW. Ports are no longer published.
 services:
   search:
     networks: [default, web]
@@ -29,7 +29,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=web
-      # Solo dalla macchina, da Docker e dalle reti locali (SCANDAGLIO_ADMIN_ALLOW).
+      # Only from the machine, from Docker and from local networks (SCANDAGLIO_ADMIN_ALLOW).
       - traefik.http.middlewares.scandaglio-lan.ipallowlist.sourcerange=${SCANDAGLIO_ADMIN_ALLOW:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       - traefik.http.routers.scandaglio-admin.entrypoints=websecure
       - traefik.http.routers.scandaglio-admin.rule=Host(`${SCANDAGLIO_HOST:-scandaglio.localhost}`) && (Path(`/admin`) || PathPrefix(`/admin/`))

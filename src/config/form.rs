@@ -210,7 +210,7 @@ mod tests {
         let crawl = s.iter().find(|x| x.name == "crawl").unwrap();
         let mp = crawl.fields.iter().find(|f| f.key == "max_pages").unwrap();
         assert_eq!(mp.kind, Kind::Int);
-        assert!(mp.help.contains("Pagine da archiviare"));
+        assert!(mp.help.contains("Total pages to archive"));
         assert!(s.iter().any(|x| x.name.is_empty() && x.fields.iter().any(|f| f.key == "data")));
     }
 
@@ -225,7 +225,7 @@ mod tests {
         ]);
         let out = apply(user, &form).unwrap();
         assert!(out.contains("# mio commento") && out.contains("max_pages = 500 # basta così"));
-        assert!(out.contains("# Pausa minima fra due richieste"), "{out}");
+        assert!(out.contains("# Minimum pause between two requests"), "{out}");
         let cfg = super::super::parse(&out).unwrap();
         assert_eq!(cfg.crawl.delay_ms, 2000);
         assert_eq!(cfg.crawl.favor_langs, vec!["it", "fr"]);

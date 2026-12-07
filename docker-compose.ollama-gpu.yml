@@ -1,4 +1,4 @@
-# Scheda grafica NVIDIA anche per Ollama (insieme a docker-compose.ollama.yml).
+# NVIDIA GPU for Ollama too (together with docker-compose.ollama.yml).
 services:
   ollama:
     deploy:

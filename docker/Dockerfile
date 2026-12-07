@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Antonio Sanna
-# Immagine di Scandaglio per docker compose, senza nulla da installare sul
-# computer: la prima fase compila l'eseguibile, la seconda tiene solo quello e
-# il sistema. Configurazione e dati stanno in dist/, montata in /app; al primo
-# avvio entrypoint.sh crea la configurazione. Con la scheda grafica NVIDIA vedi
+# Scandaglio image for docker compose, with nothing to install on the
+# computer: the first stage builds the executable, the second keeps only that
+# and the system. Configuration and data live in dist/, mounted on /app; on
+# first start entrypoint.sh creates the configuration. For an NVIDIA GPU see
 # docker/Dockerfile.cuda.
 FROM rust:1-bookworm AS build
 WORKDIR /src

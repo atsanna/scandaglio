@@ -1,43 +1,41 @@
-# Sicurezza
+# Security
 
-## Segnalare una vulnerabilità
+## Reporting a vulnerability
 
-Se trovi un problema di sicurezza, **non aprire una segnalazione pubblica**. Usa
-la segnalazione privata delle vulnerabilità della piattaforma che ospita il
-repository (per esempio «Report a vulnerability» nella scheda Security), così il
-problema si può correggere prima di renderlo noto.
+If you find a security problem, **do not open a public issue**. Use the private
+vulnerability reporting of the platform hosting the repository (for example
+«Report a vulnerability» in the Security tab), so the problem can be fixed
+before it is made public.
 
-Indica, se puoi: la versione o il commit, come riprodurre il problema, che cosa
-permette di fare e, se ne hai una, una proposta di correzione.
+If you can, include: the version or commit, how to reproduce the problem, what
+it allows an attacker to do and, if you have one, a proposed fix.
 
-> **In English.** Please do not open a public issue for security problems: use
-> the hosting platform's private vulnerability reporting instead.
+## Supported versions
 
-## Versioni seguite
+Problems are fixed on the latest version of the main branch.
 
-Si correggono i problemi sull'ultima versione del ramo principale.
+## Dependencies
 
-## Dipendenze
+Libraries are checked with `cargo audit` against the RustSec database. The few
+exceptions (advisories with no fixed version, in code Scandaglio does not run,
+or unmaintained libraries with no known flaws) are listed, with the reason, in
+`.cargo/audit.toml`.
 
-Le librerie si controllano con `cargo audit` contro l'archivio RustSec. Le poche
-eccezioni (avvisi senza una versione corretta, in codice che Scandaglio non
-esegue, o librerie senza manutenzione ma senza falle note) sono elencate, con il
-motivo, in `.cargo/audit.toml`.
+## Notes for whoever installs
 
-## Note per chi installa
-
-- L'**amministrazione** va protetta con una password (`scandaglio password`): se
-  ne salva solo l'impronta Argon2id, le sessioni scadono e i tentativi sbagliati
-  sono rallentati. Senza password resta aperta solo su un indirizzo locale; con
-  `admin.allow_remote = true` non mostra nulla finché la password non c'è. Meglio
-  comunque lasciarla su una rete fidata (con Docker, `SCANDAGLIO_ADMIN_ALLOW`).
-- Le **chiavi delle API** (panoramica AI) si scrivono nella configurazione, che
-  viene salvata leggibile solo dal proprietario, o si leggono da una variabile
-  d'ambiente; non finiscono nei registri.
-- Le pagine dei **pacchetti offline** sono servite in una sandbox (Content
-  Security Policy): niente script, nessuna richiesta verso altri siti, nessun
-  accesso ai cookie del sito.
-- Il **crawler** non scarica indirizzi della rete interna (localhost, reti
-  private, nomi `.local`…), nemmeno dopo un reindirizzamento:
-  `crawl.allow_private_hosts` lo permette solo a chi vuole indicizzare apposta la
-  propria rete.
+- The **administration** should be protected with a password
+  (`scandaglio password`): only its Argon2id hash is stored, sessions expire and
+  wrong attempts are slowed down. Without a password it stays open only on a
+  local address; with `admin.allow_remote = true` it shows nothing until the
+  password is set. Even so, it is better kept on a trusted network (with Docker,
+  `SCANDAGLIO_ADMIN_ALLOW`).
+- **API keys** (AI overview) are written in the configuration, which is saved
+  readable only by its owner, or read from an environment variable; they do not
+  end up in the logs.
+- Pages of the **offline packages** are served in a sandbox (Content Security
+  Policy): no scripts, no requests to other sites, no access to the site's
+  cookies.
+- The **crawler** does not download addresses on the internal network
+  (localhost, private networks, `.local` names…), not even after a redirect:
+  `crawl.allow_private_hosts` allows it only for those who deliberately want to
+  index their own network.

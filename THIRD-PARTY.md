@@ -1,52 +1,53 @@
-# Componenti di terzi
+# Third-party components
 
-Scandaglio è distribuito sotto [GNU AGPL-3.0-or-later](LICENSE). Usa componenti,
-dati e modelli di terzi che restano sotto le loro licenze, tutte compatibili con
-l'AGPL. **Il repository non contiene dati né modelli**, a parte la piccola testa
-del classificatore di qualità descritta sotto: si scaricano all'uso dalle fonti
-originali, solo se la funzione che li usa è accesa.
+Scandaglio is distributed under [GNU AGPL-3.0-or-later](LICENSE). It uses
+third-party components, data and models that remain under their own licenses,
+all compatible with the AGPL. **The repository contains no data or models**,
+apart from the small quality-classifier head described below: they are
+downloaded when used from the original sources, and only if the feature that
+uses them is turned on.
 
-## Dati
+## Data
 
-| Dati | Licenza | Dove si usano |
+| Data | License | Where it is used |
 |---|---|---|
-| OpenStreetMap (tile vettoriali Protomaps, estratti Geofabrik per indirizzi e punti di interesse) | ODbL 1.0 — © OpenStreetMap contributors | Mappe, ricerca di indirizzi e luoghi |
-| GeoNames (luoghi e nomi alternativi) | CC BY 4.0 | Mappe, schede dei luoghi |
-| ESA WorldCover 2021 (mosaico Sentinel-2) | CC BY 4.0 — © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) | Immagini satellitari della mappa |
-| Ortofoto AGEA (voli 2022–2024, copia MindEarth su source.coop) | CC BY 4.0 | Immagini aeree della mappa |
-| Terrain Tiles (EU-DEM Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA) | attribuzioni delle fonti, mostrate sulla mappa | Rilievo 3D |
-| Open-Meteo | CC BY 4.0 | Meteo nella scheda dei luoghi |
-| Pacchetti Kiwix (file ZIM) | licenze dei progetti d'origine (Wikipedia e progetti Wikimedia CC BY-SA, Stack Exchange CC BY-SA, DevDocs secondo le singole documentazioni) | Contenuti offline |
-| Common Crawl (file WET) | Terms of Use di Common Crawl | Import di pagine |
-| UT1 (elenco dei siti per adulti, Università Toulouse Capitole) | CC BY-SA 4.0 | SafeSearch |
-| EasyPrivacy | GPLv3 o CC BY-SA 3.0 | Riconoscimento dei tracker |
+| OpenStreetMap (Protomaps vector tiles, Geofabrik extracts for addresses and points of interest) | ODbL 1.0 — © OpenStreetMap contributors | Maps, address and place search |
+| GeoNames (places and alternate names) | CC BY 4.0 | Maps, place cards |
+| ESA WorldCover 2021 (Sentinel-2 mosaic) | CC BY 4.0 — © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) | Satellite imagery on the map |
+| AGEA orthophotos (2022–2024 flights, MindEarth copy on source.coop) | CC BY 4.0 | Aerial imagery on the map |
+| Terrain Tiles (Copernicus EU-DEM, USGS SRTM and GMTED2010, NOAA ETOPO1) | source attributions, shown on the map | 3D terrain |
+| Open-Meteo | CC BY 4.0 | Weather in place cards |
+| Kiwix packages (ZIM files) | licenses of the original projects (Wikipedia and Wikimedia projects CC BY-SA, Stack Exchange CC BY-SA, DevDocs according to each documentation set) | Offline content |
+| Common Crawl (WET files) | Common Crawl Terms of Use | Page import |
+| UT1 (list of adult sites, Université Toulouse Capitole) | CC BY-SA 4.0 | SafeSearch |
+| EasyPrivacy | GPLv3 or CC BY-SA 3.0 | Tracker detection |
 
-## Modelli
+## Models
 
-| Modello | Licenza | Funzione (spenta o accesa di serie) |
+| Model | License | Feature (off or on by default) |
 |---|---|---|
-| intfloat/multilingual-e5-small | MIT | Ricerca semantica |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Apache-2.0 | Reranker (spento) |
-| fastText lid.176 | CC BY-SA 3.0 | Riconoscimento della lingua |
-| google/siglip2-base-patch16-256 | Apache-2.0 | Immagini cercate per contenuto (spenta) |
-| Testa del classificatore di qualità (`src/quality/testa.json`, nel repository): regressione lineare addestrata sui giudizi di [FineWeb-C](https://huggingface.co/datasets/data-is-better-together/fineweb-c) | ODC-By 1.0 (dati di addestramento: FineWeb-C, data-is-better-together) | Qualità dei testi |
-| Modelli per la panoramica AI (Ollama, per esempio Qwen3) o servizi remoti | licenze e condizioni del fornitore scelto | Panoramica AI (spenta) |
+| intfloat/multilingual-e5-small | MIT | Semantic search |
+| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | Apache-2.0 | Reranker (off) |
+| fastText lid.176 | CC BY-SA 3.0 | Language detection |
+| google/siglip2-base-patch16-256 | Apache-2.0 | Images searched by content (off) |
+| Quality classifier head (`src/quality/testa.json`, in the repository): linear regression trained on the judgements of [FineWeb-C](https://huggingface.co/datasets/data-is-better-together/fineweb-c) | ODC-By 1.0 (training data: FineWeb-C, data-is-better-together) | Text quality |
+| Models for the AI overview (Ollama, for example Qwen3) or remote services | licenses and terms of the chosen provider | AI overview (off) |
 
-## Componenti dell'interfaccia della mappa (scaricati all'uso)
+## Map interface components (downloaded when used)
 
-| Componente | Licenza |
+| Component | License |
 |---|---|
 | MapLibre GL JS | BSD-3-Clause |
-| Font Noto Sans (protomaps/basemaps-assets) | SIL Open Font License 1.1 |
-| Stile della mappa ispirato a Protomaps basemaps | BSD-3-Clause (stile), dati ODbL |
+| Noto Sans font (protomaps/basemaps-assets) | SIL Open Font License 1.1 |
+| Map style inspired by Protomaps basemaps | BSD-3-Clause (style), ODbL data |
 
-## Librerie Rust
+## Rust libraries
 
-Elenco generato da `cargo metadata` (licenze dichiarate dai pacchetti; i testi
-completi sono nei pacchetti stessi, su crates.io). Per rigenerarlo:
+List generated by `cargo metadata` (licenses as declared by the packages; the
+full texts are in the packages themselves, on crates.io). To regenerate it:
 `cargo metadata --format-version 1 | jq -r '.packages[] | [.name, .version, .license] | @tsv'`.
 
-| Pacchetto | Versione | Licenza |
+| Package | Version | License |
 |---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | adobe-cmap-parser | 0.4.1 | MIT |
