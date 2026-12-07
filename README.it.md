@@ -465,6 +465,7 @@ nessuna pagina web dell'indice ne parla.
 Serve solo Docker (con Compose v2): l'immagine compila Scandaglio da sé.
 
 ```bash
+mkdir -p dist                 # configurazione e dati (devono essere tuoi, non di root)
 cp .env.example .env          # facoltativo: porte, indirizzo, parti aggiuntive
 docker compose up -d          # la prima volta compila l'immagine (qualche minuto)
 docker compose exec admin /opt/scandaglio/entrypoint.sh password   # password dell'amministrazione
@@ -478,7 +479,7 @@ docker compose exec admin /opt/scandaglio/entrypoint.sh password   # password de
   container, fatta da `docker/prepara.py`); le modifiche fatte
   dall'amministrazione vanno in quest'ultimo.
 - **Primi passi**, dall'amministrazione (Crawl e indice) o da riga di comando:
-  `docker compose exec admin /opt/scandaglio/entrypoint.sh modello` (modelli
+  `docker compose exec admin /opt/scandaglio/entrypoint.sh model` (modelli
   semantici), poi «Avvia crawl» con «Poi ricostruisci l'indice». Finché non c'è un
   indice la ricerca risponde con zero pagine.
 - I container girano con l'utente 1000 (`UID`/`GID` nel `.env` per cambiarlo),

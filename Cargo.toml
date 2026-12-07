@@ -2,7 +2,7 @@
 name = "scandaglio"
 version = "0.1.0"
 edition = "2024"
-description = "Motore di ricerca web generalista e multilingue, da installare in proprio: crawler educato, indice, ricerca semantica, mappe e contenuti offline"
+description = "General-purpose, multilingual web search engine to self-host: polite crawler, index, semantic search, maps and offline content"
 authors = ["Antonio Sanna"]
 license = "AGPL-3.0-or-later"
 readme = "README.md"

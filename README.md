@@ -324,7 +324,7 @@ entirely served by our own server: no requests to external map servers.
   chosen in the administration (Crawl and index → Map packages, or
   `maps.packages`). The tiles are OpenStreetMap in the Protomaps v4 schema,
   extracted from the latest planet build (`maps.planet` empty) with range
-  requests, without downloading the whole planet: `data/mappe/tiles/<PAESE>.db`
+  requests, without downloading the whole planet: `data/mappe/tiles/<COUNTRY>.db`
   up to `maps.max_zoom` (15: roads, buildings, points of interest), plus
   `tiles/world.db` with the world up to `maps.world_max_zoom` (6). Italy is
   about 2.1 million tiles, 5.2 GB, downloaded in about ten minutes.
@@ -339,7 +339,7 @@ entirely served by our own server: no requests to external map servers.
   ESA WorldCover Sentinel-2 2021 mosaic (10 m, up to zoom 14, CC BY 4.0), read
   with range requests from the public `esa-worldcover-s2` bucket and converted
   with GDAL (`gdal-bin`, already in the Docker image) into
-  `tiles/sat-<PAESE>.mbtiles`, WEBP tiles transparent where there is no data.
+  `tiles/sat-<COUNTRY>.mbtiles`, WEBP tiles transparent where there is no data.
   The map's **Satellite** button shows them under roads and labels (hybrid
   view). For Italy about 30 GB read, a few GB on disk, more than an hour;
   `scandaglio maps satellite` does only this part. Imagery from commercial
@@ -363,7 +363,7 @@ entirely served by our own server: no requests to external map servers.
   WebP tiles of the maximum zoom in the requested bounding box, skips the sea
   and builds the lower zooms by downscaling them. It runs on a machine with
   many CPUs (packages `zarr>=3 obstore numpy pillow`), then the file is copied
-  to `tiles/orto-<PAESE>.mbtiles`:
+  to `tiles/orto-<COUNTRY>.mbtiles`:
 
       # on the powerful machine, one region at a time in the same working archive:
       python3 tools/ortofoto.py lavoro.mbtiles 11.44 40.78 14.03 42.84 --delta delta-lazio.mbtiles
@@ -407,7 +407,7 @@ entirely served by our own server: no requests to external map servers.
   first, then places. They come from Geofabrik's per-country OpenStreetMap
   extracts (ODbL): the .pbf file is downloaded, street, house number, city,
   postcode and coordinates (nodes and buildings) are kept in
-  `addresses/<PAESE>.db` with full-text search, then it is deleted (Italy: 4.65
+  `addresses/<COUNTRY>.db` with full-text search, then it is deleted (Italy: 4.65
   million addresses, 405 MB). Whole words count before prefixes, and the same
   house number appears only once; if the whole query finds nothing (a quarter of
   OSM addresses have no city), the last words are tried as a GeoNames city and
@@ -421,7 +421,7 @@ entirely served by our own server: no requests to external map servers.
   both are on, the buildings sit on the terrain. The terrain comes from the AWS
   Open Data "Terrain Tiles" (EU-DEM Copernicus, SRTM and GMTED2010 USGS, ETOPO1
   NOAA, attribution on the map) up to `maps.terrain_max_zoom` (11, about 75 m
-  per pixel), in `tiles/dem-<PAESE>.mbtiles`; `scandaglio maps terrain` does
+  per pixel), in `tiles/dem-<COUNTRY>.mbtiles`; `scandaglio maps terrain` does
   only this part.
 - **Layers**: at the bottom left, as in the best-known map apps, a box with the
   **Satellite** preview (it becomes **Map** when satellite is on); hovering over
@@ -500,6 +500,7 @@ page in the index mentions it.
 All you need is Docker (with Compose v2): the image builds Scandaglio itself.
 
 ```bash
+mkdir -p dist                 # configuration and data (must belong to you, not root)
 cp .env.example .env          # optional: ports, address, extra parts
 docker compose up -d          # the first time it builds the image (a few minutes)
 docker compose exec admin /opt/scandaglio/entrypoint.sh password   # administration password
@@ -513,7 +514,7 @@ docker compose exec admin /opt/scandaglio/entrypoint.sh password   # administrat
   configuration, made by `docker/prepara.py`); changes made from the
   administration go into the latter.
 - **First steps**, from the administration ("Crawl and index") or from the
-  command line: `docker compose exec admin /opt/scandaglio/entrypoint.sh modello`
+  command line: `docker compose exec admin /opt/scandaglio/entrypoint.sh model`
   (semantic models), then "Start crawl" with "Then rebuild the index". Until
   there is an index, search answers with zero pages.
 - The containers run as user 1000 (`UID`/`GID` in `.env` to change it), like

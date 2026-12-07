@@ -53,7 +53,7 @@ suggest = []
 
 # How the crawler introduces itself to sites (User-Agent header). The first word
 # is the name looked up in robots.txt rules.
-user_agent = "ScandaglioBot/0.1 (motore di ricerca sperimentale)"
+user_agent = "ScandaglioBot/0.1 (experimental search engine)"
 
 # Also fetch addresses on the internal network (localhost, 10.x, 192.168.x,
 # .local names…). Off: links and suggestions pointing to the internal network

@@ -9,6 +9,13 @@
 set -eu
 cd /app
 BIN="${SCANDAGLIO_BIN:-scandaglio}"
+# A ./dist missing on the host is created by Docker as root: say so instead of waiting.
+if [ ! -f scandaglio.docker.toml ] && [ ! -w /app ]; then
+    echo "error: ./dist (mounted on /app) is not writable by user $(id -u):$(id -g)." >&2
+    echo "Create it before starting, as the user that runs Docker:  mkdir -p dist" >&2
+    echo "or give it to that user:  sudo chown -R $(id -u):$(id -g) dist" >&2
+    exit 1
+fi
 if [ ! -f scandaglio.docker.toml ]; then
     # Two containers start together: only one of them creates the configuration.
     if mkdir .prepara.lock 2>/dev/null; then
