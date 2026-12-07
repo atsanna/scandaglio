@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Spazio su disco per la Panoramica: la cartella dei dati divisa nelle sue
 //! parti, le cartelle in più di admin.disk_dirs (per esempio ollama, con i
 //! modelli del docker-compose) e lo spazio libero sul disco. Calcolato in

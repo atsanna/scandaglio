@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ricerche ricordate in memoria per pochi minuti (server.cache_entries,
 //! server.cache_secs): la stessa ricerca ripetuta, o la pagina ricaricata, non
 //! rifà il lavoro. Si svuota quando cambiano indice, pesi o configurazione.

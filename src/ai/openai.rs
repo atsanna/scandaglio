@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Modelli con API compatibile OpenAI (chat/completions), in streaming:
 //! Ollama, llama.cpp, LM Studio, vLLM in locale, o servizi remoti con lo stesso formato.
 

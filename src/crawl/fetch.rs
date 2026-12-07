@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Richieste HTTP: client, robots.txt, pagine con limite di dimensione.
 
 use super::Fetched;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 // Modalità AI: conversazione con le risposte in streaming da /ai (eventi
 // sources, html, done, error). La conversazione resta nella scheda del browser
 // (sessionStorage) finché non se ne comincia una nuova.

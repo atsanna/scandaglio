@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Modifica di `scandaglio.toml` da un modulo (pagina Configurazione
 //! dell'amministrazione). Le opzioni, il loro ordine e la loro spiegazione
 //! vengono dal file di esempio: ogni opzione nuova compare da sola nel modulo.

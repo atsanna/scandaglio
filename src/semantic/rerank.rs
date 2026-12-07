@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Cross-encoder per il riordino dei primi risultati: un modello XLM-RoBERTa
 //! con testa di classificazione (per esempio
 //! cross-encoder/mmarco-mMiniLMv2-L12-H384-v1) legge domanda e brano insieme e

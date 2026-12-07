@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Protezioni del server pubblico: limite di ricerche al minuto per indirizzo
 //! IP (server.requests_per_minute) e intestazioni di sicurezza su ogni risposta.
 

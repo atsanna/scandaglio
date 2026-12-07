@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagina iniziale con la carta nautica.
 
 use super::layout::{page, BRAND_SVG, GEAR_SVG};
@@ -95,6 +97,11 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
         String::new()
     };
     let ph = esc(l.t("layout.search_web"));
+    // Nota di chi gestisce l'installazione (ui.home_notice), in fondo alla home.
+    let notice = match cfg.ui.home_notice.trim() {
+        "" => String::new(),
+        n => format!(r#"<p class="notice">{}</p>"#, esc(n)),
+    };
     let nlangs = langs.iter().filter(|(c, _)| !c.is_empty()).count();
     let body = format!(
         r#"<div class="lite"><section class="sea" id="sea" data-fx="{}" data-words="{}"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
@@ -103,7 +110,7 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
 <p class="tagline">{}</p>
 <form action="/search" method="get" role="search"><div class="search"><svg class="mag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" name="q" type="search" aria-label="{ph}" placeholder="{ph}" autocomplete="off" spellcheck="false" enterkeyhint="search" autofocus>{ai_chip}</div>
 <div class="btns"><button class="btn" type="submit">{}</button><button class="btn" type="submit" formaction="/fortunato">{}</button></div></form>
-<p class="figline">{} {} · {} {} · {} {} · <a href="/stats">{}</a></p>{offline}</div></section>
+<p class="figline">{} {} · {} {} · {} {} · <a href="/stats">{}</a></p>{offline}</div>{notice}</section>
 {}</div>{}"#,
         esc(&fx),
         esc(&words),

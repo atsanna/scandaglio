@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 (() => {
   // Panoramica AI: legge gli eventi in streaming (sources, html, done, error)
   // e li mostra; l'HTML arriva già controllato dal server.

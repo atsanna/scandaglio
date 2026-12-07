@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Copia cache: il testo archiviato di una pagina, con le parole cercate evidenziate.
 
 use super::state::AppState;

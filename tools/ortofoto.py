@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Antonio Sanna
 """Ortofoto AGEA (voli 2022-2024, CC BY 4.0) in un MBTiles di tile WebP.
 
 Legge la copia nazionale di MindEarth su source.coop (Zarr v3 a blocchi, in
 Web Mercator, livello 0 = zoom 18): prende il livello dello zoom massimo per il
 riquadro chiesto, taglia le tile da 256 px e salta quelle vuote (mare, fuori
 copertura); gli zoom più bassi si fanno rimpicciolendo le tile già fatte, senza
-scaricare altro. Gira bene su una macchina con molti processori (aiserver).
+scaricare altro. Gira bene su una macchina con molti processori.
 
 Uso, una regione alla volta nello stesso archivio di lavoro (i blocchi già fatti si saltano):
      ortofoto.py LAVORO.mbtiles LON_MIN LAT_MIN LON_MAX LAT_MAX --delta REGIONE.mbtiles [--zmax 17] [--zmin 0] [--processi 24]

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Claude con l'API Messages di Anthropic (HTTP diretto: non c'è un SDK
 //! ufficiale per Rust), in streaming. Ripiego lato server attivo: se il
 //! modello rifiuta per i filtri di sicurezza, risponde un altro modello.

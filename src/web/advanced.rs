@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ricerca avanzata: un modulo che compone la query con gli operatori.
 
 use super::layout::{footer, page, simple_header, title};

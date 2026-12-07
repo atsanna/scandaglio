@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda «Qualità dei testi» della Panoramica: quante pagine hanno il
 //! punteggio del classificatore, la mediana e le pagine per fascia.
 

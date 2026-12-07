@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! «Segnala un sito»: chiunque può proporre un indirizzo da indicizzare.
 //! La segnalazione resta in attesa finché l'amministrazione non la approva.
 

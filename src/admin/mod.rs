@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Servizio di amministrazione, separato dal server pubblico: dati dell'indice,
 //! statistiche del crawler, pesi dei siti, segnalazioni, avvio dei lavori.
 //! Ascolta solo su indirizzi locali (salvo `admin.allow_remote`) e comunica col

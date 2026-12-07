@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Esecuzioni salvate: tabella delle medie e confronto ricerca per ricerca fra
 //! due configurazioni scelte (anche della stessa esecuzione).
 

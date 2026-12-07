@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Risorse caricate da una pagina (script, immagini, iframe, fogli di stile,
 //! preconnessioni) e indirizzi scritti negli script in linea e nei blocchi
 //! noscript: servono a contare i tracker di terze parti (vedi trackers).

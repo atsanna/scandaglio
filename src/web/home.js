@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 const sea=document.getElementById('sea'),s=document.getElementById('chart'),box=sea.querySelector('.search'),hero=sea.querySelector('.hero'),btns=sea.querySelector('.btns');
 const depths=[0,5,10,20,50,100,200,500];
 const label=s.dataset.label;

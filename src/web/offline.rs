@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! «Leggi offline»: le voci dei pacchetti Kiwix lette dai file ZIM tenuti dopo
 //! l'import (kiwix.keep_files), all'indirizzo /offline/<pacchetto>/<voce>, con
 //! il loro stile e i link interni (relativi) che restano dentro il file. Niente

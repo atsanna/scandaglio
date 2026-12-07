@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Esecuzione della valutazione: ogni ricerca di prova passa dal motore come
 //! dal server pubblico (pesi dei siti, SafeSearch, semantica e reranker secondo
 //! la configurazione), una volta per ogni configurazione da confrontare.

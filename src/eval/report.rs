@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Riassunto di un'esecuzione per la riga di comando: medie per configurazione,
 //! nDCG di ogni ricerca con le differenze, migliori e peggiori, risultati
 //! attesi assenti dall'indice.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda «Tracker di terze parti» della Panoramica: pagine contate, con e
 //! senza tracker, tracker più diffusi. I conteggi vengono dalla fotografia
 //! dell'archivio (stats_cache), rifatta ogni 2 minuti.

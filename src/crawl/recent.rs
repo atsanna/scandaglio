@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Le pagine più recenti per prime: data di un indirizzo (dal percorso, come
 //! /2024/05/31/ o /2024-05-31-titolo) o dalla sitemap (lastmod), per ordinare
 //! la coda di un sito e scartare le pagine troppo vecchie (crawl.max_age_days).

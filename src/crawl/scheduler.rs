@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scelta del prossimo sito da visitare: code, quote per lingua, siti segnalati.
 
 use super::host::{HostState, Lane, ReadyHeap, RobotsState};

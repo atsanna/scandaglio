@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Modalità AI: una conversazione a pagina intera. Ogni domanda cerca nell'indice
 //! (con la prima domanda come contesto) e il modello risponde citando le fonti;
 //! le domande successive portano con sé gli ultimi turni. Stessi flussi della

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Schede sopra e accanto ai risultati: risposta immediata, snippet in
 //! evidenza, scheda informativa.
 

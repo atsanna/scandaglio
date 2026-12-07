@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Analisi del testo multilingue: tokenizzatore Unicode (UAX #29) e
 //! analizzatori con stemming per 18 lingue.
 

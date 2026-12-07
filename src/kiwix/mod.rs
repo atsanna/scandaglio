@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Contenuti di Kiwix: Wikipedia e gli altri progetti Wikimedia in file ZIM
 //! (scandaglio kiwix). Dal catalogo OPDS di Kiwix si scelgono i pacchetti
 //! (kiwix.packages, scheda in Crawl e indice); il lavoro scarica quelli nuovi o

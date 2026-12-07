@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Antonio Sanna
 # Immagine di Scandaglio per docker compose: solo il sistema, l'eseguibile e i dati
 # stanno in dist/ montata in /app. Base CUDA runtime perché i vettori semantici
 # (scandaglio-cuda) usino la scheda grafica quando il container la riceve; GDAL

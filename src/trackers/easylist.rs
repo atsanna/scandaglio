@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Lettura di una lista di filtri in formato Adblock Plus (EasyPrivacy) e
 //! riduzione alle sole regole che riguardano un dominio intero o un dominio con
 //! un percorso: `||dominio^`, `||dominio/percorso`, `||dominio^*/file.js`.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Estrazione da una pagina HTML: titolo, descrizione, intestazioni, testo
 //! principale, link con il loro testo, lingua, data di pubblicazione.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Riquadro «Scheda grafica» della pagina Configurazione: schede riconosciute,
 //! variante CUDA presente o no, e dove girerà il calcolo dei vettori.
 

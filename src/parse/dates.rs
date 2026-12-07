@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Date di pubblicazione: ISO 8601, RFC 3339, RFC 2822, JSON-LD.
 
 /// Legge una data in formato ISO 8601 / RFC 3339 o RFC 2822; scarta le date

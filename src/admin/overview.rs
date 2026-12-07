@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Panoramica: indice, archivio del crawler, esecuzioni, lingue, pesi attivi,
 //! tracker e qualità dei testi.
 

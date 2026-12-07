@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Blocchi fra processi sulla cartella dei dati: un blocco del kernel sul file
 //! (flock), che vale anche fra il computer e i container che montano la stessa
 //! cartella e si libera da solo quando il processo finisce, anche se termina

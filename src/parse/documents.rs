@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Documenti non HTML: PDF, Word (DOCX) e OpenDocument (ODT). Se ne estrae il
 //! testo e il titolo; il resto (lingua, descrizione) come per le pagine.
 

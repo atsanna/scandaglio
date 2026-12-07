@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda «Contenuti di Kiwix» nella pagina Crawl e indice: dal catalogo di
 //! Kiwix (filtrato per lingua e progetto, con due menu) si scelgono i pacchetti
 //! da importare (kiwix.packages); salvando parte il lavoro «scandaglio kiwix»

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Tracker di terze parti: script, pixel, iframe e fogli di un altro sito
 //! che compaiono nella lista EasyPrivacy (data/liste/tracker.txt, scaricata e
 //! ridotta da `scandaglio liste`). Il crawler conta per ogni pagina i siti

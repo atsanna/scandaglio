@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pianificazione dei lavori ([schedule]): ogni mezzo minuto si controlla se un
 //! lavoro è dovuto oggi (giorno scelto, ora passata, non ancora partito oggi) e
 //! lo si avvia se la sua corsia è libera. L'ultimo giorno di avvio di ogni lavoro

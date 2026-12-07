@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Addestramento della testa (scandaglio qualita --addestra esempi.jsonl):
 //! ogni esempio (testo e punteggio da 0 a 5, una riga JSON con "text",
 //! "score", "lang") passa dallo stesso modello e dallo stesso brano delle

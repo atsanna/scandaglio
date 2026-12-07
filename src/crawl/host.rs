@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Stato di ogni sito: coda, robots.txt, pause, lingua; code dei siti pronti.
 
 use super::Job;

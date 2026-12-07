@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pulizia dell'archivio: pagine che non esistono più, pagine e siti che non
 //! rispondono più. Una pagina 404/410 si toglie subito; una che non risponde
 //! solo dopo più fallimenti distanziati nel tempo, così un sito fermo per

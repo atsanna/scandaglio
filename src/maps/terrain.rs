@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Modello del terreno per la vista 3D: le tile di elevazione «Terrain Tiles»
 //! (Mapzen/Tilezen, AWS Open Data, formato Terrarium) del riquadro di ogni
 //! pacchetto, fino a maps.terrain_max_zoom, in tiles/dem-<PAESE>.mbtiles.

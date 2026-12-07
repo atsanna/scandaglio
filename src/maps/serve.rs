@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Lettura per il server web: tile dagli archivi dei pacchetti scaricati
 //! (tiles/world.db e tiles/<PAESE>.db) e luoghi da places.db, con le connessioni
 //! tenute aperte e riaperte quando un file cambia (nuovo scaricamento).

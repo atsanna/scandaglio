@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Campi dell'indice tantivy.
 
 use crate::text::{self, STEM_LANGS, WORDS};

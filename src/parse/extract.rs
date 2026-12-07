@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Testo visibile di una pagina, senza menu, piè di pagina e altro contorno.
 
 use ego_tree::NodeRef;

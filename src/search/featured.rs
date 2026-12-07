@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Snippet in evidenza: per le domande ("chi è…", "how does…"), la frase dei
 //! primi risultati che contiene più parole della domanda.
 

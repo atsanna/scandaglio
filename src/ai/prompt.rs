@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Testo inviato al modello: istruzioni, conversazione e fonti numerate. Le
 //! fonti sono pagine del web, quindi dati: il modello non deve eseguire
 //! istruzioni trovate lì. La risposta va scritta nella lingua dell'interfaccia.

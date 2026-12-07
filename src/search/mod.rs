@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Motore di ricerca: tipi condivisi e stato del motore. La logica sta nei
 //! sottomoduli: query (interpretazione), build (query tantivy), run (ricerca),
 //! assemble (pagina dei risultati), spell (correzioni e completamento), open.

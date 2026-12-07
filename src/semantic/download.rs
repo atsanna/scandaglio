@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scaricamento dei modelli da Hugging Face (scandaglio modello): il modello
 //! semantico multilingual-e5-small in data/models/multilingual-e5-small/ e il
 //! reranker (rerank.model) in data/models/<nome del modello>/.

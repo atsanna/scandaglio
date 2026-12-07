@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Backup e ripristino (scandaglio backup, scandaglio ripristina).
 //!
 //! Il backup salva ciò che non si ricostruisce: l'archivio del crawler e le

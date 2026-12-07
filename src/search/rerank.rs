@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Reranker nel motore: per i primi `rerank.top_n` candidati il cross-encoder
 //! rilegge domanda e brano (titolo e inizio del testo) e il suo giudizio si
 //! mescola all'ordine che c'era (`rerank.weight`). Il modello si carica una

@@ -592,3 +592,16 @@ peak = "Gipfel"
 original = "Originalseite"
 index = "Paketübersicht"
 search_in = "In {name} suchen"
+
+[license]
+# Pagina /licenza e link «Codice sorgente» (AGPL, sezione 13).
+footer = "Quellcode"
+title = "Lizenz und Quellcode"
+intro = "Scandaglio ist freie Software: Sie dürfen sie nutzen, untersuchen, ändern und weitergeben gemäß der GNU Affero General Public License, Version 3 oder (nach Ihrer Wahl) jeder späteren Version."
+source_have = "Der Quellcode dieser Installation ist hier: {link}."
+source_none = "Wer diese Installation betreibt, hat keine Adresse für den Quellcode angegeben: die Lizenz gibt Ihnen das Recht, ihn dort anzufordern."
+modified = "Wenn Sie Scandaglio ändern und anderen über ein Netzwerk zugänglich machen, müssen Sie ihnen den Quellcode Ihrer Version unter derselben Lizenz anbieten."
+data_title = "Daten, Modelle und Komponenten Dritter"
+data = "Die verwendeten Daten und Modelle behalten ihre Lizenzen: Karten © OpenStreetMap-Mitwirkende (ODbL) und Protomaps; Orte von GeoNames (CC BY 4.0); Satellitenbilder © ESA WorldCover project, enthält veränderte Copernicus-Sentinel-Daten (CC BY 4.0); AGEA-Orthofotos (CC BY 4.0); Wetter von Open-Meteo (CC BY 4.0); Inhalte der Kiwix-Pakete unter den Lizenzen der Ursprungsprojekte (Wikipedia: CC BY-SA); MapLibre GL JS (BSD-3-Clause). Die vollständige Liste mit Modellen und Bibliotheken steht in der Datei THIRD-PARTY.md des Quellcodes."
+full = "Vollständiger Lizenztext"
+copyright = "© 2026 Antonio Sanna und Mitwirkende."

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagina dei lavori: quelli in corso, i pulsanti per avviarne, la cronologia.
 
 use super::{now, Finished, Running, Then};

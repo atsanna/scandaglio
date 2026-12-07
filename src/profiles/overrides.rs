@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Valori di ordinamento cambiati da un profilo: "search.pagerank_weight=0.2
 //! rerank.enabled=true", nella stessa forma delle configurazioni della
 //! valutazione (eval::variant). Sono ammessi i numeri e i sì/no delle sezioni

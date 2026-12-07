@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Menu «Profilo» della barra Strumenti: i profili di ordinamento, con quello
 //! in uso segnato; il link cambia solo il profilo (pr=) della stessa ricerca.
 

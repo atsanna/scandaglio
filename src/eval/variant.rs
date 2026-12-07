@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Configurazioni da confrontare in una valutazione: "nome: sezione.chiave=valore …".
 //! "base" (o un nome senza valori) è la configurazione in uso così com'è.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Indirizzi con numero civico dagli estratti OpenStreetMap di Geofabrik (ODbL):
 //! nodi ed edifici con addr:housenumber e addr:street (o addr:place). Il file .pbf
 //! del paese si scarica, si legge in due passate (indirizzi, poi coordinate del

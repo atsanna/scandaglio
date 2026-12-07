@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Antonio Sanna
 """Crea dist/scandaglio.docker.toml, la configurazione usata dai container, come
 copia di dist/scandaglio.toml con gli indirizzi e il modello locale per Docker.
 Non tocca un file già esistente (le modifiche fatte dall'amministrazione restano);
@@ -7,7 +9,7 @@ import os, re, shutil, sys
 
 DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dist")
 SRC, DST = os.path.join(DIST, "scandaglio.toml"), os.path.join(DIST, "scandaglio.docker.toml")
-URL = os.environ.get("SCANDAGLIO_URL", "https://scandaglio.docker.localdev")
+URL = os.environ.get("SCANDAGLIO_URL", "https://" + os.environ.get("SCANDAGLIO_HOST", "scandaglio.localhost"))
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:4b-instruct")
 
 SET = {

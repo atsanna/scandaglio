@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Antonio Sanna */
 /* VOICE everyday: a tool used many times a day, calm and exact
    IDEA a nautical chart: the sounding line measures the depth of the web
    PICTURE home: full-width chart with isobaths, soundings and a lead line dropping from the search box
@@ -71,9 +73,10 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;paddin
 footer .wrap{display:flex;flex-wrap:wrap;gap:6px 22px}
 footer a{color:var(--muted)}
 footer.lf{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:13px 26px;font-size:13.5px;background:color-mix(in srgb,var(--bg) 82%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(6px);margin-top:40px}
-footer.lf a,footer.lf button{color:var(--muted);background:none;border:0;font:inherit;cursor:pointer;padding:0}
+footer.lf a,footer.lf button{color:var(--muted);background:none;border:0;font:inherit;cursor:pointer;padding:0;white-space:nowrap}
 footer.lf a:hover,footer.lf button:hover{color:var(--ink);text-decoration:underline}
-footer.lf .mid{flex:1;text-align:center}
+footer.lf .mid{flex:1 0 auto;text-align:center}
+footer.lf .copy{color:var(--muted);opacity:.85}
 @media (max-width:640px){footer.lf .mid{flex-basis:100%;order:3;text-align:left}}
 /* results header and tools */
 .top{background:var(--bg);border-bottom:1px solid var(--line)}
@@ -464,6 +467,7 @@ aside .panel.aio-side{position:static}
 .lite .figline+.figline{margin-top:6px}
 .lite .figline a{color:inherit;text-decoration:underline dotted}
 .lite footer.lf{position:relative;z-index:2;margin-top:0}
+.lite .notice{position:relative;z-index:2;max-width:760px;margin:0 auto 14px;padding:0 20px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.45}
 @media (max-width:640px){.lite .topnav .hide-s{display:none}.lite .chip span{display:none}}
 
 /* Pannellino «Aspetto» della home */

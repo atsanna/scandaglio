@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Classificatore di qualità dei testi: ogni pagina riceve un punteggio da 0
 //! a 5 sul valore del suo contenuto (0 problematico: spam, testo rotto,
 //! pornografia; 1 nessun valore; 2 minimo; 3 di base; 4 buono; 5 eccellente),

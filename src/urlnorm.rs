@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Normalizzazione degli URL: una sola forma per pagina, così il crawler non
 //! scarica due volte la stessa cosa.
 

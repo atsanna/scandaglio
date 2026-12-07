@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Costruzione della query tantivy: campi pesati, forme flesse, frasi, filtri.
 
 use super::query::{ParsedQuery, Scope, Word};

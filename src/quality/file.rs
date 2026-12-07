@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Archivio dei punteggi di qualità (data/quality.bin), accanto a vectors.bin:
 //! per ogni pagina id e punteggio in un byte (punteggio × 50, da 0 a 250).
 //! In testa la mediana dei punteggi (la pagina «tipica», che nell'ordinamento

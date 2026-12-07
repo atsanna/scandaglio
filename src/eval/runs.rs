@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Esecuzioni salvate in data/valutazione/AAAAMMGG-HHMMSS.json: data, configurazioni
 //! confrontate, misure di ogni ricerca e medie. L'amministrazione le legge per
 //! la cronologia e per i confronti.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Impostazioni condivise fra server pubblico, amministrazione e crawler, in
 //! `data/settings.db`: pesi dei siti e segnalazioni. Ogni scrittura aumenta un
 //! numero di versione, così gli altri processi sanno quando rileggere.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Stile MapLibre per le tile Protomaps (schema v4): colori chiari, etichette nella
 //! lingua dell'interfaccia con ripiego sul nome locale. Gli indirizzi sono
 //! relativi: la pagina li completa con l'origine del sito.

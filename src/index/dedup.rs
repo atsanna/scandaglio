@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Quasi-duplicati: simhash a 4 bande da 16 bit, distanza di Hamming ≤ 3.
 //! Fra due copie resta quella con PageRank più alto.
 

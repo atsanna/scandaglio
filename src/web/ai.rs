@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Panoramica AI in cima ai risultati, in streaming: la pagina la chiede dopo
 //! il caricamento (la ricerca non aspetta il modello) e il testo compare man
 //! mano. Le domande successive ("Chiedi qualsiasi cosa") continuano la

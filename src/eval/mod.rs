@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Insieme di prova per l'ordinamento: un centinaio di ricerche con i risultati
 //! attesi (judgments), le misure di qualità (metrics), le configurazioni da
 //! confrontare (variant), l'esecuzione sul motore (runner) e le esecuzioni

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Risultati attesi: un indirizzo esatto, l'inizio di un indirizzo o un sito
 //! intero, con un voto da 1 a 3. Il confronto non bada alle piccole differenze
 //! fra indirizzi: http o https, «www.» davanti, barra finale, frammento (#…),

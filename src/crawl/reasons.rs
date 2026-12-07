@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Perché un indirizzo non è entrato nell'archivio: codici salvati nella tabella
 //! skips e mostrati (tradotti) dall'amministrazione. Formato: codice[:dettaglio].
 

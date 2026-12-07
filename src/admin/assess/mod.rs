@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagina Valutazione: esecuzioni dell'insieme di prova con le medie, confronto
 //! ricerca per ricerca fra due esecuzioni, modifica delle ricerche di prova e
 //! avvio di una nuova esecuzione.

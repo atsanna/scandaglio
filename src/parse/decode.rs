@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Decodifica dei byte di una pagina nel suo charset.
 
 /// Decodifica i byte della pagina: charset dell'header, poi `<meta charset>`, poi UTF-8.

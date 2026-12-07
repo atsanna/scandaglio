@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scrittura dei documenti nell'indice tantivy.
 
 use super::docs::{path_depth, Doc};

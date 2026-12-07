@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Il file delle valutazioni (data/valutazione.toml): le ricerche di prova con
 //! i risultati attesi e il loro voto. Si scrive a mano o dall'amministrazione;
 //! se manca si usa quello incluso nell'eseguibile (valutazione.toml del

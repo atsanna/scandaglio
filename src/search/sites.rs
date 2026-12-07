@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Statistiche per sito sull'indice, per l'amministrazione.
 
 use super::Engine;

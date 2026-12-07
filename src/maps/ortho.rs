@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ortofoto AGEA (foto aeree dei voli 2022–2024, 20 cm, CC BY 4.0): un archivio
 //! per pacchetto, tiles/orto-<PAESE>.mbtiles, con tile WebP fino allo zoom 17.
 //! Si preparano con tools/ortofoto.py (dalla copia nazionale di MindEarth su

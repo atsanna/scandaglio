@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 // Scheda Mappe: MapLibre con lo stile e le tile del nostro server, ricerca dei
 // luoghi in /mappe/cerca, elenco dei risultati a sinistra come nei motori noti.
 const box = document.getElementById("map"), T = JSON.parse(box.dataset.t);

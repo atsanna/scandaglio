@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagine dell'archivio da indicizzare, una sola per URL finale. Con milioni
 //! di pagine non si tengono tutte in memoria: un primo passaggio leggero
 //! (catalogo: id, sito, simhash) serve a PageRank e quasi-duplicati; il testo

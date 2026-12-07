@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda Mappe: pagina con MapLibre, ricerca dei luoghi (GeoNames), tile e file
 //! statici letti da data/mappe. Nessuna richiesta a server esterni.
 

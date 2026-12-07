@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Antonio Sanna
 # Prepara dist/: l'eseguibile con accanto configurazione, semi e dati.
 # Si può rilanciare dopo ogni modifica al codice: aggiorna solo l'eseguibile,
 # configurazione, semi e dati già presenti restano come sono.

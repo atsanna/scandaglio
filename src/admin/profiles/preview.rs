@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Anteprima di un profilo: la stessa ricerca senza profilo e con il profilo,
 //! i primi 10 risultati affiancati, con lo spostamento di ogni risultato; e il
 //! pulsante per valutarlo sull'insieme di prova.

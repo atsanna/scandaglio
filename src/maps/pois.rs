@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Punti di interesse cercabili («distributore esso la caletta»): dal file OSM
 //! degli indirizzi si tengono i nodi e gli edifici con un nome (o una marca) e una
 //! categoria (amenity, shop, tourism, leisure, historic, office, craft,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ricerche di prova: elenco, modulo per aggiungerne o modificarne una con i
 //! suoi risultati attesi, cancellazione. Il file data/valutazione.toml si
 //! riscrive in modo atomico (file temporaneo e poi rinomina).

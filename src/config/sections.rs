@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Le sezioni di `scandaglio.toml`. I valori predefiniti non stanno qui ma
 //! nel file di esempio stesso (TEMPLATE): un'unica fonte, che è anche ciò che
 //! la pagina Configurazione dell'amministrazione mostra e modifica.
@@ -234,6 +236,8 @@ pub struct ServerSection {
     pub reports_per_hour: i64,
     pub image_max_kb: usize,
     pub thumbs_cache_mb: u64,
+    /// Dove si scarica il codice sorgente di questa installazione (AGPL, sezione 13).
+    pub source_url: String,
 }
 
 /// Scheda grafica per i modelli (vettori semantici).
@@ -306,6 +310,10 @@ pub struct UiSection {
     pub follow_browser: bool,
     /// Effetto della home per chi non ne ha scelto uno: chart, wave, particles, queries, none.
     pub home_effect: String,
+    /// Nota di chi gestisce l'installazione, in fondo alla home (testo semplice).
+    pub home_notice: String,
+    /// Riga del copyright nel piè di pagina («© 2026 …»); vuota = nessuna.
+    pub copyright: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]

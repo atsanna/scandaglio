@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scaricamento del modello immagini–testo (scandaglio modello immagini) da
 //! Hugging Face in data/models/<nome>/: ripreso da dove si era fermato se
 //! interrotto, con dimensione e impronta SHA-256 controllate quando Hugging

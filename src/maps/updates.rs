@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Avviso di mappe aggiornate: una volta al giorno l'amministrazione confronta le
 //! copie locali con le fonti (build del planet di Protomaps, estratti di
 //! Geofabrik per gli indirizzi, file di GeoNames, voli AGEA delle ortofoto) e

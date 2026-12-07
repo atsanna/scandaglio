@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Barra Strumenti (periodo, lingua, alla lettera, profilo) e pannello Affina.
 
 use super::layout::more_menu;

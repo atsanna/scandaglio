@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Modalità aggiornamento: ricontrolla le pagine archiviate da più tempo e
 //! decide cosa fare in base alla risposta (pulizia in crate::cleanup).
 

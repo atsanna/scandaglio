@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Il lavoro `scandaglio immagini`: per le immagini delle pagine indicizzate
 //! (le immagini della pagina e l'anteprima og:image) calcola i vettori che
 //! mancano, a bassa priorità e riusando quelli già calcolati. Le immagini si

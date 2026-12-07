@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Lettura degli eventi in streaming (server-sent events) delle API dei
 //! modelli: righe "data: …" separate da righe vuote, che arrivano a pezzi.
 

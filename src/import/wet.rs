@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Lettura in streaming dei file WET (WARC con il testo già estratto delle pagine).
 
 use crate::text::iso3_to_2;

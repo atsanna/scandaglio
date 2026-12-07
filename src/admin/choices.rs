@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Valori ammessi per le opzioni della pagina Configurazione, per mostrarle come
 //! menu a tendina: scelta singola, scelta multipla, o testo libero con suggerimenti.
 

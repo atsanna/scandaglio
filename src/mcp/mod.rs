@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Server MCP (Model Context Protocol) su stdin/stdout: `scandaglio mcp`.
 //! Gli assistenti (Claude Code, Claude Desktop e altri client MCP) lo avviano
 //! come processo e lo usano per cercare nell'indice, leggere pagine e, se

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Immagini cercate per contenuto ([images], spente di default): un modello
 //! immagini–testo multilingue (SigLIP 2, in locale con candle) trasforma le
 //! immagini delle pagine indicizzate e le ricerche in vettori dello stesso

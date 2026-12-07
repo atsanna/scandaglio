@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ciclo principale del crawler: ripresa, siti segnalati, invio delle richieste, registro.
 
 use super::fetch::{build_client, fetch_page, fetch_robots};

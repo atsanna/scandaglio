@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Strumenti MCP per usare il motore: ricerca, lettura di una pagina, statistiche.
 
 use super::{admin_tools, Ctx};

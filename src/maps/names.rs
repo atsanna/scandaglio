@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Nomi nelle lingue dell'interfaccia per punti di interesse e vie degli
 //! indirizzi: dai tag OSM `name:xx` (punti di interesse, strade) e
 //! `addr:street:xx` (indirizzi), tenuti in una colonna di testo

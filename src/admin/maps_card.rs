@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda «Pacchetti di mappe» nella pagina Crawl e indice: scelta dei paesi
 //! (maps.packages) con lo stato di ognuno; salvando parte lo scaricamento, che
 //! aggiunge i pacchetti nuovi e toglie quelli non più scelti.

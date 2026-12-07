@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Siti simili: per ogni sito con abbastanza pagine, il vettore medio dei
 //! vettori semantici delle sue pagine (data/sites.bin). Due siti sono simili se
 //! i loro vettori medi sono vicini: stesso tema, anche in lingue diverse.
@@ -135,6 +137,6 @@ mod tests {
     fn domini() {
         assert_eq!(root("www.blog.esempio.it"), "esempio.it");
         assert_eq!(root("news.bbc.co.uk"), "bbc.co.uk");
-        assert_eq!(root("gisdoc.it"), "gisdoc.it");
+        assert_eq!(root("esempio.it"), "esempio.it");
     }
 }

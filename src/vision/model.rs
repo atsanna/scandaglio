@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Il modello immagini–testo (famiglia SigLIP, con candle): la parte visiva
 //! trasforma un'immagine in un vettore, la parte testuale fa lo stesso con la
 //! ricerca, nello stesso spazio; immagine e testo che si somigliano hanno

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Preferenze di chi cerca, salvate solo in un cookie del browser.
 
 use axum::http::{header, HeaderMap};

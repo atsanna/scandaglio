@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Siti: elenco con pagine archiviate e indicizzate, PageRank e peso; dettaglio di un sito.
 
 use super::data;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagina Configurazione: tutte le opzioni di scandaglio.toml, con la loro
 //! spiegazione, modificabili. Il file si riscrive conservando commenti e
 //! formattazione; il server pubblico applica i valori nuovi entro pochi

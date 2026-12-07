@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Funzioni di servizio per le pagine: escape, numeri e date nella lingua
 //! dell'interfaccia, nomi delle lingue, etichette.
 

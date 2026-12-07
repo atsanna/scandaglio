@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Catalogo dei pacchetti di Kiwix (OPDS), tenuto in data/kiwix/catalogo.json e
 //! riletto al massimo una volta al giorno. Si tengono solo i tipi di pacchetto che
 //! l'import sa trasformare in indirizzi veri, riconosciuti dalla cartella di

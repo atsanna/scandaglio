@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Struttura comune delle pagine: intestazione, moduli di ricerca, piè di pagina.
 
 use super::params::Params;
@@ -89,7 +91,7 @@ pub(crate) fn footer_with(l: L, look: bool) -> String {
         String::new()
     };
     format!(
-        r#"<footer class="lf"><a href="/aiuto#privacy">{}</a><a href="/aiuto">{}</a><a href="/stats">{}</a><span class="mid"><a href="/aiuto#ranking">{}</a></span><a href="/segnala">{}</a><a href="/api/search?q={}">API</a><a href="/impostazioni">{}</a>{aspect}</footer>"#,
+        r#"<footer class="lf"><a href="/aiuto#privacy">{}</a><a href="/aiuto">{}</a><a href="/stats">{}</a><span class="mid"><a href="/aiuto#ranking">{}</a></span><a href="/segnala">{}</a><a href="/api/search?q={}">API</a><a href="{source}" rel="noopener">{source_label}</a><a href="/impostazioni">{}</a>{aspect}{copy}</footer>"#,
         esc(l.t("layout.no_tracking")),
         esc(l.t("nav.help")),
         esc(l.t("nav.stats")),
@@ -97,7 +99,19 @@ pub(crate) fn footer_with(l: L, look: bool) -> String {
         esc(l.t("nav.report")),
         super::util::enc(l.t("layout.api_example")),
         esc(l.t("nav.settings")),
+        source = esc(&source_url()),
+        copy = {
+            let c = crate::config::current().ui.copyright.trim().to_string();
+            if c.is_empty() { String::new() } else { format!(r#"<span class="copy">{}</span>"#, esc(&c)) }
+        },
+        source_label = esc(l.t("license.footer")),
     )
+}
+
+/// Dove si trova il codice sorgente (AGPL, sezione 13): server.source_url, o la pagina /licenza.
+pub(crate) fn source_url() -> String {
+    let u = crate::config::current().server.source_url.trim().to_string();
+    if u.starts_with("https://") || u.starts_with("http://") { u } else { "/licenza".into() }
 }
 
 pub(crate) fn header(p: &Params, tools: &str, l: L) -> String {

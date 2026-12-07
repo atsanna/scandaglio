@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda Immagini e miniature: le immagini delle pagine trovate il cui testo
 //! alternativo contiene le parole cercate (e, se accese, quelle trovate per
 //! contenuto: visual.rs); l'indirizzo d'origine di un'immagine si ricava solo

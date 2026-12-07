@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Archivio SQLite del crawler: URL scoperti, pagine scaricate e link fra pagine.
 //! Le scritture passano da un unico thread, a transazioni raggruppate.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Immagini satellitari dei pacchetti: il mosaico Sentinel-2 2021 di ESA
 //! WorldCover (10 m, CC BY 4.0, «© ESA WorldCover project / Contains modified
 //! Copernicus Sentinel data (2021)»): le celle 1°×1° del paese si scaricano dal

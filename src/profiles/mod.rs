@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Profili di ordinamento: regole salvate («Notizie recenti», «Senza
 //! commercio»…) che chi cerca sceglie per una ricerca. Ogni profilo combina
 //! filtri (siti, lingue, tipi di file e di pagina, età, parole dell'indirizzo),

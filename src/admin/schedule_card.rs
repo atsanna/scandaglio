@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Riquadro «Pianificazione» nella pagina Crawl e indice: per ogni lavoro quando
 //! è pianificato, il prossimo avvio e l'ultimo; si modifica in Configurazione.
 

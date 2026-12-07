@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ricerca semantica: il modello multilingual-e5-small (in locale, con candle)
 //! trasforma pagine e query in vettori che ne rappresentano il significato.
 //! I vettori si calcolano a parte (scandaglio vettori), dopo l'indice, a bassa

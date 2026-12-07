@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 // Effetti della home (impostazioni «Effetto della home»; ui.home_effect): onda,
 // particelle e ricerche disegnati su un canvas al posto della carta nautica,
 // oppure un fondo fermo. Si fermano con «riduci animazioni», a scheda nascosta e

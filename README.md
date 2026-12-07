@@ -4,6 +4,17 @@ Motore di ricerca generalista e multilingue scritto in Rust: crawler, import da
 Common Crawl, indice, ranking, ricerca semantica, panoramica AI e interfaccia
 web in un solo eseguibile, con un servizio di amministrazione separato.
 
+> **In English.** Scandaglio is a self-hosted, multilingual web search engine
+> written in Rust: a polite crawler, a Tantivy index, semantic search and
+> reranking with local models, an optional AI overview (local or remote LLM),
+> offline maps (OpenStreetMap, orthophotos), Kiwix/ZIM offline content and an
+> admin service that stays on your network. The interface comes in Italian,
+> English, French, German, Spanish and Portuguese; this documentation is in
+> Italian. Free software under the [GNU AGPL-3.0-or-later](LICENSE).
+
+Software libero sotto licenza [GNU AGPL-3.0-or-later](LICENSE): vedi
+[Licenza](#licenza) più sotto.
+
 ## Uso
 
 ```bash
@@ -336,7 +347,7 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   processori (pacchetti `zarr>=3 obstore numpy pillow`), poi il file si copia in
   `tiles/orto-<PAESE>.mbtiles`:
 
-      # su aiserver, una regione alla volta nello stesso archivio di lavoro:
+      # sulla macchina potente, una regione alla volta nello stesso archivio di lavoro:
       python3 tools/ortofoto.py lavoro.mbtiles 11.44 40.78 14.03 42.84 --delta delta-lazio.mbtiles
       # qui, dopo aver copiato il delta in tiles/:
       python3 tools/ortofoto.py orto-IT.mbtiles --unisci delta-lazio.mbtiles --pota sat-IT.mbtiles
@@ -441,15 +452,18 @@ nessuna pagina web dell'indice ne parla.
 
 ## Docker e Traefik
 
-`docker-compose.yml` avvia Scandaglio dietro il Traefik già installato (rete
-esterna `web`, certificati del file provider):
+`docker-compose.yml` avvia Scandaglio dietro un Traefik già installato (rete
+esterna `web`, certificati del file provider). Nome del sito e reti ammesse
+all'amministrazione si scelgono in un file `.env` accanto al compose (escluso da
+git): copiare `.env.example` e cambiare `SCANDAGLIO_HOST`,
+`SCANDAGLIO_ADMIN_ALLOW`, `SCANDAGLIO_URL` e `OLLAMA_MODEL`.
 
 | Servizio | Cosa fa |
 |---|---|
-| `search` | ricerca pubblica su `https://scandaglio.docker.localdev` (http rinvia a https) |
-| `admin` | amministrazione su `https://scandaglio.docker.localdev/admin`, raggiungibile solo dalla macchina, da Docker e dalle reti locali (ipAllowList di Traefik: 127.0.0.1, 10/8, 172.16/12, 192.168/16, 192.169.0/24); riceve la scheda grafica per i vettori |
+| `search` | ricerca pubblica su `https://$SCANDAGLIO_HOST` (http rinvia a https) |
+| `admin` | amministrazione su `https://$SCANDAGLIO_HOST/admin`, raggiungibile solo dalla macchina, da Docker e dalle reti in `SCANDAGLIO_ADMIN_ALLOW` (ipAllowList di Traefik; di serie 127.0.0.1, 10/8, 172.16/12, 192.168/16); riceve la scheda grafica per i vettori |
 | `ollama` | modello locale per la panoramica AI, con la scheda grafica, solo sulla rete interna |
-| `ollama-pull` | alla prima partenza scarica il modello (`OLLAMA_MODEL`, predefinito `qwen3:4b-instruct`, che risponde senza ragionare prima ed entra nei 6 GB della Quadro RTX 3000 con la cache compatta (`OLLAMA_KV_CACHE_TYPE=q8_0`)) ed esce |
+| `ollama-pull` | alla prima partenza scarica il modello (`OLLAMA_MODEL`, predefinito `qwen3:4b-instruct`, che risponde senza ragionare prima ed entra in una scheda da 6 GB con la cache compatta (`OLLAMA_KV_CACHE_TYPE=q8_0`)) ed esce |
 
 Eseguibile, configurazione e dati non sono nell'immagine: `./dist` è montata in
 `/app` (i modelli di Ollama in `dist/ollama`). L'immagine (`docker/Dockerfile`) è
@@ -1072,6 +1086,37 @@ robots.txt (e il suo `Crawl-delay`), una alla volta per sito con almeno
 
 Le idee per gli sviluppi futuri, con priorità e stima del lavoro, sono in
 [ROADMAP.md](ROADMAP.md).
+
+## Licenza
+
+Copyright © 2026 Antonio Sanna e chi ha contribuito.
+
+Scandaglio è software libero: si può ridistribuire e modificare secondo la
+[GNU Affero General Public License](LICENSE) pubblicata dalla Free Software
+Foundation, versione 3 o (a scelta) una versione successiva
+(`SPDX-License-Identifier: AGPL-3.0-or-later`, in testa a ogni file sorgente).
+È distribuito nella speranza che sia utile, ma SENZA ALCUNA GARANZIA; per i
+dettagli vedere il testo della licenza.
+
+**Chi lo offre in rete.** La sezione 13 dell'AGPL chiede di offrire il codice
+sorgente a chi usa il servizio attraverso la rete. Scandaglio lo fa da sé: in
+fondo a ogni pagina c'è il link «Codice sorgente», che porta a
+`server.source_url` (l'indirizzo del proprio repository, da indicare in
+Configurazione se si modifica il programma) o, se vuoto, alla pagina `/licenza`
+con la licenza e il testo completo (`/licenza.txt`). La nota in fondo alla home
+(`ui.home_notice`) e la riga del copyright (`ui.copyright`) si scelgono in
+Configurazione.
+
+**Dati, modelli e librerie di terzi.** Restano sotto le loro licenze (OpenStreetMap
+ODbL, GeoNames, ESA WorldCover e AGEA CC BY 4.0, contenuti Kiwix secondo i
+progetti d'origine, modelli scaricati con le loro licenze, librerie Rust MIT,
+Apache-2.0, BSD e simili): l'elenco è in [THIRD-PARTY.md](THIRD-PARTY.md). Il
+repository non contiene dati né modelli, a parte la piccola testa del
+classificatore di qualità (addestrata su FineWeb-C, ODC-By 1.0): si scaricano
+all'uso, dalle fonti originali.
+
+**Contribuire.** Vedi [CONTRIBUTING.md](CONTRIBUTING.md); per le vulnerabilità
+[SECURITY.md](SECURITY.md).
 
 ## Problemi comuni
 

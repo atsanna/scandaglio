@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Immagini servite dal nostro server, così chi cerca non viene contattato dai
 //! siti d'origine. Si scaricano solo immagini presenti nell'indice (mai un
 //! indirizzo arbitrario), si rifiutano gli SVG (possono contenere script) e se

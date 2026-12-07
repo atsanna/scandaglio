@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagina «Siti simili»: i siti dal tema più vicino a quello indicato,
 //! secondo i vettori semantici medi delle loro pagine.
 

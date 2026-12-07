@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Controllo e pulizia di un profilo prima di accettarlo: chiave, siti, lingue,
 //! tipi, parole dell'indirizzo, pesi e valori di ordinamento.
 

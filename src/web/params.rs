@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Parametri della pagina dei risultati e opzioni di ricerca che ne derivano.
 
 use super::prefs::Prefs;

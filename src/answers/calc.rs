@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Calcolatrice: espressioni con + − × ÷ ^ %, parentesi, funzioni e costanti.
 //! "2+2", "3,5 * 2", "sqrt(16) + 2^3", "15% di 80", "sin(pi/2)".
 

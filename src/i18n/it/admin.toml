@@ -570,11 +570,14 @@ trust_proxy = "Dietro un proxy (nginx, Caddy): prendi l'IP del visitatore da X-F
 compression = "Comprimi le risposte (gzip, brotli)."
 reports_per_hour = "Segnalazioni di siti accettate al massimo all'ora dal modulo pubblico."
 image_max_kb = "Immagini: dimensione massima scaricata, in KB, e spazio per le miniature, in MB."
+source_url = "Indirizzo del codice sorgente di questa installazione, mostrato come «Codice sorgente» in fondo a ogni pagina: la licenza AGPL chiede di offrirlo a chi usa il servizio in rete. Con modifiche proprie va indicato il proprio repository. Vuoto = il link porta alla pagina /licenza."
 
 [admin.cfg.ui]
 lang = "Lingua predefinita delle interfacce (ricerca e amministrazione): it, en, fr, de, es, pt, o un'altra di cui esiste il catalogo."
 follow_browser = "Usa la lingua del browser del visitatore, se c'è il suo catalogo. Chi cerca può comunque sceglierne un'altra nelle impostazioni."
 home_effect = "Effetto della home per chi non ne ha scelto uno nelle impostazioni: \"chart\" (carta nautica), \"wave\" (onda), \"particles\" (particelle), \"queries\" (l'onda rivela operatori di ricerca) o \"none\" (fondo fermo). Gli effetti animati si fermano con «riduci animazioni» del sistema e quando la scheda non si vede."
+home_notice = "Nota di chi gestisce questa installazione, in fondo alla home (testo semplice, uguale in tutte le lingue): per esempio chi la offre e a che titolo. Vuota = nessuna."
+copyright = "Riga del copyright nel piè di pagina di tutte le pagine, per esempio \"© 2026 Il mio motore\". Vuota = nessuna."
 
 [admin.cfg.admin]
 disk_dirs = "Cartelle in più di cui la Panoramica mostra la dimensione accanto ai dati, relative alla cartella della configurazione (per esempio ollama, con i modelli del docker-compose) o assolute."
@@ -582,7 +585,7 @@ addr = "Servizio di amministrazione (scandaglio admin): dati dell'indice, statis
 allow_remote = "Permette un indirizzo non locale. Lascialo a false se non sai di averne bisogno."
 auto_crawl_suggestions = "Approvare una segnalazione avvia da sé un crawl (o la passa a quello in corso) e poi aggiorna l'indice con le sole pagine nuove, senza ricostruirlo."
 base_path = "Prefisso dei percorsi quando un proxy (per esempio Traefik) serve l'amministrazione sotto il sito pubblico: \"/admin\". Vuoto = alla radice."
-public_url = "Indirizzo del sito pubblico per i link dell'amministrazione (copia cache delle pagine), per esempio \"https://scandaglio.docker.localdev\". Vuoto = http://server.addr."
+public_url = "Indirizzo del sito pubblico per i link dell'amministrazione (copia cache delle pagine), per esempio \"https://cerca.esempio.it\". Vuoto = http://server.addr."
 
 # Nomi delle lingue dei documenti (codici ISO).
 [admin.langname]

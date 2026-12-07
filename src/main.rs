@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scandaglio: motore di ricerca generalista e multilingue.
 //!
 //!   scandaglio crawl    scandaglia il web a partire da seeds.txt

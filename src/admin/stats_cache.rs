@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Conteggi dell'archivio calcolati in background: con milioni di indirizzi
 //! ogni conteggio richiede secondi, quindi le pagine Panoramica e Siti leggono
 //! l'ultima fotografia (rifatta ogni 2 minuti) invece di aspettare.

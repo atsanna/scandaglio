@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Meteo nella scheda del luogo: /meteo?lat=…&lon=… chiede a Open-Meteo (dati
 //! CC BY 4.0, «Weather data by Open-Meteo.com») le condizioni attuali e i
 //! prossimi giorni. La richiesta parte dal nostro server con le sole coordinate

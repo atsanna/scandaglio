@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Lingua dell'amministrazione: scelta per richiesta (cookie, poi browser),
 //! selettore nella barra laterale, messaggi di esito come chiavi di catalogo.
 

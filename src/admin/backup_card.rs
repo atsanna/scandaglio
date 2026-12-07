@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda «Backup» nella pagina Crawl e indice: i backup presenti (data e
 //! dimensione), «Fai un backup adesso» e, per ognuno, la verifica e il
 //! ripristino con conferma. Backup e verifica girano nella corsia in background,

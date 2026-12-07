@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Archivio dei vettori delle pagine (data/vectors.bin): per ogni pagina id,
 //! impronta del testo (per riusare il vettore se la pagina non cambia) e il
 //! vettore ridotto a 384 byte (un byte per componente, con la sua scala).

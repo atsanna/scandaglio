@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Testo della risposta AI → HTML sicuro, nello stile di una panoramica:
 //! paragrafi, elenchi puntati e numerati, **grassetto**, e citazioni [n]
 //! raggruppate in un'etichetta col nome del sito ("wikipedia.org +2").

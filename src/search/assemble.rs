@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Dai documenti trovati alla pagina dei risultati: varietà dei siti, filtri, snippet, ricerche correlate.
 
 use super::{Engine, Hit, Results, SearchOptions, STOPWORDS};

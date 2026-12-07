@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 // Pannellino «Aspetto» della home: effetto e tema cambiati al volo, salvati nel
 // cookie delle impostazioni (/impostazioni/aspetto) senza toccare il resto.
 const lookBtn = document.querySelector('.lookbtn'), look = document.getElementById('look');

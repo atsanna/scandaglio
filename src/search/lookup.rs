@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ricerca delle pagine di un sito per indirizzo, senza ordinamento: serve a
 //! controllare che i risultati attesi della valutazione siano nell'indice.
 

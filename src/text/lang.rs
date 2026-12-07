@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Codici e nomi delle lingue.
 
 /// Converte i codici ISO 639-3 di whatlang nei codici a due lettere, dove esistono.

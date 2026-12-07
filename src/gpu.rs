@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Schede grafiche: riconoscimento (con nvidia-smi, che arriva col driver) e
 //! scelta del dispositivo per i modelli. Il supporto CUDA sta in una variante
 //! a parte dell'eseguibile, `scandaglio-cuda` (feature "cuda"), perché si lega

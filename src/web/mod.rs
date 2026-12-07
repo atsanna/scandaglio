@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Server web. Nessuna risorsa esterna (font, script, icone): chi cerca non
 //! viene tracciato da terzi. Le preferenze stanno in un cookie, solo sul browser.
 
@@ -21,6 +23,7 @@ mod profile_menu;
 mod report;
 mod results;
 mod search_cache;
+mod license;
 mod settings;
 mod site;
 pub(crate) use site::favicon as favicon_svg;
@@ -56,6 +59,8 @@ pub async fn serve(state: Arc<AppState>, addr: &str) -> Result<()> {
         .route("/favicon.svg", get(site::favicon))
         .route("/favicon.ico", get(site::favicon_ico))
         .route("/robots.txt", get(site::robots))
+        .route("/licenza", get(license::page_license))
+        .route("/licenza.txt", get(license::text))
         .route("/sitemap.xml", get(site::sitemap))
         .route("/search", get(results::search))
         .route("/fortunato", get(api::lucky))

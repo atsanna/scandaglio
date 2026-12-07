@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Amministrazione sotto un prefisso (admin.base_path, per esempio "/admin" dietro
 //! Traefik): le pagine scrivono i link dalla radice ("/siti"), qui si aggiunge il
 //! prefisso ai link delle pagine HTML e ai rinvii (Location).

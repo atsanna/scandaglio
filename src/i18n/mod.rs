@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Interfacce multilingua: cataloghi di testi per lingua, inclusi
 //! nell'eseguibile (src/i18n/<lingua>/*.toml) e correggibili o estendibili con
 //! file lang/<lingua>.toml accanto alla configurazione. Una lingua nuova si

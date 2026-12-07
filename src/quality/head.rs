@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! La «testa» del classificatore: una regressione lineare sul vettore
 //! semantico della pagina (384 numeri di multilingual-e5-small), che dà un
 //! punteggio da 0 a 5. Quella inclusa nell'eseguibile (testa.json) è stata

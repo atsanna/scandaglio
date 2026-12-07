@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Misure di qualità di una lista di risultati rispetto ai risultati attesi.
 //!
 //! Ogni risultato atteso vale una volta sola: il primo risultato che lo

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Riconoscimento della lingua di un testo (crawl.lang_model): il modello
 //! fastText lid.176 (176 lingue, circa 1 MB, licenza CC BY-SA 3.0) se è in
 //! data/models/lid.176/, altrimenti whatlang. lid.176 è molto più preciso sui

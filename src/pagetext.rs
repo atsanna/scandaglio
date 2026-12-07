@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Testo delle pagine letto dall'archivio del crawler (crawl.db). L'indice
 //! cerca nel testo e nei titoli interni ma non li conserva: estratti, risposte
 //! in evidenza, reranker, copia cache, fonti della panoramica AI, get_page

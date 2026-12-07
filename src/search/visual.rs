@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Immagini cercate per contenuto nella scheda Immagini ([images]): la ricerca
 //! diventa un vettore con la parte testuale del modello, si cercano le immagini
 //! con il vettore più vicino (confronto con tutte, in parallelo), si tengono

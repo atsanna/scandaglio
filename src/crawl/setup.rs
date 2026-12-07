@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Preparazione di un crawl: stato salvato, semi e siti segnalati.
 
 use super::{CrawlConfig, Crawler, Job};

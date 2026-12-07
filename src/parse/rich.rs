@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Dati strutturati schema.org (JSON-LD) per i risultati arricchiti:
 //! valutazioni, ricette, eventi, prodotti, domande frequenti, video.
 

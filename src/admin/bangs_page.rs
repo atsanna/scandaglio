@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagina Scorciatoie: l'elenco dei «!bang» (`!w roma` → Wikipedia), con
 //! aggiunta, modifica e cancellazione. Il server pubblico le ricarica da solo.
 

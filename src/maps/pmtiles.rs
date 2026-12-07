@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Formato PMTiles v3 (https://github.com/protomaps/PMTiles, spec v3): intestazione,
 //! directory compresse con varint, identificativi di tile sulla curva di Hilbert.
 

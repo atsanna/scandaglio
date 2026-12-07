@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Impronte dei testi: FNV-1a e simhash per i quasi-duplicati.
 
 use unicode_segmentation::UnicodeSegmentation;

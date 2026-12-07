@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ora in una città: "che ore sono a Tokyo", "ora a New York", "time in London".
 //! Qui solo i dati (ora, data, fuso); i testi li compone `answers` nella lingua.
 

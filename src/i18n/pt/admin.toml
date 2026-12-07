@@ -561,11 +561,14 @@ trust_proxy = "Atrás de um proxy (nginx, Caddy): obter o IP do visitante de X-F
 compression = "Comprimir as respostas (gzip, brotli)."
 reports_per_hour = "Sugestões de sites aceites no máximo por hora a partir do formulário público."
 image_max_kb = "Imagens: tamanho máximo transferido, em KB, e espaço para as miniaturas, em MB."
+source_url = "Endereço do código-fonte desta instalação, mostrado como «Código-fonte» no fundo de cada página: a licença AGPL pede que seja oferecido a quem usa o serviço em rede. Com alterações próprias, indique o seu próprio repositório. Vazio = a ligação leva à página /licenza."
 
 [admin.cfg.ui]
 lang = "Idioma predefinido das interfaces (pesquisa e administração): it, en, fr, de, es, pt, ou outro para o qual exista catálogo."
 follow_browser = "Usar o idioma do navegador do visitante, se existir o seu catálogo. Quem pesquisa pode sempre escolher outro nas definições."
 home_effect = "Efeito da página inicial para quem não escolheu um nas definições: \"chart\" (carta náutica), \"wave\" (onda), \"particles\" (partículas), \"queries\" (a onda revela operadores de pesquisa) ou \"none\" (fundo parado). Os efeitos animados param com «reduzir movimento» do sistema e quando o separador não está visível."
+home_notice = "Nota de quem gere esta instalação, no fundo da página inicial (texto simples, igual em todas as línguas): por exemplo quem a oferece e a que título. Vazia = nenhuma."
+copyright = "Linha de copyright no rodapé de todas as páginas, por exemplo \"© 2026 O meu motor\". Vazia = nenhuma."
 
 [admin.cfg.admin]
 disk_dirs = "Pastas adicionais cujo tamanho o Resumo mostra ao lado dos dados, relativas à pasta da configuração (por exemplo ollama, com os modelos do docker-compose) ou absolutas."
@@ -573,7 +576,7 @@ addr = "Serviço de administração (scandaglio admin): dados do índice, estat�
 allow_remote = "Permite um endereço não local. Deixe em false se não souber que precisa."
 auto_crawl_suggestions = "Aprovar uma sugestão inicia sozinho um crawl (ou a passa ao que está em andamento) e depois atualiza o índice só com as páginas novas, sem reconstruí-lo."
 base_path = "Prefixo dos caminhos quando um proxy (por exemplo Traefik) serve a administração sob o site público: \"/admin\". Vazio = na raiz."
-public_url = "Endereço do site público para as ligações da administração (cópia em cache das páginas), por exemplo \"https://scandaglio.docker.localdev\". Vazio = http://server.addr."
+public_url = "Endereço do site público para as ligações da administração (cópia em cache das páginas), por exemplo \"https://cerca.esempio.it\". Vazio = http://server.addr."
 
 [admin.langname]
 it = "italiano"

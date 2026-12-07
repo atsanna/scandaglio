@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Mappe in locale: tile vettoriali OpenStreetMap estratte dal planet di
 //! Protomaps (ODbL), luoghi da GeoNames (CC BY 4.0), MapLibre GL JS e font, tutto
 //! in data/mappe/ e servito dal nostro server (nessuna risorsa esterna).

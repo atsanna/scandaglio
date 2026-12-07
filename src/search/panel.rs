@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda informativa: se la ricerca è il titolo di una voce di Wikipedia
 //! presente nell'indice, ne mostra il riassunto a lato dei risultati.
 

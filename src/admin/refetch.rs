@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! «Riscarica il sito»: toglie dall'archivio le pagine e la coda di un sito e
 //! lo rimette fra le segnalazioni approvate, così un crawl lo riscarica da capo
 //! (le pagine più recenti per prime) e l'indice si aggiorna da solo.

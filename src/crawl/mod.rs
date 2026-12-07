@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Crawler educato: rispetta robots.txt, una richiesta alla volta per sito con
 //! una pausa fra l'una e l'altra, limite di pagine totale e per sito, quota per
 //! lingua, siti segnalati. Si interrompe con Ctrl-C e riprende dall'archivio.

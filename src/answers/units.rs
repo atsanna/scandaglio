@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Conversioni di unità: "10 km in miglia", "100 °F in °C", "3 ore in minuti",
 //! "5 GB in MB". Nomi in italiano e in inglese, singolari e plurali.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pesi dei siti: promuovere fra i primi risultati, retrocedere, escludere.
 //! Il server pubblico applica le modifiche entro pochi secondi, senza riavvio.
 

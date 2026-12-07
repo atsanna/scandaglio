@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Ricerca semantica nel motore: riordino dei candidati per significato
 //! (fusione dei due ordinamenti) e recupero di pagine affini quando nessuna
 //! contiene le parole cercate.

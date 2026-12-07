@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Filtri di un profilo di ordinamento come clausole della query tantivy: siti
 //! (con i sottodomini), lingue, tipi di file e di pagina, età, parole
 //! dell'indirizzo. I pesi stanno in run.rs, i valori cambiati nella

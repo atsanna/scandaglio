@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Risposte immediate, mostrate sopra i risultati: calcoli, conversioni di
 //! unità, ora nelle città. Tutto calcolato in locale, senza servizi esterni.
 //! I testi (nomi delle unità e delle città, date, numeri) seguono la lingua

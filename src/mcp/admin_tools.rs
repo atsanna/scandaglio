@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Strumenti MCP di configurazione (solo con mcp.allow_admin): pesi dei siti,
 //! segnalazioni, opzioni di scandaglio.toml (con lo stesso controllo della
 //! pagina Configurazione, chiavi mascherate) e avvio dei lavori.

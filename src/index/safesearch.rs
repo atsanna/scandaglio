@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! SafeSearch: siti per adulti secondo la lista UT1 (data/liste/adult.txt,
 //! scaricata con `scandaglio liste`). La lista ha milioni di righe: la si
 //! scorre una volta sola confrontandola con i siti dell'indice.

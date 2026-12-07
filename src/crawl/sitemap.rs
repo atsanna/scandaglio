@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Sitemap dichiarate nel robots.txt: elenchi di pagine del sito, anche
 //! compressi (.gz) o divisi in più file (indice di sitemap).
 

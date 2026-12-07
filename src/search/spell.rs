@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! "Forse cercavi" e completamento delle parole.
 
 use super::query::{ParsedQuery, OPERATORS};

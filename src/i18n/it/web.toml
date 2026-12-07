@@ -596,3 +596,16 @@ peak = "cima"
 original = "Pagina originale"
 index = "Indice del pacchetto"
 search_in = "Cerca in {name}"
+
+[license]
+# Pagina /licenza e link «Codice sorgente» (AGPL, sezione 13).
+footer = "Codice sorgente"
+title = "Licenza e codice sorgente"
+intro = "Scandaglio è software libero: puoi usarlo, studiarlo, modificarlo e ridistribuirlo secondo la licenza GNU Affero General Public License, versione 3 o (a tua scelta) successiva."
+source_have = "Il codice sorgente di questa installazione è qui: {link}."
+source_none = "Chi gestisce questa installazione non ha indicato un indirizzo per il codice sorgente: la licenza ti dà il diritto di chiederlo a lui."
+modified = "Se modifichi Scandaglio e lo rendi usabile ad altri in rete, devi offrire loro il codice sorgente della tua versione, con la stessa licenza."
+data_title = "Dati, modelli e componenti di terzi"
+data = "I dati e i modelli usati restano sotto le loro licenze: mappe © OpenStreetMap contributors (ODbL) e Protomaps; luoghi GeoNames (CC BY 4.0); immagini satellitari © ESA WorldCover project, dati Copernicus Sentinel modificati (CC BY 4.0); ortofoto AGEA (CC BY 4.0); meteo Open-Meteo (CC BY 4.0); contenuti dei pacchetti Kiwix secondo le licenze dei progetti d'origine (per Wikipedia CC BY-SA); MapLibre GL JS (BSD-3-Clause). L'elenco completo, con i modelli e le librerie, è nel file THIRD-PARTY.md del codice sorgente."
+full = "Testo completo della licenza"
+copyright = "© 2026 Antonio Sanna e chi ha contribuito."

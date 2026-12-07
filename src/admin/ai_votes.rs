@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scheda «Voti alla panoramica AI» nella pagina Valutazione: quanti «utile» e
 //! «non utile», per modello, e le ultime risposte giudicate non utili con le
 //! fonti citate, da cui si può aprire una ricerca nuova dell'insieme di prova.

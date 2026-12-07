@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Arricchimenti dei risultati: riga dei dati strutturati, sitelink,
 //! «Le persone hanno chiesto anche».
 

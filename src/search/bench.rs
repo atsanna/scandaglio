@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Misura dei tempi di ricerca su un indice vero, a mano:
 //! `SCANDAGLIO_BENCH=/percorso/dei/dati cargo test --release bench_ricerca -- --ignored --nocapture`.
 //! Ogni ricerca si ripete più volte; si stampano mediana e 90° percentile.

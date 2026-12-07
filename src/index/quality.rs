@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Qualità di una pagina (1 = normale): abbassa pagine troppo corte, fatte
 //! quasi solo di link, con parole ripetute in modo innaturale, o pagine di
 //! errore mascherate da pagine normali.

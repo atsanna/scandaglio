@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Punteggi di qualità dei testi nel motore (data/quality.bin). All'apertura
 //! si calcola la pagina tipica (la mediana) di ogni lingua dell'indice, poi per
 //! ogni segmento un byte per documento col rapporto fra il suo punteggio e

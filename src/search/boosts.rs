@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pesi dei siti decisi dall'amministrazione: moltiplicano il punteggio delle
 //! pagine di quel sito (e dei suoi sottodomini). Peso 0 = sito escluso.
 

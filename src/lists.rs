@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Liste esterne, scaricate nella cartella dei dati (data/liste/) e mai
 //! incluse nel programma: i siti per adulti della lista UT1 dell'Università di
 //! Tolosa, usata da SafeSearch, e i tracker di terze parti di EasyPrivacy

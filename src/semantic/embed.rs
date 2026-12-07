@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Calcolo dei vettori con multilingual-e5-small: token, modello BERT, media
 //! sui token reali, normalizzazione. Le pagine si preparano con "passage: ",
 //! le query con "query: ", come richiede il modello.

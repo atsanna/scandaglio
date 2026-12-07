@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Import di un file ZIM: ogni voce diventa una pagina dell'archivio con il suo
 //! indirizzo vero, l'origine del pacchetto e il testo letto dallo stesso parser
 //! delle pagine scaricate. L'indirizzo dipende dallo strumento che ha fatto il

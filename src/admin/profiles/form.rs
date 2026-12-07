@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Modulo di un profilo di ordinamento: campi, menu per le scelte fisse
 //! (lingue, tipi di file e di pagina, età) e lettura dei valori inviati.
 

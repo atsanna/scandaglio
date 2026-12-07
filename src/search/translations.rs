@@ -1,4 +1,6 @@
-//! Stessa pagina in più lingue: gisdoc.it/persone.html e gisdoc.it/fr/persone.html
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
+//! Stessa pagina in più lingue: esempio.it/persone.html e esempio.it/fr/persone.html
 //! sono una pagina e la sua traduzione. Fra i risultati ne resta una sola, nella
 //! lingua preferita da chi cerca se c'è (search.collapse_translations).
 
@@ -38,7 +40,7 @@ mod tests {
     #[test]
     fn traduzioni_riconosciute() {
         let k = |u: &str| translation_key(u).unwrap();
-        assert_eq!(k("https://gisdoc.it/persone-antonio-sanna.html"), k("https://gisdoc.it/fr/persone-antonio-sanna.html"));
+        assert_eq!(k("https://esempio.it/persone-mario-rossi.html"), k("https://esempio.it/fr/persone-mario-rossi.html"));
         assert_eq!(k("https://www.esempio.it/en-us/prodotti/"), k("https://esempio.it/prodotti"));
         assert_eq!(k("https://fr.esempio.org/a?lang=fr&id=3"), k("https://esempio.org/a?id=3&lang=it"));
         assert_ne!(k("https://esempio.it/a"), k("https://esempio.it/b"));

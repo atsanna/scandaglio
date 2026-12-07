@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pacchetti di mappe: uno per paese, con l'area (per le tile) e i file GeoNames
 //! (per i luoghi). Il mondo a zoom basso è sempre presente (tiles/world.db); ogni
 //! pacchetto scaricato è tiles/<CODICE>.db. Vista e ricerca dei luoghi si

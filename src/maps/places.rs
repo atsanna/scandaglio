@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Luoghi da GeoNames (CC BY 4.0): l'Italia completa (IT.zip) e le città del
 //! mondo con più di 500 abitanti (cities500.zip), in data/mappe/places.db con
 //! ricerca a testo completo su nome, nome senza accenti e nomi alternativi.

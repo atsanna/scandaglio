@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Feed RSS e Atom: durante l'aggiornamento se ne leggono le voci, per
 //! trovare subito le pagine nuove dei siti che li pubblicano; alla prima visita
 //! di un sito segnalato si cercano i suoi feed (crawl.suggested_feeds).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Sinonimi e abbreviazioni comuni, in italiano e in inglese. Ogni parola di un
 //! gruppo trova anche le altre, con un peso più basso della parola esatta.
 

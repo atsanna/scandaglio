@@ -561,11 +561,14 @@ trust_proxy = "Hinter einem Proxy (nginx, Caddy): die IP des Besuchers aus X-For
 compression = "Antworten komprimieren (gzip, brotli)."
 reports_per_hour = "Höchstzahl der Website-Vorschläge pro Stunde über das öffentliche Formular."
 image_max_kb = "Bilder: maximale Downloadgröße in KB und Platz für Vorschaubilder in MB."
+source_url = "Adresse des Quellcodes dieser Installation, unten auf jeder Seite als „Quellcode“ angezeigt: die AGPL-Lizenz verlangt, ihn allen anzubieten, die den Dienst über ein Netzwerk nutzen. Mit eigenen Änderungen das eigene Repository angeben. Leer = der Link führt zur Seite /licenza."
 
 [admin.cfg.ui]
 lang = "Standardsprache der Oberflächen (Suche und Verwaltung): it, en, fr, de, es, pt oder eine andere, für die es einen Katalog gibt."
 follow_browser = "Die Browsersprache des Besuchers verwenden, wenn es dafür einen Katalog gibt. Suchende können in den Einstellungen trotzdem eine andere wählen."
 home_effect = "Effekt der Startseite für alle, die in den Einstellungen keinen gewählt haben: \"chart\" (Seekarte), \"wave\" (Welle), \"particles\" (Partikel), \"queries\" (die Welle zeigt Suchoperatoren) oder \"none\" (ruhiger Hintergrund). Animierte Effekte stoppen bei „Bewegung reduzieren“ des Systems und wenn der Tab nicht sichtbar ist."
+home_notice = "Hinweis des Betreibers dieser Installation, unten auf der Startseite (einfacher Text, in allen Sprachen gleich): zum Beispiel wer sie anbietet und in welcher Eigenschaft. Leer = keiner."
+copyright = "Copyright-Zeile in der Fußzeile aller Seiten, zum Beispiel \"© 2026 Meine Suchmaschine\". Leer = keine."
 
 [admin.cfg.admin]
 disk_dirs = "Zusätzliche Ordner, deren Größe die Übersicht neben den Daten zeigt, relativ zum Konfigurationsordner (zum Beispiel ollama mit den Modellen des docker-compose) oder absolut."
@@ -573,7 +576,7 @@ addr = "Verwaltungsdienst (scandaglio admin): Indexdaten, Statistiken, Website-G
 allow_remote = "Erlaubt eine nicht lokale Adresse. Auf false lassen, wenn Sie es nicht sicher brauchen."
 auto_crawl_suggestions = "Das Genehmigen einer Meldung startet selbst einen Crawl (oder übergibt sie dem laufenden) und aktualisiert danach den Index nur mit den neuen Seiten, ohne ihn neu aufzubauen."
 base_path = "Pfadpräfix, wenn ein Proxy (zum Beispiel Traefik) die Verwaltung unter der öffentlichen Seite ausliefert: \"/admin\". Leer = im Stammverzeichnis."
-public_url = "Adresse der öffentlichen Seite für die Links der Verwaltung (Cache-Kopie der Seiten), zum Beispiel \"https://scandaglio.docker.localdev\". Leer = http://server.addr."
+public_url = "Adresse der öffentlichen Seite für die Links der Verwaltung (Cache-Kopie der Seiten), zum Beispiel \"https://cerca.esempio.it\". Leer = http://server.addr."
 
 [admin.langname]
 it = "Italienisch"

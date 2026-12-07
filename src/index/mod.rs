@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Costruzione dell'indice: dall'archivio del crawler all'indice tantivy.
 //! Passi: catalogo leggero delle pagine (docs), grafo dei link e PageRank
 //! (graph), quasi-duplicati (dedup), scrittura a lotti (write). L'indice nuovo sostituisce il vecchio solo a

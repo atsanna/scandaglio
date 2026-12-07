@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pulizia: pagine e siti che non rispondono (in osservazione), rimozioni
 //! recenti, rimozione o conferma a mano. Le pagine tolte escono dai risultati
 //! alla prossima ricostruzione dell'indice.

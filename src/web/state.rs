@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Stato del server pubblico: il motore in uso, sostituibile senza riavvio.
 //! Ogni 5 secondi controlla la cartella dei dati e la configurazione: se
 //! l'indice è stato ricostruito o i vettori semantici (o i punteggi di qualità, o i vettori delle immagini) aggiornati riapre il

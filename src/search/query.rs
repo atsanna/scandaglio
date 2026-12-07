@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Interpretazione della query: parole, frasi, OR, esclusioni e operatori in stile Google.
 
 /// Dove deve comparire una parola.

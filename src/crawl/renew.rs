@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Rinnovo dei siti pieni (crawl.renew_full_sites, solo con crawl.prefer_recent).
 //! Un sito che ha già max_per_host pagine accetta una pagina nuova solo se la
 //! sua data (sitemap, feed, indirizzo, poi data di pubblicazione trovata nella

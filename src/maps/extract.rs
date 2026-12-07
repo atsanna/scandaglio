@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Estrazione di un'area da un archivio PMTiles remoto (il planet di Protomaps,
 //! circa 140 GB) senza scaricarlo: si leggono intestazione e directory e poi,
 //! con richieste a intervalli, solo i byte delle tile che servono. Le tile

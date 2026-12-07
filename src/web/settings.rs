@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Impostazioni di chi cerca.
 
 use super::layout::{footer, page, simple_header, title};

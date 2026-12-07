@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Antonio Sanna */
 /* Amministrazione: stessi colori e caratteri del sito pubblico (style.css),
    impaginazione da strumento di lavoro: barra laterale, schede, tabelle dense. */
 body.admin{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}

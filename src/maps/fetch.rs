@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scaricamento di file grandi (celle satellitari, estratti OSM) con ripresa:
 //! si scrive in <file>.part e, se la connessione cade, si riprende da dove si
 //! era arrivati con una richiesta Range, fino a 20 tentativi distanziati.

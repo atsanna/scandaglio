@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! File di configurazione `scandaglio.toml`. Ogni valore può essere
 //! sovrascritto dalla riga di comando; quelli assenti prendono il valore del
 //! file di esempio incluso nell'eseguibile. La configurazione in uso è

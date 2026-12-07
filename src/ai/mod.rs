@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Risposta generata da un'AI in cima ai risultati, opzionale e spenta di
 //! default. Con Claude (API Anthropic) o con un modello compatibile OpenAI,
 //! anche locale. Quando è accesa, domanda e brani dei primi risultati vengono

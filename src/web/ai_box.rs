@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Riquadro della panoramica AI nella pagina dei risultati: testo che compare
 //! man mano, fonti (a destra su schermi larghi, sotto il testo su quelli
 //! stretti), "Mostra di più", copia, voto e la casella per le domande successive.

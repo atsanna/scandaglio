@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Schede Tutti · Immagini · Notizie · Video e griglia delle immagini.
 
 use super::params::Params;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! File del sito per i browser e per gli altri motori di ricerca: l'icona,
 //! robots.txt e sitemap.xml. Si indicizzano solo le pagine fisse (home, guida,
 //! ricerca avanzata, statistiche, mappe…): i risultati, le API, le miniature e le
@@ -29,7 +31,7 @@ fn base(h: &HeaderMap) -> String {
 /// Pagine fisse del sito, quelle che vale la pena far trovare.
 fn pages() -> Vec<&'static str> {
     let cfg = crate::config::current();
-    let mut v = vec!["/", "/aiuto", "/avanzata", "/stats", "/impostazioni"];
+    let mut v = vec!["/", "/aiuto", "/avanzata", "/stats", "/impostazioni", "/licenza"];
     if cfg.maps.enabled {
         v.push("/mappe");
     }

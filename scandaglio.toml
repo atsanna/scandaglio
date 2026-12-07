@@ -578,6 +578,12 @@ reports_per_hour = 30
 image_max_kb = 4096
 thumbs_cache_mb = 500
 
+# Indirizzo del codice sorgente di questa installazione, mostrato come «Codice
+# sorgente» in fondo a ogni pagina: la licenza AGPL chiede di offrirlo a chi usa
+# il servizio in rete. Con modifiche proprie va indicato il proprio repository.
+# Vuoto = il link porta alla pagina /licenza.
+source_url = ""
+
 [schedule]
 # Pianificazione dei lavori, eseguiti dall'amministrazione (deve essere accesa):
 # ogni lavoro parte all'ora indicata (HH:MM) nei giorni scelti; ora vuota = mai,
@@ -707,6 +713,14 @@ follow_browser = true
 # fermano con «riduci animazioni» del sistema e quando la scheda non si vede.
 home_effect = "chart"
 
+# Nota di chi gestisce questa installazione, in fondo alla home (testo semplice,
+# uguale in tutte le lingue): per esempio chi la offre e a che titolo. Vuota = nessuna.
+home_notice = ""
+
+# Riga del copyright nel piè di pagina di tutte le pagine, per esempio
+# "© 2026 Il mio motore". Vuota = nessuna.
+copyright = ""
+
 # Per correggere una traduzione o aggiungere una lingua: un file lang/<codice>.toml
 # accanto a questo file, con le stesse chiavi dei cataloghi inclusi (scandaglio
 # lingue li copia in lang/ come punto di partenza). Serve il riavvio.
@@ -730,7 +744,7 @@ auto_crawl_suggestions = true
 base_path = ""
 
 # Indirizzo del sito pubblico per i link dell'amministrazione (copia cache delle
-# pagine), per esempio "https://scandaglio.docker.localdev". Vuoto = http://server.addr.
+# pagine), per esempio "https://cerca.esempio.it". Vuoto = http://server.addr.
 public_url = ""
 
 # Cartelle in più di cui la Panoramica mostra la dimensione accanto ai dati,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Import da Common Crawl: i file WET contengono il testo già estratto di
 //! decine di migliaia di pagine. Si leggono in streaming e le pagine entrano
 //! nell'archivio come quelle scaricate dal crawler, nel limite di pagine e

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Aggiornamento dell'indice senza ricostruirlo (scandaglio index --nuove):
 //! aggiunge le pagine archiviate che mancano o sono state riscaricate dopo
 //! l'ultima costruzione, e toglie quelle uscite dall'archivio. PageRank e

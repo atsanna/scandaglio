@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Il file dei profili (data/profili.toml): letto dal server pubblico (che lo
 //! ricarica quando cambia) e scritto dall'amministrazione. Se manca valgono i
 //! profili di esempio inclusi nell'eseguibile.

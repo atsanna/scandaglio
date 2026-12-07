@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Scorciatoie «!bang»: `!w roma` apre la ricerca di «roma» su Wikipedia,
 //! `!gh scandaglio` su GitHub e così via. L'elenco sta in data/settings.db
 //! (tabella bangs), parte da quello qui sotto e si modifica dall'amministrazione.

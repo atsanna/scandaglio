@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! File della mappa serviti dal nostro server, scaricati una volta in
 //! data/mappe/: MapLibre GL JS (BSD-3-Clause) e i font delle etichette di
 //! Protomaps (SIL Open Font License). Nessuna risorsa esterna nelle pagine.

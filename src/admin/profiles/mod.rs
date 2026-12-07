@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Pagina Profili: i profili di ordinamento (data/profili.toml) con aggiunta,
 //! modifica e cancellazione, l'anteprima di una ricerca con e senza profilo e
 //! la valutazione di un profilo sull'insieme di prova (`scandaglio valuta

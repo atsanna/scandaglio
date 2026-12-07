@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Interrogazioni in sola lettura sull'archivio del crawler (crawl.db).
 
 use crate::store::{ST_DUPLICATE, ST_QUEUED, ST_SKIPPED, ST_STORED};

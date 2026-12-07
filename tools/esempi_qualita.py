@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Antonio Sanna
 """Esempi per addestrare e provare la testa del classificatore di qualità.
 
 Scarica (solo libreria standard) due insiemi di giudizi umani sul valore

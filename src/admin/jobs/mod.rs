@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Antonio Sanna
 //! Lavori lanciati dall'amministrazione, come processi separati dello stesso
 //! eseguibile, con il registro in data/logs/. Due corsie: quella principale
 //! (crawl, aggiornamento, import, indice, liste: uno alla volta) e quella in
