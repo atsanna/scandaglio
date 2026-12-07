@@ -11,6 +11,8 @@ bug reports, fixes and proposals are welcome, in English or Italian.
    - `cargo build --release` with no warnings;
    - `cargo test --release` all green (the tests include a check that the help
      texts of the Configuration page match the comments in `scandaglio.toml`);
+     GitHub Actions runs the tests and `cargo audit` on every push and pull
+     request (`.github/workflows/`);
    - `cargo audit` with no vulnerabilities (the exceptions, each with its
      reason, are in `.cargo/audit.toml`).
 4. Describe what changes and why, and how you tested it.

@@ -53,7 +53,7 @@ suggest = []
 
 # How the crawler introduces itself to sites (User-Agent header). The first word
 # is the name looked up in robots.txt rules.
-user_agent = "ScandaglioBot/0.1 (experimental search engine)"
+user_agent = "ScandaglioBot/1.0 (+https://github.com/atsanna/scandaglio)"
 
 # Also fetch addresses on the internal network (localhost, 10.x, 192.168.x,
 # .local names…). Off: links and suggestions pointing to the internal network
@@ -585,7 +585,7 @@ thumbs_cache_mb = 500
 # bottom of every page: the AGPL license asks to offer it to whoever uses the
 # service over a network. With your own changes, point to your own repository.
 # Empty = the link goes to the /license page.
-source_url = ""
+source_url = "https://github.com/atsanna/scandaglio"
 
 [schedule]
 # Job schedule, run by the admin (it must be running): each job starts at the

@@ -518,3 +518,8 @@ header.slim .gear svg{width:20px;height:20px;fill:none;stroke:currentColor;strok
 .gearbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}
 .tops .look{position:absolute;top:44px;right:0;bottom:auto;width:min(400px,calc(100vw - 32px))}
 @media (max-width:600px){.top .tops{top:8px}}
+/* GitHub mark next to the gear (home), version at the end of the footer. */
+.lite .topnav .gh{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;opacity:.86}
+.lite .topnav .gh:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);opacity:1}
+.lite .topnav .gh svg{width:20px;height:20px;fill:currentColor}
+footer.lf .ver{color:var(--muted);opacity:.85;font-variant-numeric:tabular-nums}

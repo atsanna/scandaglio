@@ -9,9 +9,17 @@ web in un solo eseguibile, con un servizio di amministrazione separato.
 Software libero sotto licenza [GNU AGPL-3.0-or-later](LICENSE): vedi
 [Licenza](#licenza) più sotto.
 
+[![CI](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml/badge.svg)](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml)
+Versione 1.0.0 · [rilasci](https://github.com/atsanna/scandaglio/releases)
+
 ## Uso
 
+Gli eseguibili pronti per Linux x86_64 sono allegati a ogni
+[rilascio](https://github.com/atsanna/scandaglio/releases); per compilare dai
+sorgenti servono Rust (stable, edizione 2024) e un compilatore C:
+
 ```bash
+git clone https://github.com/atsanna/scandaglio.git && cd scandaglio
 ./dist.sh                    # compila e prepara dist/: eseguibile, scandaglio.toml, seeds.txt
 cd dist
 ./scandaglio serve           # ricerca pubblica: http://127.0.0.1:8077
@@ -1088,7 +1096,7 @@ Classification*, 2016).
 
 ## Buona educazione del crawler
 
-Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta
+Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/1.0`), rispetta
 `robots.txt` (anche `Crawl-delay`, fino a `crawl.max_crawl_delay_secs`),
 `noindex`/`nofollow` e i link `rel=nofollow`, fa una sola richiesta alla volta
 per sito con almeno `crawl.delay_ms` di pausa, e scarica al massimo

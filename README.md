@@ -9,9 +9,17 @@ a single executable, with a separate administration service.
 Free software under the [GNU AGPL-3.0-or-later](LICENSE) license: see
 [License](#license) below.
 
+[![CI](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml/badge.svg)](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml)
+Version 1.0.0 · [releases](https://github.com/atsanna/scandaglio/releases)
+
 ## Usage
 
+Ready-made Linux x86_64 executables are attached to each
+[release](https://github.com/atsanna/scandaglio/releases); to build from source
+you need Rust (stable, edition 2024) and a C compiler:
+
 ```bash
+git clone https://github.com/atsanna/scandaglio.git && cd scandaglio
 ./dist.sh                    # builds and prepares dist/: executable, scandaglio.toml, seeds.txt
 cd dist
 ./scandaglio serve           # public search: http://127.0.0.1:8077
@@ -1124,7 +1132,7 @@ Text Classification*, 2016).
 
 ## Crawler etiquette
 
-It identifies itself with `crawl.user_agent` (default `ScandaglioBot/0.1`),
+It identifies itself with `crawl.user_agent` (default `ScandaglioBot/1.0`),
 respects `robots.txt` (including `Crawl-delay`, up to
 `crawl.max_crawl_delay_secs`), `noindex`/`nofollow` and `rel=nofollow` links,
 makes only one request at a time per site with a pause of at least

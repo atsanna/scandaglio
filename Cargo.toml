@@ -1,11 +1,13 @@
 [package]
 name = "scandaglio"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 description = "General-purpose, multilingual web search engine to self-host: polite crawler, index, semantic search, maps and offline content"
 authors = ["Antonio Sanna"]
 license = "AGPL-3.0-or-later"
 readme = "README.md"
+repository = "https://github.com/atsanna/scandaglio"
+homepage = "https://github.com/atsanna/scandaglio"
 keywords = ["search-engine", "crawler", "tantivy", "self-hosted", "maps"]
 categories = ["web-programming::http-server", "text-processing"]
 
@@ -59,6 +61,6 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 half = "2"
 
 [features]
-# Variante con scheda grafica NVIDIA (serve il CUDA Toolkit per compilarla):
-# cargo build --release --features cuda  →  dist/scandaglio-cuda (vedi dist.sh).
+# NVIDIA graphics card variant (building it requires the CUDA Toolkit):
+# cargo build --release --features cuda  ->  dist/scandaglio-cuda (see dist.sh).
 cuda = ["candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda"]

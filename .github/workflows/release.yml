@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# On a version tag (v1.0.0…): tests, Linux x86_64 build, GitHub release with
+# the archive (executable, example configuration, licence) and its SHA-256.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Check that the tag matches Cargo.toml
+        run: |
+          v=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, Cargo.toml $v"; exit 1; }
+      - name: Test
+        run: cargo test --locked --release
+      - name: Build
+        run: cargo build --locked --release
+      - name: Package
+        run: |
+          name=scandaglio-${GITHUB_REF_NAME}-linux-x86_64
+          mkdir "$name"
+          cp target/release/scandaglio scandaglio.toml seeds.txt profili.toml valutazione.toml LICENSE README.md README.it.md THIRD-PARTY.md "$name"/
+          tar czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            && gh release upload "$GITHUB_REF_NAME" scandaglio-*.tar.gz* --clobber \
+            || gh release create "$GITHUB_REF_NAME" scandaglio-*.tar.gz* --title "Scandaglio $GITHUB_REF_NAME" --generate-notes

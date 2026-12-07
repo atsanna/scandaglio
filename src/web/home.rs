@@ -95,7 +95,7 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
     let nlangs = langs.iter().filter(|(c, _)| !c.is_empty()).count();
     let body = format!(
         r#"<div class="lite"><section class="sea" id="sea" data-fx="{}" data-words="{}"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
-<nav class="topnav" aria-label="{}"><a class="hide-s" href="/help">{}</a><a class="hide-s" href="/advanced">{}</a><span class="sp"></span>{right}<a class="gear" href="/settings" title="{}" aria-label="{}">{GEAR_SVG}</a></nav>
+<nav class="topnav" aria-label="{}"><a class="hide-s" href="/help">{}</a><a class="hide-s" href="/advanced">{}</a><span class="sp"></span>{right}{github}<a class="gear" href="/settings" title="{}" aria-label="{}">{GEAR_SVG}</a></nav>
 <div class="hero"><span class="brand" role="heading" aria-level="1">{BRAND_SVG}Scandaglio</span>
 <p class="tagline">{}</p>
 <form action="/search" method="get" role="search"><div class="search"><svg class="mag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" name="q" type="search" aria-label="{ph}" placeholder="{ph}" autocomplete="off" spellcheck="false" enterkeyhint="search" autofocus>{ai_chip}</div>
@@ -122,6 +122,7 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
         esc(&l.t("home.full_stats").to_lowercase()),
         super::layout::footer_with(l, true),
         super::layout::look_panel(&prefs, true),
+        github = super::layout::github_link(l),
     );
     page("Scandaglio", &prefs, &body, HOME_SCRIPT)
 }

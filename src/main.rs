@@ -47,7 +47,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 #[derive(Parser)]
-#[command(name = "scandaglio", about = "General-purpose search engine in Rust")]
+#[command(name = "scandaglio", version, about = "General-purpose search engine in Rust")]
 struct Cli {
     /// Configuration file
     #[arg(long, global = true)]
