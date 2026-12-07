@@ -89,7 +89,7 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
   stile delle mappe più note, avviso di mappe più recenti nella Panoramica.
 - ✅ **Immagini dall'alto** (fatto): satellite ESA WorldCover (10 m) e ortofoto
   AGEA (20 cm, CC BY 4.0) preparate a regioni su una macchina a parte, con
-  verifica degli zoom e potatura del satellite coperto; regioni in corso.
+  verifica degli zoom e potatura del satellite coperto; tutta l'Italia coperta (zoom 0–17).
 - ✅ **Voti alla panoramica AI** (fatto): scheda in Valutazione con totali, voti
   per modello e risposte non utili da trasformare in ricerche di prova.
 - ✅ **Contenuti di Kiwix** (fatto): Wikipedia e gli altri progetti Wikimedia,
@@ -128,3 +128,9 @@ progetti (per esempio Stract, AGPL-3.0) sono solo idee: nessun codice copiato.
   particelle, ricerche o carta nautica e tema chiaro/scuro dal pannello «Aspetto».
 - ✅ **Modalità offline** (fatto): dall'amministrazione, solo le pagine dei
   pacchetti scaricati, link alla copia offline e cifre coerenti.
+- ✅ **Home leggera e stile comune** (fatto): logo e ricerca a tutto schermo,
+  pochi link in alto e in fondo, stessa testata e piè di pagina in tutte le pagine.
+- ✅ **Barra di Scandaglio sulle pagine offline** (fatto): home, ricerca nel
+  pacchetto, pagina originale e indice del pacchetto.
+- ✅ **Ricerca immagini più pertinente** (fatto): didascalie con tutte le parole o
+  pagine sull'argomento, niente ripiego su parole sparse.
