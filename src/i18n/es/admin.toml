@@ -567,7 +567,7 @@ source_url = "Dirección del código fuente de esta instalación, mostrada como 
 lang = "Idioma predeterminado de las interfaces (búsqueda y administración): it, en, fr, de, es, pt, u otro para el que exista catálogo."
 follow_browser = "Usar el idioma del navegador del visitante, si existe su catálogo. Quien busca puede elegir otro en los ajustes."
 home_effect = "Efecto de la página de inicio para quien no haya elegido uno en los ajustes: \"chart\" (carta náutica), \"wave\" (ola), \"particles\" (partículas), \"queries\" (la ola revela operadores de búsqueda) o \"none\" (fondo quieto). Los efectos animados se detienen con «reducir movimiento» del sistema y cuando la pestaña no está visible."
-home_notice = "Nota de quien gestiona esta instalación, al pie de la página de inicio (texto simple, igual en todos los idiomas): por ejemplo quién la ofrece y a qué título. Vacía = ninguna."
+home_notice = "Nota de quien gestiona esta instalación, al pie de la página de inicio (texto simple), por ejemplo quién la ofrece y a qué título: una línea por idioma con su código delante («it: …», «en: …»); una línea sin código vale para los idiomas que no tienen una propia. Vacía = ninguna."
 copyright = "Línea de copyright en el pie de todas las páginas, por ejemplo \"© 2026 Mi buscador\". Vacía = ninguna."
 
 [admin.cfg.admin]

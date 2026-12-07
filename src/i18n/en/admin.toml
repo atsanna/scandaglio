@@ -567,7 +567,7 @@ source_url = "Address of the source code of this installation, shown as «Source
 lang = "Default language of the interfaces (search and admin): it, en, fr, de, es, pt, or another one with a catalog."
 follow_browser = "Use the visitor's browser language, if there is a catalog for it. Searchers can still choose another in their settings."
 home_effect = "Home page effect for visitors who have not chosen one in their settings: \"chart\" (nautical chart), \"wave\", \"particles\", \"queries\" (the wave reveals search operators) or \"none\" (still background). Animated effects stop with the system's «reduce motion» and when the tab is not visible."
-home_notice = "Note from whoever runs this installation, at the bottom of the home page (plain text, the same in every language): for example who offers it and in what capacity. Empty = none."
+home_notice = "Note from whoever runs this installation, at the bottom of the home page (plain text), for example who offers it and in what capacity: one line per language with its code in front («it: …», «en: …»); a line without a code applies to languages that have none of their own. Empty = none."
 copyright = "Copyright line in the footer of every page, for example \"© 2026 My engine\". Empty = none."
 
 [admin.cfg.admin]

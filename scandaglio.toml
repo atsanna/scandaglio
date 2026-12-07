@@ -713,9 +713,11 @@ follow_browser = true
 # fermano con «riduci animazioni» del sistema e quando la scheda non si vede.
 home_effect = "chart"
 
-# Nota di chi gestisce questa installazione, in fondo alla home (testo semplice,
-# uguale in tutte le lingue): per esempio chi la offre e a che titolo. Vuota = nessuna.
-home_notice = ""
+# Nota di chi gestisce questa installazione, in fondo alla home (testo semplice),
+# per esempio chi la offre e a che titolo: una riga per lingua col codice davanti
+# («it: …», «en: …»); una riga senza codice vale per le lingue che non ne hanno
+# una propria. Vuota = nessuna.
+home_notice = []
 
 # Riga del copyright nel piè di pagina di tutte le pagine, per esempio
 # "© 2026 Il mio motore". Vuota = nessuna.

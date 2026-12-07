@@ -567,7 +567,7 @@ source_url = "Adresse des Quellcodes dieser Installation, unten auf jeder Seite 
 lang = "Standardsprache der Oberflächen (Suche und Verwaltung): it, en, fr, de, es, pt oder eine andere, für die es einen Katalog gibt."
 follow_browser = "Die Browsersprache des Besuchers verwenden, wenn es dafür einen Katalog gibt. Suchende können in den Einstellungen trotzdem eine andere wählen."
 home_effect = "Effekt der Startseite für alle, die in den Einstellungen keinen gewählt haben: \"chart\" (Seekarte), \"wave\" (Welle), \"particles\" (Partikel), \"queries\" (die Welle zeigt Suchoperatoren) oder \"none\" (ruhiger Hintergrund). Animierte Effekte stoppen bei „Bewegung reduzieren“ des Systems und wenn der Tab nicht sichtbar ist."
-home_notice = "Hinweis des Betreibers dieser Installation, unten auf der Startseite (einfacher Text, in allen Sprachen gleich): zum Beispiel wer sie anbietet und in welcher Eigenschaft. Leer = keiner."
+home_notice = "Hinweis des Betreibers dieser Installation, unten auf der Startseite (einfacher Text), zum Beispiel wer sie anbietet und in welcher Eigenschaft: eine Zeile pro Sprache mit dem Sprachcode davor („it: …“, „en: …“); eine Zeile ohne Code gilt für Sprachen ohne eigene Zeile. Leer = keiner."
 copyright = "Copyright-Zeile in der Fußzeile aller Seiten, zum Beispiel \"© 2026 Meine Suchmaschine\". Leer = keine."
 
 [admin.cfg.admin]

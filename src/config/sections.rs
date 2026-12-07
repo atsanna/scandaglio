@@ -310,8 +310,9 @@ pub struct UiSection {
     pub follow_browser: bool,
     /// Effetto della home per chi non ne ha scelto uno: chart, wave, particles, queries, none.
     pub home_effect: String,
-    /// Nota di chi gestisce l'installazione, in fondo alla home (testo semplice).
-    pub home_notice: String,
+    /// Nota di chi gestisce l'installazione, in fondo alla home: una riga per
+    /// lingua («it: …», «en: …»), una riga senza prefisso per tutte le altre.
+    pub home_notice: Vec<String>,
     /// Riga del copyright nel piè di pagina («© 2026 …»); vuota = nessuna.
     pub copyright: String,
 }

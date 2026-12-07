@@ -1104,7 +1104,8 @@ fondo a ogni pagina c'è il link «Codice sorgente», che porta a
 `server.source_url` (l'indirizzo del proprio repository, da indicare in
 Configurazione se si modifica il programma) o, se vuoto, alla pagina `/licenza`
 con la licenza e il testo completo (`/licenza.txt`). La nota in fondo alla home
-(`ui.home_notice`) e la riga del copyright (`ui.copyright`) si scelgono in
+(`ui.home_notice`, una riga per lingua: «it: …», «en: …», e una riga senza codice
+per le altre) e la riga del copyright (`ui.copyright`) si scelgono in
 Configurazione.
 
 **Dati, modelli e librerie di terzi.** Restano sotto le loro licenze (OpenStreetMap

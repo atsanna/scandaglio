@@ -567,7 +567,7 @@ source_url = "Adresse du code source de cette installation, affichée comme « C
 lang = "Langue par défaut des interfaces (recherche et administration) : it, en, fr, de, es, pt, ou une autre dont le catalogue existe."
 follow_browser = "Utiliser la langue du navigateur du visiteur, si son catalogue existe. L'utilisateur peut toujours en choisir une autre dans ses paramètres."
 home_effect = "Effet de la page d'accueil pour qui n'en a pas choisi dans ses paramètres : \"chart\" (carte marine), \"wave\" (vague), \"particles\" (particules), \"queries\" (la vague révèle des opérateurs de recherche) ou \"none\" (fond immobile). Les effets animés s'arrêtent avec « réduire les animations » du système et quand l'onglet n'est pas visible."
-home_notice = "Note de la personne qui gère cette installation, en bas de la page d'accueil (texte simple, identique dans toutes les langues) : par exemple qui la propose et à quel titre. Vide = aucune."
+home_notice = "Note de la personne qui gère cette installation, en bas de la page d'accueil (texte simple), par exemple qui la propose et à quel titre : une ligne par langue précédée de son code (« it: … », « en: … ») ; une ligne sans code vaut pour les langues qui n'en ont pas. Vide = aucune."
 copyright = "Ligne de copyright dans le pied de page de toutes les pages, par exemple \"© 2026 Mon moteur\". Vide = aucune."
 
 [admin.cfg.admin]

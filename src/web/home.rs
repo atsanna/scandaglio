@@ -15,6 +15,25 @@ use std::sync::Arc;
 /// Effetti della home al posto della carta (web/home_fx.js), secondo data-fx.
 const HOME_SCRIPT: &str = concat!("<script>{", include_str!("home.js"), "}{", include_str!("home_fx.js"), "}{", include_str!("home_look.js"), "}</script>");
 
+/// La nota di ui.home_notice nella lingua `lang`: la riga «lang: …», altrimenti
+/// quella senza codice, altrimenti l'inglese, altrimenti la prima.
+fn notice_for(lines: &[String], lang: &str) -> Option<String> {
+    let mut plain = None;
+    let mut by_lang: Vec<(String, String)> = Vec::new();
+    for raw in lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()) {
+        match raw.split_once(':') {
+            Some((code, text)) if (2..=3).contains(&code.trim().len()) && code.trim().chars().all(|c| c.is_ascii_alphabetic()) => {
+                by_lang.push((code.trim().to_ascii_lowercase(), text.trim().to_string()))
+            }
+            _ => {
+                plain.get_or_insert_with(|| raw.to_string());
+            }
+        }
+    }
+    let pick = |c: &str| by_lang.iter().find(|(k, _)| k == c).map(|(_, t)| t.clone());
+    pick(lang).or(plain).or_else(|| pick("en")).or_else(|| by_lang.first().map(|(_, t)| t.clone())).filter(|t| !t.is_empty())
+}
+
 /// Pannellino «Aspetto» della home: effetto e tema, cambiati al volo.
 fn look_panel(prefs: &Prefs) -> String {
     let l = prefs.l;
@@ -97,10 +116,11 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
         String::new()
     };
     let ph = esc(l.t("layout.search_web"));
-    // Nota di chi gestisce l'installazione (ui.home_notice), in fondo alla home.
-    let notice = match cfg.ui.home_notice.trim() {
-        "" => String::new(),
-        n => format!(r#"<p class="notice">{}</p>"#, esc(n)),
+    // Nota di chi gestisce l'installazione (ui.home_notice), in fondo alla home,
+    // nella lingua della pagina.
+    let notice = match notice_for(&cfg.ui.home_notice, l.code()) {
+        Some(n) => format!(r#"<p class="notice">{}</p>"#, esc(&n)),
+        None => String::new(),
     };
     let nlangs = langs.iter().filter(|(c, _)| !c.is_empty()).count();
     let body = format!(
@@ -134,4 +154,20 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
         look_panel(&prefs),
     );
     page("Scandaglio", &prefs, &body, HOME_SCRIPT)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn nota_nella_lingua_della_pagina() {
+        let l = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let n = l(&["it: Progetto personale.", "en: Personal project.", "Projet personnel (tous)."]);
+        assert_eq!(super::notice_for(&n, "it").as_deref(), Some("Progetto personale."));
+        assert_eq!(super::notice_for(&n, "en").as_deref(), Some("Personal project."));
+        assert_eq!(super::notice_for(&n, "de").as_deref(), Some("Projet personnel (tous)."));
+        let solo = l(&["it: Solo italiano.", "en: English only."]);
+        assert_eq!(super::notice_for(&solo, "pt").as_deref(), Some("English only."));
+        assert_eq!(super::notice_for(&l(&["Uguale per tutti: anche coi due punti."]), "fr").as_deref(), Some("Uguale per tutti: anche coi due punti."));
+        assert_eq!(super::notice_for(&[], "it"), None);
+    }
 }
