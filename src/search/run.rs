@@ -112,7 +112,10 @@ impl Engine {
             return Ok(res);
         };
         let (mut top, mut total) = self.run(&searcher, &*query, o)?;
-        if total == 0 && pq.groups.len() >= 2 && !o.verbatim {
+        // Senza risultati con tutte le parole, quelli con alcune; non per le immagini,
+        // dove una parola comune («inferiore» di «Nocera Inferiore») porterebbe
+        // didascalie di tutt'altro.
+        if total == 0 && pq.groups.len() >= 2 && !o.verbatim && o.vertical != super::Vertical::Images {
             if let Some(q2) = self.build_query(&pq, o, false) {
                 let (t2, n2) = self.run(&searcher, &*q2, o)?;
                 if n2 > 0 {

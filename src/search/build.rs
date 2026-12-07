@@ -140,11 +140,14 @@ impl Engine {
         };
         match o.vertical {
             Vertical::All => {}
-            // Immagini: almeno una parola nel testo alternativo o nella didascalia.
+            // Immagini: le pagine con tutte le parole; quelle che le hanno anche nelle
+            // didascalie salgono (le immagini si scelgono poi in image_hits: didascalia
+            // con tutte le parole, o pagina che parla proprio di quello).
             Vertical::Images => {
                 let toks: Vec<String> = pq.words().iter().flat_map(|w| self.analyze(WORDS, w)).collect();
-                let alts = toks.iter().map(|t| (Occur::Should, basic(self.f.img_alt, t))).collect();
-                clauses.push((Occur::Must, Box::new(BooleanQuery::new(alts))));
+                for t in &toks {
+                    clauses.push((Occur::Should, Box::new(tantivy::query::BoostQuery::new(basic(self.f.img_alt, t), 2.0))));
+                }
             }
             Vertical::News => {
                 let since = chrono::Utc::now().timestamp() - crate::config::current().search.news_days * 86_400;
