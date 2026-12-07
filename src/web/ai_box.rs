@@ -67,12 +67,12 @@ pub(crate) fn ai_box(q: &str, profile: Option<&str>, l: L) -> String {
         return String::new();
     }
     let who = if ai.provider == "anthropic" { "Claude".to_string() } else { ai.model.clone() };
-    let t = serde_json::json!({ "copied": l.t("ai.copied") }).to_string();
+    let t = serde_json::json!({ "copied": l.t("ai.copied"), "more": l.t("ai.more"), "less": l.t("ai.less") }).to_string();
     let load = r#"<div class="aio-load" aria-hidden="true"><i></i><i></i><i></i></div>"#;
     format!(
         r#"<section class="aio" id="aibox" data-q="{q}" data-pr="{pr}" data-t="{t}" aria-live="polite">
 <div class="aio-h">{SPARK}<span>{overview}</span></div>
-<div class="aio-text clip">{load}</div><button type="button" class="aio-more" hidden>{more}</button>
+<div class="aio-text clip">{load}</div><button type="button" class="aio-more" aria-expanded="false" hidden>{more}</button>
 <div class="aio-src-inline"></div><div class="aio-thread"></div>
 <div class="aio-foot"><span class="aio-disc">{note}</span><span class="aio-acts"><button type="button" data-a="copy" title="{copy}">{ICON_COPY}</button><button type="button" data-a="up" title="{good}">{ICON_UP}</button><button type="button" data-a="down" title="{bad}">{ICON_DOWN}</button></span><span class="aio-thanks" hidden>{thanks}</span></div>
 <form class="aio-ask"><input name="q" type="text" placeholder="{ask}" aria-label="{ask}" autocomplete="off" maxlength="300"><button type="submit" aria-label="{send}">{ICON_SEND}</button></form>

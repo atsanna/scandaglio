@@ -67,7 +67,13 @@
     }).catch(() => { if (isFirst) drop(); });
   }
 
-  more.onclick = () => { first.classList.remove('clip'); more.hidden = true; };
+  // «Mostra di più» apre la risposta, «Mostra di meno» la richiude e torna in cima al riquadro.
+  more.onclick = () => {
+    const open = first.classList.toggle('clip') === false;
+    more.textContent = open ? T.less : T.more;
+    more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
   // Stesso profilo di ordinamento dei risultati della pagina.
   const pr = b.dataset.pr || '-';
   turn(first, b.querySelector('.aio-src-inline'), b.dataset.q, '/ai?q=' + encodeURIComponent(b.dataset.q) + '&pr=' + encodeURIComponent(pr), {}, true);
