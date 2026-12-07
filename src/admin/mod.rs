@@ -268,6 +268,11 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
 async fn no_store(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
     let mut r = next.run(req).await;
     r.headers_mut().entry(axum::http::header::CACHE_CONTROL).or_insert(axum::http::HeaderValue::from_static("no-store"));
+    // "same-origin" instead of the public site's "no-referrer": with no-referrer
+    // browsers send `Origin: null` on form posts, and the same-origin check of the
+    // forms (and of the login) would refuse every change. No Referer still leaves
+    // for other sites.
+    r.headers_mut().insert(axum::http::header::REFERRER_POLICY, axum::http::HeaderValue::from_static("same-origin"));
     r
 }
 

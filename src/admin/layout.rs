@@ -64,16 +64,24 @@ pub fn token_field(state: &AdminState) -> String {
     format!(r#"<input type="hidden" name="t" value="{}">"#, state.token)
 }
 
+/// The request comes from a page of this site: the browser says so (Sec-Fetch-Site),
+/// or Origin (or else Referer) names the same host. `Origin: null` is not enough.
+pub fn same_origin(headers: &HeaderMap) -> bool {
+    let get = |h| headers.get(h).and_then(|v: &axum::http::HeaderValue| v.to_str().ok());
+    if let Some(site) = get(header::HeaderName::from_static("sec-fetch-site")) {
+        return site == "same-origin";
+    }
+    let host = get(header::HOST).unwrap_or("");
+    let origin = match get(header::ORIGIN) {
+        Some(o) if o != "null" => o,
+        _ => get(header::REFERER).unwrap_or(""),
+    };
+    !host.is_empty() && origin.split("://").nth(1).and_then(|r| r.split('/').next()) == Some(host)
+}
+
 /// Accepts the change only if the token is right and the request comes from this page.
 pub fn check_post(state: &AdminState, headers: &HeaderMap, token: &str) -> Result<(), Response> {
-    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
-    let origin = headers
-        .get(header::ORIGIN)
-        .or_else(|| headers.get(header::REFERER))
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    let same_origin = origin.split("://").nth(1).and_then(|r| r.split('/').next()) == Some(host);
-    if token != state.token || !same_origin {
+    if token != state.token || !same_origin(headers) {
         let l = Ui::from(headers).l;
         return Err((StatusCode::FORBIDDEN, l.t("admin.shell.rejected")).into_response());
     }
@@ -103,4 +111,28 @@ pub fn bar_row(l: L, label: &str, value: u64, max: u64, lead: bool) -> String {
 /// Error of a background job, shown in place of the page.
 pub fn task_error(l: L, e: impl std::fmt::Display) -> String {
     format!("<p>{}</p>", esc(&l.f("admin.shell.error", &[("e", &e)])))
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::*;
+
+    fn h(pairs: &[(&'static str, &str)]) -> HeaderMap {
+        let mut m = HeaderMap::new();
+        for (k, v) in pairs {
+            m.insert(*k, v.parse().unwrap());
+        }
+        m
+    }
+
+    #[test]
+    fn same_origin_check() {
+        assert!(same_origin(&h(&[("sec-fetch-site", "same-origin"), ("origin", "null")])));
+        assert!(!same_origin(&h(&[("sec-fetch-site", "cross-site"), ("host", "a.it"), ("origin", "https://a.it")])));
+        assert!(same_origin(&h(&[("host", "a.it"), ("origin", "https://a.it")])));
+        assert!(same_origin(&h(&[("host", "a.it"), ("origin", "null"), ("referer", "https://a.it/admin/login")])));
+        assert!(!same_origin(&h(&[("host", "a.it"), ("origin", "null")])));
+        assert!(!same_origin(&h(&[("host", "a.it"), ("origin", "https://evil.example")])));
+        assert!(!same_origin(&h(&[("origin", "https://a.it")])));
+    }
 }

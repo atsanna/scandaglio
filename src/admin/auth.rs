@@ -290,9 +290,7 @@ pub async fn login(State(state): State<Arc<AdminState>>, ConnectInfo(peer): Conn
     let next = safe_next(f.dopo.as_deref());
     let back = |err: &str| Redirect::to(&format!("/login?err={err}&dopo={}", crate::web::enc(&next))).into_response();
     // Only from this page (like the other forms): no logins from other sites.
-    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
-    let origin = headers.get(header::ORIGIN).or_else(|| headers.get(header::REFERER)).and_then(|v| v.to_str().ok()).unwrap_or("");
-    if origin.split("://").nth(1).and_then(|r| r.split('/').next()) != Some(host) {
+    if !crate::admin::layout::same_origin(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let who = who(&headers, Some(peer));
