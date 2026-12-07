@@ -12,6 +12,13 @@ Free software under the [GNU AGPL-3.0-or-later](LICENSE) license: see
 [![CI](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml/badge.svg)](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml)
 Version 1.0.0 · [releases](https://github.com/atsanna/scandaglio/releases)
 
+**Try it:** <https://scandaglio.org>. The demo runs on a modest machine with
+few resources, so answers (the AI overview above all) can be slow.
+
+| Home page | Search with AI overview | Maps |
+|---|---|---|
+| [![Home page](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Search results with the AI overview](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Map of the centre of Rome](docs/screenshots/maps.jpg)](docs/screenshots/maps.jpg) |
+
 ## Usage
 
 Ready-made Linux x86_64 executables are attached to each

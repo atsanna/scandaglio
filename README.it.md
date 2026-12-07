@@ -12,6 +12,14 @@ Software libero sotto licenza [GNU AGPL-3.0-or-later](LICENSE): vedi
 [![CI](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml/badge.svg)](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml)
 Versione 1.0.0 · [rilasci](https://github.com/atsanna/scandaglio/releases)
 
+**Provalo:** <https://scandaglio.org>. La versione di prova gira su una
+macchina con poche risorse, quindi le risposte (la panoramica AI soprattutto)
+possono essere lente.
+
+| Pagina iniziale | Ricerca con panoramica AI | Mappe |
+|---|---|---|
+| [![Pagina iniziale](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Risultati con la panoramica AI](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Mappa del centro di Roma](docs/screenshots/maps.jpg)](docs/screenshots/maps.jpg) |
+
 ## Uso
 
 Gli eseguibili pronti per Linux x86_64 sono allegati a ogni
