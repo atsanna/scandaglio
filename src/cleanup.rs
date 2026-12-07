@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pulizia dell'archivio: pagine che non esistono più, pagine e siti che non
-//! rispondono più. Una pagina 404/410 si toglie subito; una che non risponde
-//! solo dopo più fallimenti distanziati nel tempo, così un sito fermo per
-//! qualche ora non perde le sue pagine.
+//! Store cleanup: pages that no longer exist, pages and sites that no longer
+//! respond. A 404/410 page is removed immediately; one that does not respond
+//! only after several failures spaced out in time, so a site that is down for
+//! a few hours does not lose its pages.
 
 use crate::store::ST_GONE;
 use anyhow::Result;
@@ -13,7 +13,7 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-/// Toglie una pagina dall'archivio e la annota fra le rimozioni.
+/// Removes a page from the store and records it among the removals.
 pub fn remove_page(tx: &Transaction, id: i64, reason: &str) -> Result<()> {
     let row: Option<(String, String)> = tx
         .prepare_cached("SELECT url, host FROM urls WHERE id = ?1")?
@@ -29,8 +29,8 @@ pub fn remove_page(tx: &Transaction, id: i64, reason: &str) -> Result<()> {
     Ok(())
 }
 
-/// Conta un fallimento se è distante almeno `spacing` secondi dal precedente;
-/// al raggiungimento della soglia la pagina si toglie.
+/// Counts a failure if it is at least `spacing` seconds after the previous one;
+/// when the threshold is reached, the page is removed.
 pub fn page_failed(tx: &Transaction, id: i64, spacing: i64, threshold: i64) -> Result<()> {
     let t = now();
     tx.prepare_cached(
@@ -46,7 +46,7 @@ pub fn page_failed(tx: &Transaction, id: i64, spacing: i64, threshold: i64) -> R
     Ok(())
 }
 
-/// Come `page_failed`, per un sito intero: alla soglia si tolgono tutte le sue pagine.
+/// Like `page_failed`, for a whole site: at the threshold all its pages are removed.
 pub fn host_failed(tx: &Transaction, host: &str, spacing: i64, threshold: i64) -> Result<()> {
     let t = now();
     tx.prepare_cached(
@@ -90,16 +90,16 @@ mod tests {
     }
 
     #[test]
-    fn soglie_e_distanze() {
+    fn thresholds_and_spacing() {
         let mut c = db();
         let tx = c.transaction().unwrap();
-        // Tre fallimenti ravvicinati contano come uno solo.
+        // Three failures close together count as one.
         for _ in 0..3 {
             page_failed(&tx, 1, 3600, 3).unwrap();
         }
         let n: i64 = tx.query_row("SELECT count(*) FROM pages WHERE url_id = 1", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 1);
-        // Senza distanza minima, alla terza volta la pagina si toglie.
+        // Without minimum spacing, the page is removed the third time.
         for _ in 0..3 {
             page_failed(&tx, 2, 0, 3).unwrap();
         }
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(n, 0);
         let reason: String = tx.query_row("SELECT reason FROM removed", [], |r| r.get(0)).unwrap();
         assert!(reason.starts_with("irraggiungibile"));
-        // Un sito che fallisce tre volte perde tutte le pagine.
+        // A site that fails three times loses all its pages.
         for _ in 0..3 {
             host_failed(&tx, "a.it", 0, 3).unwrap();
         }
@@ -116,9 +116,9 @@ mod tests {
     }
 }
 
-/// Toglie dall'archivio tutte le pagine, i link e la coda di un sito, per
-/// riscaricarlo da capo (le pagine tolte restano annotate fra le rimozioni).
-/// Restituisce quante pagine sono state tolte.
+/// Removes all pages, links and queue of a site from the store, to download it
+/// again from scratch (the removed pages stay recorded among the removals).
+/// Returns how many pages were removed.
 pub fn forget_host(path: &std::path::Path, host: &str) -> Result<usize> {
     let mut c = crate::store::open(path)?;
     let tx = c.transaction()?;

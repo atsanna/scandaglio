@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pianificazione dei lavori ([schedule]): ogni mezzo minuto si controlla se un
-//! lavoro è dovuto oggi (giorno scelto, ora passata, non ancora partito oggi) e
-//! lo si avvia se la sua corsia è libera. L'ultimo giorno di avvio di ogni lavoro
-//! sta in data/pianificazione.json, così un riavvio non lo ripete.
+//! Job scheduling ([schedule]): every half minute it checks whether a job is
+//! due today (chosen day, time passed, not yet started today) and starts it if
+//! its lane is free. The last start day of each job is kept in
+//! data/pianificazione.json, so a restart does not repeat it.
 
 use super::jobs::{Jobs, Lane, Then};
 use super::{AdminState, Context};
@@ -15,7 +15,7 @@ use std::path::PathBuf;
 pub const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const FILE: &str = "pianificazione.json";
 
-/// Un lavoro pianificabile: chiave in [schedule], corsia, nome, argomenti, seguito.
+/// A schedulable job: key in [schedule], lane, name, arguments, follow-up.
 pub struct Planned {
     pub key: &'static str,
     lane: Lane,
@@ -26,16 +26,16 @@ pub struct Planned {
 
 pub const PLANNED: [Planned; 8] = [
     Planned { key: "crawl", lane: Lane::Main, label: "crawl", args: &["crawl"], then: Then::IndexAdd },
-    Planned { key: "refresh", lane: Lane::Main, label: "refresh", args: &["aggiorna"], then: Then::IndexAdd },
-    Planned { key: "vectors", lane: Lane::Background, label: "vectors", args: &["vettori"], then: Then::Nothing },
-    Planned { key: "images", lane: Lane::Background, label: "images", args: &["immagini"], then: Then::Nothing },
-    Planned { key: "quality", lane: Lane::Background, label: "quality", args: &["qualita"], then: Then::Nothing },
-    Planned { key: "maps", lane: Lane::Background, label: "maps", args: &["mappe", "--rifai"], then: Then::Nothing },
-    Planned { key: "lists", lane: Lane::Main, label: "lists", args: &["liste"], then: Then::Nothing },
+    Planned { key: "refresh", lane: Lane::Main, label: "refresh", args: &["refresh"], then: Then::IndexAdd },
+    Planned { key: "vectors", lane: Lane::Background, label: "vectors", args: &["vectors"], then: Then::Nothing },
+    Planned { key: "images", lane: Lane::Background, label: "images", args: &["images"], then: Then::Nothing },
+    Planned { key: "quality", lane: Lane::Background, label: "quality", args: &["quality"], then: Then::Nothing },
+    Planned { key: "maps", lane: Lane::Background, label: "maps", args: &["maps", "--redownload"], then: Then::Nothing },
+    Planned { key: "lists", lane: Lane::Main, label: "lists", args: &["lists"], then: Then::Nothing },
     Planned { key: "backup", lane: Lane::Background, label: "backup", args: &["backup"], then: Then::Nothing },
 ];
 
-/// Ora e giorni di un lavoro dalla configurazione; None se non è pianificato.
+/// Time and days of a job from the configuration; None if it is not scheduled.
 pub fn when(key: &str) -> Option<(NaiveTime, Vec<String>)> {
     let s = crate::config::current().schedule.clone();
     let (at, days) = match key {
@@ -65,7 +65,7 @@ fn file(ctx: &Context) -> PathBuf {
     ctx.data.join(FILE)
 }
 
-/// Ultimo giorno (AAAA-MM-GG, nel fuso scelto) in cui ogni lavoro è partito.
+/// Last day (YYYY-MM-DD, in the chosen time zone) on which each job started.
 pub fn last_runs(ctx: &Context) -> HashMap<String, String> {
     std::fs::read_to_string(file(ctx)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
@@ -78,8 +78,8 @@ fn mark(ctx: &Context, key: &str, day: NaiveDate) {
     }
 }
 
-/// Orario appena salvato: se oggi è già passato, vale da domani (altrimenti il
-/// recupero «nello stesso giorno» avvierebbe il lavoro subito).
+/// Time just saved: if it has already passed today, it applies from tomorrow
+/// (otherwise the "same day" catch-up would start the job immediately).
 pub fn skip_today_if_passed(ctx: &Context, key: &str) {
     let Some((t, _)) = when(key) else { return };
     let local = Utc::now().with_timezone(&tz());
@@ -88,18 +88,18 @@ pub fn skip_today_if_passed(ctx: &Context, key: &str) {
     }
 }
 
-/// Suffisso della voce «oggi saltato» in pianificazione.json (non è un avvio).
+/// Suffix of the "skipped today" entry in pianificazione.json (not a start).
 const SKIP: &str = ":saltato";
 
-/// Il giorno da considerare «già fatto» per un lavoro: l'ultimo avvio o il
-/// giorno saltato, il più recente (le date AAAA-MM-GG si confrontano come testo).
+/// The day to consider "already done" for a job: the last start or the skipped
+/// day, whichever is more recent (YYYY-MM-DD dates compare as text).
 pub fn done_day<'a>(last: &'a HashMap<String, String>, key: &str) -> Option<&'a str> {
     let run = last.get(key).map(String::as_str);
     let skip = last.get(&format!("{key}{SKIP}")).map(String::as_str);
     run.max(skip)
 }
 
-/// Prossimo avvio: "dovuto" se tocca oggi e non è ancora partito.
+/// Next start: "due" if it is today and has not started yet.
 pub enum Next {
     Due,
     At(DateTime<Tz>),
@@ -119,7 +119,7 @@ pub fn next(key: &str, now: DateTime<Utc>, last: Option<&str>) -> Option<Next> {
     })
 }
 
-/// Avvia i lavori dovuti che trovano la corsia libera.
+/// Starts the due jobs whose lane is free.
 pub fn tick(state: &AdminState) {
     let ctx = &state.ctx;
     let last = last_runs(ctx);
@@ -130,7 +130,7 @@ pub fn tick(state: &AdminState) {
         if !matches!(next(p.key, now, done_day(&last, p.key)), Some(Next::Due)) {
             continue;
         }
-        // Le immagini per contenuto spente: il lavoro pianificato non parte (fallirebbe subito).
+        // Content-based images turned off: the scheduled job does not start (it would fail at once).
         if p.key == "images" && !crate::config::current().images.enabled {
             continue;
         }
@@ -138,12 +138,12 @@ pub fn tick(state: &AdminState) {
             continue;
         }
         mark(ctx, p.key, now.with_timezone(&tz()).date_naive());
-        tracing::info!("pianificazione: avviato {}", p.key);
+        tracing::info!("schedule: started {}", p.key);
     }
 }
 
 fn start(jobs: &mut Jobs, ctx: &Context, p: &Planned) -> bool {
-    // Un crawl o un indice avviati a mano tengono l'archivio: si aspetta.
+    // A crawl or index started by hand holds the archive: wait.
     let writer_busy = p.lane == Lane::Main && crate::lock::Lock::holder(&ctx.data, crate::lock::WRITER).is_some();
     if jobs.busy(p.lane) || writer_busy {
         return false;
@@ -152,7 +152,7 @@ fn start(jobs: &mut Jobs, ctx: &Context, p: &Planned) -> bool {
     match jobs.spawn(ctx, p.lane, p.label, &args, p.then) {
         Ok(()) => true,
         Err(e) => {
-            tracing::warn!("pianificazione: {} non avviato: {e:#}", p.key);
+            tracing::warn!("schedule: {} not started: {e:#}", p.key);
             false
         }
     }
@@ -163,8 +163,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn giorni() {
-        let d = NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(); // lunedì
+    fn days() {
+        let d = NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(); // Monday
         assert!(day_ok(&[], d));
         assert!(day_ok(&["mon".into()], d));
         assert!(!day_ok(&["sun".into(), "sat".into()], d));

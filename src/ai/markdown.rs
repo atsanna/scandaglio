@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Testo della risposta AI → HTML sicuro, nello stile di una panoramica:
-//! paragrafi, elenchi puntati e numerati, **grassetto**, e citazioni [n]
-//! raggruppate in un'etichetta col nome del sito ("wikipedia.org +2").
-//! Tutto il testo viene prima escapato: dal modello non passa nessun tag.
+//! AI answer text → safe HTML, in the style of an overview: paragraphs,
+//! bulleted and numbered lists, **bold**, and [n] citations grouped in a
+//! label with the site name ("wikipedia.org +2").
+//! All text is escaped first: no tag from the model gets through.
 
 use crate::web::esc;
 
-/// Una fonte citabile: indirizzo e nome del sito da mostrare.
+/// A citable source: address and site name to show.
 pub struct Cite<'a> {
     pub url: &'a str,
     pub site: &'a str,
 }
 
-/// Sostituisce **testo** con <strong>testo</strong> (su testo già escapato).
+/// Replaces **text** with <strong>text</strong> (on already escaped text).
 fn bold(s: &str) -> String {
     let parts: Vec<&str> = s.split("**").collect();
     if parts.len() < 3 {
@@ -36,7 +36,7 @@ fn bold(s: &str) -> String {
     out
 }
 
-/// Citazioni consecutive [1][3] → un'etichetta che porta alla prima fonte.
+/// Consecutive citations [1][3] → one label linking to the first source.
 fn cites(s: &str, sources: &[Cite]) -> String {
     let mut out = String::new();
     let mut rest = s;
@@ -82,7 +82,7 @@ fn inline(line: &str, sources: &[Cite]) -> String {
     cites(&bold(&esc(line)), sources)
 }
 
-/// Il testo del modello in HTML.
+/// The model's text as HTML.
 pub fn render(text: &str, sources: &[Cite]) -> String {
     let mut out = String::new();
     let mut list: Option<&str> = None;
@@ -135,7 +135,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn panoramica() {
+    fn overview() {
         let src = [Cite { url: "https://a.it/x", site: "a.it" }, Cite { url: "https://b.org", site: "b.org" }];
         let h = render("Esistono due profili:\n\n- **Mario** (sviluppatore) [1][2]\n- **Anna** <b>x</b> [2]\n\nFine [9].", &src);
         assert!(h.starts_with("<p>Esistono due profili:</p><ul><li><strong>Mario</strong>"), "{h}");

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Insieme di prova per l'ordinamento: un centinaio di ricerche con i risultati
-//! attesi (judgments), le misure di qualità (metrics), le configurazioni da
-//! confrontare (variant), l'esecuzione sul motore (runner) e le esecuzioni
-//! salvate per la cronologia dell'amministrazione (runs).
+//! Test set for ranking: about a hundred queries with their expected results
+//! (judgments), the quality measures (metrics), the configurations to compare
+//! (variant), the run on the engine (runner) and the runs saved for the
+//! administration history (runs).
 //!
-//!   scandaglio valuta                         le configurazioni di eval.variants
-//!   scandaglio valuta --variante "r: rerank.enabled=true"
-//!   scandaglio valuta --verifica              solo: i risultati attesi sono nell'indice?
-//!   scandaglio valuta --profilo notizie       con un profilo di ordinamento
+//!   scandaglio evaluate                         the configurations in eval.variants
+//!   scandaglio evaluate --variant "r: rerank.enabled=true"
+//!   scandaglio evaluate --check              only: are the expected results in the index?
+//!   scandaglio evaluate --profile notizie       with a ranking profile
 
 pub mod judgments;
 pub mod metrics;
@@ -21,20 +21,20 @@ pub mod variant;
 use anyhow::Result;
 use std::path::Path;
 
-/// Scelte del comando `valuta`.
+/// Options of the `valuta` command.
 #[derive(Default)]
 pub struct Options {
-    /// Un pezzo di testo per provare solo alcune ricerche.
+    /// A piece of text to try only some of the queries.
     pub only: Option<String>,
-    /// Salva l'esecuzione in data/valutazione/.
+    /// Saves the run in data/valutazione/.
     pub save: bool,
-    /// Controlla solo che i risultati attesi siano nell'indice.
+    /// Only checks that the expected results are in the index.
     pub check_only: bool,
-    /// Profilo di ordinamento applicato a tutte le configurazioni.
+    /// Ranking profile applied to all configurations.
     pub profile: Option<String>,
 }
 
-/// Il comando `valuta`: `specs` le configurazioni (vuoto = eval.variants).
+/// The `valuta` command: `specs` are the configurations (empty = eval.variants).
 pub fn command(data: &Path, config_text: &str, specs: &[String], o: &Options) -> Result<()> {
     let (only, save, check_only) = (o.only.as_deref(), o.save, o.check_only);
     let cfg = crate::config::current();
@@ -47,15 +47,15 @@ pub fn command(data: &Path, config_text: &str, specs: &[String], o: &Options) ->
     if let Some(o) = only.map(str::to_lowercase) {
         queries.retain(|q| q.text.to_lowercase().contains(&o));
     }
-    anyhow::ensure!(!queries.is_empty(), "nessuna ricerca da provare");
-    tracing::info!("{} ricerche da {}", queries.len(), judgments::path(data).display());
+    anyhow::ensure!(!queries.is_empty(), "no queries to try");
+    tracing::info!("{} queries from {}", queries.len(), judgments::path(data).display());
     let engine = runner::open_engine(data)?;
     if check_only {
         let missing = runner::missing(&engine, &queries)?;
         let total: usize = queries.iter().map(|q| q.expected.len()).sum();
-        println!("{} risultati attesi su {total} sono nell'indice", total - missing.len());
+        println!("{} of {total} expected results are in the index", total - missing.len());
         for (q, e) in &missing {
-            println!("  manca  {q}: {e}");
+            println!("  missing  {q}: {e}");
         }
         return Ok(());
     }
@@ -63,7 +63,7 @@ pub fn command(data: &Path, config_text: &str, specs: &[String], o: &Options) ->
     report::print(&run);
     if save {
         let p = runs::save(data, &run, cfg.eval.keep_runs)?;
-        println!("\nsalvata in {}", p.display());
+        println!("\nsaved in {}", p.display());
     }
     Ok(())
 }

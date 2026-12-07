@@ -287,12 +287,12 @@ r17.d = "Publiées avant cette date."
 r18.q = "!w rome"
 r18.d = "Raccourci : ouvre la recherche directement sur un autre site (!w Wikipédia, !gh GitHub, !osm OpenStreetMap…)."
 tools = "Outils"
-tools_p1 = '''Sous le champ de recherche, sur la page des résultats : <b>date</b> (dernière heure, 24 heures, semaine, mois, année), <b>langue</b> et <b>mot à mot</b>, qui recherche les mots exactement tels que vous les écrivez, sans formes fléchies ni corrections. Le filtre par date ne prend en compte que les pages qui indiquent leur date de publication. Pour tout combiner dans un formulaire, utilisez la <a href="/avanzata">Recherche avancée</a>.'''
+tools_p1 = '''Sous le champ de recherche, sur la page des résultats : <b>date</b> (dernière heure, 24 heures, semaine, mois, année), <b>langue</b> et <b>mot à mot</b>, qui recherche les mots exactement tels que vous les écrivez, sans formes fléchies ni corrections. Le filtre par date ne prend en compte que les pages qui indiquent leur date de publication. Pour tout combiner dans un formulaire, utilisez la <a href="/advanced">Recherche avancée</a>.'''
 tools_p2 = '''Le menu <b>⋮</b> à côté de chaque résultat propose la version <b>en cache</b> (le texte archivé, avec les mots recherchés surlignés), les <b>pages similaires</b> et les autres résultats du même site. <b>J'ai de la chance</b>, sur la page d'accueil, ouvre directement le premier résultat.'''
 tabs = "Onglets, sens, réponses"
 tabs_p = '''Sous le champ de recherche, vous pouvez choisir entre tous les résultats, <b>Images</b>, <b>Actualités</b> (pages des 90 derniers jours, les plus récentes d'abord) et <b>Vidéos</b>. La <b>recherche sémantique</b> classe aussi les résultats selon leur sens et, si aucune page ne contient les mots recherchés, propose des pages au sens proche. En haut peuvent apparaître des calculs et des conversions, la phrase qui répond à une question, la fiche Wikipédia et, si l'administrateur du moteur l'a activée, une réponse générée par IA avec ses sources.'''
 ranking = "Comment les résultats sont classés"
-ranking_p = '''Chaque page reçoit un score de pertinence (BM25) calculé séparément pour le titre, les intertitres, l'adresse, la description, le texte et les mots des liens qui pointent vers elle : le titre et les liens comptent davantage. Le score est ensuite corrigé par l'importance de la page dans le graphe des liens (PageRank), par la profondeur de l'adresse et, si vous l'avez choisie dans les <a href="/impostazioni">Paramètres</a>, par la langue à privilégier. Chaque site apparaît au plus deux fois en tête, pour que les résultats restent variés.'''
+ranking_p = '''Chaque page reçoit un score de pertinence (BM25) calculé séparément pour le titre, les intertitres, l'adresse, la description, le texte et les mots des liens qui pointent vers elle : le titre et les liens comptent davantage. Le score est ensuite corrigé par l'importance de la page dans le graphe des liens (PageRank), par la profondeur de l'adresse et, si vous l'avez choisie dans les <a href="/settings">Paramètres</a>, par la langue à privilégier. Chaque site apparaît au plus deux fois en tête, pour que les résultats restent variés.'''
 languages = "Langues"
 languages_p = '''Les majuscules et les accents ne comptent pas. Dans 18 langues, la recherche trouve aussi les formes fléchies : « chats » trouve « chat ». Le chinois et le japonais sont recherchés par séquences d'idéogrammes. Si aucune page ne contient tous les mots, celles qui en contiennent certains apparaissent ; si un mot semble mal orthographié, une suggestion d'orthographe apparaît.'''
 
@@ -527,7 +527,7 @@ none = "Aucun lieu trouvé."
 population = "Habitants"
 search_web = "Rechercher sur le web"
 disabled = "Les cartes ne sont pas activées sur ce moteur."
-missing = "Les données cartographiques n'ont pas encore été téléchargées : l'administrateur du moteur peut le faire depuis l'administration ou avec «scandaglio mappe»."
+missing = "Les données cartographiques n'ont pas encore été téléchargées : l'administrateur du moteur peut le faire depuis l'administration ou avec «scandaglio maps»."
 
 [maps.kind]
 X = "Adresse"
@@ -594,7 +594,7 @@ index = "Sommaire du paquet"
 search_in = "Chercher dans {name}"
 
 [license]
-# Pagina /licenza e link «Codice sorgente» (AGPL, sezione 13).
+# Pagina /license e link «Codice sorgente» (AGPL, sezione 13).
 footer = "Code source"
 title = "Licence et code source"
 intro = "Scandaglio est un logiciel libre : vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer selon la GNU Affero General Public License, version 3 ou (à votre choix) toute version ultérieure."

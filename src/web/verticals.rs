@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Schede Tutti · Immagini · Notizie · Video e griglia delle immagini.
+//! All · Images · News · Video tabs and the image grid.
 
 use super::params::Params;
 use super::util::esc;
 use crate::i18n::L;
 use crate::search::Results;
 
-/// (scheda, chiave del catalogo con il nome).
+/// (tab, catalog key of its name).
 const TABS: [(Option<&str>, &str); 4] = [(None, "tabs.all"), (Some("img"), "tabs.images"), (Some("news"), "tabs.news"), (Some("video"), "tabs.video")];
 
-/// Riga delle schede sotto la casella di ricerca.
-/// `special` indica una scheda con pagina propria (per ora "maps").
+/// Row of tabs below the search box.
+/// `special` marks a tab with its own page (for now "maps").
 pub(crate) fn tabs(p: &Params, l: L, special: Option<&str>) -> String {
     let cur = if special.is_some() { Some("-") } else { p.tab() };
     let mut h = format!(r#"<nav class="tabs" aria-label="{}">"#, esc(l.t("tabs.label")));
-    // Modalità AI per prima, come nei motori noti, se l'AI è attiva.
+    // AI mode first, as in well-known engines, if AI is enabled.
     if crate::config::current().ai.enabled {
         let label = l.t("tabs.ai_mode");
         if special == Some("ai") {
             h.push_str(&format!(r#"<span class="on" aria-current="page">{label}</span>"#));
         } else {
             let pr = p.pr().map(|k| format!("&pr={}", super::util::enc(if k.is_empty() { crate::profiles::NONE } else { k }))).unwrap_or_default();
-            h.push_str(&format!(r#"<a href="{}">{label}</a>"#, esc(&format!("/modalita-ai?q={}{pr}", super::util::enc(&p.q())))));
+            h.push_str(&format!(r#"<a href="{}">{label}</a>"#, esc(&format!("/ai-mode?q={}{pr}", super::util::enc(&p.q())))));
         }
     }
     for (tab, key) in TABS {
@@ -38,14 +38,14 @@ pub(crate) fn tabs(p: &Params, l: L, special: Option<&str>) -> String {
         if special == Some("maps") {
             h.push_str(&format!(r#"<span class="on" aria-current="page">{label}</span>"#));
         } else {
-            h.push_str(&format!(r#"<a href="/mappe?q={}">{label}</a>"#, super::util::enc(&p.q())));
+            h.push_str(&format!(r#"<a href="/maps?q={}">{label}</a>"#, super::util::enc(&p.q())));
         }
     }
     h.push_str("</nav>");
     h
 }
 
-/// Griglia della scheda Immagini.
+/// Grid of the Images tab.
 pub(crate) fn image_grid(res: &Results, target: &str) -> String {
     if res.images.is_empty() {
         return String::new();

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scaricamento di file grandi (celle satellitari, estratti OSM) con ripresa:
-//! si scrive in <file>.part e, se la connessione cade, si riprende da dove si
-//! era arrivati con una richiesta Range, fino a 20 tentativi distanziati.
+//! Resumable download of large files (satellite cells, OSM extracts): data is
+//! written to <file>.part and, if the connection drops, the download resumes
+//! where it left off with a Range request, up to 20 spaced-out attempts.
 
 use anyhow::{bail, Result};
 use std::path::Path;
@@ -18,8 +18,9 @@ pub fn client() -> Result<reqwest::Client> {
         .build()?)
 }
 
-/// Scarica `url` in `dest` (che compare solo a scaricamento finito); `label`
-/// per i messaggi di avanzamento, ogni 512 MB. Restituisce i byte.
+/// Downloads `url` into `dest` (which appears only once the download is
+/// complete); `label` is used in the progress messages, every 512 MB. Returns
+/// the number of bytes.
 pub async fn download(client: &reqwest::Client, url: &str, dest: &Path, label: &str) -> Result<u64> {
     let part = dest.with_extension(format!("{}.part", dest.extension().and_then(|e| e.to_str()).unwrap_or("")));
     let mut tries = 0u32;
@@ -32,7 +33,7 @@ pub async fn download(client: &reqwest::Client, url: &str, dest: &Path, label: &
             }
             Err(e) if tries < 20 => {
                 tries += 1;
-                warn!("{label}: {e:#}; riprendo da {} MB (tentativo {tries})", tokio::fs::metadata(&part).await.map(|m| m.len() >> 20).unwrap_or(0));
+                warn!("{label}: {e:#}; resuming from {} MB (attempt {tries})", tokio::fs::metadata(&part).await.map(|m| m.len() >> 20).unwrap_or(0));
                 tokio::time::sleep(Duration::from_secs(u64::from(tries.min(6)) * 5)).await;
             }
             Err(e) => return Err(e),
@@ -49,9 +50,9 @@ async fn attempt(client: &reqwest::Client, url: &str, part: &Path, have: u64, la
     let status = resp.status();
     let resumed = status == reqwest::StatusCode::PARTIAL_CONTENT;
     if !status.is_success() {
-        bail!("risposta HTTP {status}");
+        bail!("HTTP response {status}");
     }
-    // Il server non riprende (200 invece di 206): si ricomincia da capo.
+    // The server does not resume (200 instead of 206): start over.
     let mut f = if resumed {
         tokio::fs::OpenOptions::new().append(true).open(part).await?
     } else {
@@ -63,7 +64,7 @@ async fn attempt(client: &reqwest::Client, url: &str, part: &Path, have: u64, la
         let before = n;
         n += chunk.len() as u64;
         if n >> 29 != before >> 29 {
-            info!("{label}: scaricati {} MB", n >> 20);
+            info!("{label}: downloaded {} MB", n >> 20);
         }
     }
     f.flush().await?;

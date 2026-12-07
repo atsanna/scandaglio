@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! API JSON, completamento e Mi sento fortunato.
+//! JSON API, autocompletion and I'm Feeling Lucky.
 
 use super::params::{options, Params};
 use super::prefs::Prefs;

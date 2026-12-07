@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Sitemap dichiarate nel robots.txt: elenchi di pagine del sito, anche
-//! compressi (.gz) o divisi in più file (indice di sitemap).
+//! Sitemaps declared in robots.txt: lists of the site's pages, possibly
+//! compressed (.gz) or split into several files (sitemap index).
 
 use super::fetch::read_capped;
 use crate::urlnorm;
@@ -9,13 +9,13 @@ use std::io::Read;
 use std::time::Duration;
 use url::Url;
 
-/// Valori dei tag <loc>…</loc>.
+/// Values of the <loc>…</loc> tags.
 #[cfg(test)]
 pub fn locs(xml: &str) -> Vec<String> {
     entries(xml).into_iter().map(|(l, _)| l).collect()
 }
 
-/// Valore di un tag dentro un blocco.
+/// Value of a tag inside a block.
 fn tag<'a>(block: &'a str, name: &str) -> Option<&'a str> {
     let open = format!("<{name}>");
     let i = block.find(&open)? + open.len();
@@ -23,12 +23,12 @@ fn tag<'a>(block: &'a str, name: &str) -> Option<&'a str> {
     Some(block[i..i + j].trim().trim_start_matches("<![CDATA[").trim_end_matches("]]>").trim())
 }
 
-/// Voci di una sitemap o di un indice di sitemap: (indirizzo, lastmod).
+/// Entries of a sitemap or sitemap index: (address, lastmod).
 pub fn entries(xml: &str) -> Vec<(String, Option<i64>)> {
     let mut out = Vec::new();
     let mut rest = xml;
     while let Some(i) = rest.find("<loc>") {
-        // Il blocco della voce va fino alla fine di <url> o <sitemap>, o alla <loc> seguente.
+        // The entry block runs to the end of <url> or <sitemap>, or to the next <loc>.
         let start = rest[..i].rfind('<').map_or(i, |_| i);
         let after = &rest[start..];
         let end = ["</url>", "</sitemap>"].iter().filter_map(|t| after.find(t)).min().unwrap_or(after.len());
@@ -56,8 +56,8 @@ async fn get_text(client: &reqwest::Client, url: &str) -> Option<String> {
     }
 }
 
-/// Pagine del sito elencate nelle sitemap (solo dello stesso sito), con la loro
-/// data (lastmod, altrimenti quella nell'indirizzo) se c'è.
+/// Pages of the site listed in the sitemaps (same site only), with their date
+/// (lastmod, otherwise the one in the address) if any.
 pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str, pause: Duration) -> Vec<(Url, Option<i64>)> {
     let cfg = crate::config::current();
     let (max_urls, max_files) = (cfg.crawl.sitemap_max_urls, cfg.crawl.sitemap_max_files);
@@ -72,7 +72,7 @@ pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str,
         let Some(xml) = get_text(client, &sm).await else { continue };
         let mut items = entries(&xml);
         if xml.contains("<sitemapindex") {
-            // Prima le sitemap delle notizie e le più recenti.
+            // News sitemaps and the most recent ones first.
             if recent {
                 items.sort_by_key(|(l, d)| (!l.contains("news"), std::cmp::Reverse(d.unwrap_or(0))));
             }
@@ -88,7 +88,7 @@ pub async fn discover(client: &reqwest::Client, sitemaps: &[String], host: &str,
             }
         }
     }
-    // Le pagine più recenti per prime (quelle senza data in fondo, nell'ordine della sitemap).
+    // Newest pages first (those without a date at the end, in sitemap order).
     if recent {
         found.sort_by_key(|(_, d)| std::cmp::Reverse(d.unwrap_or(i64::MIN)));
     }
@@ -101,7 +101,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn legge_le_loc() {
+    fn reads_locs() {
         let xml = "<urlset><url><loc>https://a.it/x?p=1&amp;q=2</loc></url><url><loc><![CDATA[https://a.it/y]]></loc></url></urlset>";
         assert_eq!(locs(xml), vec!["https://a.it/x?p=1&q=2", "https://a.it/y"]);
         let idx = "<sitemapindex><sitemap><loc>https://a.it/s1.xml</loc><lastmod>2014-07-30</lastmod></sitemap><sitemap><loc>https://a.it/s2.xml</loc><lastmod>2026-12-01T08:00:00+01:00</lastmod></sitemap></sitemapindex>";

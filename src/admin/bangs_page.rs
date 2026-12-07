@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina Scorciatoie: l'elenco dei «!bang» (`!w roma` → Wikipedia), con
-//! aggiunta, modifica e cancellazione. Il server pubblico le ricarica da solo.
+//! Shortcuts page: the list of "!bangs" (`!w roma` → Wikipedia), with
+//! adding, editing and deleting. The public server reloads them by itself.
 
 use super::layout::{check_post, flash, shell, token_field};
 use super::ui::{msg, redirect, Ui};
@@ -27,7 +27,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     let mut rows = String::new();
     for b in &list {
         rows.push_str(&format!(
-            r#"<tr><td><code>!{}</code></td><td>{}</td><td class="muted small">{}</td><td class="act"><form method="post" action="/scorciatoie/elimina">{}<input type="hidden" name="key" value="{}"><button class="btn small danger" type="submit">{}</button></form></td></tr>"#,
+            r#"<tr><td><code>!{}</code></td><td>{}</td><td class="muted small">{}</td><td class="act"><form method="post" action="/bangs/delete">{}<input type="hidden" name="key" value="{}"><button class="btn small danger" type="submit">{}</button></form></td></tr>"#,
             esc(&b.key),
             esc(&b.name),
             esc(&b.url),
@@ -38,7 +38,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     }
     let body = format!(
         r#"<h1>{title}</h1>{flash}<p class="lead">{lead}</p>
-<section class="card wide"><h2>{add}</h2><form class="stack-form" method="post" action="/scorciatoie">{tok}
+<section class="card wide"><h2>{add}</h2><form class="stack-form" method="post" action="/bangs">{tok}
 <label for="key">{key}</label><input id="key" name="key" required maxlength="20" placeholder="w">
 <label for="name">{name}</label><input id="name" name="name" placeholder="Wikipedia">
 <label for="url">{url}</label><input id="url" name="url" required placeholder="https://{{lang}}.wikipedia.org/w/index.php?search={{q}}">
@@ -58,7 +58,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
         th_name = t("th_name"),
         th_url = t("th_url"),
     );
-    shell(&ui, t("title"), "/scorciatoie", &body, None)
+    shell(&ui, t("title"), "/bangs", &body, None)
 }
 
 #[derive(Deserialize)]
@@ -74,8 +74,8 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
         return r;
     }
     match crate::bangs::set(&state.ctx.data, &f.key, f.name.as_deref().unwrap_or(""), &f.url) {
-        Ok(()) => redirect("/scorciatoie", "ok", &msg("bang_saved", &[("key", f.key.trim().trim_start_matches('!'))])),
-        Err(e) => redirect("/scorciatoie", "err", &e.to_string()),
+        Ok(()) => redirect("/bangs", "ok", &msg("bang_saved", &[("key", f.key.trim().trim_start_matches('!'))])),
+        Err(e) => redirect("/bangs", "err", &e.to_string()),
     }
 }
 
@@ -90,7 +90,7 @@ pub async fn delete(State(state): State<Arc<AdminState>>, headers: HeaderMap, Fo
         return r;
     }
     match crate::bangs::delete(&state.ctx.data, &f.key) {
-        Ok(()) => redirect("/scorciatoie", "ok", "done"),
-        Err(e) => redirect("/scorciatoie", "err", &e.to_string()),
+        Ok(()) => redirect("/bangs", "ok", "done"),
+        Err(e) => redirect("/bangs", "err", &e.to_string()),
     }
 }

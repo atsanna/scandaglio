@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Arricchimenti della pagina dei risultati: sitelink sotto il primo risultato
-//! e «Le persone hanno chiesto anche».
+//! Extras of the results page: sitelinks under the first result and
+//! "People also ask".
 
 use super::featured::is_question;
 use super::Engine;
@@ -32,8 +32,8 @@ pub fn short_title(title: &str) -> String {
     t.trim().chars().take(60).collect()
 }
 
-/// Titolo di un sitelink: se la prima parte è il nome del sito ("Debian -- Download"),
-/// conta l'ultima.
+/// Title of a sitelink: if the first part is the site name ("Debian -- Download"),
+/// the last part is used.
 pub fn sitelink_title(full: &str, site_title: &str) -> String {
     let first = short_title(full);
     if !first.is_empty() && first != site_title {
@@ -43,7 +43,7 @@ pub fn sitelink_title(full: &str, site_title: &str) -> String {
     last.map(|s| s.trim().chars().take(60).collect()).unwrap_or(first)
 }
 
-/// Il testo che segue un'intestazione nella pagina, come risposta breve.
+/// The text following a heading in the page, as a short answer.
 fn heading_answer(body: &str, heading: &str) -> Option<String> {
     let pos = body.find(heading)?;
     let after = body[pos + heading.len()..].trim_start_matches(|c: char| c.is_whitespace() || c == ':' || c == '?');
@@ -69,12 +69,12 @@ impl Engine {
         if s.is_empty() { None } else { serde_json::from_str(&s).ok() }
     }
 
-    /// Domande dalle FAQ e dalle intestazioni dei primi risultati, con la risposta.
-    /// `docs`: documenti con il loro testo (titoli interni e corpo, dall'archivio).
+    /// Questions from the FAQs and headings of the top results, with the answer.
+    /// `docs`: documents with their text (inner headings and body, from the store).
     pub(crate) fn questions(&self, query: &str, docs: &[(&TantivyDocument, &PageText)]) -> Vec<Question> {
         let mut out: Vec<Question> = Vec::new();
         let q_low = query.trim().to_lowercase();
-        // Le domande devono parlare della ricerca: almeno una parola in comune.
+        // Questions must be about the query: at least one word in common.
         let short = |t: String| -> String { t.chars().take(6).collect() };
         let terms: Vec<String> = self
             .tokens(query)
@@ -123,7 +123,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn titoli_e_risposte() {
+    fn titles_and_answers() {
         assert_eq!(short_title("Contatti - Il Post"), "Contatti");
         assert_eq!(sitelink_title("Debian -- Download", "Debian"), "Download");
         assert_eq!(sitelink_title("Libri - Il Post", "Il Post"), "Libri");

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Segnalazioni: siti da indicizzare proposti dal pubblico o aggiunti qui.
-//! Le approvate vengono visitate per prime al prossimo crawl, poi passano a
-//! «indicizzata».
+//! Suggestions: sites to index, proposed by the public or added here.
+//! Approved ones are visited first at the next crawl, then move to
+//! "indexed".
 
 use super::format::time;
 use super::layout::{check_post, flash, shell, token_field};
@@ -25,14 +25,14 @@ pub struct PageParams {
 
 fn action(state: &AdminState, url: &str, status: &str, label: &str, class: &str) -> String {
     format!(
-        r#"<form method="post" action="/segnalazioni/stato">{}<input type="hidden" name="url" value="{}"><input type="hidden" name="status" value="{status}"><button class="btn small {class}" type="submit">{label}</button></form>"#,
+        r#"<form method="post" action="/suggestions/status">{}<input type="hidden" name="url" value="{}"><input type="hidden" name="status" value="{status}"><button class="btn small {class}" type="submit">{label}</button></form>"#,
         token_field(state),
         esc(url)
     )
 }
 
-/// Tabella delle segnalazioni, con le azioni possibili per ciascuna.
-/// Perché una segnalazione approvata non è ancora indicizzata, dall'archivio del crawler.
+/// Table of suggestions, with the possible actions for each.
+/// Why an approved suggestion is not indexed yet, from the crawler's archive.
 fn why(conn: Option<&rusqlite::Connection>, l: L, s: &settings::Suggestion) -> String {
     if s.status != settings::APPROVED {
         return String::new();
@@ -102,7 +102,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     let body = format!(
         r#"<h1>{title}{}</h1>{}
 <p class="lead">{}</p>
-<div class="cards"><section class="card"><h2>{}</h2><form class="stack-form" method="post" action="/segnalazioni">{}
+<div class="cards"><section class="card"><h2>{}</h2><form class="stack-form" method="post" action="/suggestions">{}
 <label for="url">{}</label><input id="url" name="url" type="url" placeholder="{}" required>
 <label for="note">{}</label><input id="note" name="note" type="text" maxlength="200">
 <button class="btn primary" type="submit">{}</button></form></section>
@@ -119,7 +119,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
         t("list"),
         table(&state, l, &list),
     );
-    shell(&ui, title, "/segnalazioni", &body, None)
+    shell(&ui, title, "/suggestions", &body, None)
 }
 
 #[derive(Deserialize)]
@@ -134,7 +134,7 @@ pub async fn add(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(
         return r;
     }
     let Some(u) = crate::urlnorm::parse_abs(&f.url) else {
-        return redirect("/segnalazioni", "err", "sugg_invalid_url");
+        return redirect("/suggestions", "err", "sugg_invalid_url");
     };
     let note = f.note.unwrap_or_default();
     match Settings::open(&state.ctx.data).and_then(|s| s.add_suggestion(u.as_str(), note.trim(), "amministrazione", settings::APPROVED)) {
@@ -144,10 +144,10 @@ pub async fn add(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(
                 super::jobs::SuggestOutcome::Manual => "sugg_added",
                 o => super::jobs::approved_message(o),
             };
-            redirect("/segnalazioni", "ok", key)
+            redirect("/suggestions", "ok", key)
         }
-        Ok(false) => redirect("/segnalazioni", "err", "sugg_exists"),
-        Err(e) => redirect("/segnalazioni", "err", &e.to_string()),
+        Ok(false) => redirect("/suggestions", "err", "sugg_exists"),
+        Err(e) => redirect("/suggestions", "err", &e.to_string()),
     }
 }
 
@@ -170,10 +170,10 @@ pub async fn set_status(State(state): State<Arc<AdminState>>, headers: HeaderMap
     match res {
         Ok(true) if f.status == settings::APPROVED => {
             let outcome = state.jobs.lock().unwrap().suggestion_approved(&state.ctx);
-            redirect("/segnalazioni", "ok", super::jobs::approved_message(outcome))
+            redirect("/suggestions", "ok", super::jobs::approved_message(outcome))
         }
-        Ok(true) => redirect("/segnalazioni", "ok", "done"),
-        Ok(false) => redirect("/segnalazioni", "err", "sugg_bad_status"),
-        Err(e) => redirect("/segnalazioni", "err", &e.to_string()),
+        Ok(true) => redirect("/suggestions", "ok", "done"),
+        Ok(false) => redirect("/suggestions", "err", "sugg_bad_status"),
+        Err(e) => redirect("/suggestions", "err", &e.to_string()),
     }
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Calcolatrice: espressioni con + − × ÷ ^ %, parentesi, funzioni e costanti.
+//! Calculator: expressions with + − × ÷ ^ %, parentheses, functions and constants.
 //! "2+2", "3,5 * 2", "sqrt(16) + 2^3", "15% di 80", "sin(pi/2)".
 
-/// Valuta l'espressione se la query è davvero un calcolo.
+/// Evaluates the expression if the query really is a calculation.
 pub fn evaluate(q: &str) -> Option<(String, f64)> {
     let q = q.trim().trim_end_matches(['=', '?']).trim();
     if q.is_empty() || q.len() > 200 {
@@ -13,7 +13,7 @@ pub fn evaluate(q: &str) -> Option<(String, f64)> {
         return Some((q.to_string(), v));
     }
     let expr = normalize(q)?;
-    // Un numero da solo (2024) o una parola non sono calcoli.
+    // A number on its own (2024) or a word is not a calculation.
     if !expr.chars().any(|c| "+-*/^%(".contains(c)) {
         return None;
     }
@@ -31,13 +31,13 @@ fn percent_of(q: &str) -> Option<f64> {
     Some(pct / 100.0 * base)
 }
 
-/// Simboli tipografici e virgola decimale → forma ASCII; `None` se ci sono parole estranee.
+/// Typographic symbols and decimal comma → ASCII form; `None` if there are unrelated words.
 fn normalize(q: &str) -> Option<String> {
     let mut s = q.to_lowercase().replace(['×', '·'], "*").replace(['÷', ':'], "/").replace('−', "-").replace('π', "pi");
     if !s.contains('.') {
         s = s.replace(',', ".");
     }
-    // "3x4" come moltiplicazione, solo fra cifre.
+    // "3x4" as multiplication, only between digits.
     let chars: Vec<char> = s.chars().collect();
     let mut out = String::new();
     for (i, &c) in chars.iter().enumerate() {
@@ -100,7 +100,7 @@ impl Parser<'_> {
             } else if self.eat(b'/') {
                 v /= self.power()?;
             } else if self.eat(b'%') {
-                // "200 * 15%" → percentuale; "7 % 3" → resto.
+                // "200 * 15%" → percentage; "7 % 3" → remainder.
                 self.ws();
                 if self.i < self.s.len() && (self.s[self.i].is_ascii_digit() || self.s[self.i] == b'(') {
                     v %= self.power()?;
@@ -185,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn calcoli() {
+    fn calculations() {
         assert_eq!(v("2+2"), Some(4.0));
         assert_eq!(v("3,5 * 2"), Some(7.0));
         assert_eq!(v("2^3^2"), Some(512.0));
@@ -199,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn non_calcoli() {
+    fn non_calculations() {
         assert_eq!(v("2024"), None);
         assert_eq!(v("covid-19"), None);
         assert_eq!(v("roma - milano"), None);

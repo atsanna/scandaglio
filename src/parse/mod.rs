@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Estrazione da una pagina HTML: titolo, descrizione, intestazioni, testo
-//! principale, link con il loro testo, lingua, data di pubblicazione.
+//! Extraction from an HTML page: title, description, headings, main text,
+//! links with their anchor text, language, publication date.
 
 mod dates;
 mod decode;
@@ -39,21 +39,21 @@ pub struct Parsed {
     pub noindex: bool,
     pub nofollow: bool,
     pub canonical: Option<Url>,
-    /// Data di pubblicazione (secondi Unix), se la pagina la dichiara.
+    /// Publication date (Unix seconds), if the page declares it.
     pub published: Option<i64>,
-    /// Dati strutturati schema.org per i risultati arricchiti.
+    /// schema.org structured data for rich results.
     pub rich: Rich,
-    /// Immagini con testo alternativo, per la scheda Immagini.
+    /// Images with alt text, for the Images tab.
     pub images: Vec<Image>,
-    /// Immagine di anteprima dichiarata (og:image).
+    /// Declared preview image (og:image).
     pub og_image: Option<Url>,
-    /// Rinvio automatico verso un'altra pagina (meta refresh).
+    /// Automatic redirect to another page (meta refresh).
     pub refresh: Option<Url>,
-    /// Feed RSS o Atom dichiarati.
+    /// Declared RSS or Atom feeds.
     pub feeds: Vec<Url>,
-    /// Tipo di documento se non è una pagina web (pdf, docx, odt).
+    /// Document type if it is not a web page (pdf, docx, odt).
     pub filetype: Option<String>,
-    /// Risorse caricate dalla pagina (script, immagini, iframe…), per contare i tracker.
+    /// Resources loaded by the page (scripts, images, iframes…), to count trackers.
     pub resources: Vec<Url>,
 }
 
@@ -82,7 +82,7 @@ fn robots_flags(content: &str) -> (bool, bool) {
     (none || c.contains("noindex"), none || c.contains("nofollow"))
 }
 
-/// Solo i feed RSS o Atom dichiarati da una pagina (per la home dei siti segnalati).
+/// Only the RSS or Atom feeds declared by a page (for the home page of suggested sites).
 pub fn feed_links(html: &str, url: &Url) -> Vec<Url> {
     let doc = Html::parse_document(html);
     let base = doc.select(&SEL_BASE).next().and_then(|e| e.attr("href")).and_then(|h| url.join(h).ok()).unwrap_or_else(|| url.clone());
@@ -179,8 +179,8 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
 
     let body_root = doc.select(&SEL_BODY).next().map(|b| *b).unwrap_or_else(|| doc.tree.root());
     let mut body = extract_text(body_root, true);
-    // Se il filtro del contorno ha tolto quasi tutto, la pagina è fatta in modo
-    // insolito: meglio il testo intero che niente.
+    // If the boilerplate filter removed almost everything, the page is built in
+    // an unusual way: the full text is better than nothing.
     if body.chars().count() < 200 {
         let full = extract_text(body_root, false);
         if full.chars().count() > body.chars().count() * 2 {
@@ -224,8 +224,8 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
         .map(|l| l.trim().to_ascii_lowercase())
         .filter(|l| (2..=3).contains(&l.len()) && l.chars().all(|c| c.is_ascii_alphabetic()));
     let sample: String = format!("{title} {}", body.chars().take(5000).collect::<String>());
-    // La lingua riconosciuta dal testo, se è sicura; altrimenti quella dichiarata
-    // dalla pagina (attributo lang), e solo in mancanza di questa l'ipotesi incerta.
+    // The language detected from the text, if reliable; otherwise the one declared
+    // by the page (lang attribute), and only failing that the uncertain guess.
     let detected = langid::detect(&sample);
     let lang = match detected {
         Some(g) if g.reliable => g.lang,
@@ -259,10 +259,10 @@ pub fn parse(html: &str, url: &Url) -> Parsed {
 mod tests {
     use super::*;
 
-    /// Siti in ASP.NET (DotNetNuke, SharePoint): tutta la pagina sta in un
-    /// unico form, che non va saltato come un modulo; la casella di ricerca sì.
+    /// ASP.NET sites (DotNetNuke, SharePoint): the whole page sits in a single
+    /// form, which must not be skipped like a form; the search box must.
     #[test]
-    fn pagina_dentro_un_form() {
+    fn page_inside_a_form() {
         let html = r#"<html><body><form id="Form" action="/" method="post">
             <form><input name="q"><span>Cerca nel sito</span></form>
             <h1>Software per l'edilizia</h1><p>Programmi per architettura e ingegneria, con prova gratuita.</p>
@@ -275,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn estrae() {
+    fn extracts() {
         let html = r#"<html lang="it"><head><title> Prova  di titolo </title>
             <meta name="description" content="Una descrizione">
             <link rel="canonical" href="/pagina"></head>

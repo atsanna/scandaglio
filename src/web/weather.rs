@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Meteo nella scheda del luogo: /meteo?lat=…&lon=… chiede a Open-Meteo (dati
-//! CC BY 4.0, «Weather data by Open-Meteo.com») le condizioni attuali e i
-//! prossimi giorni. La richiesta parte dal nostro server con le sole coordinate
-//! del luogo cercato: il browser di chi cerca non contatta nessuno. Risposte
-//! tenute 30 minuti per coordinate (arrotondate a 0,05°).
+//! Weather in the place card: /weather?lat=…&lon=… asks Open-Meteo (data
+//! CC BY 4.0, «Weather data by Open-Meteo.com») for the current conditions and
+//! the next days. The request leaves from our server with only the coordinates
+//! of the searched place: the searcher's browser contacts no one. Responses
+//! kept 30 minutes per coordinates (rounded to 0.05°).
 
 use super::state::AppState;
 use axum::extract::{Query, State};
@@ -66,7 +66,7 @@ pub(crate) async fn weather(State(_app): State<Arc<AppState>>, Query(at): Query<
                 v
             }
             Err(e) => {
-                tracing::debug!("meteo: {e:#}");
+                tracing::debug!("weather: {e:#}");
                 return StatusCode::BAD_GATEWAY.into_response();
             }
         },

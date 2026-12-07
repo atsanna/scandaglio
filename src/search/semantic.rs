@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ricerca semantica nel motore: riordino dei candidati per significato
-//! (fusione dei due ordinamenti) e recupero di pagine affini quando nessuna
-//! contiene le parole cercate.
+//! Semantic search in the engine: reranking of candidates by meaning (fusion
+//! of the two rankings) and recall of related pages when none contains the
+//! searched words.
 
 use super::Engine;
 use crate::semantic::embed::Embedder;
@@ -15,15 +15,15 @@ use tantivy::{DocAddress, Searcher};
 pub struct Semantic {
     vectors: HashMap<u64, Vector>,
     data: PathBuf,
-    /// Vettori medi dei siti, per i siti simili (data/sites.bin), se calcolati.
+    /// Average site vectors, for similar sites (data/sites.bin), if computed.
     sites: Option<crate::semantic::sites::SiteVectors>,
 }
 
-/// Il modello si carica una volta sola per processo, anche se i vettori si ricaricano.
+/// The model is loaded only once per process, even when the vectors are reloaded.
 static MODEL: OnceLock<Option<Embedder>> = OnceLock::new();
 
 impl Semantic {
-    /// Disponibile se ci sono il modello e i vettori delle pagine.
+    /// Available if the model and the page vectors are present.
     pub fn load(data: &Path) -> Option<Self> {
         if !crate::semantic::download::is_present(data) {
             return None;
@@ -37,7 +37,7 @@ impl Semantic {
     }
 
     fn model(&self) -> Option<&Embedder> {
-        MODEL.get_or_init(|| Embedder::load(&self.data, 64).map_err(|e| tracing::warn!("modello semantico: {e}")).ok()).as_ref()
+        MODEL.get_or_init(|| Embedder::load(&self.data, 64).map_err(|e| tracing::warn!("semantic model: {e}")).ok()).as_ref()
     }
 
 }
@@ -47,17 +47,17 @@ impl Engine {
         self.semantic = s;
     }
 
-    /// I siti più simili a `host`, con la somiglianza (vuoto se non calcolati).
+    /// The sites most similar to `host`, with their similarity (empty if not computed).
     pub fn similar_sites(&self, host: &str, n: usize) -> Vec<(String, f32)> {
         self.semantic.as_ref().and_then(|s| s.sites.as_ref()).map(|s| s.similar(host, n)).unwrap_or_default()
     }
 
-    /// Siti con il vettore medio (0 se i siti simili non sono stati calcolati).
+    /// Sites with an average vector (0 if similar sites have not been computed).
     pub fn site_vectors(&self) -> usize {
         self.semantic.as_ref().and_then(|s| s.sites.as_ref()).map_or(0, |s| s.len())
     }
 
-    /// Carica i modelli (semantico e reranker) in anticipo, così la prima ricerca non li aspetta.
+    /// Loads the models (semantic and reranker) ahead of time, so the first search doesn't wait for them.
     pub fn warm_up(&self) {
         if let Some(model) = self.semantic.as_ref().and_then(|s| s.model()) {
             let _ = model.embed_query("avvio");
@@ -85,8 +85,8 @@ impl Engine {
         !(safe && adult) && !excluded
     }
 
-    /// Riordina `top` per significato; se `recall`, aggiunge pagine affini.
-    /// Restituisce quante pagine sono state aggiunte dal recupero.
+    /// Reorders `top` by meaning; if `recall`, adds related pages.
+    /// Returns how many pages were added by the recall.
     pub(crate) fn semantic_rerank(&self, searcher: &Searcher, q: &str, top: &mut Vec<(f32, DocAddress)>, recall: bool, safe: bool) -> usize {
         let Some(s) = &self.semantic else { return 0 };
         let Some(model) = s.model() else { return 0 };
@@ -123,7 +123,7 @@ impl Engine {
             .enumerate()
             .map(|(r, (_, a))| (1000.0 * (1.0 / (k + r as f32) + 1.0 / (k + cos_rank[r] as f32)), *a))
             .collect();
-        // La fusione guarda solo le posizioni: la qualità dei testi conta anche qui.
+        // The fusion only looks at positions: text quality counts here too.
         self.apply_quality(searcher, &mut fused);
         fused.sort_by(|a, b| b.0.total_cmp(&a.0));
         *top = fused;

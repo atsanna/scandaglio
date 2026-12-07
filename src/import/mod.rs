@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Import da Common Crawl: i file WET contengono il testo già estratto di
-//! decine di migliaia di pagine. Si leggono in streaming e le pagine entrano
-//! nell'archivio come quelle scaricate dal crawler, nel limite di pagine e
-//! con la quota per lingua della sezione [import] della configurazione.
+//! Import from Common Crawl: WET files contain the already extracted text of
+//! tens of thousands of pages. They are read as a stream and the pages enter
+//! the store like those fetched by the crawler, within the page limit and
+//! with the per-language quota of the [import] section of the configuration.
 //!
-//! Sorgenti: un percorso locale, un indirizzo, "ultimo" (il primo file della
-//! raccolta) o "tutti" (fino a import.max_files file, saltando quelli già
-//! importati, annotati in data/import/importati.txt).
+//! Sources: a local path, a URL, "ultimo" (the first file of the latest
+//! crawl) or "tutti" (up to import.max_files files, skipping those already
+//! imported, recorded in data/import/importati.txt).
 
 mod remote;
 mod wet;
@@ -33,7 +33,7 @@ fn key(url: &str) -> u64 {
     h.finish()
 }
 
-/// Stato dell'archivio per l'import: indirizzi noti, pagine per lingua.
+/// State of the store for the import: known addresses, pages per language.
 struct Archive {
     seen: HashSet<u64>,
     by_lang: HashMap<String, usize>,
@@ -58,7 +58,7 @@ fn load_archive(db: &Path) -> Result<Archive> {
     Ok(Archive { seen, by_lang, stored, next_id })
 }
 
-/// Importa da `source` fino ad avere `max_pages` pagine in archivio.
+/// Imports from `source` until the store holds `max_pages` pages.
 pub async fn run(data: &Path, source: &str, max_pages: usize) -> Result<()> {
     let cfg = crate::config::current();
     let dir = data.join("import");
@@ -74,10 +74,10 @@ pub async fn run(data: &Path, source: &str, max_pages: usize) -> Result<()> {
     std::fs::create_dir_all(data)?;
     let db_path = data.join("crawl.db");
     let mut arc = load_archive(&db_path)?;
-    info!("archivio: {} pagine, {} indirizzi noti; file da importare: {}", arc.stored, arc.seen.len(), files.len());
+    info!("store: {} pages, {} known addresses; files to import: {}", arc.stored, arc.seen.len(), files.len());
     for f in files {
         if arc.stored >= max_pages {
-            info!("limite di {max_pages} pagine raggiunto");
+            info!("limit of {max_pages} pages reached");
             break;
         }
         let remote = f.starts_with("http://") || f.starts_with("https://");
@@ -86,7 +86,7 @@ pub async fn run(data: &Path, source: &str, max_pages: usize) -> Result<()> {
         let (added, back) = tokio::task::spawn_blocking(move || import_file(&db, &path, arc, max_pages).map(|(n, a)| (n, (a, path)))).await??;
         let (a, path) = back;
         arc = a;
-        info!("{}: {added} pagine aggiunte, archivio a {}", path.display(), arc.stored);
+        info!("{}: {added} pages added, store at {}", path.display(), arc.stored);
         if remote {
             std::fs::create_dir_all(&dir)?;
             let mut log = std::fs::OpenOptions::new().create(true).append(true).open(dir.join(DONE_FILE))?;
@@ -99,14 +99,14 @@ pub async fn run(data: &Path, source: &str, max_pages: usize) -> Result<()> {
     Ok(())
 }
 
-/// Importa un file WET; restituisce le pagine aggiunte e lo stato aggiornato.
+/// Imports a WET file; returns the pages added and the updated state.
 fn import_file(db_path: &Path, path: &Path, mut arc: Archive, max_pages: usize) -> Result<(usize, Archive)> {
     let cfg = crate::config::current();
     let (min_chars, share, warmup) = (cfg.import.min_text_chars, cfg.import.max_lang_share, cfg.crawl.lang_quota_warmup);
     let max_text = cfg.crawl.max_text_chars;
     let (db, writer) = store::spawn_writer(db_path.to_path_buf())?;
     let mut added = 0usize;
-    let file = std::fs::File::open(path).with_context(|| format!("apertura di {}", path.display()))?;
+    let file = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
     read_wet(MultiGzDecoder::new(file), |rec| {
         if arc.stored >= max_pages {
             return false;
@@ -115,7 +115,7 @@ fn import_file(db_path: &Path, path: &Path, mut arc: Archive, max_pages: usize) 
         if rec.text.chars().count() < min_chars || arc.seen.contains(&key(u.as_str())) {
             return true;
         }
-        // Quota per lingua, come nel crawler: nessuna lingua oltre la sua parte.
+        // Per-language quota, as in the crawler: no language beyond its share.
         let n_lang = arc.by_lang.get(&rec.lang).copied().unwrap_or(0);
         if share < 1.0 && arc.stored >= warmup && (n_lang + 1) as f64 > share * (arc.stored + 1) as f64 {
             return true;
@@ -140,7 +140,7 @@ fn import_file(db_path: &Path, path: &Path, mut arc: Archive, max_pages: usize) 
             images: String::new(),
             og_image: String::new(),
             filetype: "html".into(),
-            // Il file WET ha solo il testo: i tracker della pagina non si conoscono.
+            // The WET file only has the text: the page's trackers are unknown.
             trackers: crate::trackers::UNKNOWN,
             tracker_hosts: String::new(),
         };
@@ -151,6 +151,6 @@ fn import_file(db_path: &Path, path: &Path, mut arc: Archive, max_pages: usize) 
         true
     })?;
     drop(db);
-    writer.join().map_err(|_| anyhow::anyhow!("thread di scrittura terminato male"))??;
+    writer.join().map_err(|_| anyhow::anyhow!("writer thread ended abnormally"))??;
     Ok((added, arc))
 }

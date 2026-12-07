@@ -21,26 +21,29 @@ cd dist
 `dist/` è autosufficiente: eseguibile, configurazione e dati viaggiano insieme.
 `./dist.sh` si rilancia dopo ogni modifica al codice e aggiorna solo
 l'eseguibile. Tutti i lavori si avviano anche dall'amministrazione
-(Crawl e indice); da riga di comando:
+(Crawl e indice); da riga di comando (i nomi italiani delle versioni
+precedenti, come `aggiorna` o `vettori`, funzionano ancora come alias; lo
+stesso vale per i vecchi indirizzi italiani delle pagine, come `/impostazioni`,
+che rimandano a quelli inglesi):
 
 | Comando | Cosa fa |
 |---|---|
 | `crawl` | scandaglia il web da `seeds.txt` e dai siti segnalati; Ctrl-C lo ferma, al lancio successivo riprende |
-| `importa tutti` | importa pagine da Common Crawl (file WET): fino a `import.max_files` file della raccolta, saltando quelli già importati. Anche `importa ultimo`, un percorso o un indirizzo |
+| `import all` | importa pagine da Common Crawl (file WET): fino a `import.max_files` file della raccolta, saltando quelli già importati. Anche `import latest`, un percorso o un indirizzo |
 | `index` | ricostruisce l'indice dall'archivio, a blocchi (memoria costante) |
-| `index --nuove` | aggiorna l'indice senza ricostruirlo: aggiunge le pagine nuove o riscaricate, toglie quelle uscite dall'archivio (secondi invece di minuti; PageRank e duplicati restano quelli dell'ultima ricostruzione) |
-| `vettori` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità; alla fine rifà siti simili e punteggi di qualità |
-| `immagini` | con `images.enabled`: scarica le immagini nuove delle pagine indicizzate e ne calcola i vettori, a bassa priorità, per cercarle per contenuto (vedi «Immagini cercate per contenuto») |
-| `qualita` | rifà i punteggi di qualità dei testi dai vettori semantici (pochi secondi); `qualita --addestra esempi.jsonl` addestra una testa nuova (vedi «Qualità dei testi») |
-| `aggiorna` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
-| `modello` | scarica il modello semantico multilingual-e5-small (circa 470 MB), con `rerank.enabled` il reranker (altri 470 MB) e il modello della lingua fastText lid.176 (circa 1 MB, se `crawl.lang_model` non è `whatlang`), con `images.enabled` il modello immagini–testo SigLIP 2 (circa 1,5 GB); `modello semantico`, `modello reranker`, `modello lingua` o `modello immagini` per uno solo |
-| `liste` | scarica le liste esterne in `data/liste/`: UT1 dei siti per adulti per SafeSearch ed EasyPrivacy dei tracker di terze parti; `liste safesearch` o `liste tracker` per una sola |
-| `lingue` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
-| `mappe` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--rifai` riscarica anche i presenti; `mappe tile`, `mappe luoghi`, `mappe file` per una parte sola |
+| `index --new` | aggiorna l'indice senza ricostruirlo: aggiunge le pagine nuove o riscaricate, toglie quelle uscite dall'archivio (secondi invece di minuti; PageRank e duplicati restano quelli dell'ultima ricostruzione) |
+| `vectors` | calcola i vettori semantici delle pagine nuove o cambiate, a bassa priorità; alla fine rifà siti simili e punteggi di qualità |
+| `images` | con `images.enabled`: scarica le immagini nuove delle pagine indicizzate e ne calcola i vettori, a bassa priorità, per cercarle per contenuto (vedi «Immagini cercate per contenuto») |
+| `quality` | rifà i punteggi di qualità dei testi dai vettori semantici (pochi secondi); `quality --train esempi.jsonl` addestra una testa nuova (vedi «Qualità dei testi») |
+| `refresh` | ricontrolla le pagine vecchie, legge i feed, fa pulizia di pagine e siti spariti |
+| `model` | scarica il modello semantico multilingual-e5-small (circa 470 MB), con `rerank.enabled` il reranker (altri 470 MB) e il modello della lingua fastText lid.176 (circa 1 MB, se `crawl.lang_model` non è `whatlang`), con `images.enabled` il modello immagini–testo SigLIP 2 (circa 1,5 GB); `model semantic`, `model reranker`, `model language` o `model images` per uno solo |
+| `lists` | scarica le liste esterne in `data/liste/`: UT1 dei siti per adulti per SafeSearch ed EasyPrivacy dei tracker di terze parti; `lists safesearch` o `lists tracker` per una sola |
+| `langs` | copia i cataloghi delle traduzioni in `lang/` per correggerli o aggiungere lingue |
+| `maps` | scarica i pacchetti di mappe scelti in `data/mappe/` (tile OpenStreetMap, luoghi GeoNames, MapLibre e font) e toglie quelli non più scelti; `--redownload` riscarica anche i presenti; `maps tiles`, `maps places`, `maps files` per una parte sola |
 | `mcp` | server MCP su stdin/stdout per Claude e altri assistenti (vedi sotto) |
-| `compatta` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
+| `compact` | comprime l'archivio, sfoltisce la coda degli indirizzi (per sito e in totale, `crawl.max_frontier`), VACUUM |
 | `search …` | ricerca dalla riga di comando, con semantica e reranker come il server |
-| `valuta` | misura l'ordinamento sull'insieme di prova (`data/valutazione.toml`) e confronta più configurazioni; `--verifica` controlla solo che i risultati attesi siano nell'indice (vedi «Valutazione dell'ordinamento») |
+| `evaluate` | misura l'ordinamento sull'insieme di prova (`data/valutazione.toml`) e confronta più configurazioni; `--check` controlla solo che i risultati attesi siano nell'indice (vedi «Valutazione dell'ordinamento») |
 | `init` | crea configurazione e semi accanto all'eseguibile se mancano |
 
 Il server pubblico carica da solo, entro 5 secondi e senza riavvio, un indice
@@ -59,7 +62,7 @@ anzi più veloce, perché i documenti conservati sono sei volte più piccoli. Un
 pagina riscaricata dopo l'indice mostra nella copia cache il testo nuovo; una
 pagina uscita dall'archivio ma non ancora dall'indice mostra la descrizione. Un
 indice costruito prima di questa modifica conserva ancora il testo e funziona
-come sempre (anche `index --nuove` lo aggiorna con lo schema che ha): per
+come sempre (anche `index --new` lo aggiorna con lo schema che ha): per
 liberare lo spazio, circa 2,2 KB a pagina (2 GB su un milione di pagine), serve
 una ricostruzione completa con `scandaglio index`.
 
@@ -143,7 +146,7 @@ VPN. Comunica col server pubblico solo attraverso i file della cartella dati.
 la chiede due volte senza mostrarla (o la legge da una riga di stdin, per gli
 script; almeno 10 caratteri) e salva solo la sua impronta Argon2id nel file
 `admin-password` della cartella dei dati, leggibile dal solo proprietario;
-`scandaglio password --rimuovi` la toglie. Con Docker:
+`scandaglio password --remove` la toglie. Con Docker:
 `docker compose exec admin /opt/scandaglio/entrypoint.sh password`. Con la password, ogni pagina
 chiede l'accesso: la sessione vale `admin.session_hours` ore (12 di serie) in un
 cookie `HttpOnly` e `SameSite=Strict` (`Secure` in HTTPS), «Esci» la chiude,
@@ -185,7 +188,7 @@ l'amministrazione aggiunge il prefisso ai suoi link e ai rinvii.
 
 **Quando vengono prese in carico le segnalazioni.** Approvare una segnalazione
 (o aggiungerne una) avvia da sé un crawl, che poi aggiorna l'indice con le sole
-pagine nuove (`index --nuove`) e calcola i loro vettori: in pochi minuti il sito
+pagine nuove (`index --new`) e calcola i loro vettori: in pochi minuti il sito
 è cercabile. Se un crawl è già in corso, la prende entro un minuto (il crawler
 controlla ogni minuto) e la mette in testa alla coda; se gira un altro lavoro,
 il crawl parte appena quello finisce. Si spegne con
@@ -218,7 +221,7 @@ accanto alla configurazione; `backup.dir`) ciò che non si ricostruisce:
   i file di stato (`valutazione.toml` e le esecuzioni della valutazione,
   `profili.toml`, `pianificazione.json`, voti alla panoramica AI, stato di Kiwix,
   file WET importati);
-- con `--completo` (o `backup.full = true`) anche indice, vettori, qualità e
+- con `--full` (o `backup.full = true`) anche indice, vettori, qualità e
   siti simili, per ripartire senza ricalcoli.
 
 Mappe, modelli e file di Kiwix non entrano: si riscaricano. Un manifesto dentro
@@ -226,13 +229,13 @@ l'archivio ha dimensione e impronta SHA-256 di ogni file; si tengono gli ultimi
 `backup.keep` backup (7). Si pianifica come gli altri lavori (`schedule.backup_at`,
 `schedule.backup_days`).
 
-`scandaglio ripristina <file>` estrae il backup in una cartella di lavoro e lo
+`scandaglio restore <file>` estrae il backup in una cartella di lavoro e lo
 **verifica** (impronte di tutti i file, `PRAGMA quick_check` dei database) senza
-toccare nulla; con `--si` poi rimette i file al loro posto. Quelli che c'erano
+toccare nulla; con `--yes` poi rimette i file al loro posto. Quelli che c'erano
 non si cancellano: vanno in `prima-del-ripristino-<data>/` accanto ai dati. Il
 ripristino prende il lucchetto dei lavori che scrivono (non parte se ne gira
 uno); se il backup non conteneva l'indice va ricostruito (`scandaglio index`,
-poi `scandaglio vettori`); alla fine si riavviano server e amministrazione
+poi `scandaglio vectors`); alla fine si riavviano server e amministrazione
 (`docker compose restart`) perché leggano i file ripristinati.
 
 Nell'amministrazione, **Crawl e indice → Backup**: elenco dei backup con data,
@@ -309,7 +312,7 @@ ricerca in tutto l'indice, con il link «Leggi offline» accanto alle voci dei p
 
 ## Mappe
 
-La scheda **Mappe** (`/mappe`) cerca luoghi e li mostra su una mappa vettoriale,
+La scheda **Mappe** (`/maps`) cerca luoghi e li mostra su una mappa vettoriale,
 tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
 
 - **Pacchetti**: uno per paese (31 in catalogo, dall'Italia alla Tunisia), scelti
@@ -332,7 +335,7 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   (`gdal-bin`, già nell'immagine Docker) in `tiles/sat-<PAESE>.mbtiles`, tile WEBP
   trasparenti dove non ci sono dati. Il pulsante **Satellite** della mappa le mostra
   sotto strade ed etichette (vista ibrida). Per l'Italia circa 30 GB letti, alcuni
-  GB su disco, più di un'ora; `scandaglio mappe satellite` fa solo questa parte.
+  GB su disco, più di un'ora; `scandaglio maps satellite` fa solo questa parte.
   Le immagini dei servizi commerciali (Google, Bing, Esri, Mapbox) e le vecchie
   ortofoto del PCN non si possono salvare né ospitare: non si usano.
 - **Avviso di mappe più recenti** (`maps.update_check`, `maps.update_days` = 30):
@@ -369,7 +372,7 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   torna, e allora l'archivio non va installato. Con `--pota` toglie poi dal
   satellite WorldCover le tile coperte per intero da un'ortofoto dello stesso zoom:
   restano il mare aperto, i bordi e le zone non ancora coperte (si recuperano con
-  `scandaglio mappe satellite`). Il server mostra le ortofoto col pulsante
+  `scandaglio maps satellite`). Il server mostra le ortofoto col pulsante
   Satellite, dallo zoom 0, sopra WorldCover e solo nel riquadro che coprono; da
   lontano il mare aperto prende un solo colore scuro (i fotogrammi lungo la costa
   lascerebbero riquadri più chiari), da vicino si vede il mare vero. Funziona anche
@@ -398,7 +401,7 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   intere contano prima dei prefissi, lo stesso civico compare una volta sola; se la
   ricerca intera non trova niente (un quarto degli indirizzi OSM non ha la città),
   le ultime parole si provano come città di GeoNames e la via si cerca entro circa
-  15 km. `scandaglio mappe indirizzi` fa solo questa parte.
+  15 km. `scandaglio maps addresses` fa solo questa parte.
 - **Vista 3D**: **Edifici 3D** inclina la mappa e alza gli edifici con l'altezza dei
   dati OSM (8 m se manca), con le pareti più scure in basso, la luce quasi dall'alto
   e un'ombra morbida a terra attorno alla base (`maps.shadow_3d`, 35%; 0 la toglie); **Rilievo**, se il terreno è scaricato (`maps.terrain`),
@@ -406,7 +409,7 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
   stanno appoggiati sul terreno. Il terreno viene dalle «Terrain Tiles» di AWS Open Data (EU-DEM
   Copernicus, SRTM e GMTED2010 USGS, ETOPO1 NOAA, attribuzione sulla mappa) fino a
   `maps.terrain_max_zoom` (11, circa 75 m per pixel), in `tiles/dem-<PAESE>.mbtiles`;
-  `scandaglio mappe terreno` fa solo questa parte.
+  `scandaglio maps terrain` fa solo questa parte.
 - **Livelli**: in basso a sinistra, come nelle mappe più note, un riquadro con l'anteprima **Satellite** (diventa **Mappa** quando il satellite è acceso); passandoci sopra col mouse (o al primo tocco) si apre il pannello, che si richiude uscendo, con **Rilievo** (il terreno in 3D, ombreggiato, dai dati di quota), Punti di interesse, Civici, **Edifici 3D** (solo gli edifici in rilievo; con Rilievo acceso si posano sul terreno) ed **Etichette**: col satellite acceso è la vista ibrida; spente le etichette, resta solo l'immagine satellitare. In basso a destra, nello stile delle mappe più note: bussola, posizione e zoom in pulsanti bianchi arrotondati, poi la scala e i crediti in una pillola con «© OpenStreetMap» sempre in vista e le altre fonti (AGEA, ESA, Protomaps, GeoNames, rilievo) dietro il pulsante (i); toccando o spostando la mappa si richiudono. Accendendo Rilievo o Edifici 3D la mappa si inclina (`maps.tilt_3d`, 45°) e quella massima a mano (`maps.max_pitch`, fino a 85°) si scelgono in Configurazione.
 - **Civici**: il pulsante **Civici** mostra i numeri civici (dallo zoom 16, in evidenza e sempre visibili).
 - **Punti di interesse**: col pulsante **Punti di interesse** (spenti all'apertura), dallo zoom 15 uno spillo per categoria (ristoranti, bar,
@@ -416,9 +419,9 @@ tutta servita dal nostro server: nessuna richiesta a server di mappe esterni.
 - Etichette nella lingua dell'interfaccia (`name:it`, `name:en`…) con ripiego sul
   nome locale. Il browser deve avere WebGL attivo.
 
-Si scarica con `scandaglio mappe` o salvando la scelta dei pacchetti
+Si scarica con `scandaglio maps` o salvando la scelta dei pacchetti
 nell'amministrazione: si aggiungono i pacchetti nuovi, si tolgono quelli non più
-scelti, si rifanno i luoghi. `scandaglio mappe --rifai` (o la casella «Riscarica»)
+scelti, si rifanno i luoghi. `scandaglio maps --redownload` (o la casella «Riscarica»)
 riprende anche i pacchetti presenti dalla build più recente; ogni archivio nuovo
 sostituisce il vecchio solo a fine scaricamento.
 
@@ -427,7 +430,7 @@ un lago o un monte dei pacchetti scaricati, a destra dei risultati compare una
 piccola mappa col segnaposto, il tipo di luogo, gli abitanti e il meteo (adesso,
 minima e massima, vento e i tre giorni successivi); un clic apre la scheda Mappe.
 Sui telefoni la scheda sta prima dei risultati. Il meteo (`maps.weather`) viene da
-Open-Meteo (CC BY 4.0): lo chiede il nostro server da `/meteo` con le sole
+Open-Meteo (CC BY 4.0): lo chiede il nostro server da `/weather` con le sole
 coordinate del luogo e lo tiene 30 minuti, il browser non contatta nessuno.
 Attribuzioni, mostrate sulla mappa: © OpenStreetMap contributors (ODbL),
 Protomaps, GeoNames (CC BY 4.0), © ESA WorldCover project / Contains modified
@@ -440,7 +443,7 @@ nomi tradotti scritti nell'indirizzo (`addr:street:de`) o quelli della strada
 con lo stesso nome entro circa 1 km (così «Via Roma» di Cagliari non diventa
 «Romstraße» per colpa di Bolzano); il comune si mostra coi nomi di GeoNames
 (Bolzano → Bozen). Servono gli indirizzi rifatti con questa versione
-(`scandaglio mappe indirizzi --rifai`); gli archivi vecchi continuano a
+(`scandaglio maps addresses --redownload`); gli archivi vecchi continuano a
 funzionare col solo nome locale.
 
 Lo stesso vale per i **punti di interesse** di OpenStreetMap: con «bar vittoria
@@ -539,7 +542,7 @@ Ricerca pubblica e amministrazione sono in italiano, inglese, francese,
 tedesco, spagnolo e portoghese. La lingua è quella scelta nelle Impostazioni
 (o nel selettore in fondo alla barra dell'amministrazione), altrimenti quella
 del browser, altrimenti `ui.lang`. I testi stanno in `src/i18n/<lingua>/*.toml`;
-`scandaglio lingue` li copia in `lang/` accanto alla configurazione, dove si
+`scandaglio langs` li copia in `lang/` accanto alla configurazione, dove si
 possono correggere o si aggiunge una lingua nuova (le chiavi mancanti restano in
 italiano). Anche la panoramica AI risponde nella lingua dell'interfaccia.
 
@@ -548,7 +551,7 @@ italiano). Anche la panoramica AI risponde nella lingua dell'interfaccia.
 Con `ai.enabled` la ricerca mostra in cima la **panoramica AI**: il modello
 (Claude, o un modello locale compatibile OpenAI come quello di Ollama nel
 `docker-compose.yml`) riassume i primi risultati citandoli, e sotto si possono fare
-domande successive. La scheda **Modalità AI** (`/modalita-ai`, la prima delle schede)
+domande successive. La scheda **Modalità AI** (`/ai-mode`, la prima delle schede)
 è la stessa cosa a pagina intera, come conversazione: ogni domanda cerca
 nell'indice e la risposta cita le pagine; per le domande successive le fonti
 devono contenere sia l'argomento della prima domanda sia una parola della nuova
@@ -602,7 +605,7 @@ risultati al fornitore scelto.
 non utili con le fonti citate, per capire se sbagliava la ricerca o il modello.
 «Aggiungi alla valutazione» apre una ricerca nuova dell'insieme di prova già
 scritta con quella domanda: indicando i risultati attesi, la correzione si misura
-con `scandaglio valuta`. I voti non cambiano le risposte da soli.
+con `scandaglio evaluate`. I voti non cambiano le risposte da soli.
 
 **Ricerca semantica.** Con il modello locale multilingual-e5-small ogni pagina
 ha un vettore di significato: i risultati si riordinano tenendone conto, e se
@@ -611,7 +614,7 @@ nessuna pagina contiene le parole cercate compaiono pagine affini.
 **Reranker** (sezione `[rerank]`, spento di default). Dopo la ricerca, un
 modello cross-encoder multilingue
 ([cross-encoder/mmarco-mMiniLMv2-L12-H384-v1](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1),
-licenza Apache-2.0, circa 470 MB, `scandaglio modello reranker`) legge insieme
+licenza Apache-2.0, circa 470 MB, `scandaglio model reranker`) legge insieme
 la domanda e ciascuno dei primi `top_n` risultati (titolo e inizio del testo,
 `passage_tokens` token) e dà a ognuno un giudizio di pertinenza. Il giudizio
 (portato fra 0 e 1) si mescola alla posizione che il risultato aveva, col peso
@@ -646,7 +649,7 @@ testo che si somigliano hanno vettori vicini.
   parte visiva 93 milioni di parametri, parte testuale 282 milioni, vettori da
   768 numeri), eseguito in locale con candle, sul processore o sulla scheda
   grafica (variante `scandaglio-cuda`, come i vettori semantici). Si scarica
-  da Hugging Face con `scandaglio modello immagini` in `data/models/` (ripreso se
+  da Hugging Face con `scandaglio model images` in `data/models/` (ripreso se
   interrotto, dimensioni e impronte SHA-256 controllate); i pesi non stanno nel
   repository. Riferimento: M. Tschannen e altri, «SigLIP 2: Multilingual
   Vision-Language Encoders with Improved Semantic Understanding, Localization,
@@ -655,7 +658,7 @@ testo che si somigliano hanno vettori vicini.
   circa un quarto più veloce) o `google/siglip-base-patch16-256-multilingual`
   (la prima versione multilingue, Apache-2.0); cambiandolo, i vettori si
   ricalcolano tutti.
-- *Calcolo* (`scandaglio immagini`, dall'amministrazione «Calcola i vettori
+- *Calcolo* (`scandaglio images`, dall'amministrazione «Calcola i vettori
   delle immagini nuove» in Crawl e indice, o pianificato con
   `schedule.images_at`): per le immagini delle pagine indicizzate e la loro
   anteprima (`og:image`) scarica quelle che non hanno ancora un vettore, con lo
@@ -671,8 +674,8 @@ testo che si somigliano hanno vettori vicini.
 - *Immagini senza descrizione*: il crawler di solito tiene solo le immagini con
   un testo alternativo o una didascalia. Con `images.enabled` tiene anche le
   altre, nei posti lasciati liberi (`crawl.max_images_per_page`): entrano dalle
-  pagine scaricate o ricontrollate dopo l'accensione (`scandaglio aggiorna`,
-  «Riscarica il sito»), poi `scandaglio index` e `scandaglio immagini`.
+  pagine scaricate o ricontrollate dopo l'accensione (`scandaglio refresh`,
+  «Riscarica il sito»), poi `scandaglio index` e `scandaglio images`.
 - *Ricerca*: la ricerca diventa un vettore con la parte testuale del modello
   (su un altro thread, mentre si cerca per testo; le ultime 512 ricerche restano
   in memoria), si confronta con tutti i vettori delle immagini (in parallelo:
@@ -697,7 +700,7 @@ testo che si somigliano hanno vettori vicini.
   più quando un solo sito ha decine di migliaia di immagini.
 
 Per accenderla: `images.enabled = true` (Configurazione dell'amministrazione o
-`scandaglio.toml`), `scandaglio modello immagini`, poi `scandaglio immagini`
+`scandaglio.toml`), `scandaglio model images`, poi `scandaglio images`
 (anche più volte, fino a esaurire le immagini). Il server usa i vettori entro 5
 secondi da ogni salvataggio, senza riavvio.
 
@@ -707,7 +710,7 @@ da un altro sito, più gli indirizzi scritti negli script in linea e nei blocchi
 `noscript` (così si vedono anche il pixel di Facebook e Google Tag Manager
 inseriti da codice), confrontati con la lista
 [EasyPrivacy](https://easylist.to/) (licenza GPLv3 o CC BY-SA 3.0).
-`scandaglio liste` la scarica da `crawl.tracker_list` e ne tiene solo le regole
+`scandaglio lists` la scarica da `crawl.tracker_list` e ne tiene solo le regole
 per dominio (`||dominio^`) o dominio e percorso (`||facebook.com/tr?`), circa
 52.000, in `data/liste/tracker.txt`; le regole limitate a certi siti
 (`domain=`), le espressioni regolari e i filtri cosmetici si scartano. Una
@@ -723,7 +726,7 @@ l'indice li tiene in un campo veloce. La ricerca moltiplica il punteggio per
 importate da Common Crawl (il file WET ha solo il testo) e quelle archiviate
 prima di questa funzione, perché l'archivio conserva il testo estratto e non
 l'HTML, quindi non si possono ricontare senza riscaricarle: si contano da sole
-quando vengono riscaricate (`aggiorna` riprende le pagine cambiate, «Riscarica
+quando vengono riscaricate (`refresh` riprende le pagine cambiate, «Riscarica
 il sito» e le pagine segnalate le riprendono comunque). Il menu ⋮ di ogni risultato dice quanti
 tracker ha la pagina, se si sa. Serve una ricostruzione completa dell'indice
 (`scandaglio index`) perché il campo entri nell'indice: con un indice più
@@ -788,8 +791,8 @@ che non hanno link per il PageRank, e affianca le regole a mano di sempre
 - *Calcolo e file.* I punteggi stanno in `data/quality.bin` (id e punteggio in
   un byte, circa 9 byte a pagina), accanto a `vectors.bin`: niente
   ricostruzione dell'indice, e senza il file la ricerca funziona come prima. Si
-  rifanno da soli alla fine di ogni `scandaglio vettori` (e a ogni suo
-  salvataggio intermedio), oppure con `scandaglio qualita` o dal riquadro
+  rifanno da soli alla fine di ogni `scandaglio vectors` (e a ogni suo
+  salvataggio intermedio), oppure con `scandaglio quality` o dal riquadro
   «Qualità dei testi» in Crawl e indice: si rifà tutto ogni volta, perché per
   938.000 pagine bastano un paio di secondi (leggere `vectors.bin` costa più del
   calcolo). La parte costosa sono i vettori, già calcolati a parte solo per le
@@ -800,7 +803,7 @@ che non hanno link per il PageRank, e affianca le regole a mano di sempre
 - *Rifare la testa.* `python3 -I tools/esempi_qualita.py addestramento
   esempi.jsonl` scarica gli esempi (circa 40 minuti, con pause per il limite di
   richieste di Hugging Face), `prova prova.jsonl` l'insieme di JQL; poi
-  `scandaglio qualita --addestra esempi.jsonl --prova prova.jsonl` calcola i
+  `scandaglio quality --train esempi.jsonl --test prova.jsonl` calcola i
   vettori degli esempi (sulla scheda grafica se `[gpu]` lo permette; la prima
   volta un paio di minuti sulla scheda, mezz'ora o più sul processore, poi
   restano in `esempi.jsonl.vettori`), sceglie la regolarizzazione su un decimo
@@ -870,8 +873,8 @@ Le parole dell'indirizzo e i tipi di pagina sono euristiche: riconoscono molte
 pagine ma non tutte. Con un profilo che filtra, le pagine affini trovate dalla
 ricerca semantica senza le parole cercate passano anch'esse dai filtri.
 
-Dalla riga di comando: `scandaglio search --profilo notizie elezioni sardegna`
-e `scandaglio valuta --profilo blog` (ogni configurazione con quel profilo; il
+Dalla riga di comando: `scandaglio search --profile notizie elezioni sardegna`
+e `scandaglio evaluate --profile blog` (ogni configurazione con quel profilo; il
 nome dell'esecuzione lo ricorda). La pagina Profili ha lo stesso pulsante
 «Valuta con l'insieme di prova».
 
@@ -925,22 +928,22 @@ e guardano i primi 10 risultati, come la prima pagina:
 | P@5 | la quota dei primi 5 risultati che sono attesi (con una sola risposta giusta il massimo è 0,2) |
 | Recall@10 | la quota dei risultati attesi che compaiono fra i primi 10 |
 
-**Il comando** `scandaglio valuta` passa ogni ricerca al motore come il server
+**Il comando** `scandaglio evaluate` passa ogni ricerca al motore come il server
 pubblico (pesi dei siti, SafeSearch, semantica e reranker secondo la
 configurazione), una volta per ogni configurazione da confrontare, e stampa
 medie, nDCG di ogni ricerca con le differenze, le 5 migliori e le 5 peggiori, le
 ricerche senza risposta e i risultati attesi che non sono più nell'indice.
 L'indice si apre solo in lettura. Le configurazioni sono quelle di
-`eval.variants`, oppure quelle date con `--variante` (ripetibile), nella forma
+`eval.variants`, oppure quelle date con `--variant` (ripetibile), nella forma
 `"nome: sezione.chiave=valore …"`: `base` è la configurazione in uso così com'è,
 le altre ne cambiano solo i valori indicati.
 
 ```bash
-scandaglio valuta                                       # le configurazioni di eval.variants
-scandaglio valuta --variante base --variante "r05: rerank.enabled=true rerank.weight=0.5"
-scandaglio valuta --solo cagliari --senza-salvare       # solo alcune ricerche, senza salvare
-scandaglio valuta --verifica                            # i risultati attesi sono nell'indice?
-scandaglio valuta --profilo notizie                     # con un profilo di ordinamento
+scandaglio evaluate                                       # le configurazioni di eval.variants
+scandaglio evaluate --variant base --variant "r05: rerank.enabled=true rerank.weight=0.5"
+scandaglio evaluate --only cagliari --no-save       # solo alcune ricerche, senza salvare
+scandaglio evaluate --check                            # i risultati attesi sono nell'indice?
+scandaglio evaluate --profile notizie                     # con un profilo di ordinamento
 ```
 
 Ogni esecuzione si salva in `data/valutazione/AAAAMMGG-HHMMSS.json` (data,
@@ -1002,7 +1005,7 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `search/` | operatori, ranking, pesi dei siti sui candidati, semantica, reranker, doppioni tradotti, pagina dei risultati |
 | `eval/` | valutazione dell'ordinamento: ricerche di prova, confronto degli indirizzi, misure, configurazioni da confrontare, esecuzioni salvate |
 | `semantic/` | modelli (vettori e cross-encoder del reranker), scaricamento, calcolo dei vettori a bassa priorità con salvataggi periodici |
-| `vision/` | immagini cercate per contenuto: modello SigLIP (parte visiva e testuale), scaricamento con controllo delle impronte, lavoro `immagini` (scaricamento educato, decodifica, vettori), archivio `image_vectors.bin` in mezza precisione, fusione per posizione |
+| `vision/` | immagini cercate per contenuto: modello SigLIP (parte visiva e testuale), scaricamento con controllo delle impronte, lavoro `images` (scaricamento educato, decodifica, vettori), archivio `image_vectors.bin` in mezza precisione, fusione per posizione |
 | `quality/` | classificatore di qualità dei testi: testa lineare sui vettori, punteggi in quality.bin, addestramento, fattore di ordinamento |
 | `ai/` | prompt, streaming Anthropic e OpenAI, Markdown sicuro |
 | `web/` | server pubblico: pagine, panoramica AI, cache, limite per IP, HTTPS |
@@ -1034,12 +1037,12 @@ predefinito) una pagina più recente può però sostituirne una vecchia. Le rego
   nell'indirizzo; a parità, quella scoperta prima). Le pagine senza data (home,
   sezioni, pagine sempre valide) non escono mai. Il sito resta a `max_per_host`
   pagine; le pagine tolte compaiono in Pulizia con il motivo «sostituita da una
-  più recente» e spariscono dall'indice al prossimo `index --nuove`;
+  più recente» e spariscono dall'indice al prossimo `index --new`;
 - *misura:* ogni crawl tenta al più `crawl.renew_per_host` sostituzioni per sito,
   le più recenti per prime, con le stesse regole di sempre (robots.txt,
   `noindex`, testo minimo, pausa fra le richieste). Le candidate arrivano dai link
   delle pagine visitate, dalle sitemap e dai feed (anche quelli letti da
-  `aggiorna`); alla ripresa di un crawl passano dal rinnovo anche gli indirizzi
+  `refresh`); alla ripresa di un crawl passano dal rinnovo anche gli indirizzi
   ancora in coda dei siti pieni.
 
 Una sostituzione non fa crescere l'archivio, ma segue `max_pages` come ogni altra
@@ -1054,7 +1057,7 @@ percorsi di `crawl.feed_paths` (`/feed`, `/rss`, `/feed.xml`…). Legge al più
 `crawl.feed_max_per_site` feed e `crawl.feed_max_items` voci per feed, una
 richiesta alla volta con la pausa del sito. Le voci, le più recenti per prime,
 vanno in coda subito dopo la pagina segnalata; in un sito pieno passano dal
-rinnovo. I feed trovati restano nell'archivio e `aggiorna` li rilegge.
+rinnovo. I feed trovati restano nell'archivio e `refresh` li rilegge.
 
 **Lingua delle pagine.** La lingua di ogni pagina e documento (per le quote per
 lingua del crawl, il filtro `lang:`, i doppioni tradotti, le mediane della
@@ -1062,7 +1065,7 @@ qualità) si riconosce dal titolo e dall'inizio del testo con il modello
 [fastText `lid.176`](https://fasttext.cc/docs/en/language-identification.html)
 (176 lingue, file quantizzato `lid.176.ftz` di circa 1 MB, letto in Rust puro
 dalla libreria `fasttext-pure-rs`, senza C++). Il modello non sta nel codice:
-`scandaglio modello lingua` lo scarica in `data/models/lid.176/` (con ripresa,
+`scandaglio model language` lo scarica in `data/models/lid.176/` (con ripresa,
 controllandone dimensione e SHA-256); con `crawl.lang_model = "fasttext"` lo
 scaricano da soli crawl, aggiornamento e Kiwix se manca. Con `"auto"` (il
 predefinito) si usa se c'è, altrimenti si resta su
@@ -1090,7 +1093,7 @@ Si presenta con `crawl.user_agent` (predefinito `ScandaglioBot/0.1`), rispetta
 per sito con almeno `crawl.delay_ms` di pausa, e scarica al massimo
 `crawl.max_page_kb` per pagina. Anche la ricerca dei feed dei siti segnalati e le
 sostituzioni nei siti pieni passano da robots.txt e dalla stessa pausa. Il
-lavoro `immagini` scarica le immagini con lo stesso User-Agent, rispetta
+lavoro `images` scarica le immagini con lo stesso User-Agent, rispetta
 robots.txt (e il suo `Crawl-delay`), una alla volta per sito con almeno
 `images.delay_ms` di pausa, al massimo `images.max_kb` per immagine.
 
@@ -1114,8 +1117,8 @@ dettagli vedere il testo della licenza.
 sorgente a chi usa il servizio attraverso la rete. Scandaglio lo fa da sé: in
 fondo a ogni pagina c'è il link «Codice sorgente», che porta a
 `server.source_url` (l'indirizzo del proprio repository, da indicare in
-Configurazione se si modifica il programma) o, se vuoto, alla pagina `/licenza`
-con la licenza e il testo completo (`/licenza.txt`). La nota in fondo alla home
+Configurazione se si modifica il programma) o, se vuoto, alla pagina `/license`
+con la licenza e il testo completo (`/license.txt`). La nota in fondo alla home
 (`ui.home_notice`, una riga per lingua: «it: …», «en: …», e una riga senza codice
 per le altre) e la riga del copyright (`ui.copyright`) si scelgono in
 Configurazione.

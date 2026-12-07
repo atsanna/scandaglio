@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Risultati attesi: un indirizzo esatto, l'inizio di un indirizzo o un sito
-//! intero, con un voto da 1 a 3. Il confronto non bada alle piccole differenze
-//! fra indirizzi: http o https, «www.» davanti, barra finale, frammento (#…),
-//! lettere maiuscole nel nome del sito, caratteri scritti come %C3%A0.
+//! Expected results: an exact URL, the beginning of a URL or a whole site,
+//! with a grade from 1 to 3. The comparison ignores small differences between
+//! URLs: http or https, a leading "www.", trailing slash, fragment (#…),
+//! uppercase letters in the host name, characters written as %C3%A0.
 
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Una pagina precisa.
+    /// A specific page.
     Url,
-    /// Tutte le pagine il cui indirizzo comincia così.
+    /// All pages whose URL starts like this.
     Prefix,
-    /// Tutte le pagine del sito, sottodomini compresi.
+    /// All pages of the site, subdomains included.
     Host,
 }
 
 impl Kind {
     pub const ALL: [Kind; 3] = [Kind::Host, Kind::Url, Kind::Prefix];
 
-    /// Nome nel file delle valutazioni (e nei moduli).
+    /// Name in the judgments file (and in forms).
     pub fn key(self) -> &'static str {
         match self {
             Kind::Url => "url",
@@ -39,11 +39,11 @@ impl Kind {
 pub struct Expected {
     pub kind: Kind,
     pub value: String,
-    /// 1 utile, 2 molto utile, 3 la risposta giusta.
+    /// 1 useful, 2 very useful, 3 the right answer.
     pub grade: u8,
 }
 
-/// Decodifica le sequenze %XX (i byte non validi in UTF-8 restano come sono).
+/// Decodes %XX sequences (bytes that are invalid UTF-8 stay as they are).
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -63,15 +63,15 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Nome del sito senza «www.» e senza la porta, in minuscolo.
+/// Host name without "www." and without the port, lowercased.
 fn norm_host(h: &str) -> String {
     let h = h.trim().trim_end_matches('.').to_lowercase();
     let h = h.split(':').next().unwrap_or("");
     h.strip_prefix("www.").unwrap_or(h).to_string()
 }
 
-/// Forma confrontabile di un indirizzo: "sito/percorso?domanda", senza schema,
-/// «www.», frammento e barre finali del percorso.
+/// Comparable form of a URL: "host/path?query", without scheme, "www.",
+/// fragment and trailing slashes of the path.
 pub fn norm_url(u: &str) -> String {
     let u = u.trim();
     let u = u.split('#').next().unwrap_or("");
@@ -94,19 +94,19 @@ pub fn norm_url(u: &str) -> String {
     out
 }
 
-/// Il sito di una forma confrontabile (quello che viene prima di / o ?).
+/// The host of a comparable form (what comes before / or ?).
 pub fn host_of(norm: &str) -> &str {
     norm.split(['/', '?']).next().unwrap_or("")
 }
 
 impl Expected {
-    /// Il sito a cui appartiene il risultato atteso.
-    /// Per i siti interi vale anche un indirizzo scritto per intero ("https://www.a.it/").
+    /// The site the expected result belongs to.
+    /// For whole sites a full URL is accepted too ("https://www.a.it/").
     pub fn host(&self) -> String {
         host_of(&norm_url(&self.value)).to_string()
     }
 
-    /// L'indirizzo `url` di un risultato soddisfa questo risultato atteso?
+    /// Does the URL `url` of a result satisfy this expected result?
     pub fn matches(&self, url: &str) -> bool {
         let got = norm_url(url);
         match self.kind {
@@ -120,7 +120,7 @@ impl Expected {
         }
     }
 
-    /// Descrizione breve: "host comune.cagliari.it", "url https://…".
+    /// Short description: "host comune.cagliari.it", "url https://…".
     pub fn describe(&self) -> String {
         format!("{} {}", self.kind.key(), self.value)
     }
@@ -135,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn indirizzi_confrontabili() {
+    fn comparable_urls() {
         assert_eq!(norm_url("https://www.Esempio.IT/Pagina/#sopra"), "esempio.it/Pagina");
         assert_eq!(norm_url("http://esempio.it"), "esempio.it");
         assert_eq!(norm_url("esempio.it/"), "esempio.it");
@@ -147,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn indirizzo_esatto() {
+    fn exact_url() {
         let p = e(Kind::Url, "https://www.comune.cagliari.it/portale/");
         assert!(p.matches("http://comune.cagliari.it/portale"));
         assert!(p.matches("https://www.comune.cagliari.it/portale/#menu"));
@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn inizio_dell_indirizzo() {
+    fn url_prefix() {
         let p = e(Kind::Prefix, "https://docs.python.org/3/");
         assert!(p.matches("https://docs.python.org/3/tutorial/index.html"));
         assert!(p.matches("http://docs.python.org/3"));
@@ -164,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn sito_intero() {
+    fn whole_site() {
         let p = e(Kind::Host, "comune.cagliari.it");
         assert!(p.matches("https://www.comune.cagliari.it/portale/"));
         assert!(p.matches("https://servizi.comune.cagliari.it/x"));
@@ -174,12 +174,12 @@ mod tests {
         assert!(!e(Kind::Host, "").matches("https://python.org/"));
         assert_eq!(e(Kind::Url, "https://www.a.it/b").host(), "a.it");
         assert_eq!(e(Kind::Host, "WWW.A.IT").host(), "a.it");
-        // Un sito scritto come indirizzo vale lo stesso.
+        // A site written as a URL works the same.
         assert!(e(Kind::Host, "https://www.python.org/").matches("https://docs.python.org/3/"));
     }
 
     #[test]
-    fn tipi_per_nome() {
+    fn kinds_by_name() {
         for k in Kind::ALL {
             assert_eq!(Kind::from_key(k.key()), Some(k));
         }

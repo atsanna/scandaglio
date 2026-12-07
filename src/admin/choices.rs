@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Valori ammessi per le opzioni della pagina Configurazione, per mostrarle come
-//! menu a tendina: scelta singola, scelta multipla, o testo libero con suggerimenti.
+//! Allowed values for the options of the Configuration page, to show them as
+//! drop-down menus: single choice, multiple choice, or free text with suggestions.
 
 use super::ui::lang_name;
 use crate::i18n::L;
 use crate::web::esc;
 
 pub enum Choices {
-    /// Un valore fra quelli elencati (valore, etichetta).
+    /// One of the listed values (value, label).
     One(Vec<(String, String)>),
-    /// Più valori fra quelli elencati.
+    /// Several of the listed values.
     Many(Vec<(String, String)>),
-    /// Testo libero, con suggerimenti.
+    /// Free text, with suggestions.
     Suggest(Vec<String>),
 }
 
@@ -20,7 +20,7 @@ fn opts(l: L, key: &str, values: &[&str]) -> Vec<(String, String)> {
     values.iter().map(|v| (v.to_string(), l.try_t(&format!("admin.choice.{key}_{v}")).unwrap_or(v).to_string())).collect()
 }
 
-/// I valori ammessi per l'opzione `name` ("sezione.chiave"), se sono noti.
+/// The allowed values for option `name` ("section.key"), if known.
 pub fn for_field(l: L, name: &str) -> Option<Choices> {
     Some(match name {
         "gpu.mode" => Choices::One(opts(l, "gpu_mode", &["auto", "gpu", "cpu"])),
@@ -34,9 +34,9 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "ai.provider" => Choices::One(opts(l, "provider", &["anthropic", "openai"])),
         "ai.effort" => Choices::One(opts(l, "effort", &["low", "medium", "high", "xhigh", "max"])),
         "ai.model" => Choices::Suggest(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"].map(String::from).to_vec()),
-        // Reranker XLM-RoBERTa: il primo è piccolo e adatto al processore, gli altri più grandi (scheda grafica).
+        // XLM-RoBERTa rerankers: the first is small and suited to the CPU, the others larger (graphics card).
         "rerank.model" => Choices::Suggest(["cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "BAAI/bge-reranker-base", "BAAI/bge-reranker-v2-m3"].map(String::from).to_vec()),
-        // Modelli immagini–testo SigLIP: il primo è il predefinito, il secondo un po' più veloce (immagini a 224 pixel), il terzo la prima versione multilingue.
+        // SigLIP image–text models: the first is the default, the second a bit faster (224-pixel images), the third the first multilingual version.
         "images.model" => Choices::Suggest(["google/siglip2-base-patch16-256", "google/siglip2-base-patch16-224", "google/siglip-base-patch16-256-multilingual"].map(String::from).to_vec()),
         "images.min_logit" => Choices::One(["-10", "-9.5", "-9", "-8.5", "-8", "-7.5", "-7", "-6"].map(|v| (v.to_string(), v.to_string())).to_vec()),
         "images.weight" => Choices::One(["0", "0.25", "0.5", "0.75", "1", "1.5", "2", "3"].map(|v| (v.to_string(), v.to_string())).to_vec()),
@@ -45,15 +45,15 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
         "rerank.top_n" => Choices::One([10, 20, 30, 40, 50].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "rerank.passage_tokens" => Choices::One([32, 48, 64, 96, 128, 192, 256].map(|n| (n.to_string(), n.to_string())).to_vec()),
         "rerank.batch" => Choices::One([5, 10, 15, 20, 30].map(|n| (n.to_string(), n.to_string())).to_vec()),
-        // Penalità dei tracker: valori tipici; un valore scritto a mano resta scelto.
+        // Tracker penalty: typical values; a hand-written value stays selected.
         "search.tracker_weight" => Choices::One(opts(l, "tracker_weight", &["0", "0.05", "0.1", "0.15", "0.25", "0.4", "0.6", "1"])),
-        // Peso della qualità dei testi: valori tipici; un valore scritto a mano resta scelto.
+        // Text quality weight: typical values; a hand-written value stays selected.
         "search.quality_weight" => Choices::One(opts(l, "quality_weight", &["0", "0.1", "0.2", "0.3", "0.4", "0.6", "0.8", "1"])),
         "crawl.lang_model" => Choices::One(opts(l, "lang_model", &crate::text::langid::MODES)),
-        // Soglia di fastText: valori tipici; un valore scritto a mano resta scelto.
+        // fastText threshold: typical values; a hand-written value stays selected.
         "crawl.lang_min_prob" => Choices::One(["0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"].map(|v| (v.to_string(), v.to_string())).to_vec()),
         "crawl.tracker_list" => Choices::Suggest(["https://easylist.to/easylist/easyprivacy.txt", "https://secure.fanboy.co.nz/easyprivacy.txt"].map(String::from).to_vec()),
-        // Profilo predefinito: nessuno o uno di quelli di data/profili.toml.
+        // Default profile: none, or one of those in data/profili.toml.
         "profiles.default" => {
             let mut v = vec![(String::new(), l.t("tools.profile_none").to_string())];
             let list = crate::profiles::store::load(&crate::config::current().data).unwrap_or_default();
@@ -88,7 +88,7 @@ pub fn for_field(l: L, name: &str) -> Option<Choices> {
     })
 }
 
-/// Il controllo HTML per l'opzione, col valore attuale selezionato.
+/// The HTML control for the option, with the current value selected.
 pub fn render(name: &str, value: &str, c: &Choices) -> String {
     let name = esc(name);
     match c {
@@ -104,9 +104,9 @@ pub fn render(name: &str, value: &str, c: &Choices) -> String {
         }
         Choices::Many(list) => {
             let chosen: Vec<&str> = value.lines().map(str::trim).collect();
-            // Il campo nascosto fa arrivare l'opzione anche senza nessuna scelta (lista vuota).
+            // The hidden field makes the option arrive even with nothing chosen (empty list).
             let mut h = format!(r#"<input type="hidden" name="{name}" value=""><select name="{name}" id="{name}" multiple size="8">"#);
-            // Valori scritti a mano nel file e non in elenco: restano scelti.
+            // Values written by hand in the file and not in the list: they stay selected.
             for v in chosen.iter().filter(|c| !c.is_empty() && !list.iter().any(|(x, _)| x == *c)) {
                 h.push_str(&format!(r#"<option value="{0}" selected>{0}</option>"#, esc(v)));
             }

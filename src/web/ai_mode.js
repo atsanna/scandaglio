@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-// Modalità AI: conversazione con le risposte in streaming da /ai (eventi
-// sources, html, done, error). La conversazione resta nella scheda del browser
-// (sessionStorage) finché non se ne comincia una nuova.
+// AI mode: conversation with answers streamed from /ai (events
+// sources, html, done, error). The conversation stays in the browser tab
+// (sessionStorage) until a new one is started.
 const main = document.getElementById("aim"), T = JSON.parse(main.dataset.t);
 const thread = main.querySelector(".aim-thread"), form = document.querySelector(".aim-ask");
 const KEY = "scandaglio-ai-mode";
@@ -44,14 +44,14 @@ function bubble(q) {
   return t;
 }
 
-// Fonti di un turno (le schede che manda il server) col loro titolo.
+// Sources of a turn (the cards the server sends) with their heading.
 function srcBlock(d) {
   if (!d || !d.includes('class="src')) return "";
   return d.startsWith("<h3>") ? d : `<h3>${T.sources}</h3>${d}`;
 }
 
-// Turni già fatti (ricaricando la pagina, o venendo dalla panoramica AI dei
-// risultati): domanda, risposta HTML, fonti.
+// Turns already done (when reloading the page, or coming from the AI overview of
+// the results): question, HTML answer, sources.
 for (const h of hist) {
   const t = bubble(h.q);
   t.querySelector(".aio-text").innerHTML = h.html || "";
@@ -64,7 +64,7 @@ function ask(q) {
   const t = bubble(q);
   t.scrollIntoView({ behavior: "smooth", block: "start" });
   const txt = t.querySelector(".aio-text"), src = t.querySelector(".aim-src");
-  // Profilo di ordinamento dell'indirizzo (pr=), se c'è: altrimenti quello delle impostazioni.
+  // Ranking profile from the address (pr=), if present: otherwise the one from the settings.
   const body = JSON.stringify({ q, pr: main.dataset.pr || null, history: hist.slice(-6).map(h => ({ q: h.q, a: h.a })) });
   let html = "", sources = "";
   sse("/ai", { method: "POST", headers: { "content-type": "application/json" }, body }, (ev, d) => {
@@ -90,9 +90,9 @@ document.querySelector(".aim-new").onclick = () => {
   main.classList.remove("talking");
   form.q.focus();
 };
-// Arrivando dalla casella di ricerca (?q=…) si comincia con quella domanda.
-// Una domanda che non fa parte della conversazione in corso ne comincia una
-// nuova: le risposte di un altro argomento non devono finire nel contesto.
+// Coming from the search box (?q=…), start with that question.
+// A question that is not part of the current conversation starts a new
+// one: answers about another topic must not end up in the context.
 const first = main.dataset.q.trim();
 if (first && !hist.some(h => h.q === first)) {
   hist = [];

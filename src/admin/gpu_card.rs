@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Riquadro «Scheda grafica» della pagina Configurazione: schede riconosciute,
-//! variante CUDA presente o no, e dove girerà il calcolo dei vettori.
+//! "Graphics card" panel of the Configuration page: detected cards, whether
+//! the CUDA build is present, and where the vector computation will run.
 
 use crate::gpu::{self, Plan};
 use crate::i18n::L;

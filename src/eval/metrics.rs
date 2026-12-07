@@ -1,34 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Misure di qualità di una lista di risultati rispetto ai risultati attesi.
+//! Quality measures of a result list against the expected results.
 //!
-//! Ogni risultato atteso vale una volta sola: il primo risultato che lo
-//! soddisfa prende il suo voto, i successivi che soddisfano solo risultati
-//! attesi già usati valgono 0 (due pagine dello stesso sito atteso non contano
-//! due volte). Se un risultato ne soddisfa più d'uno, prende il voto più alto
-//! fra quelli non ancora usati.
+//! Each expected result counts only once: the first result that satisfies it
+//! takes its grade, later results that only satisfy already-used expected
+//! results are worth 0 (two pages of the same expected site do not count
+//! twice). If a result satisfies more than one, it takes the highest grade
+//! among those not yet used.
 
 use super::pattern::Expected;
 use serde::{Deserialize, Serialize};
 
-/// Risultati considerati per nDCG e richiamo, e per la precisione.
+/// Results considered for nDCG and recall, and for precision.
 pub const DEPTH: usize = 10;
 pub const PRECISION_AT: usize = 5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Scores {
-    /// nDCG@10: guadagno scontato per posizione, diviso per quello ideale (0–1).
+    /// nDCG@10: gain discounted by position, divided by the ideal one (0–1).
     pub ndcg: f64,
-    /// Reciproco della posizione del primo risultato utile (0 se nessuno nei primi 10).
+    /// Reciprocal of the position of the first useful result (0 if none in the top 10).
     pub mrr: f64,
-    /// P@5: quota dei primi 5 risultati che sono utili.
+    /// P@5: share of the top 5 results that are useful.
     pub p5: f64,
-    /// Recall@10: quota dei risultati attesi trovati nei primi 10.
+    /// Recall@10: share of the expected results found in the top 10.
     pub recall: f64,
 }
 
 impl Scores {
-    /// Media di più misure (zero se l'elenco è vuoto).
+    /// Mean of several measures (zero if the list is empty).
     pub fn mean<'a>(all: impl IntoIterator<Item = &'a Scores>) -> Scores {
         let (mut sum, mut n) = (Scores::default(), 0.0);
         for s in all {
@@ -45,7 +45,7 @@ impl Scores {
     }
 }
 
-/// Voto di ciascun risultato (0 = non atteso), nell'ordine dei risultati.
+/// Grade of each result (0 = not expected), in result order.
 pub fn grades(urls: &[String], expected: &[Expected]) -> Vec<u8> {
     let mut used = vec![false; expected.len()];
     urls.iter()
@@ -66,13 +66,13 @@ pub fn grades(urls: &[String], expected: &[Expected]) -> Vec<u8> {
         .collect()
 }
 
-/// Guadagno scontato: (2^voto − 1) / log2(posizione + 1).
+/// Discounted gain: (2^grade − 1) / log2(position + 1).
 fn dcg(grades: impl Iterator<Item = u8>) -> f64 {
     grades.take(DEPTH).enumerate().map(|(i, g)| ((1u32 << g) - 1) as f64 / ((i + 2) as f64).log2()).sum()
 }
 
-/// Le misure di una lista: `got` sono i voti dei risultati (da `grades`),
-/// `wanted` i voti dei risultati attesi. None se non c'è nessun risultato atteso.
+/// The measures of a list: `got` are the grades of the results (from `grades`),
+/// `wanted` the grades of the expected results. None if there is no expected result.
 pub fn score(got: &[u8], wanted: &[u8]) -> Option<Scores> {
     let wanted: Vec<u8> = wanted.iter().copied().filter(|g| *g > 0).collect();
     if wanted.is_empty() {
@@ -101,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn lista_perfetta_e_vuota() {
+    fn perfect_and_empty_list() {
         let s = score(&[3, 2, 0, 0], &[3, 2]).unwrap();
         assert!(close(s.ndcg, 1.0) && close(s.mrr, 1.0) && close(s.recall, 1.0));
         assert!(close(s.p5, 0.4));
@@ -112,27 +112,27 @@ mod tests {
     }
 
     #[test]
-    fn posizioni_e_ordine() {
-        // Unico atteso al terzo posto: nDCG = 1/log2(4) = 0,5; MRR = 1/3.
+    fn positions_and_order() {
+        // Single expected result in third place: nDCG = 1/log2(4) = 0.5; MRR = 1/3.
         let s = score(&[0, 0, 3], &[3]).unwrap();
         assert!(close(s.ndcg, 0.5), "{}", s.ndcg);
         assert!(close(s.mrr, 1.0 / 3.0));
         assert!(close(s.p5, 0.2));
-        // Ordine invertito: (3 + 7/log2 3) / (7 + 3/log2 3).
+        // Reversed order: (3 + 7/log2 3) / (7 + 3/log2 3).
         let s = score(&[2, 3], &[3, 2]).unwrap();
         let l3 = 3f64.log2();
         assert!(close(s.ndcg, (3.0 + 7.0 / l3) / (7.0 + 3.0 / l3)));
-        // Oltre il decimo non conta.
+        // Beyond the tenth it does not count.
         let mut got = vec![0u8; 11];
         got[10] = 3;
         let s = score(&got, &[3, 1]).unwrap();
         assert_eq!(s, Scores::default());
-        // Metà degli attesi trovati.
+        // Half of the expected results found.
         assert!(close(score(&[1, 0], &[1, 3]).unwrap().recall, 0.5));
     }
 
     #[test]
-    fn ogni_atteso_vale_una_volta() {
+    fn each_expected_counts_once() {
         let exp = vec![
             Expected { kind: Kind::Host, value: "python.org".into(), grade: 2 },
             Expected { kind: Kind::Url, value: "https://www.python.org/".into(), grade: 3 },
@@ -140,14 +140,14 @@ mod tests {
         let urls: Vec<String> = ["https://docs.python.org/3/", "https://python.org", "https://www.python.org/about/", "https://altro.it/"]
             .map(String::from)
             .to_vec();
-        // La documentazione prende il voto del sito; la home il suo; la terza pagina del sito niente.
+        // The docs page takes the site's grade; the home page its own; the third page of the site nothing.
         assert_eq!(grades(&urls, &exp), vec![2, 3, 0, 0]);
-        // Un risultato che soddisfa entrambi prende il voto più alto.
+        // A result that satisfies both takes the higher grade.
         assert_eq!(grades(&urls[1..2], &exp), vec![3]);
     }
 
     #[test]
-    fn medie() {
+    fn means() {
         let a = Scores { ndcg: 1.0, mrr: 1.0, p5: 0.2, recall: 1.0 };
         let b = Scores::default();
         let m = Scores::mean([&a, &b]);

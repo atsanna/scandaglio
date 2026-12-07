@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Dai documenti trovati alla pagina dei risultati: varietà dei siti, filtri, snippet, ricerche correlate.
+//! From the documents found to the results page: site variety, filters, snippets, related searches.
 
 use super::{Engine, Hit, Results, SearchOptions, STOPWORDS};
 use crate::pagetext::PageText;
@@ -14,9 +14,9 @@ use tantivy::{DocAddress, Searcher, TantivyDocument};
 use unicode_segmentation::UnicodeSegmentation;
 
 impl Engine {
-    /// Una sola pagina per gruppo di traduzioni: quella nella lingua preferita
-    /// (risultati, poi interfaccia) se c'è, altrimenti la meglio piazzata, al
-    /// posto della prima del gruppo.
+    /// A single page per group of translations: the one in the preferred language
+    /// (results, then interface) if present, otherwise the best ranked, in the
+    /// position of the group's first page.
     fn collapse_translations(&self, searcher: &Searcher, top: Vec<(f32, DocAddress)>, o: &SearchOptions) -> Vec<(f32, DocAddress)> {
         let pref = o.pref_lang.as_deref().or(o.ui_lang.as_deref()).unwrap_or("");
         let mut kept: Vec<(f32, DocAddress, String)> = Vec::with_capacity(top.len());
@@ -59,7 +59,7 @@ impl Engine {
         let page = o.page.max(1);
         let top = if crate::config::current().search.collapse_translations { self.collapse_translations(searcher, top, o) } else { top };
 
-        // Varietà: al massimo due risultati per sito in cima, gli altri in fondo.
+        // Variety: at most two results per site at the top, the others at the bottom.
         let mut per_host: HashMap<String, usize> = HashMap::new();
         let mut first = Vec::new();
         let mut rest = Vec::new();
@@ -79,8 +79,8 @@ impl Engine {
         }
         first.extend(rest);
 
-        // Sitelink: sotto un primo risultato che è la pagina principale di un sito,
-        // le altre sue pagine pertinenti (tolte dal resto dell'elenco).
+        // Sitelinks: under a first result that is a site's main page, its other
+        // relevant pages (removed from the rest of the list).
         let mut sitelinks = Vec::new();
         if page == 1 && !first.is_empty() && o.vertical == super::Vertical::All {
             let d0 = &docs[&first[0].1];
@@ -108,9 +108,9 @@ impl Engine {
             let all: Vec<&TantivyDocument> = first.iter().map(|(_, a)| &docs[a]).collect();
             res.images = self.image_hits(query_words, &all);
         }
-        // Testo delle sole pagine che lo usano (estratti dei risultati mostrati,
-        // domande dai primi dieci, risposta in evidenza dai primi tre), letto
-        // dall'archivio tutto insieme: l'indice non lo conserva.
+        // Text of only the pages that use it (snippets of the results shown,
+        // questions from the top ten, featured answer from the top three), read
+        // from the store all at once: the index doesn't store it.
         let with_extras = page == 1 && !query_words.is_empty() && o.vertical == super::Vertical::All;
         let mut need: Vec<DocAddress> = first.iter().skip((page - 1) * per_page).take(per_page).map(|(_, a)| *a).collect();
         if with_extras {
@@ -137,8 +137,8 @@ impl Engine {
             v
         };
 
-        // Ricerche correlate: parole che ricorrono nei titoli dei primi risultati,
-        // su siti diversi, escluse quelle troppo comuni nell'indice.
+        // Related searches: words recurring in the titles of the top results, on
+        // different sites, excluding those too common in the index.
         if !query_words.is_empty() {
             let ndocs = searcher.num_docs().max(1) as f64;
             let mut seen_in: HashMap<String, HashSet<String>> = HashMap::new();
@@ -182,7 +182,7 @@ impl Engine {
         res.facet_langs = top_n(lang_count, 8);
         res.facet_sites = top_n(per_host, 8);
 
-        // Snippet in evidenza: solo per le domande, dai primi tre risultati.
+        // Featured snippet: only for questions, from the top three results.
         if with_extras && super::featured::is_question(&res.query) {
             let text = |a: &DocAddress, f: Field| docs[a].get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
             let top: Vec<(String, String, String, String)> = first

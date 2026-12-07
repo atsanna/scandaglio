@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scorciatoie «!bang»: `!w roma` apre la ricerca di «roma» su Wikipedia,
-//! `!gh scandaglio` su GitHub e così via. L'elenco sta in data/settings.db
-//! (tabella bangs), parte da quello qui sotto e si modifica dall'amministrazione.
-//! Nell'indirizzo, {q} è la ricerca e {lang} la lingua dell'interfaccia.
+//! "!bang" shortcuts: `!w roma` opens the search for "roma" on Wikipedia,
+//! `!gh scandaglio` on GitHub and so on. The list lives in data/settings.db
+//! (bangs table), starts from the one below and is edited from the administration.
+//! In the URL, {q} is the query and {lang} the interface language.
 
 use anyhow::Result;
 use rusqlite::{params, Connection};
@@ -17,7 +17,7 @@ pub struct Bang {
     pub url: String,
 }
 
-/// Elenco iniziale, scritto alla prima apertura.
+/// Initial list, written on first open.
 const DEFAULTS: &[(&str, &str, &str)] = &[
     ("w", "Wikipedia", "https://{lang}.wikipedia.org/w/index.php?search={q}"),
     ("wen", "Wikipedia (English)", "https://en.wikipedia.org/w/index.php?search={q}"),
@@ -64,15 +64,15 @@ pub fn list(data: &Path) -> Result<Vec<Bang>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Le scorciatoie per chiave, per il server.
+/// The shortcuts by key, for the server.
 pub fn map(data: &Path) -> HashMap<String, Bang> {
     list(data).unwrap_or_default().into_iter().map(|b| (b.key.clone(), b)).collect()
 }
 
 pub fn set(data: &Path, key: &str, name: &str, url: &str) -> Result<()> {
     let key = key.trim().trim_start_matches('!').to_lowercase();
-    anyhow::ensure!(!key.is_empty() && key.len() <= 20 && key.chars().all(|c| c.is_ascii_alphanumeric()), "la scorciatoia va scritta con lettere e cifre, senza spazi");
-    anyhow::ensure!((url.starts_with("https://") || url.starts_with("http://")) && url.contains("{q}"), "l'indirizzo deve iniziare con https:// e contenere {{q}} al posto della ricerca");
+    anyhow::ensure!(!key.is_empty() && key.len() <= 20 && key.chars().all(|c| c.is_ascii_alphanumeric()), "the shortcut must be written with letters and digits, without spaces");
+    anyhow::ensure!((url.starts_with("https://") || url.starts_with("http://")) && url.contains("{q}"), "the URL must start with https:// and contain {{q}} in place of the query");
     let c = open(data)?;
     c.execute(
         "INSERT INTO bangs(key, name, url) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET name = ?2, url = ?3",
@@ -87,7 +87,7 @@ pub fn delete(data: &Path, key: &str) -> Result<()> {
     bump(&c)
 }
 
-/// "!w roma", "roma !w" → ("w", "roma"). None se la ricerca non ha una scorciatoia.
+/// "!w roma", "roma !w" → ("w", "roma"). None if the query has no shortcut.
 pub fn parse(q: &str) -> Option<(String, String)> {
     let words: Vec<&str> = q.split_whitespace().collect();
     let is_bang = |w: &str| w.len() >= 2 && w.starts_with('!') && w[1..].chars().all(|c| c.is_ascii_alphanumeric());
@@ -97,7 +97,7 @@ pub fn parse(q: &str) -> Option<(String, String)> {
     Some((key, rest.join(" ")))
 }
 
-/// Indirizzo di destinazione; senza ricerca, la pagina principale del sito.
+/// Destination URL; without a query, the site's home page.
 pub fn target(b: &Bang, rest: &str, lang: &str) -> String {
     let url = b.url.replace("{lang}", lang);
     if rest.trim().is_empty() {
@@ -112,7 +112,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scorciatoie() {
+    fn shortcuts() {
         assert_eq!(parse("!w roma antica"), Some(("w".into(), "roma antica".into())));
         assert_eq!(parse("roma !W"), Some(("w".into(), "roma".into())));
         assert_eq!(parse("ciao! come va"), None);

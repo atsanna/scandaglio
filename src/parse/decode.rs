@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Decodifica dei byte di una pagina nel suo charset.
+//! Decoding a page's bytes in its charset.
 
-/// Decodifica i byte della pagina: charset dell'header, poi `<meta charset>`, poi UTF-8.
+/// Decodes the page bytes: header charset, then `<meta charset>`, then UTF-8.
 pub fn decode(bytes: &[u8], content_type: &str) -> String {
     let from_label = |label: &str| encoding_rs::Encoding::for_label(label.trim().as_bytes());
     let header = content_type
@@ -26,7 +26,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn decodifica_latin1() {
+    fn decodes_latin1() {
         let bytes = b"<meta charset=\"iso-8859-1\"><p>citt\xe0</p>";
         assert!(decode(bytes, "text/html").contains("città"));
     }

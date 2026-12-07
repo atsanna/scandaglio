@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-// Scheda Mappe: MapLibre con lo stile e le tile del nostro server, ricerca dei
-// luoghi in /mappe/cerca, elenco dei risultati a sinistra come nei motori noti.
+// Maps tab: MapLibre with the style and tiles from our server, place search
+// at /maps/search, list of results on the left as in well-known engines.
 const box = document.getElementById("map"), T = JSON.parse(box.dataset.t);
 const panel = document.getElementById("mp"), form = document.getElementById("mf"), input = document.getElementById("q");
 const abs = u => location.origin + u;
 let map = null, markers = [];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-// Tipo da mostrare: per i punti di interesse («S.fuel») la loro categoria tradotta.
+// Type to display: for points of interest («S.fuel») their translated category.
 const kind = k => {
   k = k || "";
   const g = k.startsWith("S.") && typeof POI_OF !== "undefined" ? (POI_OF.get(k.slice(2)) || [])[2] : null;
@@ -19,7 +19,7 @@ const narrow = () => matchMedia("(max-width: 600px)").matches;
 const reopen = () => { if (markers.length && input.value.trim()) panel.hidden = false; };
 input.addEventListener("focus", reopen);
 input.addEventListener("click", reopen);
-// Svuotata la casella (a mano o con la crocetta), si tolgono anche risultati e segnaposti.
+// When the box is emptied (by hand or with the clear button), results and markers are removed too.
 input.addEventListener("input", () => { if (!input.value.trim()) find(""); });
 
 function clear() { markers.forEach(m => m.remove()); markers = []; }
@@ -58,8 +58,8 @@ function go(p, i) {
   if (!markers[i].getPopup().isOpen()) markers[i].togglePopup();
 }
 
-// Numero dell'ultima ricerca: una risposta arrivata dopo che la casella è
-// cambiata (o è stata svuotata) non ridisegna risultati ormai vecchi.
+// Number of the latest search: a response arriving after the box has
+// changed (or been emptied) does not redraw stale results.
 let asked = 0;
 async function find(q) {
   q = q.trim();
@@ -68,24 +68,24 @@ async function find(q) {
   if (q) url.searchParams.set("q", q); else url.searchParams.delete("q");
   history.replaceState(null, "", url.pathname + url.search + location.hash);
   if (!q) { clear(); panel.hidden = true; panel.innerHTML = ""; return; }
-  const r = await fetch("/mappe/cerca?q=" + encodeURIComponent(q));
+  const r = await fetch("/maps/search?q=" + encodeURIComponent(q));
   const list = r.ok ? await r.json() : [];
   if (n === asked) show(list);
 }
 
-// Inclinazione condivisa da Rilievo ed Edifici 3D: la mappa si inclina quando se
-// ne accende uno e torna piatta quando sono spenti entrambi.
+// Tilt shared by Relief and 3D Buildings: the map tilts when one of them is
+// turned on and goes back flat when both are off.
 let relief = false, buildings3d = false, tilted = false, satOn = false;
 function tilt(extra = {}) {
   const on = relief || buildings3d;
-  // Si guarda lo stato voluto, non l'inclinazione del momento: passando da un
-  // livello all'altro l'animazione di prima può essere ancora a metà.
+  // Look at the desired state, not the current tilt: when switching from one
+  // layer to another the previous animation may still be halfway through.
   if (on === tilted) { map.easeTo({ pitch: on ? Math.max(map.getPitch(), T.tilt) : 0, ...extra }); return; }
   tilted = on;
   map.easeTo({ pitch: on ? T.tilt : 0, bearing: on ? map.getBearing() : 0, ...extra });
 }
 
-// Rilievo: il terreno in 3D (montagne e valli dai dati di quota), ombreggiato.
+// Relief: the terrain in 3D (mountains and valleys from elevation data), shaded.
 function reliefToggle() {
   const div = document.createElement("div");
   div.innerHTML = `<button type="button" aria-pressed="false">${esc(T.relief)}</button>`;
@@ -100,9 +100,9 @@ function reliefToggle() {
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
-// Etichette: strade, confini e nomi disegnati sopra il satellite. Spente, col
-// satellite resta la sola immagine (senza, la mappa senza strade né nomi).
-// Punti di interesse, civici ed edifici 3D hanno i loro interruttori.
+// Labels: roads, borders and names drawn over the satellite. When off, with the
+// satellite only the image remains (without it, the map without roads or names).
+// Points of interest, house numbers and 3D buildings have their own toggles.
 function labelsToggle() {
   const div = document.createElement("div");
   div.innerHTML = `<button type="button" aria-pressed="true">${esc(T.labels)}</button>`;
@@ -110,17 +110,17 @@ function labelsToggle() {
   b.onclick = () => {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
-    // Le etichette sono tutto ciò che sta sopra le immagini (satellite, ortofoto e mare scuro).
+    // Labels are everything above the imagery (satellite, orthophoto and dark sea).
     const layers = map.getStyle().layers, from = Math.max(...["satellite", "ortho", "sat-sea"].map(id => layers.findIndex(l => l.id === id))) + 1;
     for (const l of layers.slice(from)) if (!own.has(l.id)) map.setLayoutProperty(l.id, "visibility", on ? "visible" : "none");
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
-// Selettore dei livelli in basso a sinistra, come nelle mappe più note: un
-// riquadro grande con l'anteprima del satellite (o della mappa, se il satellite è
-// acceso) e un pannello di livelli con icona. Ogni voce comanda l'interruttore
-// vero, che resta fuori dalla pagina.
+// Layer picker at the bottom left, as in the best-known maps: a large
+// box with a preview of the satellite (or of the map, if the satellite is
+// on) and a panel of layers with icons. Each item drives the real toggle,
+// which stays off the page.
 const ICONS = {
   relief: '<svg viewBox="0 0 32 32"><path d="M2 26 11 10l6 9 4-5 9 12z" fill="#8a9a6b"/><path d="M11 10l3 5-3 2-2-3z" fill="#fff"/></svg>',
   poi: '<svg viewBox="0 0 32 32"><path d="M16 3c-5 0-9 4-9 9 0 7 9 17 9 17s9-10 9-17c0-5-4-9-9-9z" fill="#d9822b"/><circle cx="16" cy="12" r="3.5" fill="#fff"/></svg>',
@@ -140,8 +140,8 @@ function layerPicker(style) {
   html += `<div class="lp-items">${items.map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="false"><i>${ICONS[k]}</i><span>${esc(label)}</span></button>`).join("")}</div>`;
   box.innerHTML = html;
   box.querySelector('[data-k="labels"]')?.setAttribute("aria-pressed", "true");
-  // Un clic arrivato mentre la mappa carica ancora lo stile aspetta che sia pronta:
-  // cambiare i livelli prima darebbe errore e lascerebbe il pulsante «acceso» a vuoto.
+  // A click arriving while the map is still loading the style waits until it is ready:
+  // changing layers earlier would fail and leave the button «on» with no effect.
   const ready = f => map.isStyleLoaded() ? f() : map.once("idle", f);
   for (const [k, , ctl] of items) {
     const real = ctl.onAdd().firstChild, item = box.querySelector(`[data-k="${k}"]`);
@@ -150,16 +150,16 @@ function layerPicker(style) {
   const sat = box.querySelector(".lp-sat");
   if (sat) {
     const real = satellite().onAdd().firstChild;
-    // Anteprima: la tile al centro della mappa, l'ortofoto sopra e il satellite sotto
-    // (dove l'ortofoto manca, o dove il satellite è stato tolto perché coperto),
-    // ognuna allo zoom più vicino fra quelli che ha.
+    // Preview: the tile at the centre of the map, the orthophoto on top and the satellite below
+    // (where the orthophoto is missing, or where the satellite was removed because covered),
+    // each at the closest zoom among those it has.
     const tileUrl = kind => {
       const src = map.getSource(kind);
       if (!src) return null;
       const z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 14, Math.round(map.getZoom())));
       const c = map.getCenter(), n = 2 ** z, x = Math.floor((c.lng + 180) / 360 * n);
       const r = c.lat * Math.PI / 180, y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
-      // Stesso indirizzo dello stile, con la versione dell'archivio.
+      // Same address as in the style, with the archive version.
       return `url(${src.tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y)})`;
     };
     const thumb = () => {
@@ -169,7 +169,7 @@ function layerPicker(style) {
       sat.querySelector("span").textContent = on ? T.map : T.sat;
     };
     sat.onclick = () => {
-      // Al tocco (niente passaggio del mouse) il primo tocco apre il pannello.
+      // On touch (no mouse hover) the first tap opens the panel.
       if (!box.classList.contains("open") && matchMedia("(hover: none)").matches) { box.classList.add("open"); return; }
       ready(() => {
         real.click();
@@ -180,8 +180,8 @@ function layerPicker(style) {
     map.on("moveend", thumb);
     map.once("load", thumb);
   }
-  // Il pannello si apre passando sopra l'anteprima e si richiude uscendo, come
-  // nelle mappe più note; col tocco si chiude toccando la mappa.
+  // The panel opens when hovering over the preview and closes when leaving, as
+  // in the best-known maps; on touch it closes by tapping the map.
   let closing;
   box.onmouseenter = () => { clearTimeout(closing); box.classList.add("open"); };
   box.onmouseleave = () => { closing = setTimeout(() => box.classList.remove("open"), 300); };
@@ -189,7 +189,7 @@ function layerPicker(style) {
   return { onAdd: () => box, onRemove: () => box.remove() };
 }
 
-// Pulsante 3D: edifici in rilievo e mappa inclinata, o di nuovo piatta.
+// 3D button: extruded buildings and tilted map, or flat again.
 function threeD() {
   const div = document.createElement("div");
   div.className = "maplibregl-ctrl maplibregl-ctrl-group";
@@ -201,13 +201,13 @@ function threeD() {
     map.setLayoutProperty("buildings-3d", "visibility", buildings3d ? "visible" : "none");
     map.setLayoutProperty("buildings-shadow", "visibility", buildings3d && T.shadow > 0 ? "visible" : "none");
     map.setLayoutProperty("buildings", "visibility", buildings3d || satOn ? "none" : "visible");
-    // Gli edifici si vedono da vicino (dallo zoom 14): da lontano ci si avvicina.
+    // Buildings are visible up close (from zoom 14): from far away, zoom in.
     tilt(buildings3d && map.getZoom() < 15 ? { zoom: 16 } : {});
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
-// Pulsante Punti di interesse: icone di negozi, ristoranti, chiese… (dallo zoom 15).
+// Points of interest button: icons of shops, restaurants, churches… (from zoom 15).
 function pointsOfInterest() {
   const div = document.createElement("div");
   div.className = "maplibregl-ctrl maplibregl-ctrl-group";
@@ -222,7 +222,7 @@ function pointsOfInterest() {
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
-// Pulsante Civici: numeri civici sugli edifici (dallo zoom 16).
+// House numbers button: house numbers on buildings (from zoom 16).
 function houseNumbers() {
   const div = document.createElement("div");
   div.className = "maplibregl-ctrl maplibregl-ctrl-group";
@@ -237,7 +237,7 @@ function houseNumbers() {
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
-// Icone dei punti di interesse, disegnate al volo per categoria (kind di OSM).
+// Point-of-interest icons, drawn on the fly per category (OSM kind).
 const POI = [
   [["restaurant", "fast_food", "food_court"], "🍴", "#d9822b", "food"], [["cafe", "ice_cream"], "☕", "#a0612e", "cafe"], [["bar", "pub", "biergarten", "nightclub"], "🍺", "#b8860b", "bar"],
   [["hotel", "hostel", "guest_house", "motel", "camp_site", "alpine_hut"], "🛏", "#3f6fb5", "hotel"], [["museum", "gallery", "arts_centre"], "🏛", "#7b5ea7", "museum"],
@@ -255,7 +255,7 @@ const POI_OF = new Map(POI.flatMap(([kinds, e, c, g]) => kinds.map(k => [k, [e, 
 function poiIcon(id) {
   const known = POI_OF.get(id.slice(4));
   const s = 2, c = document.createElement("canvas");
-  // Categoria sconosciuta (ma col nome): un pallino, ancorato in basso come gli spilli.
+  // Unknown category (but with a name): a dot, anchored at the bottom like the pins.
   if (!known) {
     const d = 8 * s;
     c.width = d; c.height = d;
@@ -264,8 +264,8 @@ function poiIcon(id) {
     g.fillStyle = "#9b8f80"; g.fill(); g.lineWidth = s; g.strokeStyle = "#fff"; g.stroke();
     return { width: d, height: d, data: g.getImageData(0, 0, d, d).data };
   }
-  // Spillo: cerchio bianco bordato del colore della categoria, icona dentro, asta
-  // sottile fino al punto; nel 3D resta dritto sopra gli edifici.
+  // Pin: white circle bordered with the category colour, icon inside, thin
+  // stem down to the point; in 3D it stays upright above the buildings.
   const [emoji, color] = known, w = 24 * s, h = 34 * s, r = 11 * s;
   c.width = w; c.height = h;
   const g = c.getContext("2d");
@@ -279,7 +279,7 @@ function poiIcon(id) {
   return { width: w, height: h, data: g.getImageData(0, 0, w, h).data };
 }
 
-// Riquadro di un punto di interesse: nome, tipo, ricerca sul web.
+// Point-of-interest popup: name, type, web search.
 function poiPopup(e) {
   const f = e.features[0], p = f.properties;
   const name = p["name:" + T.lang] || p.name;
@@ -290,15 +290,15 @@ function poiPopup(e) {
   const pop = new maplibregl.Popup({ offset: 14 }).setLngLat([lon, lat])
     .setHTML(`<b>${esc(name)}</b><br><span class="mk">${esc(kind)}</span><br><a href="/search?q=${encodeURIComponent(name)}">${esc(T.web)}</a>`)
     .addTo(map);
-  // La ricerca sul web porta anche il comune («Pantheon Roma»), se si trova.
-  fetch(`/mappe/vicino?lat=${lat}&lon=${lon}`).then(r => r.ok ? r.json() : {}).then(v => {
+  // The web search also carries the municipality («Pantheon Roma»), if found.
+  fetch(`/maps/near?lat=${lat}&lon=${lon}`).then(r => r.ok ? r.json() : {}).then(v => {
     const a = pop.getElement() && pop.getElement().querySelector("a");
     if (a && v.town && !name.toLowerCase().includes(v.town.toLowerCase())) a.href = "/search?q=" + encodeURIComponent(name + " " + v.town);
   }).catch(() => {});
 }
 
-// Pulsante Satellite: immagini dall'alto (ortofoto AGEA dove ci sono, satellite
-// WorldCover altrove) sotto strade ed etichette.
+// Satellite button: aerial imagery (AGEA orthophotos where available, WorldCover
+// satellite elsewhere) under roads and labels.
 const SAT_SEA = "#0f2436";
 let seaColors = [], hiddenBase = [];
 function satellite() {
@@ -310,9 +310,9 @@ function satellite() {
     const on = b.getAttribute("aria-pressed") !== "true";
     b.setAttribute("aria-pressed", on);
     for (const id of ["satellite", "ortho", "sat-sea"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
-    // Sotto le immagini resta solo lo sfondo scuro: gli strati della mappa (terreno,
-    // verde, acque, edifici in piano) si spengono, se no cambiando zoom, mentre
-    // arrivano le immagini nuove, si intravede la mappa. Spegnendo tornano com'erano.
+    // Under the imagery only the dark background remains: the map layers (land,
+    // green areas, water, flat buildings) are turned off, otherwise when zooming, while
+    // new images arrive, the map shows through. Turning it off restores them.
     satOn = on;
     if (on) {
       const layers = map.getStyle().layers, first = layers.findIndex(l => ["satellite", "ortho"].includes(l.id));
@@ -322,21 +322,21 @@ function satellite() {
       for (const id of hiddenBase) if (!(id === "buildings" && buildings3d)) map.setLayoutProperty(id, "visibility", "visible");
       hiddenBase = [];
     }
-    // Fuori dalle immagini (mare aperto) lo sfondo prende il colore del mare del satellite.
+    // Outside the imagery (open sea) the background takes the satellite's sea colour.
     if (on) seaColors = [map.getPaintProperty("background", "background-color"), map.getPaintProperty("water", "fill-color")];
     map.setPaintProperty("background", "background-color", on ? SAT_SEA : seaColors[0]);
     map.setPaintProperty("water", "fill-color", on ? SAT_SEA : seaColors[1]);
-    // Con un archivio che parte da uno zoom alto (conversione non finita) ci si avvicina.
+    // With an archive that starts at a high zoom (conversion not finished), zoom in.
     const min = (map.getSource("sat") || map.getSource("orto") || {}).minzoom || 0;
     if (on && map.getZoom() < min) map.easeTo({ zoom: min });
   };
   return { onAdd: () => div, onRemove: () => div.remove() };
 }
 
-// Crediti come nelle mappe più note: una pillola piccola con «© OpenStreetMap» sempre in
-// vista e gli altri dietro il pulsante (i). Il riquadro di MapLibre resta aperto (compact:
-// false) e la parte nascosta la decide il CSS con la classe «ex»; un tocco sulla mappa o
-// uno spostamento li richiude.
+// Credits as in the best-known maps: a small pill with «© OpenStreetMap» always in
+// view and the others behind the (i) button. MapLibre's box stays open (compact:
+// false) and the CSS decides the hidden part with the «ex» class; a tap on the map or
+// a drag closes them.
 function credits() {
   const el = box.querySelector(".maplibregl-ctrl-attrib"), btn = el?.querySelector("summary");
   if (!btn) return;
@@ -349,11 +349,11 @@ function credits() {
 
 async function start() {
   if (!window.maplibregl) return;
-  const style = await (await fetch("/mappe/stile.json")).json();
+  const style = await (await fetch("/maps/style.json")).json();
   style.glyphs = abs(style.glyphs);
   style.sources.osm.tiles = style.sources.osm.tiles.map(abs);
   for (const k of ["sat", "orto", "dem", "dem-hs"]) if (style.sources[k]) style.sources[k].tiles = style.sources[k].tiles.map(abs);
-  // Confini: il riquadro dei pacchetti scaricati, con un po' di margine.
+  // Bounds: the bounding box of the downloaded packages, with some margin.
   const b = (style.metadata || {})["scandaglio:bounds"];
   const pad = b ? Math.max(b[2] - b[0], b[3] - b[1]) * 0.15 : 0;
   const opts = { container: box, style, hash: "m", attributionControl: { compact: false }, maxPitch: T.maxpitch };
@@ -367,8 +367,8 @@ async function start() {
     box.innerHTML = `<p class="mapmissing">${esc(T.webgl)}</p>`;
     return;
   }
-  // In basso a destra, dall'alto: bussola, posizione, zoom; in fondo scala e crediti
-  // sulla stessa riga. In basso i controlli si impilano dal fondo: si aggiungono al contrario.
+  // Bottom right, from the top: compass, location, zoom; at the bottom scale and credits
+  // on the same row. At the bottom, controls stack from the bottom up: they are added in reverse.
   map.addControl(new maplibregl.ScaleControl(), "bottom-right");
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), "bottom-right");
@@ -377,7 +377,7 @@ async function start() {
   map.addControl(layerPicker(style), "bottom-left");
   map.on("styleimagemissing", e => { if (e.id.startsWith("poi-") && !map.hasImage(e.id)) map.addImage(e.id, poiIcon(e.id), { pixelRatio: 2 }); });
   map.on("click", "pois", poiPopup);
-  // Al passaggio del mouse, il nome del punto in un fumetto leggero.
+  // On mouse hover, the point's name in a light tooltip.
   const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: [0, -30], className: "poitip" });
   map.on("mousemove", "pois", e => {
     const p = e.features[0].properties, name = p["name:" + T.lang] || p.name;

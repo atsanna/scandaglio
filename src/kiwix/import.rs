@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Import di un file ZIM: ogni voce diventa una pagina dell'archivio con il suo
-//! indirizzo vero, l'origine del pacchetto e il testo letto dallo stesso parser
-//! delle pagine scaricate. L'indirizzo dipende dallo strumento che ha fatto il
-//! file (metadato «Scraper»): mwoffliner (Wikimedia), sotoki (Stack Exchange),
-//! devdocs2zim (DevDocs), warc2zim/zimit (siti archiviati).
+//! Import of a ZIM file: each article becomes a page of the store with its real
+//! address, the package origin and the text read by the same parser used for
+//! fetched pages. The address depends on the tool that made the file ("Scraper"
+//! metadata): mwoffliner (Wikimedia), sotoki (Stack Exchange), devdocs2zim
+//! (DevDocs), warc2zim/zimit (archived sites).
 
 use crate::store::{self, pack, ST_STORED};
 use anyhow::{bail, Context, Result};
@@ -13,7 +13,7 @@ use rusqlite::{params, Connection};
 use std::path::Path;
 use tracing::info;
 
-/// Voci lette e analizzate insieme (in parallelo), poi scritte in una transazione.
+/// Articles read and parsed together (in parallel), then written in one transaction.
 const BATCH: usize = 2000;
 
 struct Page {
@@ -25,18 +25,18 @@ struct Page {
     body: String,
     lang: String,
     published: Option<i64>,
-    /// Immagini della voce (JSON come per le pagine scaricate), con indirizzi
-    /// locali /offline/<pacchetto>/… perché stanno nel file ZIM.
+    /// Images of the article (JSON as for fetched pages), with local addresses
+    /// /offline/<package>/… because they live in the ZIM file.
     images: String,
 }
 
-/// Come passare dal percorso di una voce nel file all'indirizzo vero, e ritorno
-/// (per «Leggi offline»): indirizzo = `url_prefix` + (percorso senza `zim_prefix`).
+/// How to go from an article's path in the file to its real address, and back
+/// (for "Read offline"): address = `url_prefix` + (path without `zim_prefix`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mapping {
     pub url_prefix: String,
     pub zim_prefix: String,
-    /// Solo le voci il cui percorso comincia così (Stack Exchange: le domande).
+    /// Only articles whose path starts like this (Stack Exchange: the questions).
     only: &'static str,
 }
 
@@ -47,29 +47,29 @@ impl Mapping {
         }
         Some(match path.strip_prefix(&self.zim_prefix) {
             Some(rest) => format!("{}{rest}", self.url_prefix),
-            // Siti archiviati: pagine di altri domini raccolte nello stesso file.
+            // Archived sites: pages of other domains collected in the same file.
             None if !self.zim_prefix.is_empty() => format!("https://{path}"),
             None => return None,
         })
     }
 }
 
-/// La regola degli indirizzi dai metadati del file (None: formato non gestito).
+/// The address rule from the file's metadata (None: unsupported format).
 pub fn mapping(scraper: &str, source: &str, name: &str) -> Option<Mapping> {
     let s = scraper.to_lowercase();
     if s.starts_with("mwoffliner") {
-        // Progetti Wikimedia: https://it.wikipedia.org/wiki/<voce>.
+        // Wikimedia projects: https://it.wikipedia.org/wiki/<article>.
         (!source.is_empty() && !source.contains('/')).then(|| Mapping { url_prefix: format!("https://{source}/wiki/"), zim_prefix: String::new(), only: "" })
     } else if s.starts_with("sotoki") {
-        // Stack Exchange: il sito è l'inizio del nome (stackoverflow.com_en_all); solo le domande.
+        // Stack Exchange: the site is the start of the name (stackoverflow.com_en_all); questions only.
         let site = name.split('_').next().filter(|d| d.contains('.'))?;
         Some(Mapping { url_prefix: format!("https://{site}/"), zim_prefix: String::new(), only: "questions/" })
     } else if s.starts_with("devdocs2zim") {
-        // DevDocs: devdocs_en_<documentazione> → https://devdocs.io/<documentazione>/<pagina>.
+        // DevDocs: devdocs_en_<docs> → https://devdocs.io/<docs>/<page>.
         let slug = name.strip_prefix("devdocs_")?.split_once('_')?.1;
         Some(Mapping { url_prefix: format!("https://devdocs.io/{slug}/"), zim_prefix: String::new(), only: "" })
     } else if s.contains("warc2zim") || s.contains("zimit") {
-        // Siti archiviati: il percorso comincia col dominio (permacomputing.net/pagina/).
+        // Archived sites: the path starts with the domain (permacomputing.net/page/).
         let site = name.split('_').next().filter(|d| d.contains('.'))?;
         Some(Mapping { url_prefix: format!("https://{site}/"), zim_prefix: format!("{site}/"), only: "" })
     } else {
@@ -81,12 +81,12 @@ fn meta(z: &zim::Zim, key: &str) -> String {
     z.metadata(key).ok().flatten().and_then(|c| c.to_vec().ok()).map(|v| String::from_utf8_lossy(&v).trim().to_string()).unwrap_or_default()
 }
 
-/// Indici delle voci con contenuto (niente rinvii né risorse), in ordine di titolo.
+/// Indexes of the articles with content (no redirects or resources), in title order.
 fn articles(z: &zim::Zim) -> Result<Vec<u32>> {
     if let Some(list) = z.article_list_by_title()? {
         return Ok(list.to_vec()?);
     }
-    // File più vecchi del formato 6.1: le pagine HTML del namespace dei contenuti.
+    // Files older than format 6.1: the HTML pages of the content namespace.
     let mut out = Vec::new();
     for (i, e) in z.iterate_by_urls().enumerate() {
         if let Ok(e) = e {
@@ -98,21 +98,21 @@ fn articles(z: &zim::Zim) -> Result<Vec<u32>> {
     Ok(out)
 }
 
-/// Importa il file; restituisce le pagine del pacchetto nell'archivio e la regola degli indirizzi.
+/// Imports the file; returns the package's pages in the store and the address rule.
 pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<(usize, Mapping)> {
-    let z = zim::Zim::new(file).with_context(|| format!("apertura di {}", file.display()))?;
+    let z = zim::Zim::new(file).with_context(|| format!("opening {}", file.display()))?;
     let (scraper, source, name) = (meta(&z, "Scraper"), meta(&z, "Source"), meta(&z, "Name"));
     let Some(map) = mapping(&scraper, &source, &name) else {
-        bail!("{}: formato non gestito (Scraper «{scraper}», Source «{source}», Name «{name}»)", file.display());
+        bail!("{}: unsupported format (Scraper \"{scraper}\", Source \"{source}\", Name \"{name}\")", file.display());
     };
     let ids = articles(&z)?;
-    info!("kiwix: {} voci da {} ({})", ids.len(), file.display(), map.url_prefix);
+    info!("kiwix: {} articles from {} ({})", ids.len(), file.display(), map.url_prefix);
     let package = origin.strip_prefix("kiwix:").unwrap_or(origin).to_string();
     let start = chrono::Utc::now().timestamp();
     let mut conn = store::open(db)?;
     let (mut done, mut stored, mut short, mut other) = (0usize, 0usize, 0usize, 0usize);
     for chunk in ids.chunks(BATCH) {
-        // Lettura in fila (il file si decomprime a blocchi), analisi in parallelo.
+        // Sequential reading (the file decompresses in clusters), parallel parsing.
         let mut raw = Vec::with_capacity(chunk.len());
         for &i in chunk {
             let Ok(e) = z.get_by_url_index(i) else { continue };
@@ -125,7 +125,7 @@ pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<
                 }
             }
         }
-        // Err(true): troppo corta; Err(false): fuori dalla regola (pagine di utenti, tag…).
+        // Err(true): too short; Err(false): outside the rule (user pages, tags…).
         let pages: Vec<Result<Page, bool>> = raw
             .par_iter()
             .map(|(path, bytes)| {
@@ -134,7 +134,7 @@ pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<
                 if p.body.chars().count() < min_chars {
                     return Err(true);
                 }
-                // Le immagini dentro il file: dall'indirizzo «vero» (che non esiste) a quello locale.
+                // Images inside the file: from the "real" address (which does not exist) to the local one.
                 let images: Vec<crate::parse::Image> = p
                     .images
                     .iter()
@@ -147,7 +147,7 @@ pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<
                     host: crate::urlnorm::host_key(&u),
                     url: u.to_string(),
                     title: p.title,
-                    // Senza descrizione (Wikimedia, Stack Exchange…): l'inizio del testo.
+                    // No description (Wikimedia, Stack Exchange…): the start of the text.
                     description: if p.description.is_empty() { p.body.chars().take(240).collect() } else { p.description },
                     headings: p.headings,
                     body: p.body,
@@ -162,18 +162,18 @@ pub fn import(db: &Path, file: &Path, origin: &str, min_chars: usize) -> Result<
         stored += write(&mut conn, pages.into_iter().flatten(), origin, start)?;
         done += chunk.len();
         if done % (BATCH * 25) < BATCH || done == ids.len() {
-            info!("kiwix: {done}/{} voci lette, {stored} pagine, {short} troppo corte, {other} escluse", ids.len());
+            info!("kiwix: {done}/{} articles read, {stored} pages, {short} too short, {other} excluded", ids.len());
         }
     }
-    // Voci che nella versione nuova non ci sono più.
+    // Articles no longer present in the new version.
     let old = remove_where(&mut conn, origin, Some(start))?;
     if old > 0 {
-        info!("kiwix: {old} pagine non più nel pacchetto, tolte");
+        info!("kiwix: {old} pages no longer in the package, removed");
     }
     Ok((count(&conn, origin)?, map))
 }
 
-/// Scrive le pagine (indirizzo con l'origine del pacchetto, pagina archiviata).
+/// Writes the pages (address with the package origin, stored page).
 fn write(conn: &mut Connection, pages: impl Iterator<Item = Page>, origin: &str, at: i64) -> Result<usize> {
     let tx = conn.transaction()?;
     let mut n = 0;
@@ -213,7 +213,7 @@ fn count(conn: &Connection, origin: &str) -> Result<usize> {
     Ok(conn.query_row("SELECT count(*) FROM urls WHERE origin = ?1", [origin], |r| r.get::<_, i64>(0))? as usize)
 }
 
-/// Toglie le pagine di un pacchetto (tutte, o quelle non riscritte da `before`).
+/// Removes a package's pages (all of them, or those not rewritten since `before`).
 fn remove_where(conn: &mut Connection, origin: &str, before: Option<i64>) -> Result<usize> {
     let tx = conn.transaction()?;
     let ids: Vec<i64> = {
@@ -232,7 +232,7 @@ fn remove_where(conn: &mut Connection, origin: &str, before: Option<i64>) -> Res
     Ok(ids.len())
 }
 
-/// Toglie dall'archivio tutte le pagine di un pacchetto non più scelto.
+/// Removes from the store all the pages of a package no longer chosen.
 pub fn remove(db: &Path, origin: &str) -> Result<usize> {
     let mut conn = store::open(db)?;
     remove_where(&mut conn, origin, None)
@@ -243,7 +243,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn indirizzi_per_formato() {
+    fn addresses_by_format() {
         let wiki = mapping("mwoffliner 2.0.0", "it.wikivoyage.org", "wikivoyage_it_all").unwrap();
         assert_eq!(wiki.url("Napoli").as_deref(), Some("https://it.wikivoyage.org/wiki/Napoli"));
         let se = mapping("sotoki v3.1.1", "", "communitybuilding.stackexchange.com_en_all").unwrap();
@@ -257,25 +257,25 @@ mod tests {
         assert!(mapping("papers2zim-1.2.0", "", "gutenberg_ar_all").is_none());
     }
 
-    /// Le pagine di un pacchetto entrano con l'origine, non contano per il
-    /// crawler e si tolgono quando il pacchetto non serve più.
+    /// A package's pages enter with their origin, do not count for the
+    /// crawler and are removed when the package is no longer needed.
     #[test]
-    fn pagine_di_un_pacchetto() {
+    fn package_pages() {
         let dir = std::env::temp_dir().join(format!("scandaglio-kiwix-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("crawl.db");
         let mut c = store::open(&db).unwrap();
-        // Una voce già trovata dal crawler: diventa del pacchetto, senza doppioni.
+        // An article already found by the crawler: it becomes part of the package, without duplicates.
         c.execute("INSERT INTO urls(id, url, host, depth, status) VALUES (1, 'https://it.wikivoyage.org/wiki/Roma', 'it.wikivoyage.org', 2, 0)", []).unwrap();
         let page = |u: &str| Page { url: u.into(), host: "it.wikivoyage.org".into(), title: "T".into(), description: String::new(), headings: String::new(), body: "testo ".repeat(50), lang: "it".into(), published: None, images: String::new() };
         let n = write(&mut c, [page("https://it.wikivoyage.org/wiki/Roma"), page("https://it.wikivoyage.org/wiki/Napoli")].into_iter(), "kiwix:prova", 10).unwrap();
         assert_eq!(n, 2);
         assert_eq!(count(&c, "kiwix:prova").unwrap(), 2);
         let (rows, stored) = store::load_state(&c).unwrap();
-        assert_eq!(stored, 0, "le pagine del pacchetto non contano nel limite");
+        assert_eq!(stored, 0, "package pages do not count toward the limit");
         assert!(rows.iter().all(|r| r.external));
-        // Versione nuova senza Napoli: Napoli esce.
+        // New version without Napoli: Napoli is removed.
         write(&mut c, [page("https://it.wikivoyage.org/wiki/Roma")].into_iter(), "kiwix:prova", 20).unwrap();
         assert_eq!(remove_where(&mut c, "kiwix:prova", Some(20)).unwrap(), 1);
         drop(c);

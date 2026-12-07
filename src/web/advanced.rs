@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ricerca avanzata: un modulo che compone la query con gli operatori.
+//! Advanced search: a form that builds the query with the operators.
 
 use super::layout::{footer, page, simple_header, title};
 use super::params::{Params, PERIODS};
@@ -13,7 +13,7 @@ use axum::response::{Html, Redirect};
 use serde::Deserialize;
 use std::sync::Arc;
 
-// ---------------------------------------------------------------- ricerca avanzata
+// ---------------------------------------------------------------- advanced search
 
 #[derive(Deserialize, Default)]
 pub(crate) struct Advanced {
@@ -35,7 +35,7 @@ pub(crate) async fn advanced(State(app): State<Arc<AppState>>, headers: HeaderMa
     for (k, key, _) in PERIODS {
         periods.push_str(&format!(r#"<option value="{k}">{}</option>"#, l.t(key)));
     }
-    // Etichetta e suggerimento di ogni campo: advanced.<id> e advanced.<id>_hint (HTML).
+    // Label and hint of each field: advanced.<id> and advanced.<id>_hint (HTML).
     let field = |id: &str| {
         let (label, hint) = (l.t(&format!("advanced.{id}")), l.t(&format!("advanced.{id}_hint")));
         format!(r#"<label for="{id}">{label}</label><input type="text" id="{id}" name="{id}" autocomplete="off"><span class="hint">{hint}</span>"#)
@@ -48,7 +48,7 @@ pub(crate) async fn advanced(State(app): State<Arc<AppState>>, headers: HeaderMa
     let dated = l.f("advanced.date_hint", &[("dated", &fmt_int_l(s.dated, l)), ("total", &fmt_int_l(s.docs, l))]);
     let body = format!(
         r#"{}<div class="wrap doc"><h1>{}</h1>
-<form class="form" action="/avanzata/cerca" method="get">
+<form class="form" action="/advanced/search" method="get">
 <h2>{}</h2>
 {}{}{}{}
 <h2>{}</h2>
@@ -56,7 +56,7 @@ pub(crate) async fn advanced(State(app): State<Arc<AppState>>, headers: HeaderMa
 <label for="t">{}</label><select id="t" name="t">{periods}</select><span class="hint">{dated}</span>
 {}
 <label for="dove">{}</label><select id="dove" name="dove">{where_opts}</select><span class="hint">{}</span>
-<div class="actions"><button class="btn primary" type="submit">{}</button><a class="btn" href="/aiuto">{}</a></div>
+<div class="actions"><button class="btn primary" type="submit">{}</button><a class="btn" href="/help">{}</a></div>
 </form></div>{}"#,
         simple_header(l),
         l.t("nav.advanced"),
@@ -114,7 +114,7 @@ pub(crate) fn build_advanced_query(a: &Advanced) -> String {
 pub(crate) async fn advanced_go(Query(a): Query<Advanced>) -> Redirect {
     let q = build_advanced_query(&a);
     if q.trim().is_empty() || q.trim().starts_with("allin") && q.split_whitespace().count() == 1 {
-        return Redirect::to("/avanzata");
+        return Redirect::to("/advanced");
     }
     let p = Params::default();
     let t = a.t.as_deref().filter(|t| PERIODS.iter().any(|(k, _, _)| k == t));
@@ -127,7 +127,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn avanzata() {
+    fn advanced_query() {
         let a = Advanced {
             tutte: Some("pomodori ciliegino".into()),
             esatta: Some("orto urbano".into()),

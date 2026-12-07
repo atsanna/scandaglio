@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Formato PMTiles v3 (https://github.com/protomaps/PMTiles, spec v3): intestazione,
-//! directory compresse con varint, identificativi di tile sulla curva di Hilbert.
+//! PMTiles v3 format (https://github.com/protomaps/PMTiles, spec v3): header,
+//! varint-compressed directories, tile IDs along the Hilbert curve.
 
 use anyhow::{bail, Result};
 use std::io::Read;
@@ -28,7 +28,7 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
 
 pub fn parse_header(b: &[u8]) -> Result<Header> {
     if b.len() < HEADER_LEN || &b[0..7] != b"PMTiles" || b[7] != 3 {
-        bail!("non è un file PMTiles v3");
+        bail!("not a PMTiles v3 file");
     }
     Ok(Header {
         root_offset: u64_at(b, 8),
@@ -44,7 +44,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
     })
 }
 
-/// Una voce di directory: tile (run_length ≥ 1) o rimando a una directory foglia (run_length 0).
+/// A directory entry: a tile (run_length ≥ 1) or a pointer to a leaf directory (run_length 0).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Entry {
     pub tile_id: u64,
@@ -53,7 +53,7 @@ pub struct Entry {
     pub run_length: u32,
 }
 
-/// Decomprime secondo la compressione interna dell'archivio (1 nessuna, 2 gzip, 4 zstd).
+/// Decompresses according to the archive's internal compression (1 none, 2 gzip, 4 zstd).
 pub fn decompress(data: &[u8], compression: u8) -> Result<Vec<u8>> {
     match compression {
         0 | 1 => Ok(data.to_vec()),
@@ -63,7 +63,7 @@ pub fn decompress(data: &[u8], compression: u8) -> Result<Vec<u8>> {
             Ok(out)
         }
         4 => Ok(zstd::decode_all(data)?),
-        c => bail!("compressione PMTiles non supportata: {c}"),
+        c => bail!("unsupported PMTiles compression: {c}"),
     }
 }
 
@@ -71,7 +71,7 @@ fn varint(b: &[u8], pos: &mut usize) -> Result<u64> {
     let mut v = 0u64;
     let mut shift = 0;
     loop {
-        let Some(&byte) = b.get(*pos) else { bail!("directory PMTiles troncata") };
+        let Some(&byte) = b.get(*pos) else { bail!("truncated PMTiles directory") };
         *pos += 1;
         v |= ((byte & 0x7f) as u64) << shift;
         if byte & 0x80 == 0 {
@@ -79,12 +79,12 @@ fn varint(b: &[u8], pos: &mut usize) -> Result<u64> {
         }
         shift += 7;
         if shift > 63 {
-            bail!("varint troppo lungo");
+            bail!("varint too long");
         }
     }
 }
 
-/// Decodifica una directory già decompressa.
+/// Decodes an already decompressed directory.
 pub fn parse_directory(b: &[u8]) -> Result<Vec<Entry>> {
     let mut pos = 0;
     let n = varint(b, &mut pos)? as usize;
@@ -107,7 +107,7 @@ pub fn parse_directory(b: &[u8]) -> Result<Vec<Entry>> {
     Ok(e)
 }
 
-/// Identificativo di una tile: posizione cumulata sulle curve di Hilbert dei livelli.
+/// ID of a tile: cumulative position along the Hilbert curves of the zoom levels.
 pub fn zxy_to_id(z: u8, x: u32, y: u32) -> u64 {
     let base = ((1u64 << (2 * z as u64)) - 1) / 3;
     let n = 1u64 << z;
@@ -130,7 +130,7 @@ pub fn zxy_to_id(z: u8, x: u32, y: u32) -> u64 {
     base + d
 }
 
-/// Livello di zoom di un identificativo.
+/// Zoom level of an ID.
 pub fn id_zoom(id: u64) -> u8 {
     let mut z = 0u8;
     let mut acc = 0u64;
@@ -144,7 +144,7 @@ pub fn id_zoom(id: u64) -> u8 {
     }
 }
 
-/// Inverso di zxy_to_id.
+/// Inverse of zxy_to_id.
 pub fn id_to_zxy(id: u64) -> (u8, u32, u32) {
     let z = id_zoom(id);
     let base = ((1u64 << (2 * z as u64)) - 1) / 3;
@@ -175,7 +175,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn identificativi_dalla_specifica() {
+    fn ids_from_the_spec() {
         assert_eq!(zxy_to_id(0, 0, 0), 0);
         assert_eq!(zxy_to_id(1, 0, 0), 1);
         assert_eq!(zxy_to_id(1, 0, 1), 2);
@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn directory() {
-        // 2 voci: tile 3 (lunghezza 10, offset 0), tile 4 contigua (lunghezza 5).
+        // 2 entries: tile 3 (length 10, offset 0), contiguous tile 4 (length 5).
         let raw = [2u8, 3, 1, 1, 1, 10, 5, 1, 0];
         let d = parse_directory(&raw).unwrap();
         assert_eq!(d[0], Entry { tile_id: 3, offset: 0, length: 10, run_length: 1 });

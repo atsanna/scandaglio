@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Il lavoro `scandaglio immagini`: per le immagini delle pagine indicizzate
-//! (le immagini della pagina e l'anteprima og:image) calcola i vettori che
-//! mancano, a bassa priorità e riusando quelli già calcolati. Le immagini si
-//! scaricano con educazione: lo User-Agent del crawler, robots.txt rispettato,
-//! una alla volta per sito con una pausa (quella di robots.txt se più lunga),
-//! dimensione e tempo limitati. Quelle dei pacchetti Kiwix (/offline/…) si
-//! leggono dal file ZIM, senza rete.
+//! The `scandaglio images` job: for the images of indexed pages (the page's
+//! images and the og:image preview) it computes the missing vectors, at low
+//! priority and reusing those already computed. Images are fetched politely:
+//! the crawler's User-Agent, robots.txt honoured, one at a time per site with a
+//! pause (robots.txt's if longer), limited size and time. Those from Kiwix
+//! packages (/offline/…) are read from the ZIM file, without network access.
 
 use super::model::ImageEncoder;
 use super::store::{url_hash, Ref, Store, KEY_OG};
@@ -22,36 +21,36 @@ use tantivy::schema::Value;
 use tantivy::TantivyDocument;
 use tracing::{info, warn};
 
-/// Blocco del lavoro: uno alla volta.
+/// Job lock: one at a time.
 pub const LOCK: &str = "immagini.lock";
-/// Ogni quanto si salvano i vettori calcolati finora (il server li ricarica).
+/// How often the vectors computed so far are saved (the server reloads them).
 const CHECKPOINT: Duration = Duration::from_secs(15 * 60);
-/// Le miniature servono solo le prime 100 immagini di una pagina (/img?k=0…99).
+/// Thumbnails serve only the first 100 images of a page (/img?k=0…99).
 const MAX_KEY: usize = 100;
 
-/// Un'immagine dell'indice e dove compare.
+/// An image of the index and where it appears.
 struct Occurrence {
     url: String,
     doc: u64,
     key: u16,
 }
 
-/// Indirizzi che vale la pena scaricare: http(s) o pacchetti Kiwix, niente SVG
-/// (sono disegni vettoriali, spesso loghi e icone) né immagini incorporate.
+/// Addresses worth fetching: http(s) or Kiwix packages, no SVG (vector
+/// drawings, often logos and icons) nor embedded images.
 fn usable_url(url: &str) -> bool {
     let u = url.trim();
     let path = u.split(['?', '#']).next().unwrap_or(u).to_ascii_lowercase();
     (u.starts_with("http://") || u.starts_with("https://") || u.starts_with("/offline/")) && !path.ends_with(".svg") && !path.ends_with(".svgz") && !path.ends_with(".ico")
 }
 
-/// Troppo piccola secondo le dimensioni dichiarate dalla pagina (se ci sono).
+/// Too small according to the dimensions declared by the page (if any).
 fn too_small(width: Option<u32>, height: Option<u32>, min_side: u32) -> bool {
     width.is_some_and(|w| w < min_side) || height.is_some_and(|h| h < min_side)
 }
 
-/// Le immagini di tutte le pagine dell'indice.
+/// The images of all the pages in the index.
 fn occurrences(data: &Path, min_side: u32) -> Result<Vec<Occurrence>> {
-    let index = tantivy::Index::open_in_dir(data.join("index")).context("indice non trovato: lancia prima `scandaglio index`")?;
+    let index = tantivy::Index::open_in_dir(data.join("index")).context("index not found: run `scandaglio index` first")?;
     let schema = index.schema();
     let (f_id, f_images, f_og) = (schema.get_field("id")?, schema.get_field("images")?, schema.get_field("og_image")?);
     let searcher = index.reader()?.searcher();
@@ -76,7 +75,7 @@ fn occurrences(data: &Path, min_side: u32) -> Result<Vec<Occurrence>> {
     Ok(out)
 }
 
-/// Esito della lettura di un'immagine.
+/// Outcome of reading an image.
 enum Fetched {
     Bytes(u64, Vec<u8>),
     Failed(u64),
@@ -87,9 +86,9 @@ fn image_type_ok(ct: &str) -> bool {
     ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"].iter().any(|t| ct.starts_with(t))
 }
 
-/// Scarica un'immagine entro il limite di byte; None se non si può.
+/// Fetches an image within the byte limit; None if not possible.
 async fn fetch_one(client: &reqwest::Client, url: &str, max: usize) -> Option<Vec<u8>> {
-    // Niente indirizzi della rete interna scritti come numero (i nomi li controlla la risoluzione).
+    // No internal-network addresses written as numbers (names are checked at resolution).
     if !url::Url::parse(url).is_ok_and(|u| crate::netguard::url_allowed(&u)) {
         return None;
     }
@@ -111,7 +110,7 @@ async fn fetch_one(client: &reqwest::Client, url: &str, max: usize) -> Option<Ve
     Some(body)
 }
 
-/// Le immagini di un sito, una alla volta con la pausa giusta, se robots.txt le permette.
+/// A site's images, one at a time with the right pause, if robots.txt allows them.
 async fn fetch_host(client: reqwest::Client, origin: String, items: Vec<(u64, String)>, tx: tokio::sync::mpsc::Sender<Fetched>, stop: Arc<AtomicBool>) {
     let cfg = crate::config::current();
     let (robot, reachable) = crate::crawl::fetch_robots(client.clone(), origin.clone()).await;
@@ -125,7 +124,7 @@ async fn fetch_host(client: reqwest::Client, origin: String, items: Vec<(u64, St
         if stop.load(Ordering::Relaxed) {
             return;
         }
-        // Sito irraggiungibile o immagine vietata da robots.txt: si segna e si riprova fra images.retry_days.
+        // Site unreachable or image disallowed by robots.txt: record it and retry after images.retry_days.
         if !reachable || robot.as_ref().is_some_and(|r| !r.allowed(&url)) {
             if tx.send(Fetched::Failed(hash)).await.is_err() {
                 return;
@@ -146,7 +145,7 @@ async fn fetch_host(client: reqwest::Client, origin: String, items: Vec<(u64, St
     }
 }
 
-/// Immagini dei pacchetti Kiwix, lette dal file ZIM.
+/// Images of Kiwix packages, read from the ZIM file.
 async fn read_offline(items: Vec<(u64, String)>, tx: tokio::sync::mpsc::Sender<Fetched>, stop: Arc<AtomicBool>) {
     let max = crate::config::current().images.max_kb * 1024;
     for (hash, url) in items {
@@ -164,8 +163,8 @@ async fn read_offline(items: Vec<(u64, String)>, tx: tokio::sync::mpsc::Sender<F
     }
 }
 
-/// Decodifica un'immagine (solo JPEG, PNG, WebP e GIF, con limiti di memoria);
-/// None se non si legge o se è più piccola di `min_side` pixel su un lato.
+/// Decodes an image (only JPEG, PNG, WebP and GIF, with memory limits);
+/// None if unreadable or smaller than `min_side` pixels on one side.
 pub fn decode(bytes: &[u8], min_side: u32) -> Option<image::DynamicImage> {
     let mut r = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     if !matches!(r.format(), Some(image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP | image::ImageFormat::Gif)) {
@@ -180,23 +179,23 @@ pub fn decode(bytes: &[u8], min_side: u32) -> Option<image::DynamicImage> {
     (img.width() >= min_side && img.height() >= min_side).then_some(img)
 }
 
-/// Dove gira il modello: scheda grafica se la configurazione e la variante CUDA
-/// lo permettono (con un lotto più grande), altrimenti il processore.
+/// Where the model runs: the GPU if the configuration and the CUDA build allow
+/// it (with a larger batch), otherwise the CPU.
 fn load_encoder(data: &Path, model: &str, cpu_batch: usize) -> Result<(ImageEncoder, usize)> {
     match crate::gpu::plan(&crate::gpu::detect(), cfg!(feature = "cuda")) {
         crate::gpu::Plan::Gpu { index, name, .. } => match ImageEncoder::load(data, model, Some(index)) {
             Ok(m) => {
-                info!("vettori delle immagini sulla scheda grafica {index}: {name}");
+                info!("image vectors on GPU {index}: {name}");
                 return Ok((m, 32));
             }
-            Err(e) => warn!("scheda grafica non usabile ({e}): uso il processore"),
+            Err(e) => warn!("GPU not usable ({e}): using the CPU"),
         },
-        crate::gpu::Plan::Cpu { why } => info!("vettori delle immagini sul processore ({why})"),
+        crate::gpu::Plan::Cpu { why } => info!("image vectors on the CPU ({why})"),
     }
     Ok((ImageEncoder::load(data, model, None)?, cpu_batch.max(1)))
 }
 
-/// Sito di un'immagine, per la pausa e i turni ("offline" per i pacchetti Kiwix).
+/// Site of an image, for the pause and the rotation ("offline" for Kiwix packages).
 fn site_of(url: &str) -> String {
     if url.starts_with("/offline/") {
         return "offline".into();
@@ -204,7 +203,7 @@ fn site_of(url: &str) -> String {
     url::Url::parse(url).ok().map(|u| u.origin().ascii_serialization()).unwrap_or_default()
 }
 
-/// Al massimo `max` immagini prese a turno dai siti, nell'ordine in cui compaiono.
+/// At most `max` images taken in turn from the sites, in the order they appear.
 fn round_robin(todo: Vec<(u64, String)>, max: usize) -> Vec<(u64, String)> {
     let mut order: Vec<String> = Vec::new();
     let mut by_site: HashMap<String, std::collections::VecDeque<(u64, String)>> = HashMap::new();
@@ -233,7 +232,7 @@ fn round_robin(todo: Vec<(u64, String)>, max: usize) -> Vec<(u64, String)> {
     out
 }
 
-/// Contatori del lavoro, per il riepilogo.
+/// Job counters, for the summary.
 #[derive(Default)]
 pub struct Summary {
     pub reused: usize,
@@ -244,22 +243,22 @@ pub struct Summary {
 
 impl Summary {
     pub fn describe(&self) -> String {
-        format!("{} riusati, {} calcolati, {} immagini non leggibili, {} rimaste per la prossima volta", self.reused, self.computed, self.failed, self.left)
+        format!("{} reused, {} computed, {} unreadable images, {} left for next time", self.reused, self.computed, self.failed, self.left)
     }
 }
 
-/// Le posizioni delle sole immagini con il vettore.
+/// The positions of only the images that have a vector.
 fn refs_for(store: &mut Store, occ: &[Occurrence]) -> Vec<Ref> {
     occ.iter().map(|o| Ref { hash: url_hash(&o.url), doc: o.doc, key: o.key }).filter(|r| store.contains(r.hash)).collect()
 }
 
-/// Il lavoro completo. `stop` si accende con Ctrl-C (o dall'amministrazione):
-/// si smette di scaricare, si salva ciò che è pronto e si esce in ordine.
+/// The full job. `stop` is set by Ctrl-C (or from the admin panel): fetching
+/// stops, what is ready is saved and the job exits cleanly.
 pub async fn run(data: &Path) -> Result<Summary> {
     let cfg = crate::config::current();
     let ic = cfg.images.clone();
-    anyhow::ensure!(super::model::is_present(data, &ic.model), "modello immagini assente: lancia prima `scandaglio modello immagini`");
-    let _lock = crate::lock::Lock::take(data, LOCK, "vettori delle immagini")?;
+    anyhow::ensure!(super::model::is_present(data, &ic.model), "image model missing: run `scandaglio model images` first");
+    let _lock = crate::lock::Lock::take(data, LOCK, "image vectors")?;
     crate::semantic::lower_priority();
     crate::web::offline::set_data(data);
     let dim = super::model::dim(data, &ic.model)?;
@@ -268,13 +267,13 @@ pub async fn run(data: &Path) -> Result<Summary> {
     let min_side = ic.min_side;
     let occ = tokio::task::spawn_blocking(move || occurrences(&d, min_side)).await??;
 
-    // Si riparte dall'archivio di prima, se è dello stesso modello.
+    // Start again from the previous store, if it is for the same model.
     let mut old = Store::load(data).unwrap_or_else(|e| {
-        warn!("archivio dei vettori delle immagini illeggibile, si ricomincia: {e:#}");
+        warn!("image vector store unreadable, starting over: {e:#}");
         None
     });
     if old.as_ref().is_some_and(|o| o.model != ic.model || o.dim != dim) {
-        info!("modello delle immagini cambiato: tutti i vettori si ricalcolano");
+        info!("image model changed: all vectors will be recomputed");
         old = None;
     }
     let mut store = Store::new(&ic.model, dim);
@@ -300,11 +299,11 @@ pub async fn run(data: &Path) -> Result<Summary> {
     drop(old);
     if ic.max_per_run > 0 && todo.len() > ic.max_per_run {
         summary.left = todo.len() - ic.max_per_run;
-        // Un po' da ogni sito, a turno: un sito con migliaia di immagini (una al
-        // secondo) non occupa da solo tutta l'esecuzione.
+        // A few from each site, in turn: a site with thousands of images (one per
+        // second) does not take up the whole run by itself.
         todo = round_robin(todo, ic.max_per_run);
     }
-    info!("immagini nell'indice: {} distinte; vettori: {} riusati, {} da calcolare", seen.len(), summary.reused, todo.len());
+    info!("images in the index: {} distinct; vectors: {} reused, {} to compute", seen.len(), summary.reused, todo.len());
     if todo.is_empty() {
         let refs = refs_for(&mut store, &occ);
         store.set_refs(refs);
@@ -312,19 +311,19 @@ pub async fn run(data: &Path) -> Result<Summary> {
         return Ok(summary);
     }
 
-    // Arresto ordinato con Ctrl-C (l'amministrazione manda lo stesso segnale).
+    // Clean shutdown with Ctrl-C (the admin panel sends the same signal).
     let stop = Arc::new(AtomicBool::new(false));
     {
         let stop = stop.clone();
         tokio::spawn(async move {
             if tokio::signal::ctrl_c().await.is_ok() {
-                warn!("arresto richiesto: salvo i vettori pronti ed esco");
+                warn!("stop requested: saving the vectors ready and exiting");
                 stop.store(true, Ordering::Relaxed);
             }
         });
     }
 
-    // Lettori (rete e file ZIM) → canale → modello, su un thread a parte.
+    // Readers (network and ZIM file) → channel → model, on a separate thread.
     let (tx, rx) = tokio::sync::mpsc::channel::<Fetched>(64);
     let total = todo.len();
     let encoder = {
@@ -354,21 +353,21 @@ pub async fn run(data: &Path) -> Result<Summary> {
             }
         }
     }
-    info!("immagini da scaricare da {} siti, {} dai pacchetti Kiwix", by_host.len(), offline.len());
+    info!("images to fetch from {} sites, {} from Kiwix packages", by_host.len(), offline.len());
     let off = tokio::spawn(read_offline(offline, tx.clone(), stop.clone()));
     futures::stream::iter(by_host)
         .for_each_concurrent(ic.concurrency.max(1), |(origin, items)| fetch_host(client.clone(), origin, items, tx.clone(), stop.clone()))
         .await;
     let _ = off.await;
     drop(tx);
-    let (computed, failed) = tokio::task::spawn_blocking(move || encoder.join()).await?.map_err(|_| anyhow::anyhow!("calcolo dei vettori delle immagini interrotto"))??;
+    let (computed, failed) = tokio::task::spawn_blocking(move || encoder.join()).await?.map_err(|_| anyhow::anyhow!("image vector computation interrupted"))??;
     summary.computed = computed;
     summary.failed = failed;
     Ok(summary)
 }
 
-/// Decodifica, prepara e trasforma in vettori le immagini che arrivano, a lotti;
-/// salva ogni CHECKPOINT e alla fine. Restituisce quante calcolate e quante fallite.
+/// Decodes, prepares and turns the incoming images into vectors, in batches;
+/// saves every CHECKPOINT and at the end. Returns how many were computed and how many failed.
 #[allow(clippy::too_many_arguments)]
 fn encode_loop(
     data: &Path,
@@ -424,7 +423,7 @@ fn encode_loop(
                     computed += hashes.len();
                 }
                 Err(e) => {
-                    warn!("vettori di un lotto di immagini non calcolati: {e:#}");
+                    warn!("vectors of an image batch not computed: {e:#}");
                     for h in &hashes {
                         store.failed.insert(*h, now());
                     }
@@ -438,7 +437,7 @@ fn encode_loop(
             last_log = d;
             let rate = d as f64 / started.elapsed().as_secs_f64().max(0.1);
             let left = total.saturating_sub(d) as f64 / rate.max(0.001);
-            info!("immagini: {d}/{total} ({computed} vettori, {failed} non leggibili; {rate:.1} al secondo, fine fra circa {:.0} minuti)", left / 60.0);
+            info!("images: {d}/{total} ({computed} vectors, {failed} unreadable; {rate:.1} per second, done in about {:.0} minutes)", left / 60.0);
         }
         if !finished && saved.elapsed() >= CHECKPOINT {
             save(&mut store)?;
@@ -449,9 +448,9 @@ fn encode_loop(
         }
     }
     save(&mut store)?;
-    info!("archivio: {} immagini con il vettore, {} non leggibili", store.len(), store.failed.len());
+    info!("store: {} images with a vector, {} unreadable", store.len(), store.failed.len());
     if stop.load(Ordering::Relaxed) {
-        info!("lavoro interrotto: i vettori calcolati finora sono salvati, il resto alla prossima volta");
+        info!("job interrupted: the vectors computed so far are saved, the rest next time");
     }
     Ok((computed, failed))
 }
@@ -461,7 +460,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn indirizzi_e_dimensioni() {
+    fn addresses_and_sizes() {
         assert!(usable_url("https://a.it/foto.jpg?w=800"));
         assert!(usable_url("/offline/wikipedia_it/I/Gatto.webp"));
         assert!(!usable_url("https://a.it/logo.SVG"));
@@ -473,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn un_po_da_ogni_sito() {
+    fn a_few_from_each_site() {
         let item = |h: u64, u: &str| (h, u.to_string());
         let todo = vec![item(1, "https://a.it/1.jpg"), item(2, "https://a.it/2.jpg"), item(3, "https://a.it/3.jpg"), item(4, "https://b.it/1.jpg"), item(5, "/offline/wp/I/x.webp")];
         let got: Vec<u64> = round_robin(todo.clone(), 4).into_iter().map(|x| x.0).collect();
@@ -482,14 +481,14 @@ mod tests {
     }
 
     #[test]
-    fn decodifica_con_limiti() {
+    fn decoding_with_limits() {
         let mut png = Vec::new();
         image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(200, 150, image::Rgb([10, 20, 30])))
             .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
             .unwrap();
         let img = decode(&png, 100).unwrap();
         assert_eq!((img.width(), img.height()), (200, 150));
-        // Più piccola del lato minimo: scartata; non un'immagine: scartata.
+        // Smaller than the minimum side: discarded; not an image: discarded.
         assert!(decode(&png, 160).is_none());
         assert!(decode(b"<svg xmlns='http://www.w3.org/2000/svg'></svg>", 1).is_none());
     }

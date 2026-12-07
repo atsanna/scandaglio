@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Catalogo dei pacchetti di Kiwix (OPDS), tenuto in data/kiwix/catalogo.json e
-//! riletto al massimo una volta al giorno. Si tengono solo i tipi di pacchetto che
-//! l'import sa trasformare in indirizzi veri, riconosciuti dalla cartella di
-//! scaricamento (…/zim/<tipo>/…): i progetti Wikimedia, Stack Exchange, DevDocs e
-//! i siti archiviati con zimit.
+//! Catalog of Kiwix packages (OPDS), kept in data/kiwix/catalogo.json and
+//! re-read at most once a day. Only the package types that the import can map
+//! to real addresses are kept, recognised by their download folder
+//! (…/zim/<type>/…): the Wikimedia projects, Stack Exchange, DevDocs and sites
+//! archived with zimit.
 
 use anyhow::{Context, Result};
 use scraper::{Html, Selector};
@@ -12,33 +12,33 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-/// Tipi importabili: cartelle di scaricamento del catalogo.
+/// Importable types: download folders of the catalog.
 pub const PROJECTS: &[&str] = &[
     "wikipedia", "wikivoyage", "wiktionary", "wikiquote", "wikisource", "wikibooks", "wikiversity", "vikidia", "stack_exchange", "devdocs", "zimit",
 ];
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Entry {
-    /// Nome del pacchetto senza versione: «wikipedia_it_all».
+    /// Package name without flavour: "wikipedia_it_all".
     pub name: String,
-    /// Versione: «nopic», «mini», «maxi» o vuota.
+    /// Flavour: "nopic", "mini", "maxi" or empty.
     pub flavour: String,
-    /// Lingua ISO 639-3 del catalogo («ita»).
+    /// ISO 639-3 language from the catalog ("ita").
     pub lang: String,
     pub title: String,
-    /// Tipo: la cartella di scaricamento («wikipedia», «stack_exchange», «zimit»…).
+    /// Type: the download folder ("wikipedia", "stack_exchange", "zimit"…).
     pub category: String,
-    /// Data di pubblicazione (AAAA-MM-GG).
+    /// Publication date (YYYY-MM-DD).
     pub date: String,
     pub articles: u64,
-    /// Byte del file ZIM.
+    /// Size of the ZIM file in bytes.
     pub size: u64,
-    /// Indirizzo diretto del file ZIM (un mirror vicino, con ripresa).
+    /// Direct URL of the ZIM file (a nearby mirror, resumable).
     pub url: String,
 }
 
 impl Entry {
-    /// Chiave del pacchetto in kiwix.packages: «wikipedia_it_all_nopic».
+    /// Package key in kiwix.packages: "wikipedia_it_all_nopic".
     pub fn key(&self) -> String {
         if self.flavour.is_empty() { self.name.clone() } else { format!("{}_{}", self.name, self.flavour) }
     }
@@ -47,7 +47,7 @@ impl Entry {
         self.url.rsplit('/').next().unwrap_or_default().to_string()
     }
 
-    /// Versione del file: «2026-11» dal nome (…_2026-11.zim), altrimenti la data.
+    /// File version: "2026-11" from the name (…_2026-11.zim), otherwise the date.
     pub fn version(&self) -> String {
         let f = self.file_name();
         f.trim_end_matches(".zim").rsplit('_').next().filter(|v| v.len() == 7 && v.as_bytes()[4] == b'-').map(str::to_string).unwrap_or_else(|| self.date.clone())
@@ -65,13 +65,13 @@ fn path(data: &Path) -> PathBuf {
 }
 
 impl Catalog {
-    /// Il catalogo salvato (anche vecchio), se c'è.
+    /// The saved catalog (even if old), if any.
     pub fn load(data: &Path) -> Option<Catalog> {
         serde_json::from_str(&std::fs::read_to_string(path(data)).ok()?).ok()
     }
 
-    /// Il catalogo di oggi: quello salvato se ha meno di un giorno, altrimenti
-    /// riletto da Kiwix (se Kiwix non risponde resta quello salvato).
+    /// Today's catalog: the saved one if less than a day old, otherwise
+    /// re-read from Kiwix (if Kiwix does not answer, the saved one is kept).
     pub async fn fresh(data: &Path, base: &str) -> Result<Catalog> {
         let now = chrono::Utc::now().timestamp();
         let saved = Self::load(data);
@@ -85,7 +85,7 @@ impl Catalog {
                 std::fs::write(path(data), serde_json::to_string(&c)?)?;
                 Ok(c)
             }
-            Ok(_) => saved.context("catalogo di Kiwix vuoto"),
+            Ok(_) => saved.context("empty Kiwix catalog"),
             Err(e) => saved.ok_or(e),
         }
     }
@@ -95,10 +95,10 @@ impl Catalog {
     }
 }
 
-/// Legge dal catalogo OPDS i pacchetti dei progetti importabili.
+/// Reads the packages of the importable projects from the OPDS catalog.
 async fn fetch(base: &str) -> Result<Vec<Entry>> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).timeout(std::time::Duration::from_secs(120)).build()?;
-    // Tutto il catalogo in una richiesta (qualche MB), poi i tipi importabili.
+    // The whole catalog in one request (a few MB), then the importable types.
     let url = format!("{}/entries?count=20000", base.trim_end_matches('/'));
     let xml = client.get(&url).send().await?.error_for_status()?.text().await?;
     let mut out: Vec<Entry> = parse(&xml).into_iter().filter(|e| PROJECTS.contains(&e.category.as_str())).collect();
@@ -106,7 +106,7 @@ async fn fetch(base: &str) -> Result<Vec<Entry>> {
     Ok(out)
 }
 
-/// Le voci di una pagina del catalogo OPDS (Atom).
+/// The entries of an OPDS catalog page (Atom).
 pub fn parse(xml: &str) -> Vec<Entry> {
     let doc = Html::parse_document(xml);
     let sel = |s: &str| Selector::parse(s).unwrap();
@@ -121,7 +121,7 @@ pub fn parse(xml: &str) -> Vec<Entry> {
             flavour: text(&e, "flavour"),
             lang: text(&e, "language").split(',').next().unwrap_or_default().to_string(),
             title: text(&e, "title"),
-            // La cartella di scaricamento dice il tipo meglio della categoria (spesso assente).
+            // The download folder tells the type better than the category (often missing).
             category: href.split("/zim/").nth(1).and_then(|r| r.split('/').next()).unwrap_or_default().to_string(),
             date: text(&e, "updated").chars().take(10).collect(),
             articles: text(&e, "articlecount").parse().unwrap_or(0),
@@ -132,7 +132,7 @@ pub fn parse(xml: &str) -> Vec<Entry> {
     out
 }
 
-/// Impronta SHA-256 pubblicata nel metalink del file (…zim.meta4).
+/// SHA-256 digest published in the file's metalink (…zim.meta4).
 pub async fn sha256_of(client: &reqwest::Client, url: &str) -> Result<Option<String>> {
     let xml = client.get(format!("{url}.meta4")).send().await?.error_for_status()?.text().await?;
     let doc = Html::parse_document(&xml);
@@ -150,7 +150,7 @@ pub fn sha256_file(path: &Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn voce_del_catalogo() {
+    fn catalog_entry() {
         let xml = r#"<feed><entry><title>Wikivoyage</title><updated>2026-09-17T00:00:00Z</updated><language>ita</language>
 <name>wikivoyage_it_all</name><flavour>nopic</flavour><category>altro</category><articleCount>16323</articleCount>
 <link rel="http://opds-spec.org/acquisition/open-access" type="application/x-zim" href="https://lb.download.kiwix.org/zim/wikivoyage/wikivoyage_it_all_nopic_2026-09.zim.meta4" length="109837312"/></entry></feed>"#;

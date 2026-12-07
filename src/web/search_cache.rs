@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ricerche ricordate in memoria per pochi minuti (server.cache_entries,
-//! server.cache_secs): la stessa ricerca ripetuta, o la pagina ricaricata, non
-//! rifà il lavoro. Si svuota quando cambiano indice, pesi o configurazione.
+//! Searches kept in memory for a few minutes (server.cache_entries,
+//! server.cache_secs): the same search repeated, or the page reloaded, does not
+//! redo the work. Cleared when the index, weights or configuration change.
 
 use super::state::AppState;
 use crate::search::{Results, SearchOptions};
@@ -28,7 +28,7 @@ impl SearchCache {
             map.retain(|_, (at, _)| at.elapsed() < ttl);
         }
         if map.len() >= cap {
-            // Ancora piena: via la metà più vecchia.
+            // Still full: drop the older half.
             let mut ages: Vec<Instant> = map.values().map(|(at, _)| *at).collect();
             ages.sort_unstable();
             let cut = ages[ages.len() / 2];
@@ -43,7 +43,7 @@ impl SearchCache {
 }
 
 impl AppState {
-    /// Ricerca con la cache; il lavoro vero gira fuori dal thread del server.
+    /// Search through the cache; the real work runs off the server thread.
     pub(crate) async fn search(self: &Arc<Self>, q: String, opts: SearchOptions) -> Result<Results> {
         let cfg = crate::config::current();
         let (cap, ttl) = (cfg.server.cache_entries, Duration::from_secs(cfg.server.cache_secs));

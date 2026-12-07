@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Copia cache: il testo archiviato di una pagina, con le parole cercate evidenziate.
+//! Cached copy: the archived text of a page, with the searched words highlighted.
 
 use super::state::AppState;
 use super::layout::{error_page, footer, page, simple_header};
@@ -20,7 +20,7 @@ pub(crate) struct CacheParams {
     pub(crate) q: Option<String>,
 }
 
-/// Mette in evidenza nel testo le parole della ricerca.
+/// Highlights the search words in the text.
 pub(crate) fn highlight(e: &Engine, text: &str, terms: &[String]) -> String {
     if terms.is_empty() {
         return esc(text);

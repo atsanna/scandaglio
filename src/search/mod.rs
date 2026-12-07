@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Motore di ricerca: tipi condivisi e stato del motore. La logica sta nei
-//! sottomoduli: query (interpretazione), build (query tantivy), run (ricerca),
-//! assemble (pagina dei risultati), spell (correzioni e completamento), open.
+//! Search engine: shared types and engine state. The logic lives in the
+//! submodules: query (parsing), build (tantivy query), run (search),
+//! assemble (results page), spell (corrections and completion), open.
 
 mod assemble;
 #[cfg(test)]
@@ -44,55 +44,55 @@ use std::sync::{Arc, RwLock};
 use tantivy::schema::Field;
 use tantivy::{Index, IndexReader};
 
-/// Parole vuote delle lingue più presenti: non servono come ricerche correlate.
-/// Valore del campo kind delle pagine dei pacchetti offline (Kiwix): con
-/// kiwix.offline_mode la ricerca si limita a queste.
+/// Value of the kind field for the pages of offline packages (Kiwix): with
+/// kiwix.offline_mode the search is limited to these.
 pub const OFFLINE_KIND: &str = "_offline";
 
+/// Stopwords of the most common languages: useless as related searches.
 pub(crate) const STOPWORDS: &[&str] = &[
-    // italiano
+    // Italian
     "il", "lo", "la", "gli", "le", "un", "una", "uno", "di", "da", "del", "della", "dei", "delle",
     "dello", "degli", "nel", "nella", "nei", "con", "per", "tra", "fra", "che", "non", "sono",
     "come", "più", "anche", "alla", "alle", "agli", "dal", "dalla", "sul", "sulla", "questo", "questa",
-    // inglese
+    // English
     "the", "and", "for", "with", "from", "that", "this", "are", "was", "you", "your", "our", "all",
     "new", "about", "more", "home", "page", "how", "what", "who", "its", "into", "than", "can", "has",
-    // tedesco
+    // German
     "der", "die", "das", "und", "den", "dem", "des", "ein", "eine", "einer", "mit", "von", "für",
     "auf", "ist", "im", "zu", "zum", "zur", "sich", "nicht", "auch", "aus", "bei", "über", "wie",
-    // francese
+    // French
     "les", "des", "une", "dans", "pour", "par", "sur", "avec", "qui", "que", "est", "aux", "pas", "plus",
-    // spagnolo e portoghese
+    // Spanish and Portuguese
     "los", "las", "del", "con", "para", "por", "una", "que", "como", "más", "dos", "das", "uma", "com",
     "não", "nos", "nas", "pelo", "pela",
-    // olandese
+    // Dutch
     "het", "een", "van", "voor", "met", "zijn", "niet", "ook", "naar",
 ];
 
-/// Opzioni della ricerca (da Strumenti e Impostazioni).
+/// Search options (from Tools and Settings).
 #[derive(Clone, Debug)]
 pub struct SearchOptions {
     pub page: usize,
     pub per_page: usize,
-    /// Solo pagine dal momento indicato in poi (secondi Unix).
+    /// Only pages from the given moment on (Unix seconds).
     pub since: Option<i64>,
-    /// Solo pagine in questa lingua.
+    /// Only pages in this language.
     pub lang: Option<String>,
-    /// Alla lettera: niente forme flesse, niente correzioni, niente risultati parziali.
+    /// Verbatim: no inflected forms, no corrections, no partial results.
     pub verbatim: bool,
-    /// Lingua da favorire nell'ordinamento.
+    /// Language to favour in ranking.
     pub pref_lang: Option<String>,
-    /// Applica i pesi dei siti (falso solo per l'anteprima dell'amministrazione).
+    /// Apply site weights (false only for the admin preview).
     pub use_boosts: bool,
-    /// SafeSearch: esclude i siti per adulti.
+    /// SafeSearch: excludes adult sites.
     pub safe: bool,
-    /// Scheda: tutti i risultati, immagini, notizie, video.
+    /// Tab: all results, images, news, video.
     pub vertical: Vertical,
-    /// Ricerca semantica, se il modello è disponibile.
+    /// Semantic search, if the model is available.
     pub semantic: bool,
-    /// Lingua dell'interfaccia: fra le traduzioni della stessa pagina si preferisce questa.
+    /// Interface language: among translations of the same page, this one is preferred.
     pub ui_lang: Option<String>,
-    /// Profilo di ordinamento scelto per questa ricerca (filtri, pesi, valori cambiati).
+    /// Ranking profile chosen for this search (filters, weights, changed values).
     pub profile: Option<Arc<crate::profiles::Active>>,
 }
 
@@ -118,26 +118,26 @@ pub struct Hit {
     pub host: String,
     pub crumbs: Vec<String>,
     pub title: String,
-    /// HTML già sicuro: testo escapato con i termini in <b>.
+    /// Already safe HTML: escaped text with the terms in <b>.
     pub snippet_html: String,
     pub lang: String,
-    /// Data di pubblicazione dichiarata dalla pagina (secondi Unix).
+    /// Publication date declared by the page (Unix seconds).
     pub published: Option<i64>,
     pub score: f32,
     pub pagerank: f64,
-    /// Dati strutturati per il risultato arricchito.
+    /// Structured data for the rich result.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rich: Option<crate::parse::Rich>,
-    /// Altre pagine dello stesso sito, sotto il primo risultato.
+    /// Other pages of the same site, under the first result.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sitelinks: Vec<Sitelink>,
-    /// Miniatura (notizie e video), servita dal nostro server.
+    /// Thumbnail (news and video), served by our server.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thumb: Option<String>,
-    /// Tracker di terze parti distinti della pagina, se si sa.
+    /// Distinct third-party trackers of the page, if known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trackers: Option<i64>,
-    /// Punteggio di qualità del testo (da 0 a 5), se calcolato.
+    /// Text quality score (from 0 to 5), if computed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality: Option<f32>,
 }
@@ -152,27 +152,27 @@ pub struct Results {
     pub took_ms: f64,
     pub hits: Vec<Hit>,
     pub suggestion: Option<String>,
-    /// Nessun documento con tutte le parole: risultati con solo alcune.
+    /// No document with all the words: results with only some of them.
     pub partial: bool,
-    /// Lingue e siti più presenti fra i candidati, per affinare la ricerca.
+    /// Most frequent languages and sites among the candidates, to refine the search.
     pub facet_langs: Vec<(String, usize)>,
     pub facet_sites: Vec<(String, usize)>,
     pub related: Vec<String>,
-    /// Risposta immediata (calcolo, conversione, ora).
+    /// Instant answer (calculation, conversion, time).
     pub answer: Option<crate::answers::Answer>,
-    /// Scheda informativa da Wikipedia.
+    /// Knowledge panel from Wikipedia.
     pub panel: Option<Panel>,
-    /// Frase che risponde alla domanda.
+    /// Sentence answering the question.
     pub featured: Option<Featured>,
-    /// «Le persone hanno chiesto anche».
+    /// "People also ask".
     pub questions: Vec<Question>,
-    /// Scheda Immagini.
+    /// Images tab.
     pub images: Vec<ImageHit>,
-    /// La ricerca semantica ha contribuito all'ordine.
+    /// Semantic search contributed to the order.
     pub semantic: bool,
-    /// Nessuna pagina con le parole: risultati affini per significato.
+    /// No page with the words: results related by meaning.
     pub semantic_only: bool,
-    /// Il reranker ha riordinato i primi risultati.
+    /// The reranker reordered the top results.
     pub reranked: bool,
 }
 
@@ -181,13 +181,13 @@ pub struct Cached {
     pub title: String,
     pub body: String,
     pub lang: String,
-    /// Quando la pagina è stata scaricata.
+    /// When the page was fetched.
     pub fetched: i64,
-    /// Data di pubblicazione dichiarata, se nota.
+    /// Declared publication date, if known.
     pub published: Option<i64>,
 }
 
-/// Parole dell'indice: termine → documenti, per lunghezza, in ordine alfabetico.
+/// Index words: term → documents, by length, in alphabetical order.
 pub(crate) struct Vocab {
     pub(crate) map: HashMap<String, u32>,
     pub(crate) by_len: HashMap<usize, Vec<(String, u32)>>,
@@ -201,11 +201,11 @@ pub struct Stats {
     pub langs: Vec<(String, u32)>,
     pub vocabulary: usize,
     pub dated: u64,
-    /// Le stesse cifre per le sole pagine dei pacchetti offline (modalità offline).
+    /// The same figures for the offline package pages only (offline mode).
     pub offline: OfflineStats,
 }
 
-/// Pagine, siti e lingue delle pagine dei pacchetti offline nell'indice.
+/// Pages, sites and languages of the offline package pages in the index.
 #[derive(Clone, Default, Debug, Serialize)]
 pub struct OfflineStats {
     pub docs: u64,
@@ -237,38 +237,38 @@ struct Fields {
     images: Field,
     img_alt: Field,
     og_image: Field,
-    /// Tracker di terze parti; assente negli indici costruiti prima del conteggio.
+    /// Third-party trackers; missing in indexes built before they were counted.
     trackers: Option<Field>,
 }
 
 pub struct Engine {
-    /// Cartella dei dati (quella che contiene l'indice), per i modelli.
+    /// Data folder (the one containing the index), for the models.
     data: std::path::PathBuf,
     index: Index,
     reader: IndexReader,
     f: Fields,
     stems: Vec<(String, Field)>,
-    /// Vocabolario per "Forse cercavi" e completamento, pronto poco dopo l'apertura.
+    /// Vocabulary for "Did you mean" and completion, ready shortly after opening.
     vocab: Arc<std::sync::OnceLock<Vocab>>,
-    /// Statistiche per sito, calcolate alla prima richiesta.
+    /// Per-site statistics, computed on first request.
     site_stats: std::sync::OnceLock<HashMap<String, sites::SiteIndexStats>>,
     stats: Stats,
-    /// Pesi dei siti, sostituibili mentre il server gira.
+    /// Site weights, replaceable while the server is running.
     boosts: RwLock<Arc<Boosts>>,
-    /// Modello e vettori delle pagine, se disponibili.
+    /// Model and page vectors, if available.
     semantic: Option<Semantic>,
-    /// Vettori delle immagini e modello per cercarle per contenuto, se accesi e disponibili.
+    /// Image vectors and model to search them by content, if enabled and available.
     visual: Option<Visual>,
-    /// Punteggi di qualità dei testi (data/quality.bin), se ci sono.
+    /// Text quality scores (data/quality.bin), if present.
     quality: Option<quality::QualityIndex>,
-    /// Archivio del crawler, da cui si legge il testo delle pagine.
+    /// The crawler's store, from which the page text is read.
     archive: crate::pagetext::Archive,
-    /// Indice costruito prima che il testo restasse solo nell'archivio: lo conserva ancora.
+    /// Index built before the text was kept only in the store: it still stores it.
     text_stored: bool,
 }
 
 impl Engine {
-    /// Pagine con il vettore semantico (0 se la ricerca semantica è spenta).
+    /// Pages with a semantic vector (0 if semantic search is disabled).
     pub fn semantic_vectors(&self) -> usize {
         self.semantic.as_ref().map_or(0, |s| s.vectors_len())
     }
@@ -281,7 +281,7 @@ impl Engine {
         *self.boosts.write().unwrap() = Arc::new(b);
     }
 
-    /// Statistiche dell'indice (il vocabolario conta 0 finché non è pronto).
+    /// Index statistics (the vocabulary counts 0 until it is ready).
     pub fn stats(&self) -> Stats {
         let mut s = self.stats.clone();
         s.vocabulary = self.vocab().map_or(0, |v| v.map.len());
@@ -292,7 +292,7 @@ impl Engine {
         self.vocab.get()
     }
 
-    /// Token di ricerca di un testo (minuscole, senza accenti).
+    /// Search tokens of a text (lowercase, without accents).
     pub fn tokens(&self, s: &str) -> Vec<String> {
         self.analyze(WORDS, s)
     }
@@ -302,7 +302,7 @@ impl Engine {
     }
 }
 
-/// Numero di pezzi del percorso di un indirizzo: /a/b → 2.
+/// Number of path segments of an address: /a/b → 2.
 pub(crate) fn docs_depth(url: &str) -> usize {
     url::Url::parse(url).ok().and_then(|u| u.path_segments().map(|s| s.filter(|x| !x.is_empty()).count())).unwrap_or(0)
 }

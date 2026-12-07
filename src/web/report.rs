@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! «Segnala un sito»: chiunque può proporre un indirizzo da indicizzare.
-//! La segnalazione resta in attesa finché l'amministrazione non la approva.
+//! «Suggest a site»: anyone can propose an address to index.
+//! The suggestion stays pending until the administration approves it.
 
 use super::layout::{footer, page, simple_header, title};
 use super::prefs::Prefs;
@@ -14,7 +14,7 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde::Deserialize;
 use std::sync::Arc;
 
-/// Segnalazioni pubbliche accettate al massimo in un'ora, contro gli abusi.
+/// Maximum public suggestions accepted per hour, against abuse.
 
 #[derive(Deserialize, Default)]
 pub(crate) struct ReportQuery {
@@ -35,7 +35,7 @@ pub(crate) async fn report_page(headers: HeaderMap, Query(q): Query<ReportQuery>
     let body = format!(
         r#"{}<div class="wrap doc"><h1>{}</h1>{msg}
 <p>{}</p>
-<form class="form" method="post" action="/segnala">
+<form class="form" method="post" action="/report">
 <label for="url">{}</label><input type="text" id="url" name="url" placeholder="{}" required maxlength="400"><span class="hint">{}</span>
 <label for="note">{}</label><input type="text" id="note" name="note" maxlength="200"><span class="hint">{}</span>
 <input type="text" name="sito_web" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
@@ -61,16 +61,16 @@ pub(crate) async fn report_page(headers: HeaderMap, Query(q): Query<ReportQuery>
 pub(crate) struct ReportForm {
     url: String,
     note: Option<String>,
-    /// Campo trappola: le persone non lo vedono, i programmi automatici lo riempiono.
+    /// Honeypot field: people do not see it, bots fill it in.
     sito_web: Option<String>,
 }
 
 pub(crate) async fn report_submit(State(app): State<Arc<AppState>>, Form(f): Form<ReportForm>) -> Response {
     if f.sito_web.as_deref().is_some_and(|s| !s.is_empty()) {
-        return Redirect::to("/segnala?esito=ok").into_response();
+        return Redirect::to("/report?esito=ok").into_response();
     }
     let Some(u) = crate::urlnorm::parse_abs(&f.url) else {
-        return Redirect::to("/segnala?esito=errore").into_response();
+        return Redirect::to("/report?esito=errore").into_response();
     };
     let note: String = f.note.unwrap_or_default().chars().take(200).collect();
     let data = app.data.clone();
@@ -87,5 +87,5 @@ pub(crate) async fn report_submit(State(app): State<Arc<AppState>>, Form(f): For
         Ok(Ok(e)) => e,
         _ => "troppe",
     };
-    Redirect::to(&format!("/segnala?esito={esito}")).into_response()
+    Redirect::to(&format!("/report?esito={esito}")).into_response()
 }

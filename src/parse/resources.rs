@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Risorse caricate da una pagina (script, immagini, iframe, fogli di stile,
-//! preconnessioni) e indirizzi scritti negli script in linea e nei blocchi
-//! noscript: servono a contare i tracker di terze parti (vedi trackers).
+//! Resources loaded by a page (scripts, images, iframes, stylesheets,
+//! preconnects) and addresses written in inline scripts and noscript blocks:
+//! used to count third-party trackers (see trackers).
 
 use scraper::{Html, Selector};
 use std::collections::HashSet;
 use std::sync::LazyLock;
 use url::Url;
 
-/// Risorse lette al massimo da una pagina, e caratteri di script letti in tutto.
+/// Maximum resources read from a page, and total script characters read.
 const MAX_RESOURCES: usize = 400;
 const MAX_INLINE_CHARS: usize = 300_000;
 
@@ -17,11 +17,11 @@ static SEL_SRC: LazyLock<Selector> = LazyLock::new(|| Selector::parse("script[sr
 static SEL_LINK: LazyLock<Selector> = LazyLock::new(|| Selector::parse("link[href][rel]").unwrap());
 static SEL_INLINE: LazyLock<Selector> = LazyLock::new(|| Selector::parse("script:not([src]), noscript").unwrap());
 
-/// Tipi di <link> che caricano qualcosa o aprono una connessione.
+/// <link> types that load something or open a connection.
 const LINK_RELS: &[&str] = &["stylesheet", "preload", "modulepreload", "prefetch", "preconnect", "dns-prefetch"];
 
-/// Indirizzi assoluti http(s) scritti in un testo: "https://…", "//…" e la
-/// forma con le barre protette dei JSON ("https:\/\/…").
+/// Absolute http(s) addresses written in a text: "https://…", "//…" and the
+/// JSON form with escaped slashes ("https:\/\/…").
 fn urls_in_text(text: &str, out: &mut Vec<Url>) {
     let unescaped;
     let text = if text.contains("\\/") {
@@ -33,7 +33,7 @@ fn urls_in_text(text: &str, out: &mut Vec<Url>) {
     let mut from = 0;
     while let Some(i) = text[from..].find("//").map(|i| from + i) {
         from = i + 2;
-        // Prima delle barre: protocollo, virgolette, = o (; altrimenti è un commento o altro.
+        // Before the slashes: scheme, quotes, = or (; otherwise it is a comment or something else.
         if !matches!(text[..i].chars().next_back(), Some(':' | '"' | '\'' | '=' | '(' | ' ' | '`')) {
             continue;
         }
@@ -56,10 +56,10 @@ fn urls_in_text(text: &str, out: &mut Vec<Url>) {
     }
 }
 
-/// Le risorse della pagina, senza ripetizioni, al più MAX_RESOURCES.
+/// The page's resources, without duplicates, at most MAX_RESOURCES.
 pub(crate) fn extract(doc: &Html, base: &Url) -> Vec<Url> {
     let mut found: Vec<Url> = Vec::new();
-    // Non urlnorm::normalize, che scarta immagini e script: qui servono proprio quelli.
+    // Not urlnorm::normalize, which discards images and scripts: those are exactly what we need here.
     let abs = |h: &str| base.join(h.trim()).ok().filter(|u| matches!(u.scheme(), "http" | "https"));
     for e in doc.select(&SEL_SRC) {
         if let Some(u) = e.attr("src").and_then(abs) {
@@ -69,7 +69,7 @@ pub(crate) fn extract(doc: &Html, base: &Url) -> Vec<Url> {
     for e in doc.select(&SEL_LINK) {
         let rel = e.attr("rel").unwrap_or("").to_ascii_lowercase();
         if rel.split_whitespace().any(|r| LINK_RELS.contains(&r)) {
-            // preconnect e dns-prefetch scrivono spesso solo "//sito".
+            // preconnect and dns-prefetch often write just "//site".
             if let Some(u) = e.attr("href").and_then(abs) {
                 found.push(u);
             }
@@ -84,7 +84,7 @@ pub(crate) fn extract(doc: &Html, base: &Url) -> Vec<Url> {
         let cut = text.char_indices().nth(budget).map_or(text.len(), |(i, _)| i);
         budget = budget.saturating_sub(text.len());
         urls_in_text(&text[..cut], &mut found);
-        // Se il parser ha letto il noscript come elementi, le immagini sono già sopra.
+        // If the parser read the noscript as elements, the images are already above.
     }
     let mut seen: HashSet<String> = HashSet::new();
     found.retain(|u| seen.insert(u.as_str().to_string()));
@@ -102,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn risorse_dagli_attributi() {
+    fn resources_from_attributes() {
         let r = res(r#"<html><head>
             <script async src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>
             <link rel="stylesheet" href="/stile.css"><link rel="preconnect" href="//fonts.gstatic.com">
@@ -114,13 +114,13 @@ mod tests {
         assert!(r.contains(&"https://fonts.gstatic.com/".to_string()));
         assert!(r.contains(&"https://www.esempio.it/logo.png".to_string()));
         assert!(r.contains(&"https://www.youtube.com/embed/x".to_string()));
-        // I link e il canonico non sono risorse.
+        // Links and the canonical are not resources.
         assert!(!r.iter().any(|u| u.contains("facebook.com/esempio")));
         assert!(!r.iter().any(|u| u.ends_with("/articolo")));
     }
 
     #[test]
-    fn indirizzi_negli_script_e_noscript() {
+    fn addresses_in_scripts_and_noscript() {
         let r = res(r#"<html><head><script>
             !function(f,b,e,v){t.src=v}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
             var cfg = {"u":"https:\/\/static.hotjar.com\/c\/hotjar-1.js"}; // commento //non-un-indirizzo

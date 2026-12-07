@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Mappe in locale: tile vettoriali OpenStreetMap estratte dal planet di
-//! Protomaps (ODbL), luoghi da GeoNames (CC BY 4.0), MapLibre GL JS e font, tutto
-//! in data/mappe/ e servito dal nostro server (nessuna risorsa esterna).
+//! Local maps: OpenStreetMap vector tiles extracted from the Protomaps planet
+//! (ODbL), places from GeoNames (CC BY 4.0), MapLibre GL JS and fonts, all in
+//! data/mappe/ and served by our own server (no external resources).
 
 pub mod assets;
 pub mod extract;
@@ -31,25 +31,26 @@ pub fn dir(data: &Path) -> PathBuf {
     data.join(DIR)
 }
 
-/// Indirizzo dell'ultima build del planet nello schema v4 di Protomaps.
+/// URL of the latest planet build in the Protomaps v4 schema.
 pub(crate) async fn latest_planet() -> Result<String> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
     let builds: serde_json::Value = client.get(BUILDS).send().await?.error_for_status()?.json().await?;
     let key = builds
         .as_array()
-        .context("elenco delle build non valido")?
+        .context("invalid build list")?
         .iter()
         .rev()
         .find(|b| b["version"].as_str().is_some_and(|v| v.starts_with('4')))
         .and_then(|b| b["key"].as_str())
-        .context("nessuna build v4 nell'elenco")?
+        .context("no v4 build in the list")?
         .to_string();
     Ok(format!("https://build.protomaps.com/{key}"))
 }
 
-/// Scarica ciò che manca dei pacchetti scelti (maps.packages), toglie quelli non
-/// più scelti, rifà i luoghi. `only`: "tile", "luoghi" o "file"; `refresh`
-/// riscarica anche i pacchetti già presenti (aggiornamento alla build più recente).
+/// Downloads what is missing from the selected packages (maps.packages), removes
+/// those no longer selected, rebuilds the places. `only`: "tile", "luoghi" or
+/// "file"; `refresh` also downloads again the packages already present (update
+/// to the latest build).
 pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<()> {
     let cfg = crate::config::current();
     let m = &cfg.maps;
@@ -57,18 +58,18 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
     std::fs::create_dir_all(packages::tiles_dir(data))?;
     let selected: Vec<&packages::Package> = m.packages.iter().filter_map(|c| packages::find(c)).collect();
     for c in m.packages.iter().filter(|c| packages::find(c).is_none()) {
-        tracing::warn!("mappe: pacchetto sconosciuto {c}");
+        tracing::warn!("maps: unknown package {c}");
     }
     let want = |p: &str| only.is_none_or(|o| o == p);
     if want("file") {
         assets::download(&d).await?;
     }
     if want("tile") {
-        // Archivio unico delle prime versioni: diventa il pacchetto Italia.
+        // Single archive of the early versions: it becomes the Italy package.
         let legacy = d.join("tiles.db");
         if legacy.exists() && !packages::file(data, "IT").exists() {
             std::fs::rename(&legacy, packages::file(data, "IT"))?;
-            info!("mappe: tiles.db diventa il pacchetto IT");
+            info!("maps: tiles.db becomes the IT package");
         }
         let mut url = m.planet.trim().to_string();
         let world = packages::file(data, packages::WORLD);
@@ -77,23 +78,23 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
             url = latest_planet().await?;
         }
         if refresh || !world.exists() {
-            info!("mappe: mondo fino a z{} da {url}", m.world_max_zoom);
+            info!("maps: world up to z{} from {url}", m.world_max_zoom);
             let (n, bytes) = extract::extract(&url, &world, None, Some(m.world_max_zoom), m.world_max_zoom).await?;
-            info!("mappe: mondo, {n} tile, {} MB", bytes >> 20);
+            info!("maps: world, {n} tiles, {} MB", bytes >> 20);
         }
         for p in todo {
-            info!("mappe: pacchetto {} fino a z{} da {url}", p.code, m.max_zoom);
+            info!("maps: package {} up to z{} from {url}", p.code, m.max_zoom);
             let (n, bytes) = extract::extract(&url, &packages::file(data, p.code), Some(p.area()), None, m.max_zoom).await?;
-            info!("mappe: pacchetto {}, {n} tile, {} MB", p.code, bytes >> 20);
+            info!("maps: package {}, {n} tiles, {} MB", p.code, bytes >> 20);
         }
         for p in packages::downloaded(data) {
             if !selected.iter().any(|s| s.code == p.code) {
                 std::fs::remove_file(packages::file(data, p.code))?;
-                info!("mappe: tolto il pacchetto {}", p.code);
+                info!("maps: removed package {}", p.code);
             }
         }
     }
-    // Immagini satellitari (maps.satellite): solo su richiesta, è il passo più lungo.
+    // Satellite imagery (maps.satellite): only on request, it is the longest step.
     if (want("satellite") && only.is_some()) || (only.is_none() && m.satellite) {
         for p in &selected {
             if refresh || !satellite::file(data, p.code).exists() {
@@ -107,11 +108,11 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
             let dropped = !selected.iter().any(|s| s.code == p.code) || (!m.satellite && only.is_none());
             if f.exists() && dropped {
                 std::fs::remove_file(&f)?;
-                info!("mappe: tolte le immagini satellitari di {}", p.code);
+                info!("maps: removed the satellite imagery of {}", p.code);
             }
         }
     }
-    // Terreno per la vista 3D (maps.terrain).
+    // Terrain for the 3D view (maps.terrain).
     if want("terreno") && (only.is_some() || m.terrain) {
         for p in &selected {
             if refresh || !terrain::file(data, p.code).exists() {
@@ -125,11 +126,11 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
             let dropped = !selected.iter().any(|s| s.code == p.code) || (!m.terrain && only.is_none());
             if f.exists() && dropped {
                 std::fs::remove_file(&f)?;
-                info!("mappe: tolto il terreno di {}", p.code);
+                info!("maps: removed the terrain of {}", p.code);
             }
         }
     }
-    // Indirizzi con civico (maps.addresses): estratti OSM di Geofabrik.
+    // Addresses with house numbers (maps.addresses): Geofabrik OSM extracts.
     if want("indirizzi") && (only.is_some() || m.addresses) {
         for p in &selected {
             if refresh || !addresses::file(data, p.code).exists() {
@@ -143,14 +144,14 @@ pub async fn download(data: &Path, only: Option<&str>, refresh: bool) -> Result<
             let dropped = !selected.iter().any(|s| s.code == p.code) || (!m.addresses && only.is_none());
             if f.exists() && dropped {
                 std::fs::remove_file(&f)?;
-                info!("mappe: tolti gli indirizzi di {}", p.code);
+                info!("maps: removed the addresses of {}", p.code);
             }
         }
     }
     if want("luoghi") {
         let files: Vec<String> = packages::countries(&selected).into_iter().map(String::from).collect();
         let n = places::import(&d, &files).await?;
-        info!("mappe: {n} luoghi GeoNames ({})", files.join(", "));
+        info!("maps: {n} GeoNames places ({})", files.join(", "));
     }
     Ok(())
 }

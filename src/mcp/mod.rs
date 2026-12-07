@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Server MCP (Model Context Protocol) su stdin/stdout: `scandaglio mcp`.
-//! Gli assistenti (Claude Code, Claude Desktop e altri client MCP) lo avviano
-//! come processo e lo usano per cercare nell'indice, leggere pagine e, se
-//! mcp.allow_admin è vero, configurare Scandaglio e avviarne i lavori.
-//! Messaggi JSON-RPC 2.0, uno per riga; i registri vanno su stderr.
+//! MCP (Model Context Protocol) server over stdin/stdout: `scandaglio mcp`.
+//! Assistants (Claude Code, Claude Desktop and other MCP clients) start it as a
+//! process and use it to search the index, read pages and, if mcp.allow_admin
+//! is true, configure Scandaglio and start its jobs.
+//! JSON-RPC 2.0 messages, one per line; logs go to stderr.
 
 mod admin_tools;
 mod tools;
@@ -41,7 +41,7 @@ fn handle(ctx: &mut Ctx, msg: &Value) -> Option<Value> {
                 "protocolVersion": v,
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "scandaglio", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Motore di ricerca Scandaglio: search per cercare nell'indice, get_page per leggere il testo di una pagina; gli strumenti di configurazione modificano davvero il motore."
+                "instructions": "Scandaglio search engine: search to query the index, get_page to read the text of a page; the configuration tools really change the engine."
             }))
         }
         "ping" => Ok(json!({})),
@@ -54,19 +54,19 @@ fn handle(ctx: &mut Ctx, msg: &Value) -> Option<Value> {
                 Err(e) => json!({ "content": [{ "type": "text", "text": format!("{e:#}") }], "isError": true }),
             })
         }
-        _ => Err((-32601, format!("metodo sconosciuto: {method}"))),
+        _ => Err((-32601, format!("unknown method: {method}"))),
     };
     Some(reply(&id, res))
 }
 
-/// Ciclo del server: legge richieste da stdin finché il client non chiude.
+/// Server loop: reads requests from stdin until the client closes.
 pub fn serve(data: &Path, config: Option<PathBuf>) -> Result<()> {
     let engine = crate::search::Engine::open(&data.join("index")).ok().map(|e| {
         e.set_boosts(crate::search::Boosts::load(data).unwrap_or_default());
         std::sync::Arc::new(e)
     });
     let mut ctx = Ctx { data: data.to_path_buf(), config, engine };
-    tracing::info!("server MCP pronto su stdin/stdout");
+    tracing::info!("MCP server ready on stdin/stdout");
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
     for line in stdin.lock().lines() {
@@ -76,7 +76,7 @@ pub fn serve(data: &Path, config: Option<PathBuf>) -> Result<()> {
         }
         let answer = match serde_json::from_str::<Value>(&line) {
             Ok(msg) => handle(&mut ctx, &msg),
-            Err(e) => Some(reply(&Value::Null, Err((-32700, format!("JSON non valido: {e}"))))),
+            Err(e) => Some(reply(&Value::Null, Err((-32700, format!("invalid JSON: {e}"))))),
         };
         if let Some(a) = answer {
             writeln!(out, "{a}")?;

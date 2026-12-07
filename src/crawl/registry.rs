@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Registro delle esecuzioni del crawler (tabella `runs` dell'archivio) e
-//! segnalazioni approvate dall'amministrazione.
+//! Log of crawler runs (the `runs` table of the store) and suggestions
+//! approved in the admin panel.
 
 use crate::settings::{self, Settings};
 use crate::store::{DbMsg, ST_STORED};
@@ -13,8 +13,8 @@ use tracing::warn;
 
 pub(crate) fn start_run(db_path: &Path, stored: usize) -> Result<i64> {
     let conn = Connection::open(db_path)?;
-    // Un crawl alla volta: un'esecuzione rimasta «in corso» è stata interrotta
-    // senza potersi chiudere (processo terminato).
+    // One crawl at a time: a run still marked "in corso" (running) was
+    // interrupted without being able to close (process killed).
     conn.execute(
         "UPDATE runs SET status = 'interrotto', ended = coalesce(ended, started) WHERE status = 'in corso'",
         [],
@@ -26,7 +26,7 @@ pub(crate) fn start_run(db_path: &Path, stored: usize) -> Result<i64> {
     Ok(conn.last_insert_rowid())
 }
 
-/// Avanzamento (ogni 10 s) e chiusura dell'esecuzione.
+/// Progress (every 10 s) and closing of the run.
 pub(crate) fn progress(db: &Sender<DbMsg>, id: i64, pages: usize, errors: usize, ended: bool, stopped: bool) {
     let status = match (ended, stopped) {
         (false, _) => "in corso",
@@ -40,13 +40,13 @@ pub(crate) fn approved_suggestions(data: &Path) -> Vec<String> {
     match Settings::open_existing(data).and_then(|s| s.map(|s| s.approved_urls()).transpose()) {
         Ok(v) => v.unwrap_or_default(),
         Err(e) => {
-            warn!("segnalazioni non lette: {e}");
+            warn!("suggestions not read: {e}");
             vec![]
         }
     }
 }
 
-/// Le segnalazioni approvate già archiviate passano a «indicizzata».
+/// Approved suggestions already stored are marked as indexed.
 pub(crate) fn mark_indexed(data: &Path, approved: &[String]) {
     if approved.is_empty() {
         return;
@@ -68,6 +68,6 @@ pub(crate) fn mark_indexed(data: &Path, approved: &[String]) {
         Ok(())
     };
     if let Err(e) = run() {
-        warn!("stato delle segnalazioni non aggiornato: {e}");
+        warn!("suggestion status not updated: {e}");
     }
 }

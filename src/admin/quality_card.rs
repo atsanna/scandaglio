@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scheda «Qualità dei testi» della Panoramica: quante pagine hanno il
-//! punteggio del classificatore, la mediana e le pagine per fascia.
+//! "Text quality" card of the Overview: how many pages have the classifier
+//! score, the median and the pages per band.
 
 use super::format::{dec, factor, int};
 use super::layout::bar_row;
 use crate::i18n::L;
 
-/// La scheda; `stats` = (pagine col punteggio, mediana, pagine per fascia), `docs` le pagine
-/// indicizzate, `langs` le mediane delle lingue principali che ne hanno una loro.
+/// The card; `stats` = (pages with a score, median, pages per band), `docs` the indexed
+/// pages, `langs` the medians of the main languages that have their own.
 pub fn card(l: L, stats: Option<(usize, f32, [u64; 5])>, docs: u64, langs: &[(String, f32)]) -> String {
     let title = l.t("admin.overview.quality_title");
     let Some((n, median, bands)) = stats else {
@@ -36,7 +36,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scheda() {
+    fn card_renders() {
         let l = L::get("it");
         assert!(card(l, None, 10, &[]).contains(l.t("admin.overview.quality_none")));
         let html = card(l, Some((6, 1.5, [1, 3, 1, 1, 0])), 8, &[("en".into(), 1.25)]);

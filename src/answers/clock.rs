@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ora in una città: "che ore sono a Tokyo", "ora a New York", "time in London".
-//! Qui solo i dati (ora, data, fuso); i testi li compone `answers` nella lingua.
+//! Time in a city: "che ore sono a Tokyo", "ora a New York", "time in London".
+//! Only the data here (time, date, zone); `answers` builds the texts in the language.
 
 use chrono::{Datelike, Timelike, Utc};
 use chrono_tz::Tz;
 
-/// Città più cercate, in italiano e in inglese: (nomi, fuso orario, nome
-/// italiano, chiave del nome nei cataloghi: city.<chiave>).
+/// Most searched cities, in Italian and English: (names, time zone, Italian
+/// name, key of the name in the catalogs: city.<key>).
 const CITIES: &[(&[&str], &str, &str, &str)] = &[
     (&["roma", "rome", "milano", "milan", "italia", "italy", "napoli", "torino", "firenze", "venezia"], "Europe/Rome", "Roma", "rome"),
     (&["londra", "london", "regno unito", "uk", "inghilterra"], "Europe/London", "Londra", "london"),
@@ -48,15 +48,15 @@ const PREFIXES: &[&str] = &[
 ];
 
 pub struct CityTime {
-    /// Nome italiano della città.
+    /// Italian name of the city.
     pub city: &'static str,
-    /// Chiave del nome nei cataloghi (city.<key>).
+    /// Key of the name in the catalogs (city.<key>).
     pub key: &'static str,
     pub time: String,
-    /// Giorno della settimana, da 0 (lunedì) a 6.
+    /// Day of the week, from 0 (Monday) to 6.
     pub weekday: usize,
     pub day: u32,
-    /// Mese, da 0 a 11.
+    /// Month, from 0 to 11.
     pub month0: usize,
     pub year: i32,
     pub zone: String,
@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn citta() {
+    fn cities() {
         assert_eq!(city_time("che ore sono a Tokyo?").unwrap().city, "Tokyo");
         assert_eq!(city_time("time in London").unwrap().key, "london");
         assert!(city_time("ora a Pippo").is_none());

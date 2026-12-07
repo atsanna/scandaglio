@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Risposte immediate, mostrate sopra i risultati: calcoli, conversioni di
-//! unità, ora nelle città. Tutto calcolato in locale, senza servizi esterni.
-//! I testi (nomi delle unità e delle città, date, numeri) seguono la lingua
-//! dell'interfaccia; i calcoli sono gli stessi in ogni lingua.
+//! Instant answers, shown above the results: calculations, unit conversions,
+//! time in cities. Everything is computed locally, with no external services.
+//! The texts (unit and city names, dates, numbers) follow the interface
+//! language; the calculations are the same in every language.
 
 mod calc;
 mod clock;
@@ -14,17 +14,17 @@ use serde::Serialize;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Answer {
-    /// Tipo di risposta: "calcolo", "conversione", "ora".
+    /// Answer type: "calcolo" (calculation), "conversione" (conversion), "ora" (time).
     pub kind: &'static str,
-    /// Riga piccola sopra il risultato (la domanda, riformulata).
+    /// Small line above the result (the question, rephrased).
     pub question: String,
-    /// Il risultato, grande.
+    /// The result, in large type.
     pub result: String,
-    /// Riga sotto il risultato.
+    /// Line below the result.
     pub detail: String,
 }
 
-/// Numero in italiano: separatore delle migliaia e virgola decimale, al più `sig` cifre significative.
+/// Number in Italian format: thousands separator and decimal comma, at most `sig` significant digits.
 pub fn fmt_sig(v: f64, sig: i32) -> String {
     let rounded = if v == 0.0 { 0.0 } else {
         let p = 10f64.powi(sig - 1 - v.abs().log10().floor() as i32);
@@ -45,22 +45,22 @@ pub fn fmt_sig(v: f64, sig: i32) -> String {
     if frac.is_empty() { int } else { format!("{int},{frac}") }
 }
 
-/// Come `fmt_sig`, con i separatori della lingua.
+/// Like `fmt_sig`, with the separators of the language.
 pub fn fmt_sig_l(v: f64, sig: i32, l: L) -> String {
     fmt_sig(v, sig).replace('.', "\u{1}").replace(',', l.t("num.decimal")).replace('\u{1}', l.t("num.thousands"))
 }
 
-/// Nome di un'unità nella lingua (units.<nome>, spazi come _); i simboli restano.
+/// Name of a unit in the language (units.<name>, spaces as _); symbols stay as they are.
 fn unit(name: &str, l: L) -> String {
     l.try_t(&format!("units.{}", name.replace(' ', "_"))).unwrap_or(name).to_string()
 }
 
-/// La risposta immediata alla query, in italiano (per l'API e la cache delle ricerche).
+/// The instant answer to the query, in Italian (for the API and the search cache).
 pub fn answer(q: &str) -> Option<Answer> {
     answer_in(q, L::get(crate::i18n::BASE))
 }
 
-/// La risposta immediata alla query, con i testi nella lingua indicata.
+/// The instant answer to the query, with texts in the given language.
 pub fn answer_in(q: &str, l: L) -> Option<Answer> {
     if let Some(c) = units::convert(q) {
         return Some(Answer {
@@ -93,7 +93,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numeri() {
+    fn numbers() {
         assert_eq!(fmt_sig(1234567.0, 10), "1.234.567");
         assert_eq!(fmt_sig(3.14159265358979, 10), "3,141592654");
         assert_eq!(fmt_sig(-0.5, 10), "-0,5");
@@ -104,14 +104,14 @@ mod tests {
     }
 
     #[test]
-    fn scelta() {
+    fn choice() {
         assert_eq!(answer("2+2").unwrap().result, "4");
         assert_eq!(answer("10 km in miglia").unwrap().kind, "conversione");
         assert!(answer("storia di roma").is_none());
     }
 
     #[test]
-    fn lingue() {
+    fn languages() {
         let it = answer("10 km in miglia").unwrap();
         assert_eq!((it.question.as_str(), it.result.as_str()), ("10 km =", "6,21371 miglia"));
         let en = answer_in("10 km in miglia", L::get("en")).unwrap();

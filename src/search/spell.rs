@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! "Forse cercavi" e completamento delle parole.
+//! "Did you mean" and word completion.
 
 use super::query::{ParsedQuery, OPERATORS};
 use super::Engine;
@@ -8,7 +8,7 @@ use crate::text::WORDS;
 use std::collections::HashMap;
 
 impl Engine {
-    /// Parola sconosciuta o rarissima: la più vicina fra quelle frequenti.
+    /// Unknown or very rare word: the closest among the frequent ones.
     pub(crate) fn closest(&self, tok: &str, df: u32) -> Option<String> {
         let len = tok.chars().count();
         let maxd = if len <= 4 { 1 } else { 2 };
@@ -41,7 +41,7 @@ impl Engine {
         best.map(|(_, _, w)| w.to_string())
     }
 
-    /// "Forse cercavi": sostituisce nella query originale le parole sospette.
+    /// "Did you mean": replaces the suspicious words in the original query.
     pub(crate) fn suggest(&self, q: &str, pq: &ParsedQuery) -> Option<String> {
         let vocab = self.vocab()?;
         let mut fixes: HashMap<String, String> = HashMap::new();
@@ -77,7 +77,7 @@ impl Engine {
         Some(out.join(" "))
     }
 
-    /// Completamenti dell'ultima parola digitata, dalle parole più diffuse.
+    /// Completions of the last word typed, from the most common words.
     pub fn complete(&self, q: &str) -> Vec<String> {
         if q.ends_with(char::is_whitespace) || q.trim().is_empty() {
             return vec![];

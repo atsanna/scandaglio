@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Parametri della pagina dei risultati e opzioni di ricerca che ne derivano.
+//! Parameters of the results page and the search options derived from them.
 
 use super::prefs::Prefs;
 use super::util::enc;
@@ -9,22 +9,22 @@ use crate::search::{SearchOptions, Vertical};
 use std::sync::Arc;
 use serde::Deserialize;
 
-/// Parametri della pagina dei risultati.
+/// Parameters of the results page.
 #[derive(Deserialize, Default, Clone)]
 pub(crate) struct Params {
     pub(crate) q: Option<String>,
     pub(crate) p: Option<usize>,
-    /// Periodo: h, d, w, m, y.
+    /// Period: h, d, w, m, y.
     pub(crate) t: Option<String>,
-    /// Lingua dei risultati.
+    /// Language of the results.
     pub(crate) lr: Option<String>,
-    /// Alla lettera.
+    /// Verbatim.
     pub(crate) v: Option<String>,
-    /// Pagine simili a questo id.
+    /// Pages similar to this id.
     pub(crate) simili: Option<u64>,
-    /// Scheda: img, news, video (vuoto = tutti).
+    /// Tab: img, news, video (empty = all).
     pub(crate) tab: Option<String>,
-    /// Profilo di ordinamento (chiave; "-" = nessuno; assente = quello predefinito).
+    /// Ranking profile (key; "-" = none; absent = the default one).
     pub(crate) pr: Option<String>,
 }
 
@@ -41,11 +41,11 @@ impl Params {
     pub(crate) fn verbatim(&self) -> bool {
         self.v.as_deref() == Some("1")
     }
-    /// Il profilo chiesto nell'indirizzo, se ha la forma di una chiave (o "-" = nessuno).
+    /// The profile requested in the address, if it has the shape of a key (or "-" = none).
     pub(crate) fn pr(&self) -> Option<&str> {
         self.pr.as_deref().map(str::trim).filter(|k| k.is_empty() || *k == crate::profiles::NONE || crate::profiles::rules::valid_key(k))
     }
-    /// URL della ricerca con uno o più parametri cambiati.
+    /// Search URL with one or more parameters changed.
     pub(crate) fn url(&self, q: &str, t: Option<&str>, lr: Option<&str>, v: bool) -> String {
         let mut s = format!("/search?q={}", enc(q));
         if let Some(t) = t {
@@ -66,13 +66,13 @@ impl Params {
         s
     }
 
-    /// Stessa ricerca e stessi filtri con un altro profilo.
+    /// Same search and same filters with another profile.
     pub(crate) fn profile_url(&self, key: &str) -> String {
         let base = Params { pr: Some(key.to_string()), ..self.clone() };
         base.url(&self.q(), self.t(), self.lr(), self.verbatim())
     }
 
-    /// La scheda attiva, solo se è una di quelle conosciute.
+    /// The active tab, only if it is one of the known ones.
     pub(crate) fn tab(&self) -> Option<&str> {
         self.tab.as_deref().filter(|t| matches!(*t, "img" | "news" | "video"))
     }
@@ -86,7 +86,7 @@ impl Params {
         }
     }
 
-    /// Stessa ricerca e stessi filtri, in un'altra scheda.
+    /// Same search and same filters, in another tab.
     pub(crate) fn tab_url(&self, tab: Option<&str>) -> String {
         let base = Params { tab: tab.map(String::from), ..self.clone() };
         base.url(&self.q(), self.t(), self.lr(), self.verbatim())
@@ -96,7 +96,7 @@ impl Params {
     }
 }
 
-/// (codice, chiave del catalogo con il nome, durata in secondi).
+/// (code, catalog key of its name, duration in seconds).
 pub(crate) const PERIODS: [(&str, &str, i64); 5] = [
     ("h", "periods.h", 3600),
     ("d", "periods.d", 86_400),
@@ -105,7 +105,7 @@ pub(crate) const PERIODS: [(&str, &str, i64); 5] = [
     ("y", "periods.y", 366 * 86_400),
 ];
 
-/// Le opzioni della ricerca; `profile` è il profilo già scelto (AppState::profile_for).
+/// The search options; `profile` is the profile already chosen (AppState::profile_for).
 pub(crate) fn options(p: &Params, prefs: &Prefs, profile: Option<Arc<Active>>) -> SearchOptions {
     let now = chrono::Utc::now().timestamp();
     SearchOptions {
@@ -129,15 +129,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn profilo_nell_indirizzo() {
+    fn profile_in_address() {
         let p = Params { q: Some("gatti neri".into()), pr: Some("notizie".into()), ..Default::default() };
         assert_eq!(p.same("gatti"), "/search?q=gatti&pr=notizie");
         assert_eq!(p.profile_url("-"), "/search?q=gatti+neri&pr=-");
         assert_eq!(p.tab_url(Some("news")), "/search?q=gatti+neri&tab=news&pr=notizie");
-        // pr= vuoto vuol dire nessun profilo, e resta tale nei link.
+        // An empty pr= means no profile, and stays so in the links.
         let none = Params { pr: Some(String::new()), ..p.clone() };
         assert_eq!(none.same("x"), "/search?q=x&pr=-");
-        // Una chiave non valida si ignora.
+        // An invalid key is ignored.
         let bad = Params { pr: Some("<script>".into()), ..p.clone() };
         assert_eq!(bad.pr(), None);
         assert_eq!(bad.same("x"), "/search?q=x");

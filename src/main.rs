@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scandaglio: motore di ricerca generalista e multilingue.
+//! Scandaglio: a general-purpose, multilingual search engine.
 //!
-//!   scandaglio crawl    scandaglia il web a partire da seeds.txt
-//!   scandaglio index    costruisce l'indice (PageRank, testo dei link, duplicati)
-//!   scandaglio serve    avvia il server di ricerca
-//!   scandaglio search   cerca dalla riga di comando
-//!   scandaglio valuta   misura l'ordinamento sull'insieme di prova
+//!   scandaglio crawl      crawl the web starting from seeds.txt
+//!   scandaglio index      build the index (PageRank, anchor text, duplicates)
+//!   scandaglio serve      start the search server
+//!   scandaglio search     search from the command line
+//!   scandaglio evaluate   measure ranking on the test set
 
 mod admin;
 mod netguard;
@@ -47,169 +47,183 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 #[derive(Parser)]
-#[command(name = "scandaglio", about = "Motore di ricerca generalista in Rust")]
+#[command(name = "scandaglio", about = "General-purpose search engine in Rust")]
 struct Cli {
-    /// File di configurazione
+    /// Configuration file
     #[arg(long, global = true)]
     config: Option<PathBuf>,
-    /// Cartella dei dati (archivio del crawler e indice)
+    /// Data folder (crawler archive and index)
     #[arg(long, global = true)]
     data: Option<PathBuf>,
     #[command(subcommand)]
     cmd: Cmd,
 }
 
+// Commands and options are in English; the Italian names of earlier versions
+// stay as hidden aliases, so existing scripts and schedules keep working.
 #[derive(Subcommand)]
 enum Cmd {
-    /// Scandaglia il web partendo dai semi (opzioni predefinite in scandaglio.toml)
+    /// Crawl the web starting from the seeds (defaults in scandaglio.toml)
     Crawl {
-        /// File con un URL di partenza per riga
+        /// File with one start URL per line
         #[arg(long)]
         seeds: Option<PathBuf>,
-        /// Numero massimo di pagine da archiviare
+        /// Maximum number of pages to archive
         #[arg(long)]
         max_pages: Option<usize>,
-        /// Numero massimo di pagine per sito
+        /// Maximum number of pages per site
         #[arg(long)]
         max_per_host: Option<usize>,
-        /// Siti scaricati in parallelo
+        /// Sites downloaded in parallel
         #[arg(long)]
         concurrency: Option<usize>,
-        /// Pausa minima fra due richieste allo stesso sito (millisecondi)
+        /// Minimum pause between two requests to the same site (milliseconds)
         #[arg(long)]
         delay_ms: Option<u64>,
-        /// Distanza massima in link dai semi
+        /// Maximum link distance from the seeds
         #[arg(long)]
         max_depth: Option<u32>,
-        /// Quota massima di una lingua sulle pagine archiviate (0-1, 1 = nessuna)
+        /// Maximum share of one language among archived pages (0-1, 1 = no limit)
         #[arg(long)]
         max_lang_share: Option<f64>,
-        /// Lingue da visitare per prime, separate da virgole (it,fr)
+        /// Languages to visit first, comma-separated (it,fr)
         #[arg(long, value_delimiter = ',')]
         favor_langs: Option<Vec<String>>,
-        /// Siti o pagine da segnalare, in aggiunta a quelli del file (ripetibile)
+        /// Sites or pages to suggest, in addition to those in the file (repeatable)
         #[arg(long)]
         suggest: Vec<String>,
     },
-    /// Ricontrolla le pagine vecchie, legge i feed, toglie le pagine e i siti spariti
-    Aggiorna,
-    /// Crea scandaglio.toml e seeds.txt accanto all'eseguibile (o nella cartella indicata), se mancano
+    /// Recheck old pages, read feeds, remove pages and sites that are gone
+    #[command(alias = "aggiorna")]
+    Refresh,
+    /// Create scandaglio.toml and seeds.txt next to the executable (or in the given folder), if missing
     Init {
-        /// Cartella in cui crearli (per esempio quella dei dati di un container)
-        #[arg(long)]
-        cartella: Option<PathBuf>,
+        /// Folder to create them in (for example a container's data folder)
+        #[arg(long, alias = "cartella")]
+        dir: Option<PathBuf>,
     },
-    /// Scarica o aggiorna le liste: siti per adulti per SafeSearch (UT1) e tracker di terze parti (EasyPrivacy)
-    Liste {
-        /// Solo una lista: safesearch o tracker (predefinito: tutte)
-        quale: Option<String>,
+    /// Download or update the lists: adult sites for SafeSearch (UT1) and third-party trackers (EasyPrivacy)
+    #[command(alias = "liste")]
+    Lists {
+        /// Only one list: safesearch or tracker (default: all)
+        which: Option<String>,
     },
-    /// Comprime il testo delle pagine già archiviate e recupera spazio
-    Compatta,
-    /// Importa pagine da Common Crawl: percorso o indirizzo di un file WET, "ultimo" o "tutti"
-    Importa {
-        sorgente: String,
-        /// Pagine massime in archivio (predefinito: crawl.max_pages)
+    /// Compress the text of archived pages and reclaim space
+    #[command(alias = "compatta")]
+    Compact,
+    /// Import pages from Common Crawl: path or URL of a WET file, "latest" or "all"
+    #[command(alias = "importa")]
+    Import {
+        source: String,
+        /// Maximum pages in the archive (default: crawl.max_pages)
         #[arg(long)]
         max_pages: Option<usize>,
     },
-    /// Backup di archivio, impostazioni, configurazione e file di stato in backup.dir (con --completo anche l'indice)
+    /// Back up archive, settings, configuration and state files into backup.dir (with --full also the index)
     Backup {
-        /// Anche indice, vettori, qualità e siti simili (predefinito: backup.full)
-        #[arg(long)]
-        completo: bool,
+        /// Also index, vectors, quality and similar sites (default: backup.full)
+        #[arg(long, alias = "completo")]
+        full: bool,
     },
-    /// Verifica un backup e, con --si, lo ripristina (i file attuali restano da parte)
-    Ripristina {
+    /// Verify a backup and, with --yes, restore it (the current files are set aside)
+    #[command(alias = "ripristina")]
+    Restore {
         file: PathBuf,
-        /// Ripristina davvero (senza: solo verifica)
-        #[arg(long)]
-        si: bool,
+        /// Really restore (without it: verify only)
+        #[arg(long, alias = "si")]
+        yes: bool,
     },
-    /// Importa i pacchetti di Kiwix scelti (Wikipedia e altri progetti Wikimedia) e toglie quelli non più scelti
+    /// Import the chosen Kiwix packages (Wikipedia and other Wikimedia projects) and remove those no longer chosen
     Kiwix,
-    /// Imposta (o cambia) la password dell'amministrazione; ne salva solo l'impronta
+    /// Set (or change) the administration password; only its hash is stored
     Password {
-        /// Toglie la password (l'amministrazione torna aperta, solo su indirizzi locali)
-        #[arg(long)]
-        rimuovi: bool,
+        /// Remove the password (administration open again, local addresses only)
+        #[arg(long, alias = "rimuovi")]
+        remove: bool,
     },
-    /// Scarica o aggiorna i dati delle mappe: tile, luoghi, file (senza argomento: tutto)
-    Mappe {
-        /// Solo una parte: tile, satellite, terreno, indirizzi, luoghi o file
-        parte: Option<String>,
-        /// Riscarica anche i pacchetti già presenti
-        #[arg(long)]
-        rifai: bool,
+    /// Download or update map data: tiles, places, files (no argument: everything)
+    #[command(alias = "mappe")]
+    Maps {
+        /// Only one part: tiles, satellite, terrain, addresses, places or files
+        part: Option<String>,
+        /// Download again packages already present
+        #[arg(long, alias = "rifai")]
+        redownload: bool,
     },
-    /// Server MCP su stdin/stdout, per Claude e altri assistenti (ricerca e configurazione)
+    /// MCP server on stdin/stdout, for Claude and other assistants (search and configuration)
     Mcp,
-    /// Copia i cataloghi delle lingue in lang/, accanto alla configurazione, per tradurli o correggerli
-    Lingue,
-    /// Calcola i vettori semantici delle pagine nuove o cambiate (a bassa priorità)
-    Vettori,
-    /// Calcola i vettori delle immagini nuove per cercarle per contenuto (images.enabled; a bassa priorità)
-    Immagini,
-    /// Calcola i punteggi di qualità dei testi dai vettori semantici (pochi secondi)
-    Qualita {
-        /// Invece di calcolare: addestra una testa su questo file JSONL (righe con "text", "score" da 0 a 5, "lang")
-        #[arg(long)]
-        addestra: Option<PathBuf>,
-        /// Con --addestra: misura la testa anche su questo insieme di prova (stesso formato)
-        #[arg(long)]
-        prova: Option<PathBuf>,
-        /// Con --addestra: dove scrivere la testa (predefinito: data/models/qualita.json)
-        #[arg(long)]
-        uscita: Option<PathBuf>,
+    /// Copy the language catalogs into lang/, next to the configuration, to translate or fix them
+    #[command(alias = "lingue")]
+    Langs,
+    /// Compute semantic vectors of new or changed pages (low priority)
+    #[command(alias = "vettori")]
+    Vectors,
+    /// Compute vectors of new images to search them by content (images.enabled; low priority)
+    #[command(alias = "immagini")]
+    Images,
+    /// Compute text quality scores from the semantic vectors (a few seconds)
+    #[command(alias = "qualita")]
+    Quality {
+        /// Instead of computing: train a head on this JSONL file (lines with "text", "score" from 0 to 5, "lang")
+        #[arg(long, alias = "addestra")]
+        train: Option<PathBuf>,
+        /// With --train: also measure the head on this test set (same format)
+        #[arg(long, alias = "prova")]
+        test: Option<PathBuf>,
+        /// With --train: where to write the head (default: data/models/qualita.json)
+        #[arg(long, alias = "uscita")]
+        output: Option<PathBuf>,
     },
-    /// Scarica i modelli: semantico (multilingual-e5-small, circa 470 MB), il reranker se acceso, la lingua (fastText lid.176, circa 1 MB), le immagini se accese (SigLIP 2, circa 1,5 GB)
-    Modello {
-        /// Solo uno: semantico, reranker, lingua o immagini (senza: il semantico, il reranker se rerank.enabled, la lingua se crawl.lang_model non è "whatlang", le immagini se images.enabled)
-        quale: Option<String>,
+    /// Download the models: semantic (multilingual-e5-small, about 470 MB), the reranker if enabled, language (fastText lid.176, about 1 MB), images if enabled (SigLIP 2, about 1.5 GB)
+    #[command(alias = "modello")]
+    Model {
+        /// Only one: semantic, reranker, language or images (without: semantic, the reranker if rerank.enabled, language if crawl.lang_model is not "whatlang", images if images.enabled)
+        which: Option<String>,
     },
-    /// Costruisce l'indice dall'archivio del crawler
+    /// Build the index from the crawler archive
     Index {
-        /// Solo le pagine nuove o riscaricate, senza ricostruire tutto
-        #[arg(long)]
-        nuove: bool,
+        /// Only new or re-downloaded pages, without rebuilding everything
+        #[arg(long, alias = "nuove")]
+        new: bool,
     },
-    /// Avvia il server di ricerca
+    /// Start the search server
     Serve {
         #[arg(long)]
         addr: Option<String>,
     },
-    /// Avvia il servizio di amministrazione (solo indirizzi locali)
+    /// Start the administration service (local addresses only)
     Admin {
         #[arg(long)]
         addr: Option<String>,
     },
-    /// Cerca dalla riga di comando
+    /// Search from the command line
     Search {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         query: Vec<String>,
         #[arg(long, default_value_t = 1)]
         page: usize,
-        /// Profilo di ordinamento (chiave, da data/profili.toml), prima della ricerca
-        #[arg(long)]
-        profilo: Option<String>,
+        /// Ranking profile (key, from data/profili.toml), before the query
+        #[arg(long, alias = "profilo")]
+        profile: Option<String>,
     },
-    /// Misura l'ordinamento sull'insieme di prova (data/valutazione.toml) e salva l'esecuzione
-    Valuta {
-        /// Configurazione da confrontare, ripetibile: "nome: sezione.chiave=valore …" (senza: eval.variants)
-        #[arg(long = "variante")]
+    /// Measure ranking on the test set (data/valutazione.toml) and save the run
+    #[command(alias = "valuta")]
+    Evaluate {
+        /// Configuration to compare, repeatable: "name: section.key=value …" (without: eval.variants)
+        #[arg(long = "variant", alias = "variante")]
         variants: Vec<String>,
-        /// Solo le ricerche che contengono questo testo
-        #[arg(long)]
-        solo: Option<String>,
-        /// Non salvare l'esecuzione in data/valutazione/
-        #[arg(long)]
-        senza_salvare: bool,
-        /// Controlla solo che i risultati attesi siano nell'indice
-        #[arg(long)]
-        verifica: bool,
-        /// Profilo di ordinamento da applicare a tutte le configurazioni (chiave, da data/profili.toml)
-        #[arg(long)]
-        profilo: Option<String>,
+        /// Only the queries that contain this text
+        #[arg(long, alias = "solo")]
+        only: Option<String>,
+        /// Do not save the run in data/valutazione/
+        #[arg(long, alias = "senza-salvare")]
+        no_save: bool,
+        /// Only check that the expected results are in the index
+        #[arg(long, alias = "verifica")]
+        check: bool,
+        /// Ranking profile to apply to all configurations (key, from data/profili.toml)
+        #[arg(long, alias = "profilo")]
+        profile: Option<String>,
     },
 }
 
@@ -221,15 +235,15 @@ async fn main() -> Result<()> {
                 .unwrap_or_else(|_| "info,html5ever=error,selectors=error,tantivy=warn,rustls=off,rustls_platform_verifier=off".into()),
         )
         .with_target(false)
-        // I registri vanno su stderr: stdout serve al server MCP per i messaggi.
+        // Logs go to stderr: stdout carries the MCP server messages.
         .with_writer(std::io::stderr)
         .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
         .init();
     let cli = Cli::parse();
-    if let Cmd::Init { cartella } = &cli.cmd {
-        return init(cartella.clone());
+    if let Cmd::Init { dir } = &cli.cmd {
+        return init(dir.clone());
     }
-    // Configurazione: quella indicata, altrimenti accanto all'eseguibile, poi qui.
+    // Configuration: the one given, otherwise next to the executable, then here.
     let config_path = cli.config.clone().or_else(config::find);
     let mut cfg = match &config_path {
         Some(p) => config::Config::load(p, cli.config.is_some())?,
@@ -248,23 +262,23 @@ async fn main() -> Result<()> {
         cfg.data = d;
     }
     let data = cfg.data.clone();
-    if !matches!(cli.cmd, Cmd::Search { .. } | Cmd::Valuta { .. }) {
+    if !matches!(cli.cmd, Cmd::Search { .. } | Cmd::Evaluate { .. }) {
         match &config_path {
-            Some(p) => tracing::info!("configurazione: {}", p.display()),
-            None => tracing::info!("nessun {}: valori predefiniti", config::FILE_NAME),
+            Some(p) => tracing::info!("configuration: {}", p.display()),
+            None => tracing::info!("no {}: using defaults", config::FILE_NAME),
         }
-        tracing::info!("dati: {}", data.display());
+        tracing::info!("data: {}", data.display());
     }
     config::set_current(cfg.clone());
-    // I lavori che scrivono nell'archivio o nell'indice girano uno alla volta.
+    // Jobs that write to the archive or the index run one at a time.
     let _writer = match &cli.cmd {
-        Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Importa { .. } | Cmd::Kiwix | Cmd::Compatta | Cmd::Index { .. } | Cmd::Ripristina { si: true, .. } => {
-            Some(lock::Lock::take(&data, lock::WRITER, "lavoro rifiutato")?)
+        Cmd::Crawl { .. } | Cmd::Refresh | Cmd::Import { .. } | Cmd::Kiwix | Cmd::Compact | Cmd::Index { .. } | Cmd::Restore { yes: true, .. } => {
+            Some(lock::Lock::take(&data, lock::WRITER, "job refused")?)
         }
         _ => None,
     };
-    // Con crawl.lang_model = "fasttext" il modello della lingua serve ai lavori che leggono le pagine.
-    if matches!(cli.cmd, Cmd::Crawl { .. } | Cmd::Aggiorna | Cmd::Kiwix) {
+    // With crawl.lang_model = "fasttext" the jobs that read pages need the language model.
+    if matches!(cli.cmd, Cmd::Crawl { .. } | Cmd::Refresh | Cmd::Kiwix) {
         text::langid::ensure_model(&data).await;
     }
     match cli.cmd {
@@ -284,32 +298,40 @@ async fn main() -> Result<()> {
             config::set_current(cfg.clone());
             crawl::run(crawl_config(&cfg, data, false)?).await
         }
-        Cmd::Aggiorna => crawl::run(crawl_config(&cfg, data, true)?).await,
-        Cmd::Importa { sorgente, max_pages } => import::run(&data, &sorgente, max_pages.unwrap_or(cfg.crawl.max_pages)).await,
+        Cmd::Refresh => crawl::run(crawl_config(&cfg, data, true)?).await,
+        Cmd::Import { source, max_pages } => {
+            // import::run takes the Italian keywords of earlier versions.
+            let source = match source.as_str() {
+                "latest" => "ultimo".to_string(),
+                "all" => "tutti".to_string(),
+                _ => source,
+            };
+            import::run(&data, &source, max_pages.unwrap_or(cfg.crawl.max_pages)).await
+        }
         Cmd::Kiwix => kiwix::run(&data).await,
-        Cmd::Backup { completo } => {
+        Cmd::Backup { full } => {
             let _lock = lock::Lock::take(&data, "backup.lock", "backup")?;
             let (data, base, cfg_file) = (data.clone(), base.clone(), config_path.clone());
-            let full = completo || cfg.backup.full;
+            let full = full || cfg.backup.full;
             tokio::task::spawn_blocking(move || backup::create(&data, &base, cfg_file.as_deref(), &backup::dir(&base), full).map(|_| ())).await?
         }
-        Cmd::Ripristina { file, si } => {
+        Cmd::Restore { file, yes } => {
             let (data, base) = (data.clone(), base.clone());
-            tokio::task::spawn_blocking(move || backup::restore(&data, &base, &file, si)).await?
+            tokio::task::spawn_blocking(move || backup::restore(&data, &base, &file, yes)).await?
         }
-        Cmd::Compatta => {
+        Cmd::Compact => {
             let (n, trimmed) = store::compact(&data.join("crawl.db"), cfg.crawl.queue_per_host, cfg.crawl.max_frontier)?;
-            tracing::info!("compresse {n} pagine, tolti {trimmed} indirizzi in coda oltre il necessario");
+            tracing::info!("compressed {n} pages, removed {trimmed} surplus queued URLs");
             Ok(())
         }
-        Cmd::Modello { quale } => {
-            let (sem, rer, lid, img) = match quale.as_deref() {
+        Cmd::Model { which } => {
+            let (sem, rer, lid, img) = match which.as_deref() {
                 None => (true, cfg.rerank.enabled, cfg.crawl.lang_model != "whatlang", cfg.images.enabled),
-                Some("semantico") => (true, false, false, false),
+                Some("semantic" | "semantico") => (true, false, false, false),
                 Some("reranker") => (false, true, false, false),
-                Some("lingua") => (false, false, true, false),
-                Some("immagini") => (false, false, false, true),
-                Some(x) => anyhow::bail!("modello sconosciuto «{x}»: semantico, reranker, lingua o immagini"),
+                Some("language" | "lingua") => (false, false, true, false),
+                Some("images" | "immagini") => (false, false, false, true),
+                Some(x) => anyhow::bail!("unknown model \"{x}\": semantic, reranker, language or images"),
             };
             if lid {
                 text::langid::download(&data).await?;
@@ -325,58 +347,67 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
-        Cmd::Liste { quale } => lists::update(&data, quale.as_deref()).await,
-        Cmd::Index { nuove } => {
+        Cmd::Lists { which } => lists::update(&data, which.as_deref()).await,
+        Cmd::Index { new } => {
             let semantic = cfg.semantic.enabled && semantic::download::is_present(&data);
-            // Senza un indice già costruito (installazione nuova) si fa la ricostruzione completa.
-            if nuove && data.join("index").join(index::BUILD_INFO).exists() {
+            // Without an index already built (fresh install) do a full rebuild.
+            if new && data.join("index").join(index::BUILD_INFO).exists() {
                 tokio::task::spawn_blocking(move || index::add_new(&data)).await??;
             } else {
                 tokio::task::spawn_blocking(move || index::build(&data)).await??;
             }
             if semantic {
-                tracing::info!("per la ricerca semantica: scandaglio vettori (calcola solo le pagine nuove o cambiate)");
+                tracing::info!("for semantic search: scandaglio vectors (computes only new or changed pages)");
             }
             Ok(())
         }
-        Cmd::Password { rimuovi } => admin::auth::set_from_terminal(&data, rimuovi),
-        Cmd::Mappe { parte, rifai } => {
-            let _lock = lock::Lock::take(&data, "mappe.lock", "scaricamento delle mappe")?;
-            maps::download(&data, parte.as_deref(), rifai).await
+        Cmd::Password { remove } => admin::auth::set_from_terminal(&data, remove),
+        Cmd::Maps { part, redownload } => {
+            let _lock = lock::Lock::take(&data, "mappe.lock", "map download")?;
+            // maps::download takes the Italian part names of earlier versions.
+            let part = part.map(|p| match p.as_str() {
+                "tiles" => "tile".to_string(),
+                "terrain" => "terreno".to_string(),
+                "addresses" => "indirizzi".to_string(),
+                "places" => "luoghi".to_string(),
+                "files" => "file".to_string(),
+                _ => p,
+            });
+            maps::download(&data, part.as_deref(), redownload).await
         }
         Cmd::Mcp => {
             let path = config_path.clone();
             tokio::task::spawn_blocking(move || mcp::serve(&data, path)).await?
         }
-        Cmd::Lingue => {
+        Cmd::Langs => {
             for p in i18n::export(&base.join("lang"))? {
-                println!("creato: {}", p.display());
+                println!("created: {}", p.display());
             }
-            println!("lingue disponibili: {}", i18n::available().iter().map(|(c, n)| format!("{c} ({n})")).collect::<Vec<_>>().join(", "));
+            println!("available languages: {}", i18n::available().iter().map(|(c, n)| format!("{c} ({n})")).collect::<Vec<_>>().join(", "));
             Ok(())
         }
-        Cmd::Vettori => {
-            anyhow::ensure!(cfg.semantic.enabled, "ricerca semantica spenta (semantic.enabled = false)");
+        Cmd::Vectors => {
+            anyhow::ensure!(cfg.semantic.enabled, "semantic search is off (semantic.enabled = false)");
             let n = tokio::task::spawn_blocking(move || semantic::compute(&data)).await??;
-            tracing::info!("vettori calcolati: {n}");
+            tracing::info!("vectors computed: {n}");
             Ok(())
         }
-        Cmd::Immagini => {
-            anyhow::ensure!(cfg.images.enabled, "immagini cercate per contenuto spente (images.enabled = false)");
+        Cmd::Images => {
+            anyhow::ensure!(cfg.images.enabled, "image search by content is off (images.enabled = false)");
             let s = vision::job::run(&data).await?;
-            tracing::info!("vettori delle immagini: {}", s.describe());
+            tracing::info!("image vectors: {}", s.describe());
             Ok(())
         }
-        Cmd::Qualita { addestra: Some(input), prova, uscita } => {
-            let out = uscita.unwrap_or_else(|| data.join("models").join("qualita.json"));
+        Cmd::Quality { train: Some(input), test, output } => {
+            let out = output.unwrap_or_else(|| data.join("models").join("qualita.json"));
             if let Some(dir) = out.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            tokio::task::spawn_blocking(move || quality::train::train(&data, &input, prova.as_deref(), &out)).await?
+            tokio::task::spawn_blocking(move || quality::train::train(&data, &input, test.as_deref(), &out)).await?
         }
-        Cmd::Qualita { .. } => {
+        Cmd::Quality { .. } => {
             let s = tokio::task::spawn_blocking(move || quality::run(&data)).await??;
-            tracing::info!("qualità dei testi: {}", s.describe());
+            tracing::info!("text quality: {}", s.describe());
             Ok(())
         }
         Cmd::Serve { addr } => {
@@ -390,71 +421,71 @@ async fn main() -> Result<()> {
             let ctx = admin::Context { data, config: config_path.clone(), server_addr: cfg.server.addr.clone() };
             admin::serve(ctx, &addr, cfg.admin.allow_remote).await
         }
-        Cmd::Valuta { variants, solo, senza_salvare, verifica, profilo } => {
-            // Le varianti cambiano solo alcuni valori del file di configurazione in uso.
+        Cmd::Evaluate { variants, only, no_save, check, profile } => {
+            // Variants change only some values of the configuration file in use.
             let text = config_path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-            let opts = eval::Options { only: solo, save: !senza_salvare, check_only: verifica, profile: profilo };
+            let opts = eval::Options { only, save: !no_save, check_only: check, profile };
             tokio::task::spawn_blocking(move || eval::command(&data, &text, &variants, &opts)).await?
         }
-        Cmd::Search { query, page, profilo } => {
+        Cmd::Search { query, page, profile } => {
             let mut engine = search::Engine::open(&data.join("index"))?;
-            // Come il server pubblico: semantica se accesa, pesi dei siti, reranker secondo [rerank].
+            // Like the public server: semantic search if enabled, site weights, reranker per [rerank].
             engine.set_semantic(cfg.semantic.enabled.then(|| search::Semantic::load(&data)).flatten());
             engine.set_visual(search::Visual::load(&data));
             engine.set_boosts(search::Boosts::load(&data).unwrap_or_default());
             engine.warm_up();
-            let profile = match profilo.as_deref() {
+            let profile = match profile.as_deref() {
                 Some(k) => Some(std::sync::Arc::new(profiles::Active::new(std::sync::Arc::new(profiles::store::find(&data, k)?), &cfg)?)),
                 None => None,
             };
             let opts = search::SearchOptions { page, profile, ..Default::default() };
             let r = engine.search(&query.join(" "), &opts)?;
-            println!("{} risultati in {:.1} ms", r.total, r.took_ms);
+            println!("{} results in {:.1} ms", r.total, r.took_ms);
             if let Some(s) = &r.suggestion {
-                println!("Forse cercavi: {s}");
+                println!("Did you mean: {s}");
             }
             for (i, h) in r.hits.iter().enumerate() {
-                let q = h.quality.map(|q| format!(" qualità={q:.1}")).unwrap_or_default();
-                println!("{:>2}. {}\n    {}  [{}] pr={:.2} punteggio={:.2}{q}", i + 1 + (page - 1) * r.per_page, h.title, h.url, h.lang, h.pagerank, h.score);
+                let q = h.quality.map(|q| format!(" quality={q:.1}")).unwrap_or_default();
+                println!("{:>2}. {}\n    {}  [{}] pr={:.2} score={:.2}{q}", i + 1 + (page - 1) * r.per_page, h.title, h.url, h.lang, h.pagerank, h.score);
             }
             if !r.related.is_empty() {
-                println!("Ricerche correlate: {}", r.related.join(" · "));
+                println!("Related searches: {}", r.related.join(" · "));
             }
             Ok(())
         }
     }
 }
 
-/// Crea configurazione e semi accanto all'eseguibile, senza toccare quelli esistenti.
-fn init(cartella: Option<PathBuf>) -> Result<()> {
-    let dir = match cartella {
+/// Create configuration and seeds next to the executable, leaving existing ones untouched.
+fn init(dir: Option<PathBuf>) -> Result<()> {
+    let dir = match dir {
         Some(d) => {
             std::fs::create_dir_all(&d)?;
             d
         }
-        None => config::exe_dir().context("cartella dell'eseguibile non trovata")?,
+        None => config::exe_dir().context("executable folder not found")?,
     };
     for (name, text) in [(config::FILE_NAME, config::TEMPLATE), ("seeds.txt", config::SEEDS_TEMPLATE)] {
         let path = dir.join(name);
         if path.exists() {
-            println!("esiste già, lasciato com'è: {}", path.display());
+            println!("already exists, left as is: {}", path.display());
         } else {
-            std::fs::write(&path, text).with_context(|| format!("scrittura di {}", path.display()))?;
-            println!("creato: {}", path.display());
+            std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+            println!("created: {}", path.display());
         }
     }
-    println!("i dati andranno in: {}", dir.join("data").display());
+    println!("data will go in: {}", dir.join("data").display());
     Ok(())
 }
 
-/// Opzioni del crawler dalla configurazione; `refresh` per l'aggiornamento.
+/// Crawler options from the configuration; `refresh` for the refresh job.
 fn crawl_config(cfg: &config::Config, data: PathBuf, refresh: bool) -> Result<crawl::CrawlConfig> {
     let c = &cfg.crawl;
     let seeds = if refresh {
         vec![]
     } else {
         std::fs::read_to_string(&c.seeds)
-            .with_context(|| format!("lettura di {}", c.seeds.display()))?
+            .with_context(|| format!("reading {}", c.seeds.display()))?
             .lines()
             .map(str::trim)
             .filter(|l| !l.is_empty() && !l.starts_with('#'))

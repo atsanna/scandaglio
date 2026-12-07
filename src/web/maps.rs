@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scheda Mappe: pagina con MapLibre, ricerca dei luoghi (GeoNames), tile e file
-//! statici letti da data/mappe. Nessuna richiesta a server esterni.
+//! Maps tab: page with MapLibre, place search (GeoNames), tiles and static
+//! files read from data/mappe. No requests to external servers.
 
 use super::layout::{brand, page, title, SEARCH_ICON};
 use super::params::Params;
@@ -17,13 +17,13 @@ use std::sync::Arc;
 
 const SCRIPT: &str = include_str!("maps.js");
 const CLASSES: &str = "PAHTLSRVUX";
-/// Categorie dei punti di interesse (le stesse chiavi dello script della mappa).
+/// Point-of-interest categories (the same keys as in the map script).
 const POI_GROUPS: [&str; 28] = [
     "food", "cafe", "bar", "hotel", "museum", "theatre", "sight", "worship", "school", "library", "hospital", "pharmacy", "health", "grocery", "shop", "park",
     "beach", "station", "bus", "transport", "parking", "fuel", "bank", "post", "police", "townhall", "sport", "peak",
 ];
 
-/// Paese preferito nei risultati, secondo la lingua dell'interfaccia.
+/// Preferred country in the results, according to the interface language.
 fn country(l: L) -> &'static str {
     match l.code() {
         "it" => "IT",
@@ -52,7 +52,7 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
         crate::config::current().maps.tilt_3d,
         crate::config::current().maps.shadow_3d,
         crate::config::current().maps.max_pitch,
-        // JSON già valido: l'attributo data-t intero viene poi messo in HTML una volta sola.
+        // Already valid JSON: the whole data-t attribute is then HTML-escaped only once.
         serde_json::Value::Object(POI_GROUPS.iter().map(|k| (k.to_string(), serde_json::Value::from(l.t(&format!("maps.poi.{k}"))))).collect()),
         esc(l.t("maps.bpoi")),
         esc(l.t("maps.bpoi_title")),
@@ -68,11 +68,11 @@ pub(crate) async fn maps_page(State(app): State<Arc<AppState>>, headers: HeaderM
     );
     let ph = esc(l.t("maps.placeholder"));
     let body = format!(
-        r#"<div class="mapapp"><header class="maptop">{}<form action="/mappe" method="get" role="search" id="mf"><div class="search">
+        r#"<div class="mapapp"><header class="maptop">{}<form action="/maps" method="get" role="search" id="mf"><div class="search">
 <input id="q" name="q" type="search" value="{}" aria-label="{ph}" placeholder="{ph}" autocomplete="off" spellcheck="false" enterkeyhint="search">
 <button type="submit" aria-label="{ph}">{SEARCH_ICON}</button></div></form>{}</header>
 <aside id="mp" hidden></aside><div id="map" data-t="{}">{}</div></div>
-<link rel="stylesheet" href="/mappe/lib/maplibre-gl.css"><script src="/mappe/lib/maplibre-gl.js"></script>"#,
+<link rel="stylesheet" href="/maps/lib/maplibre-gl.css"><script src="/maps/lib/maplibre-gl.js"></script>"#,
         brand(l),
         esc(&p.q()),
         super::verticals::tabs(&p, l, Some("maps")),
@@ -91,12 +91,12 @@ pub(crate) async fn maps_search(State(app): State<Arc<AppState>>, headers: Heade
     let l = Prefs::from_headers(&headers).l;
     let q: String = f.q.chars().take(200).collect();
     let data = app.data.clone();
-    // Con un numero civico prima gli indirizzi, poi i luoghi.
+    // With a house number, addresses first, then places.
     let res = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<crate::maps::places::Place>> {
         let mut list = crate::maps::serve::search_addresses(&data, &q, 8, l.code())?;
         let places = crate::maps::serve::search(&data, &q, country(l), l.code(), 12)?;
         let pois = crate::maps::serve::search_pois(&data, &q, 6, l.code())?;
-        // Il nome esatto di un luogo («la caletta») viene prima dei punti di interesse.
+        // The exact name of a place («la caletta») comes before points of interest.
         let exact = places.first().is_some_and(|p| p.name.eq_ignore_ascii_case(q.trim()));
         if exact {
             list.extend(places);
@@ -121,7 +121,7 @@ pub(crate) struct Near {
     lon: f64,
 }
 
-/// Il comune più vicino a un punto: {"town": "Roma"} (o null).
+/// The municipality nearest to a point: {"town": "Roma"} (or null).
 pub(crate) async fn maps_near(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(n): Query<Near>) -> Response {
     let data = app.data.clone();
     let lang = Prefs::from_headers(&headers).l.code();
@@ -134,7 +134,7 @@ pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: Header
     let info = crate::maps::serve::info(&app.data);
     let max = info.map_or(crate::config::current().maps.max_zoom, |(z, _)| z);
     let mut style = crate::maps::style::style(l.code(), max);
-    // Vista limitata ai pacchetti scaricati: la pagina usa il riquadro come confine.
+    // View limited to the downloaded packages: the page uses the bounding box as its limit.
     if let Some((_, b)) = info {
         style["metadata"] = serde_json::json!({ "scandaglio:bounds": b });
     }
@@ -147,7 +147,7 @@ pub(crate) async fn maps_style(State(app): State<Arc<AppState>>, headers: Header
     if let Some(z) = crate::maps::serve::dem_info(&app.data) {
         crate::maps::style::add_terrain(&mut style, z);
     }
-    // Indirizzi delle tile con la versione dell'archivio (vedi serve::versions).
+    // Tile addresses with the archive version (see serve::versions).
     let (sat, orto, dem) = crate::maps::serve::versions(&app.data);
     for (src, v) in [("sat", sat), ("orto", orto), ("dem", dem), ("dem-hs", dem)] {
         if let Some(tiles) = style["sources"][src]["tiles"].as_array_mut() {
@@ -173,7 +173,7 @@ pub(crate) async fn maps_tile(State(app): State<Arc<AppState>>, Path((z, x, y)):
             }
             r
         }
-        // Tile assente (mare aperto o fuori dall'area scaricata): tile vuota.
+        // Missing tile (open sea or outside the downloaded area): empty tile.
         Ok(Ok(None)) => ([cache], Vec::<u8>::new()).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -184,7 +184,7 @@ pub(crate) async fn maps_sat(State(app): State<Arc<AppState>>, Path((z, x, y)): 
     let cache = (header::CACHE_CONTROL, "public, max-age=86400");
     match tokio::task::spawn_blocking(move || crate::maps::serve::sat_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/webp"), cache], bytes).into_response(),
-        // Nessuna tile: non va ricordata, l'archivio può arrivare o crescere.
+        // No tile: do not cache this, the archive may arrive or grow.
         Ok(Ok(None)) => (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-cache")]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -195,7 +195,7 @@ pub(crate) async fn maps_ortho(State(app): State<Arc<AppState>>, Path((z, x, y))
     let cache = (header::CACHE_CONTROL, "public, max-age=86400");
     match tokio::task::spawn_blocking(move || crate::maps::serve::ortho_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/webp"), cache], bytes).into_response(),
-        // Nessuna tile: non va ricordata, l'archivio può arrivare o crescere.
+        // No tile: do not cache this, the archive may arrive or grow.
         Ok(Ok(None)) => (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-cache")]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -206,13 +206,13 @@ pub(crate) async fn maps_dem(State(app): State<Arc<AppState>>, Path((z, x, y)): 
     let cache = (header::CACHE_CONTROL, "public, max-age=604800");
     match tokio::task::spawn_blocking(move || crate::maps::serve::dem_tile(&data, z, x, y)).await {
         Ok(Ok(Some(bytes))) => ([(header::CONTENT_TYPE, "image/png"), cache], bytes).into_response(),
-        // Nessuna tile: non va ricordata, l'archivio può arrivare o crescere.
+        // No tile: do not cache this, the archive may arrive or grow.
         Ok(Ok(None)) => (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-cache")]).into_response(),
         _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
-/// File di MapLibre: solo i tre scaricati da «scandaglio mappe».
+/// MapLibre files: only the three downloaded by «scandaglio maps».
 pub(crate) async fn maps_lib(State(app): State<Arc<AppState>>, Path(file): Path<String>) -> Response {
     let mime = match file.as_str() {
         "maplibre-gl.js" => "text/javascript; charset=utf-8",
@@ -223,7 +223,7 @@ pub(crate) async fn maps_lib(State(app): State<Arc<AppState>>, Path(file): Path<
     static_file(&crate::maps::dir(&app.data).join("maplibre").join(&file), mime).await
 }
 
-/// Glifi dei font: nome fra quelli scaricati e intervallo «0-255.pbf».
+/// Font glyphs: name among the downloaded ones and range «0-255.pbf».
 pub(crate) async fn maps_font(State(app): State<Arc<AppState>>, Path((stack, range)): Path<(String, String)>) -> Response {
     let font = stack.split(',').map(str::trim).find(|f| crate::maps::assets::FONTS.contains(f));
     let valid = range.strip_suffix(".pbf").and_then(|r| r.split_once('-')).is_some_and(|(a, b)| a.parse::<u32>().is_ok() && b.parse::<u32>().is_ok());
@@ -240,7 +240,7 @@ async fn static_file(path: &std::path::Path, mime: &'static str) -> Response {
     }
 }
 
-/// Zoom adatto a mostrare un luogo: città più grandi più da lontano.
+/// Zoom suited to showing a place: bigger cities from further away.
 fn zoom_for(p: &crate::maps::places::Place) -> u8 {
     let k = p.kind.as_str();
     match k.chars().next() {
@@ -255,18 +255,18 @@ fn zoom_for(p: &crate::maps::places::Place) -> u8 {
     }
 }
 
-/// Scheda del luogo accanto ai risultati, come nei motori noti: piccola mappa,
-/// nome, tipo e abitanti; un clic apre la scheda Mappe. Solo se la ricerca è il
-/// nome esatto di una città, area, acqua, rilievo o zona.
+/// Place card next to the results, as in well-known engines: small map,
+/// name, type and population; a click opens the Maps tab. Only if the query is the
+/// exact name of a city, area, body of water, landform or zone.
 pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static str)> {
     if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || crate::maps::packages::downloaded(data).is_empty() {
         return None;
     }
     let found = crate::maps::serve::search(data, q.trim(), country(l), l.code(), 1).ok()?.into_iter().next();
     let found = match found {
-        // Città, aree, acque, rilievi, zone e luoghi singoli (monumenti, siti antichi…) col nome esatto.
+        // Cities, areas, waters, landforms, zones and single places (monuments, ancient sites…) with the exact name.
         Some(f) if f.name.to_lowercase() == q.trim().to_lowercase() && "PAHTLS".contains(f.kind.chars().next().unwrap_or('X')) => f,
-        // Non è il nome di un luogo: forse un punto di interesse («farmacia siniscola»).
+        // Not the name of a place: maybe a point of interest («farmacia siniscola»).
         _ => return poi_card(data, q, l),
     };
     let class = found.kind.chars().next().unwrap_or('S');
@@ -284,7 +284,7 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
     };
     let credit = if wx.is_empty() { String::new() } else { format!(" · {}", l.t("maps.wx_source")) };
     let html = format!(
-        r#"<a class="placecard" href="/mappe?q={}#m={z}/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="{z}"></div><div class="pc"><b>{}</b><span>{} · {}{pop}</span>{wx}<span class="osm">© OpenStreetMap{credit}</span></div></a>"#,
+        r#"<a class="placecard" href="/maps?q={}#m={z}/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="{z}"></div><div class="pc"><b>{}</b><span>{} · {}{pop}</span>{wx}<span class="osm">© OpenStreetMap{credit}</span></div></a>"#,
         super::util::enc(&found.name),
         found.lat,
         found.lon,
@@ -297,10 +297,10 @@ pub(crate) fn place_card(data: &std::path::Path, q: &str, l: L) -> Option<(Strin
     Some((html, MINI_SCRIPT))
 }
 
-/// Il punto di interesse che corrisponde alla ricerca, con la sua categoria
-/// tradotta e il comune: solo se il nome è proprio la ricerca («pantheon») o se
-/// la ricerca ha più parole e le ritrova tutte (nel punto o nella località:
-/// «distributore esso la caletta»). Usato dalla scheda e dalla panoramica AI.
+/// The point of interest matching the query, with its translated category
+/// and municipality: only if the name is exactly the query («pantheon») or if
+/// the query has several words and all of them are found (in the point or in the locality:
+/// «distributore esso la caletta»). Used by the card and by the AI overview.
 struct PoiMatch {
     list: Vec<crate::maps::places::Place>,
     label: String,
@@ -312,9 +312,9 @@ fn poi_match(data: &std::path::Path, q: &str, l: L) -> Option<PoiMatch> {
     let named = crate::maps::serve::search_pois_named(data, q, 6, l.code()).ok()?;
     let (p, names) = named.first()?;
     let kind = p.kind.strip_prefix("S.").unwrap_or(&p.kind);
-    // Una parola sola: il nome (in una qualsiasi lingua: «colosseum») deve essere
-    // proprio quello e la categoria una vera (niente armadietti per pacchi
-    // «Amazon» cercando «amazon»).
+    // A single word: the name (in any language: «colosseum») must be exactly
+    // that and the category a real one (no «Amazon» parcel lockers when
+    // searching «amazon»).
     let exact = names.iter().any(|n| n.to_lowercase() == q.to_lowercase());
     if q.split_whitespace().count() < 2 && (!exact || crate::maps::pois::group(kind).is_none()) {
         return None;
@@ -334,8 +334,8 @@ fn poi_label(kind: &str, l: L) -> String {
     crate::maps::pois::group(kind).map(|g| l.t(&format!("maps.poi.{g}")).to_string()).unwrap_or_else(|| kind.replace('_', " "))
 }
 
-/// Scheda di un punto di interesse; il clic apre la mappa centrata sul punto,
-/// «altri sulla mappa» rifà la ricerca nella scheda Mappe.
+/// Point-of-interest card; a click opens the map centred on the point,
+/// «more on the map» repeats the search in the Maps tab.
 fn poi_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static str)> {
     let m = poi_match(data, q, l)?;
     let p = &m.list[0];
@@ -346,7 +346,7 @@ fn poi_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static s
         String::new()
     };
     let html = format!(
-        r#"<a class="placecard" href="/mappe?q={}#m=18/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="17"></div><div class="pc"><b>{}</b><span>{}{town}</span>{more}<span class="osm">© OpenStreetMap</span></div></a>"#,
+        r#"<a class="placecard" href="/maps?q={}#m=18/{}/{}"><div id="minimap" data-lat="{}" data-lon="{}" data-z="17"></div><div class="pc"><b>{}</b><span>{}{town}</span>{more}<span class="osm">© OpenStreetMap</span></div></a>"#,
         super::util::enc(q.trim()),
         p.lat,
         p.lon,
@@ -358,14 +358,14 @@ fn poi_card(data: &std::path::Path, q: &str, l: L) -> Option<(String, &'static s
     Some((html, MINI_SCRIPT))
 }
 
-/// La scheda della mappa come fonte per la panoramica AI (titolo, indirizzo della
-/// mappa centrata sul punto, testo): il luogo di GeoNames col nome esatto o il
-/// punto di interesse, con i punti simili vicini. None se la ricerca non è un luogo.
+/// The map card as a source for the AI overview (title, address of the map
+/// centred on the point, text): the GeoNames place with the exact name or the
+/// point of interest, with similar points nearby. None if the query is not a place.
 pub(crate) fn ai_place(data: &std::path::Path, q: &str, l: L) -> Option<(String, String, String)> {
     if !crate::config::current().maps.enabled || q.trim().chars().count() < 3 || crate::maps::packages::downloaded(data).is_empty() {
         return None;
     }
-    let url = |lat: f64, lon: f64, z: u8| format!("/mappe?q={}#m={z}/{lat}/{lon}", super::util::enc(q.trim()));
+    let url = |lat: f64, lon: f64, z: u8| format!("/maps?q={}#m={z}/{lat}/{lon}", super::util::enc(q.trim()));
     let place = crate::maps::serve::search(data, q.trim(), country(l), l.code(), 1).ok()?.into_iter().next();
     if let Some(f) = place.filter(|f| f.name.to_lowercase() == q.trim().to_lowercase() && "PAHTLS".contains(f.kind.chars().next().unwrap_or('X'))) {
         let class = f.kind.chars().next().unwrap_or('S');
@@ -387,8 +387,8 @@ pub(crate) fn ai_place(data: &std::path::Path, q: &str, l: L) -> Option<(String,
     Some((p.name.clone(), url(p.lat, p.lon, 18), text))
 }
 
-/// Gruppi dei codici meteo WMO, nell'ordine usato dallo script.
+/// Groups of WMO weather codes, in the order used by the script.
 const WX: [&str; 9] = ["clear", "partly", "cloudy", "fog", "drizzle", "rain", "snow", "showers", "storm"];
 
-/// Carica MapLibre solo quando la pagina ha la scheda del luogo; poi il meteo.
-const MINI_SCRIPT: &str = r##"<script>{const d=document.getElementById("minimap");if(d){const c=document.createElement("link");c.rel="stylesheet";c.href="/mappe/lib/maplibre-gl.css";document.head.append(c);const j=document.createElement("script");j.src="/mappe/lib/maplibre-gl.js";j.onload=async()=>{try{const s=await(await fetch("/mappe/stile.json")).json();s.glyphs=location.origin+s.glyphs;s.sources.osm.tiles=s.sources.osm.tiles.map(u=>location.origin+u);const at=[+d.dataset.lon,+d.dataset.lat];const m=new maplibregl.Map({container:d,style:s,center:at,zoom:+d.dataset.z,interactive:false,attributionControl:false});new maplibregl.Marker({color:"#d33"}).setLngLat(at).addTo(m)}catch(e){d.remove()}};document.head.append(j);const w=document.querySelector(".pcw");if(w){const T=JSON.parse(w.dataset.t);const g=c=>c==0?0:c<=2?1:c==3?2:c<=48?3:c<=57?4:c<=67?5:c<=77?6:c<=82?7:c<=86?6:8;const I=["☀","⛅","☁","🌫","🌦","🌧","❄","🌦","⛈"];const r=x=>Math.round(x);fetch("/meteo?lat="+d.dataset.lat+"&lon="+d.dataset.lon).then(x=>x.ok?x.json():null).then(v=>{if(!v)return;const k=g(v.code);let h=`<span class="now"><i>${I[k]}</i><b>${r(v.temp)}°C</b> ${T.names[k]} · ${r(v.min)}°/${r(v.max)}° · ${T.wind.replace("{v}",r(v.wind))}</span><span class="days">`;for(const x of v.days){const wd=T.days[(new Date(x.date+"T12:00").getDay()+6)%7];h+=`<span>${wd} <i>${I[g(x.code)]}</i> ${r(x.max)}°/${r(x.min)}°</span>`}w.innerHTML=h+"</span>";w.hidden=false}).catch(()=>{})}}}</script>"##;
+/// Loads MapLibre only when the page has the place card; then the weather.
+const MINI_SCRIPT: &str = r##"<script>{const d=document.getElementById("minimap");if(d){const c=document.createElement("link");c.rel="stylesheet";c.href="/maps/lib/maplibre-gl.css";document.head.append(c);const j=document.createElement("script");j.src="/maps/lib/maplibre-gl.js";j.onload=async()=>{try{const s=await(await fetch("/maps/style.json")).json();s.glyphs=location.origin+s.glyphs;s.sources.osm.tiles=s.sources.osm.tiles.map(u=>location.origin+u);const at=[+d.dataset.lon,+d.dataset.lat];const m=new maplibregl.Map({container:d,style:s,center:at,zoom:+d.dataset.z,interactive:false,attributionControl:false});new maplibregl.Marker({color:"#d33"}).setLngLat(at).addTo(m)}catch(e){d.remove()}};document.head.append(j);const w=document.querySelector(".pcw");if(w){const T=JSON.parse(w.dataset.t);const g=c=>c==0?0:c<=2?1:c==3?2:c<=48?3:c<=57?4:c<=67?5:c<=77?6:c<=82?7:c<=86?6:8;const I=["☀","⛅","☁","🌫","🌦","🌧","❄","🌦","⛈"];const r=x=>Math.round(x);fetch("/weather?lat="+d.dataset.lat+"&lon="+d.dataset.lon).then(x=>x.ok?x.json():null).then(v=>{if(!v)return;const k=g(v.code);let h=`<span class="now"><i>${I[k]}</i><b>${r(v.temp)}°C</b> ${T.names[k]} · ${r(v.min)}°/${r(v.max)}° · ${T.wind.replace("{v}",r(v.wind))}</span><span class="days">`;for(const x of v.days){const wd=T.days[(new Date(x.date+"T12:00").getDay()+6)%7];h+=`<span>${wd} <i>${I[g(x.code)]}</i> ${r(x.max)}°/${r(x.min)}°</span>`}w.innerHTML=h+"</span>";w.hidden=false}).catch(()=>{})}}}</script>"##;

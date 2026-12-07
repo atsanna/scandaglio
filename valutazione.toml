@@ -1,4 +1,4 @@
-# Scandaglio ranking test set (scandaglio valuta).
+# Scandaglio ranking test set (scandaglio evaluate).
 #
 # Each [[query]] is a search: text, lang (searcher's language), kind (nav =
 # looking for a specific site, info = looking for information), notes, and the

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Claude con l'API Messages di Anthropic (HTTP diretto: non c'è un SDK
-//! ufficiale per Rust), in streaming. Ripiego lato server attivo: se il
-//! modello rifiuta per i filtri di sicurezza, risponde un altro modello.
+//! Claude through Anthropic's Messages API (plain HTTP: there is no official
+//! Rust SDK), streamed. Server-side fallback enabled: if the model refuses
+//! because of safety filters, another model answers.
 
 use super::{prompt, sse::SseLines, AiConfig};
 use anyhow::{bail, Result};
@@ -12,7 +12,7 @@ use tokio::sync::mpsc::UnboundedSender;
 const VERSION: &str = "2026-10-21";
 const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 
-/// Manda i pezzi di testo su `tx` man mano che arrivano; restituisce il testo intero.
+/// Sends the pieces of text on `tx` as they arrive; returns the whole text.
 pub async fn stream(client: &reqwest::Client, cfg: &AiConfig, key: &str, messages: &[prompt::Message], tx: &UnboundedSender<String>) -> Result<String> {
     let msgs: Vec<Value> = messages.iter().map(|m| json!({ "role": m.role, "content": m.content })).collect();
     let body = json!({
@@ -36,7 +36,7 @@ pub async fn stream(client: &reqwest::Client, cfg: &AiConfig, key: &str, message
     let status = resp.status();
     if !status.is_success() {
         let v: Value = resp.json().await.unwrap_or_default();
-        let msg = v.pointer("/error/message").and_then(|m| m.as_str()).unwrap_or("errore sconosciuto");
+        let msg = v.pointer("/error/message").and_then(|m| m.as_str()).unwrap_or("unknown error");
         bail!("Anthropic {status}: {msg}");
     }
     let (mut lines, mut text) = (SseLines::default(), String::new());
@@ -49,8 +49,8 @@ pub async fn stream(client: &reqwest::Client, cfg: &AiConfig, key: &str, message
                     text.push_str(t);
                     let _ = tx.send(t.to_string());
                 }
-                Some("message_delta") if v["delta"]["stop_reason"] == "refusal" => bail!("il modello non ha risposto a questa domanda"),
-                Some("error") => bail!("Anthropic: {}", v.pointer("/error/message").and_then(|m| m.as_str()).unwrap_or("errore")),
+                Some("message_delta") if v["delta"]["stop_reason"] == "refusal" => bail!("the model did not answer this question"),
+                Some("error") => bail!("Anthropic: {}", v.pointer("/error/message").and_then(|m| m.as_str()).unwrap_or("error")),
                 _ => {}
             }
         }

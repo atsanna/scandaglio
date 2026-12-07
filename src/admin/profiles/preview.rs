@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Anteprima di un profilo: la stessa ricerca senza profilo e con il profilo,
-//! i primi 10 risultati affiancati, con lo spostamento di ogni risultato; e il
-//! pulsante per valutarlo sull'insieme di prova.
+//! Profile preview: the same search without and with the profile, the first
+//! 10 results side by side, with how far each result moved; and the button to
+//! evaluate it on the test set.
 
 use super::super::layout::token_field;
 use super::super::AdminState;
@@ -14,7 +14,7 @@ use crate::web::esc;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Risultati mostrati per parte.
+/// Results shown per side.
 const TOP: usize = 10;
 
 fn list(l: L, r: &Results, before: Option<&HashMap<&str, usize>>) -> String {
@@ -35,7 +35,7 @@ fn list(l: L, r: &Results, before: Option<&HashMap<&str, usize>>) -> String {
     s + "</ol>"
 }
 
-/// Il riquadro dell'anteprima per il profilo `key` (o il primo) e la ricerca `q`.
+/// The preview panel for profile `key` (or the first one) and query `q`.
 pub fn card(state: &AdminState, l: L, profiles: &[Profile], key: Option<&str>, q: &str) -> String {
     let Some(chosen) = key.and_then(|k| profiles.iter().find(|p| p.key == k)).or(profiles.first()) else { return String::new() };
     let lang = l.code();

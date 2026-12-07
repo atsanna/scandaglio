@@ -1,37 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Controllo e pulizia di un profilo prima di accettarlo: chiave, siti, lingue,
-//! tipi, parole dell'indirizzo, pesi e valori di ordinamento.
+//! Checking and cleaning a profile before accepting it: key, sites, languages,
+//! types, URL words, weights and ranking values.
 
 use super::{overrides, Profile};
 use crate::config::Config;
 use anyhow::{bail, ensure, Result};
 
-/// Voci al massimo in ogni elenco (siti, parole…): oltre, la query diventa pesante.
+/// Maximum entries in each list (sites, words…): beyond this the query gets heavy.
 pub const MAX_ITEMS: usize = 300;
-/// Peso massimo di un sito (come nella pagina Pesi dei siti).
+/// Maximum weight of a site (as on the Site weights page).
 pub const MAX_WEIGHT: f32 = 10.0;
-/// Tipi di pagina riconosciuti dai dati strutturati (index::write, parse::rich).
+/// Page types recognized from structured data (index::write, parse::rich).
 pub const KINDS: [&str; 4] = ["video", "prodotto", "ricetta", "evento"];
-/// Tipi di file dell'indice.
+/// File types in the index.
 pub const FILETYPES: [&str; 11] = ["html", "pdf", "doc", "docx", "odt", "txt", "rtf", "xls", "xlsx", "ppt", "pptx"];
 
-/// Le parole di un pezzo d'indirizzo ("/news/sport/" → news, sport), come le
-/// separa l'indice (tutto ciò che non è lettera o cifra divide).
+/// The words of a URL fragment ("/news/sport/" → news, sport), split as the
+/// index splits them (anything that is not a letter or digit separates).
 pub fn path_words(s: &str) -> Vec<String> {
     s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
 }
 
-/// Una chiave valida: minuscole, cifre, - e _, da 1 a 40 caratteri.
+/// A valid key: lowercase letters, digits, - and _, from 1 to 40 characters.
 pub fn valid_key(k: &str) -> bool {
     (1..=40).contains(&k.len()) && k != super::NONE && k.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
 }
 
 fn clean_list(name: &str, v: &mut Vec<String>, f: impl Fn(&str) -> Option<String>) -> Result<()> {
-    ensure!(v.len() <= MAX_ITEMS, "{name}: al massimo {MAX_ITEMS} voci");
+    ensure!(v.len() <= MAX_ITEMS, "{name}: at most {MAX_ITEMS} entries");
     let mut out: Vec<String> = Vec::with_capacity(v.len());
     for raw in v.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
-        let Some(x) = f(raw) else { bail!("{name}: «{raw}» non valido") };
+        let Some(x) = f(raw) else { bail!("{name}: '{raw}' is not valid") };
         if !out.contains(&x) {
             out.push(x);
         }
@@ -58,15 +58,15 @@ fn path(s: &str) -> Option<String> {
     (!path_words(s).is_empty() && s.len() <= 100).then(|| s.to_string())
 }
 
-/// Pulisce il profilo (spazi, doppioni, siti scritti come indirizzi) e lo
-/// controlla; i valori di ordinamento si provano sulla configurazione `cfg`.
+/// Cleans the profile (spaces, duplicates, sites written as URLs) and checks
+/// it; the ranking values are tried on the configuration `cfg`.
 pub fn check(p: &mut Profile, cfg: &Config) -> Result<()> {
     p.key = p.key.trim().to_lowercase();
     p.name = p.name.trim().to_string();
     p.description = p.description.trim().to_string();
-    ensure!(valid_key(&p.key), "chiave «{}» non valida: minuscole, cifre, - e _ (al massimo 40)", p.key);
-    ensure!(!p.name.is_empty(), "il profilo «{}» non ha un nome", p.key);
-    ensure!(p.name.chars().count() <= 60, "nome troppo lungo (al massimo 60 caratteri)");
+    ensure!(valid_key(&p.key), "invalid key '{}': lowercase letters, digits, - and _ (at most 40)", p.key);
+    ensure!(!p.name.is_empty(), "the profile '{}' has no name", p.key);
+    ensure!(p.name.chars().count() <= 60, "name too long (at most 60 characters)");
     for m in [&mut p.names, &mut p.descriptions] {
         m.retain(|k, v| {
             *v = v.trim().to_string();
@@ -83,10 +83,10 @@ pub fn check(p: &mut Profile, cfg: &Config) -> Result<()> {
     clean_list(&named("exclude_kinds"), &mut p.exclude_kinds, word)?;
     clean_list(&named("paths"), &mut p.paths, path)?;
     clean_list(&named("exclude_paths"), &mut p.exclude_paths, path)?;
-    ensure!(p.max_age_days <= 36_500, "{k}: max_age_days al massimo 36500");
-    ensure!(p.boosts.len() <= MAX_ITEMS, "{k}: al massimo {MAX_ITEMS} pesi");
+    ensure!(p.max_age_days <= 36_500, "{k}: max_age_days at most 36500");
+    ensure!(p.boosts.len() <= MAX_ITEMS, "{k}: at most {MAX_ITEMS} weights");
     for b in &mut p.boosts {
-        ensure!(b.weight > 0.0 && b.weight <= MAX_WEIGHT, "{k}: il peso di un sito va da 0 (escluso) a {MAX_WEIGHT}; per togliere un sito usa exclude_sites");
+        ensure!(b.weight > 0.0 && b.weight <= MAX_WEIGHT, "{k}: a site weight ranges from 0 (excluded) to {MAX_WEIGHT}; to remove a site use exclude_sites");
         clean_list(&named("boosts"), &mut b.sites, site)?;
     }
     p.boosts.retain(|b| !b.sites.is_empty());
@@ -96,12 +96,12 @@ pub fn check(p: &mut Profile, cfg: &Config) -> Result<()> {
     Ok(())
 }
 
-/// Controlla un elenco intero: ogni profilo e chiavi tutte diverse.
+/// Checks a whole list: each profile, and that all keys are distinct.
 pub fn check_all(list: &mut [Profile], cfg: &Config) -> Result<()> {
     for i in 0..list.len() {
         check(&mut list[i], cfg)?;
         let k = &list[i].key;
-        ensure!(!list[..i].iter().any(|o| &o.key == k), "due profili hanno la chiave «{k}»");
+        ensure!(!list[..i].iter().any(|o| &o.key == k), "two profiles have the key '{k}'");
     }
     Ok(())
 }
@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[test]
-    fn pulizia() {
+    fn cleaning() {
         let cfg = Config::default();
         let mut p = base();
         p.sites = vec!["https://www.Esempio.it/pagina".into(), "esempio.it".into(), " ".into()];
@@ -137,7 +137,7 @@ mod tests {
     }
 
     #[test]
-    fn errori() {
+    fn errors() {
         let cfg = Config::default();
         let wrong = |f: &dyn Fn(&mut Profile)| {
             let mut p = base();
@@ -160,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn parole_dell_indirizzo() {
+    fn url_words() {
         assert_eq!(path_words("/news/Sport/"), vec!["news", "sport"]);
         assert_eq!(path_words("blogspot"), vec!["blogspot"]);
         assert!(path_words("//").is_empty());

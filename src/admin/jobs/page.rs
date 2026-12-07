@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina dei lavori: quelli in corso, i pulsanti per avviarne, la cronologia.
+//! Jobs page: the running ones, the buttons to start them, the history.
 
 use super::{now, Finished, Running, Then};
 use crate::admin::format::{duration, int, time};
@@ -16,7 +16,7 @@ use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// "12.345 domini, aggiornata il …" oppure "Lista non ancora scaricata".
+/// "12,345 domains, updated on …" or "List not downloaded yet".
 fn safesearch_status(l: L, data: &std::path::Path) -> String {
     let path = data.join(crate::index::safesearch::LIST);
     let Ok(meta) = std::fs::metadata(&path) else { return l.t("admin.jobs.safe_none").into() };
@@ -25,7 +25,7 @@ fn safesearch_status(l: L, data: &std::path::Path) -> String {
     l.f("admin.jobs.safe_status", &[("n", &int(lines as u64, l)), ("when", &time(when, l))])
 }
 
-/// "45.000 regole, aggiornata il …" oppure "lista non ancora scaricata".
+/// "45,000 rules, updated on …" or "list not downloaded yet".
 fn tracker_status(l: L, data: &std::path::Path) -> String {
     let path = data.join(crate::trackers::LIST);
     let Ok(meta) = std::fs::metadata(&path) else { return l.t("admin.jobs.tracker_none").into() };
@@ -34,7 +34,7 @@ fn tracker_status(l: L, data: &std::path::Path) -> String {
     l.f("admin.jobs.tracker_status", &[("n", &int(rules as u64, l)), ("when", &time(when, l))])
 }
 
-/// Ultime righe di un registro.
+/// Last lines of a log.
 fn tail(path: &PathBuf, lines: usize) -> String {
     let text = std::fs::read(path).map(|b| String::from_utf8_lossy(&b[b.len().saturating_sub(64 * 1024)..]).into_owned());
     let text = text.unwrap_or_default();
@@ -46,7 +46,7 @@ fn tail(path: &PathBuf, lines: usize) -> String {
 pub struct PageParams {
     ok: Option<String>,
     err: Option<String>,
-    /// Filtri del catalogo di Kiwix: lingua (ISO 639-3) e progetto.
+    /// Kiwix catalog filters: language (ISO 639-3) and project.
     kl: Option<String>,
     kp: Option<String>,
 }
@@ -55,7 +55,7 @@ fn job_name(l: L, label: &str) -> &'static str {
     l.t(&format!("admin.job.{label}"))
 }
 
-/// Riquadro di un lavoro in corso, con il registro e il pulsante per fermarlo.
+/// Panel of a running job, with its log and the button to stop it.
 fn running_card(state: &AdminState, l: L, r: &Running, lane: &str) -> String {
     let then = match r.then {
         Then::Index => format!(" · {}", l.t("admin.jobs.then_index")),
@@ -69,7 +69,7 @@ fn running_card(state: &AdminState, l: L, r: &Running, lane: &str) -> String {
     );
     format!(
         r#"<section class="card wide"><h2>{}</h2><p class="sub">{sub}{then}</p>
-<form method="post" action="/lavori/ferma">{}<input type="hidden" name="lane" value="{lane}"><button class="btn danger" type="submit">{}</button></form>
+<form method="post" action="/jobs/stop">{}<input type="hidden" name="lane" value="{lane}"><button class="btn danger" type="submit">{}</button></form>
 <pre class="log">{}</pre></section>"#,
         esc(&l.f("admin.jobs.running_title", &[("job", &job_name(l, r.label))])),
         token_field(state),
@@ -78,7 +78,7 @@ fn running_card(state: &AdminState, l: L, r: &Running, lane: &str) -> String {
     )
 }
 
-/// Pulsanti per avviare i lavori della corsia principale.
+/// Buttons to start the main-lane jobs.
 fn start_cards(state: &AdminState, l: L) -> String {
     let cfg = crate::config::current();
     let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
@@ -86,18 +86,18 @@ fn start_cards(state: &AdminState, l: L) -> String {
     let coll = if cfg.import.collection.is_empty() { t("coll_latest").to_string() } else { esc(&cfg.import.collection) };
     format!(
         r#"<div class="cards"><section class="card"><h2>{}</h2>
-<form class="stack-form" method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="crawl">
+<form class="stack-form" method="post" action="/jobs/start">{tok}<input type="hidden" name="kind" value="crawl">
 <label for="max_pages">{}</label><input id="max_pages" name="max_pages" type="number" min="1" max="100000000" placeholder="{max}">
 <label for="favor">{}</label><input id="favor" name="favor" type="text" placeholder="it, fr">
 <label class="check"><input type="checkbox" name="then_index" value="1" checked> {then}</label>
 <button class="btn primary" type="submit">{}</button></form>
 <p class="sub">{}</p></section>
 <section class="card"><h2>{}</h2><p class="sub">{}</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="importa"><label class="check"><input type="checkbox" name="then_index" value="1" checked> {then}</label><button class="btn primary" type="submit">{}</button></form></section>
+<form method="post" action="/jobs/start">{tok}<input type="hidden" name="kind" value="importa"><label class="check"><input type="checkbox" name="then_index" value="1" checked> {then}</label><button class="btn primary" type="submit">{}</button></form></section>
 <section class="card"><h2>{}</h2><p class="sub">{}</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="index"><button class="btn primary" type="submit">{}</button></form></section>
+<form method="post" action="/jobs/start">{tok}<input type="hidden" name="kind" value="index"><button class="btn primary" type="submit">{}</button></form></section>
 <section class="card"><h2>{}</h2><p class="sub">{}</p>
-<form method="post" action="/lavori/avvia">{tok}<input type="hidden" name="kind" value="liste"><button class="btn" type="submit">{}</button></form></section></div>"#,
+<form method="post" action="/jobs/start">{tok}<input type="hidden" name="kind" value="liste"><button class="btn" type="submit">{}</button></form></section></div>"#,
         t("crawl_title"),
         l.f("admin.jobs.max_pages_label", &[("max", &max)]),
         t("favor_label"),
@@ -117,7 +117,7 @@ fn start_cards(state: &AdminState, l: L) -> String {
     )
 }
 
-/// Corsia in background: stato dei vettori semantici.
+/// Background lane: state of the semantic vectors.
 fn vectors_card(state: &AdminState, l: L) -> String {
     let path = state.ctx.data.join(crate::semantic::vectors::FILE);
     let have = std::fs::metadata(&path).map(|m| m.len().saturating_sub(8) / (20 + crate::semantic::embed::DIM as u64)).unwrap_or(0);
@@ -127,7 +127,7 @@ fn vectors_card(state: &AdminState, l: L) -> String {
         l.t("admin.jobs.vectors_no_model").to_string()
     } else {
         format!(
-            r#"<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="vettori"><button class="btn" type="submit">{}</button></form>"#,
+            r#"<form method="post" action="/jobs/start">{}<input type="hidden" name="kind" value="vettori"><button class="btn" type="submit">{}</button></form>"#,
             token_field(state),
             l.t("admin.jobs.vectors_start")
         )
@@ -139,12 +139,12 @@ fn vectors_card(state: &AdminState, l: L) -> String {
     )
 }
 
-/// Corsia in background: vettori delle immagini, per cercarle per contenuto.
+/// Background lane: image vectors, to search images by content.
 fn images_card(state: &AdminState, l: L) -> String {
     let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
     let cfg = crate::config::current();
     let data = &state.ctx.data;
-    // Solo i conteggi del file: non serve leggere i vettori.
+    // Only the file's counts: no need to read the vectors.
     let status = match crate::vision::store::Store::counts(data) {
         Some((n, failed)) => {
             let when = std::fs::metadata(data.join(crate::vision::store::FILE)).and_then(|m| m.modified()).ok();
@@ -159,7 +159,7 @@ fn images_card(state: &AdminState, l: L) -> String {
         t("images_no_model").to_string()
     } else {
         format!(
-            r#"<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="immagini"><button class="btn" type="submit">{}</button></form>"#,
+            r#"<form method="post" action="/jobs/start">{}<input type="hidden" name="kind" value="immagini"><button class="btn" type="submit">{}</button></form>"#,
             token_field(state),
             t("images_start")
         )
@@ -171,7 +171,7 @@ fn images_card(state: &AdminState, l: L) -> String {
     )
 }
 
-/// Corsia in background: punteggi di qualità dei testi (dai vettori, pochi secondi).
+/// Background lane: text quality scores (from the vectors, a few seconds).
 fn quality_card(state: &AdminState, l: L) -> String {
     let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
     let data = &state.ctx.data;
@@ -189,7 +189,7 @@ fn quality_card(state: &AdminState, l: L) -> String {
         t("quality_no_vectors").to_string()
     } else {
         format!(
-            r#"<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="qualita"><button class="btn" type="submit">{}</button></form>"#,
+            r#"<form method="post" action="/jobs/start">{}<input type="hidden" name="kind" value="qualita"><button class="btn" type="submit">{}</button></form>"#,
             token_field(state),
             t("quality_start")
         )
@@ -197,7 +197,7 @@ fn quality_card(state: &AdminState, l: L) -> String {
     format!(r#"<section class="card wide"><h2>{}</h2><p class="sub">{status}. {}</p>{action}</section>"#, t("quality_title"), t("quality_sub"))
 }
 
-/// Cronologia dei lavori di questa sessione, con le ultime righe dell'ultimo registro.
+/// History of this session's jobs, with the last lines of the latest log.
 fn history_card(l: L, history: &[Finished]) -> String {
     let t = |k: &str| l.t(&format!("admin.jobs.{k}"));
     let mut rows = String::new();
@@ -252,5 +252,5 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     if !jobs.history.is_empty() {
         h.push_str(&history_card(l, &jobs.history));
     }
-    shell(&ui, title, "/lavori", &h, refresh)
+    shell(&ui, title, "/jobs", &h, refresh)
 }

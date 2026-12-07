@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Crawler educato: rispetta robots.txt, una richiesta alla volta per sito con
-//! una pausa fra l'una e l'altra, limite di pagine totale e per sito, quota per
-//! lingua, siti segnalati. Si interrompe con Ctrl-C e riprende dall'archivio.
+//! Polite crawler: honours robots.txt, one request at a time per site with a
+//! pause between them, total and per-site page limits, per-language quota,
+//! suggested sites. Stops with Ctrl-C and resumes from the store.
 
 mod feeds;
 mod fetch;
@@ -40,14 +40,14 @@ pub struct CrawlConfig {
     pub concurrency: usize,
     pub delay: Duration,
     pub max_depth: u32,
-    /// Quota massima di una lingua sulle pagine archiviate (0–1; 1 = nessuna quota).
+    /// Maximum share of one language among stored pages (0–1; 1 = no quota).
     pub max_lang_share: f64,
-    /// Lingue da visitare per prime.
+    /// Languages to visit first.
     pub favor_langs: Vec<String>,
-    /// Siti o pagine segnalati: visitati per primi a ogni avvio, oltre il limite
-    /// di pagine e fuori dalla quota per lingua; la pagina segnalata è sempre riscaricata.
+    /// Suggested sites or pages: visited first at every start, beyond the page
+    /// limit and outside the language quota; the suggested page is always refetched.
     pub suggest: Vec<String>,
-    /// Modalità aggiornamento: ricontrolla le pagine vecchie, legge i feed, pulisce.
+    /// Refresh mode: rechecks old pages, reads feeds, cleans up.
     pub refresh: Option<crate::config::RefreshSection>,
 }
 
@@ -55,11 +55,11 @@ pub(crate) struct Job {
     pub(crate) id: i64,
     pub(crate) url: Url,
     pub(crate) depth: u32,
-    /// Ricontrollo di una pagina già archiviata: quando era stata scaricata.
+    /// Recheck of an already stored page: when it was fetched.
     pub(crate) refresh: Option<i64>,
-    /// Data nota prima di scaricare la pagina (sitemap, feed), se c'è.
+    /// Date known before fetching the page (sitemap, feed), if any.
     pub(crate) date: Option<i64>,
-    /// Sostituzione in un sito pieno (vedi renew): non conta nel limite per sito.
+    /// Replacement in a full site (see renew): does not count toward the per-site limit.
     pub(crate) renew: bool,
 }
 
@@ -68,7 +68,7 @@ impl Job {
         Job { id, url, depth, refresh: None, date: None, renew: false }
     }
 
-    /// Data della pagina prima di scaricarla: dalla sitemap o dal feed, altrimenti dall'indirizzo.
+    /// Date of the page before fetching it: from the sitemap or feed, otherwise from the address.
     pub(crate) fn hint_date(&self) -> Option<i64> {
         self.date.or_else(|| recent::url_date(&self.url))
     }
@@ -81,8 +81,8 @@ pub(crate) struct Fetched {
 }
 
 pub(crate) enum Outcome {
-    /// robots.txt letto; con le pagine delle sitemap e, per i siti segnalati, i
-    /// feed trovati con le loro voci (indirizzo, data).
+    /// robots.txt read; with the sitemap pages and, for suggested sites, the
+    /// feeds found with their entries (address, date).
     Robots { host: String, robot: Option<Robot>, reachable: bool, sitemap: Vec<(Url, Option<i64>)>, feeds: Vec<(Url, Vec<(Url, Option<i64>)>)> },
     Page { host: String, job: Job, result: Result<Fetched, String> },
 }
@@ -101,16 +101,16 @@ pub(crate) struct Crawler {
     pub(crate) next_id: i64,
     pub(crate) stored: usize,
     pub(crate) stored_by_lang: HashMap<String, usize>,
-    /// Pagine segnalate già in archivio: riscaricarle non aumenta il conteggio.
+    /// Suggested pages already in the store: refetching them does not increase the count.
     pub(crate) refetch: HashSet<i64>,
     pub(crate) queued: usize,
-    /// Indirizzi registrati e non ancora visitati (in memoria e nell'archivio).
+    /// Addresses registered and not yet visited (in memory and in the store).
     pub(crate) frontier: usize,
     pub(crate) errors: usize,
-    /// Sostituzioni nei siti pieni, per sito (caricate dall'archivio alla prima occorrenza).
+    /// Replacements in full sites, per site (loaded from the store when first needed).
     pub(crate) renewals: HashMap<String, renew::Renewal>,
-    /// Lettura dell'archivio per il rinnovo dei siti pieni (None nei test senza archivio).
+    /// Store reader for renewing full sites (None in tests without a store).
     pub(crate) archive: Option<rusqlite::Connection>,
-    /// Lista dei tracker per contarli in ogni pagina (None: spenta o non scaricata).
+    /// Tracker list to count them on each page (None: disabled or not downloaded).
     pub(crate) trackers: Option<std::sync::Arc<crate::trackers::List>>,
 }

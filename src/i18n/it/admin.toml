@@ -78,11 +78,11 @@ trackers_without = "senza tracker"
 trackers_with = "con tracker"
 trackers_avg = "In media {avg} tracker per ogni pagina che ne ha."
 trackers_top = "Tracker più diffusi"
-trackers_none = "Nessuna pagina contata finora: servono la lista (scandaglio liste) e un crawl."
+trackers_none = "Nessuna pagina contata finora: servono la lista (scandaglio lists) e un crawl."
 quality_title = "Qualità dei testi"
 quality_sub = "{n} pagine col punteggio del classificatore su {docs} indicizzate; mediana {median} su 5. Le pagine senza vettore semantico non hanno punteggio e nella ricerca restano come sono."
 quality_weight = "Peso nell'ordinamento: {w} (search.quality_weight)."
-quality_none = "Nessun punteggio: si calcolano dai vettori semantici, alla fine di scandaglio vettori o con scandaglio qualita."
+quality_none = "Nessun punteggio: si calcolano dai vettori semantici, alla fine di scandaglio vectors o con scandaglio quality."
 quality_band0 = "0–1 problematico"
 quality_band1 = "1–2 nessun valore"
 quality_band2 = "2–3 minimo"
@@ -253,7 +253,7 @@ images_sub = "Scarica le immagini delle pagine indicizzate (con lo User-Agent de
 images_status = "{n} immagini con il vettore, {failed} non leggibili (si riprovano più avanti), aggiornato il {when}"
 images_none = "Nessun vettore delle immagini calcolato"
 images_off = "Spenta: si accende con images.enabled in Configurazione."
-images_no_model = "Modello non scaricato: da riga di comando <code>scandaglio modello immagini</code> (circa 1,5 GB)."
+images_no_model = "Modello non scaricato: da riga di comando <code>scandaglio model images</code> (circa 1,5 GB)."
 images_start = "Calcola i vettori delle immagini nuove"
 then_index_add = "poi aggiorna l'indice con le pagine nuove"
 running_title = "In corso: {job}"
@@ -281,7 +281,7 @@ safe_none = "lista non ancora scaricata"
 safe_status = "{n} domini, aggiornata il {when}"
 vectors_title = "Vettori semantici"
 vectors_sub = "{have} vettori per {docs} pagine indicizzate. Si calcolano in background, a bassa priorità, dopo ogni indicizzazione: solo le pagine nuove o cambiate. I progressi si salvano ogni 20 minuti e il server li usa subito."
-vectors_no_model = "Modello non scaricato: da riga di comando <code>scandaglio modello</code>."
+vectors_no_model = "Modello non scaricato: da riga di comando <code>scandaglio model</code>."
 vectors_start = "Calcola i vettori mancanti"
 history_title = "Lavori di questa sessione"
 th_job = "Lavoro"
@@ -463,13 +463,13 @@ suggested_feeds = "Feed RSS e Atom dei siti segnalati: alla prima visita del sit
 feed_paths = "Percorsi provati per trovare i feed di un sito segnalato che non li dichiara."
 feed_max_per_site = "Feed letti al massimo per ogni sito segnalato."
 feed_max_items = "Voci prese al massimo da ogni feed (anche negli aggiornamenti)."
-count_trackers = "Conta in ogni pagina i tracker di terze parti: script, pixel, iframe e fogli di un altro sito che compaiono nella lista dei tracker (scandaglio liste). Senza la lista, o con false, le pagine restano col conteggio sconosciuto, che nella ricerca non pesa né in bene né in male."
+count_trackers = "Conta in ogni pagina i tracker di terze parti: script, pixel, iframe e fogli di un altro sito che compaiono nella lista dei tracker (scandaglio lists). Senza la lista, o con false, le pagine restano col conteggio sconosciuto, che nella ricerca non pesa né in bene né in male."
 tracker_list = "Lista dei domini traccianti, in formato Adblock Plus: EasyPrivacy, licenza GPLv3 o CC BY-SA 3.0, scaricata e ridotta in data/liste/tracker.txt."
-lang_model = 'Riconoscimento della lingua delle pagine (quote per lingua, filtro lang:, doppioni tradotti). "auto": il modello fastText lid.176 (176 lingue, circa 1 MB, licenza CC BY-SA 3.0, più preciso sui testi brevi) se è in data/models/lid.176/, altrimenti whatlang; "fasttext": come auto, e se manca lo scarica da solo prima di crawl, aggiornamento e Kiwix; "whatlang": sempre whatlang. Il modello si scarica anche con scandaglio modello lingua.'
+lang_model = 'Riconoscimento della lingua delle pagine (quote per lingua, filtro lang:, doppioni tradotti). "auto": il modello fastText lid.176 (176 lingue, circa 1 MB, licenza CC BY-SA 3.0, più preciso sui testi brevi) se è in data/models/lid.176/, altrimenti whatlang; "fasttext": come auto, e se manca lo scarica da solo prima di crawl, aggiornamento e Kiwix; "whatlang": sempre whatlang. Il modello si scarica anche con scandaglio model language.'
 lang_min_prob = "Probabilità minima (da 0 a 1) perché la lingua trovata da fastText valga più di quella dichiarata dalla pagina (attributo lang); sotto, vale quella della pagina, se c'è. Con whatlang vale il suo giudizio di affidabilità."
 
 [admin.cfg.refresh]
-older_than_days = "Aggiornamento e pulizia: scandaglio aggiorna (anche dall'amministrazione). Ricontrolla le pagine scaricate da più di questi giorni."
+older_than_days = "Aggiornamento e pulizia: scandaglio refresh (anche dall'amministrazione). Ricontrolla le pagine scaricate da più di questi giorni."
 max_pages = "Pagine ricontrollate al massimo per ogni aggiornamento."
 failures_before_removal = "Una pagina che risponde 404 o 410 si toglie subito. Una che non risponde (errore di rete o del server) si toglie dopo questo numero di tentativi falliti, distanziati di almeno failure_spacing_hours ore l'uno dall'altro."
 site_failures_before_removal = "Un sito intero irraggiungibile perde tutte le sue pagine dopo questo numero di tentativi falliti, con la stessa distanza minima."
@@ -498,7 +498,7 @@ tracker_weight = "Quanto si abbassano le pagine con tracker di terze parti (0 = 
 quality_weight = "Quanto conta il punteggio di qualità dei testi ([quality]) nell'ordinamento (0 = niente). Il punteggio di una pagina va da 0 a 5; la pagina tipica della sua lingua (la mediana) vale 1, le altre (1 + punteggio) / (1 + mediana) elevato a questo peso: con 0.4 e mediana 1.5 una pagina da 0 vale circa il 69%, da 3 il 126%, da 5 il 142%. Le pagine senza punteggio non cambiano. Spento di proposito: sull'insieme di prova peggiora l'ordine (nDCG@10 da 0,766 a 0,696 con 0.4), anche nelle ricerche informative; resta per i profili."
 
 [admin.cfg.semantic]
-enabled = "Ricerca semantica con il modello multilingual-e5-small, in locale. Serve il modello (scandaglio modello, circa 470 MB); senza, resta spenta. I vettori delle pagine si calcolano a ogni ricostruzione dell'indice (riusando quelli delle pagine non cambiate)."
+enabled = "Ricerca semantica con il modello multilingual-e5-small, in locale. Serve il modello (scandaglio model, circa 470 MB); senza, resta spenta. I vettori delle pagine si calcolano a ogni ricostruzione dell'indice (riusando quelli delle pagine non cambiate)."
 batch = "Pagine elaborate insieme e lunghezza del brano usato per ogni pagina (token)."
 threads = "Thread per il calcolo dei vettori; 0 = automatico."
 low_priority = "Calcolo dei vettori a bassa priorità, per non rallentare il resto del computer."
@@ -507,7 +507,7 @@ fusion_k = "Costante della fusione fra ordinamento per parole e per significato:
 similar_min_pages = "Siti simili: si calcolano per i siti con almeno queste pagine indicizzate."
 
 [admin.cfg.rerank]
-enabled = "Reranker: un modello cross-encoder multilingue rilegge insieme la domanda e ciascuno dei primi risultati e li riordina. Serve il modello (scandaglio modello reranker, circa 470 MB); senza, l'ordine resta quello di prima. Spento di default: sul processore costa circa un secondo per ricerca con i valori qui sotto; usa la scheda grafica se [gpu] lo permette."
+enabled = "Reranker: un modello cross-encoder multilingue rilegge insieme la domanda e ciascuno dei primi risultati e li riordina. Serve il modello (scandaglio model reranker, circa 470 MB); senza, l'ordine resta quello di prima. Spento di default: sul processore costa circa un secondo per ricerca con i valori qui sotto; usa la scheda grafica se [gpu] lo permette."
 model = "Modello su Hugging Face, di architettura XLM-RoBERTa, con i file model.safetensors e tokenizer.json. Cambiarlo richiede di scaricarlo e di riavviare il server."
 top_n = "Risultati riletti dal modello, a partire dal primo."
 passage_tokens = "Token del brano letto per ogni pagina: il titolo e l'inizio del testo. Il tempo cresce con i token: 128 costa circa il doppio di 64."
@@ -521,9 +521,9 @@ title = "Immagini cercate per contenuto"
 when = "subito per la ricerca, dal prossimo calcolo per i vettori"
 
 [admin.cfg.images]
-enabled = "Immagini cercate per contenuto: nella scheda Immagini si trovano anche le foto che mostrano ciò che si cerca («tramonto sul mare»), non solo quelle con le parole nel testo alternativo, in tutte le lingue. Servono il modello (scandaglio modello immagini, circa 1,5 GB) e i vettori delle immagini (scandaglio immagini, che scarica le immagini delle pagine indicizzate). Spenta di default."
+enabled = "Immagini cercate per contenuto: nella scheda Immagini si trovano anche le foto che mostrano ciò che si cerca («tramonto sul mare»), non solo quelle con le parole nel testo alternativo, in tutte le lingue. Servono il modello (scandaglio model images, circa 1,5 GB) e i vettori delle immagini (scandaglio images, che scarica le immagini delle pagine indicizzate). Spenta di default."
 model = "Modello immagini–testo su Hugging Face, della famiglia SigLIP (multilingue), con i file model.safetensors e tokenizer.json. Cambiarlo richiede di scaricarlo e di ricalcolare tutti i vettori delle immagini."
-max_per_run = "Immagini elaborate al massimo da ogni esecuzione di scandaglio immagini (le altre alla prossima); 0 = tutte. Sul processore ogni immagine costa circa mezzo secondo."
+max_per_run = "Immagini elaborate al massimo da ogni esecuzione di scandaglio images (le altre alla prossima); 0 = tutte. Sul processore ogni immagine costa circa mezzo secondo."
 max_kb = "Dimensione massima di un'immagine da scaricare, in kB: le più grandi si saltano."
 min_side = "Lato minimo in pixel: le immagini più piccole (icone, pulsanti) si saltano."
 concurrency = "Siti da cui si scaricano immagini nello stesso momento (sempre una alla volta per sito)."
@@ -535,8 +535,8 @@ candidates = "Immagini più vicine alla ricerca considerate, prima dei filtri (S
 weight = "Peso delle immagini trovate per contenuto nella fusione con quelle trovate per testo: 1 = alla pari, 0 = solo per testo. La costante della fusione è semantic.fusion_k."
 
 [admin.cfg.import]
-collection = 'Import da Common Crawl (scandaglio importa): file WET col testo delle pagine. Raccolta da usare, per esempio "CC-MAIN-2026-47"; vuoto = la più recente.'
-max_files = 'File WET importati al massimo con "scandaglio importa tutti".'
+collection = 'Import da Common Crawl (scandaglio import): file WET col testo delle pagine. Raccolta da usare, per esempio "CC-MAIN-2026-47"; vuoto = la più recente.'
+max_files = 'File WET importati al massimo con "scandaglio import all".'
 min_text_chars = "Caratteri minimi di testo per importare una pagina."
 max_lang_share = "Quota massima di una sola lingua fra le pagine importate (da 0 a 1)."
 keep_files = "Tieni i file WET dopo l'import (circa 60 MB l'uno); false = cancellali."
@@ -798,7 +798,7 @@ weather = "Meteo nella scheda del luogo accanto ai risultati: condizioni attuali
 addresses = "Ricerca per indirizzo con numero civico (\"via Roma 10 Cagliari\"): indirizzi OpenStreetMap dagli estratti per paese di Geofabrik (ODbL). Per l'Italia circa 2 GB da scaricare (poi cancellati) e qualche centinaio di MB su disco."
 satellite = "Immagini satellitari dei pacchetti: mosaico Sentinel-2 2021 di ESA WorldCover (10 m, fino allo zoom 14, CC BY 4.0), letto dal bucket pubblico e convertito con GDAL (gdal-bin). Per l'Italia circa 30 GB letti e alcuni GB su disco, più di un'ora di lavoro."
 packages = "Pacchetti da scaricare, uno per paese (IT, FR, DE…): nei loro confini il dettaglio arriva a max_zoom, il resto del mondo fino a world_max_zoom. La mappa e la ricerca dei luoghi si limitano ai pacchetti scaricati."
-enabled = "Scheda Mappe: tile vettoriali OpenStreetMap (© OpenStreetMap contributors, ODbL) estratte dal planet di Protomaps, luoghi da GeoNames (CC BY 4.0), MapLibre GL JS: tutto scaricato in data/mappe con «scandaglio mappe» (o dall'amministrazione) e servito dal nostro server."
+enabled = "Scheda Mappe: tile vettoriali OpenStreetMap (© OpenStreetMap contributors, ODbL) estratte dal planet di Protomaps, luoghi da GeoNames (CC BY 4.0), MapLibre GL JS: tutto scaricato in data/mappe con «scandaglio maps» (o dall'amministrazione) e servito dal nostro server."
 planet = "Archivio PMTiles da cui estrarre; vuoto = l'ultima build di Protomaps."
 
 [admin.maps]
@@ -876,7 +876,7 @@ title = "Valutazione"
 when = "dalla prossima valutazione"
 
 [admin.cfg.eval]
-variants = "Valutazione dell'ordinamento (scandaglio valuta, pagina Valutazione dell'amministrazione): un centinaio di ricerche con i risultati attesi, in data/valutazione.toml. Configurazioni confrontate a ogni esecuzione, una per riga, nella forma \"nome: sezione.chiave=valore …\". \"base\" è la configurazione di questo file così com'è; le altre cambiano solo i valori indicati."
+variants = "Valutazione dell'ordinamento (scandaglio evaluate, pagina Valutazione dell'amministrazione): un centinaio di ricerche con i risultati attesi, in data/valutazione.toml. Configurazioni confrontate a ogni esecuzione, una per riga, nella forma \"nome: sezione.chiave=valore …\". \"base\" è la configurazione di questo file così com'è; le altre cambiano solo i valori indicati."
 keep_runs = "Esecuzioni conservate in data/valutazione/: oltre, si cancellano le più vecchie."
 
 [admin.cfg.profiles]
@@ -890,13 +890,13 @@ lead = "Un insieme di ricerche di prova con i risultati attesi e il loro voto (1
 start_title = "Nuova esecuzione"
 start_sub = "{n} ricerche ({judged} con risultati attesi) in {path}. L'esecuzione gira nella corsia in background di Crawl e indice e legge l'indice senza modificarlo."
 variants_label = "Configurazioni confrontate:"
-variants_hint = "Si cambiano in Configurazione → Valutazione (eval.variants), una per riga: \"nome: sezione.chiave=valore …\". Da riga di comando: scandaglio valuta --variante \"…\"."
+variants_hint = "Si cambiano in Configurazione → Valutazione (eval.variants), una per riga: \"nome: sezione.chiave=valore …\". Da riga di comando: scandaglio evaluate --variant \"…\"."
 start = "Avvia la valutazione"
 running = "in corso"
 running_link = "Segui il registro in Crawl e indice"
 busy = "La corsia in background è occupata ({job}): riprova quando finisce."
 runs_title = "Esecuzioni"
-runs_none = "Ancora nessuna esecuzione: avviane una qui sopra o con scandaglio valuta."
+runs_none = "Ancora nessuna esecuzione: avviane una qui sopra o con scandaglio evaluate."
 metrics_help = "Medie sulle ricerche con risultati attesi, da 0 a 1 (più alto è meglio). nDCG@10: quanto i primi 10 risultati si avvicinano all'ordine ideale, pesando i voti e la posizione. MRR: 1 se il primo risultato è utile, 1/2 se lo è il secondo, e così via. P@5: quota dei primi 5 risultati che sono utili. R@10: quota dei risultati attesi trovati fra i primi 10."
 missing = "{n} risultati attesi non sono più nell'indice"
 th_when = "Quando"
@@ -993,7 +993,7 @@ new_hit = "nuovo"
 no_hits = "Nessun risultato."
 no_index = "Nessun indice da interrogare."
 evaluate = "Valuta con l'insieme di prova"
-evaluate_hint = "Lancia scandaglio valuta con questo profilo (le configurazioni di [eval]): i risultati compaiono nella pagina Valutazione."
+evaluate_hint = "Lancia scandaglio evaluate con questo profilo (le configurazioni di [eval]): i risultati compaiono nella pagina Valutazione."
 s_sites = "solo {n} siti"
 s_exclude_sites = "{n} siti esclusi"
 s_langs = "lingue: {v}"
@@ -1016,8 +1016,8 @@ title = "Qualità dei testi"
 when = "dal prossimo calcolo dei punteggi; le mediane per lingua e il peso (search.quality_weight) subito"
 
 [admin.cfg.quality]
-enabled = "Classificatore di qualità dei testi: dà a ogni pagina un punteggio da 0 a 5 sul valore del contenuto (0 problematico: spam, testo rotto; 1 nessun valore; 2 minimo; 3 di base; 4 buono; 5 eccellente), come il classificatore di FineWeb-Edu. Lo calcola una testa lineare dai vettori semantici, in pochi secondi, alla fine di ogni calcolo dei vettori o con scandaglio qualita; i punteggi vanno in data/quality.bin e pesano con search.quality_weight. Con false non si calcolano e la ricerca non li usa."
-head = "File JSON di una testa diversa da quella inclusa, addestrata con scandaglio qualita --addestra; percorso dentro la cartella dei dati (per esempio models/qualita.json). Vuoto = la testa inclusa, addestrata sui giudizi umani di FineWeb-C. Dopo averla cambiata, rifare i punteggi."
+enabled = "Classificatore di qualità dei testi: dà a ogni pagina un punteggio da 0 a 5 sul valore del contenuto (0 problematico: spam, testo rotto; 1 nessun valore; 2 minimo; 3 di base; 4 buono; 5 eccellente), come il classificatore di FineWeb-Edu. Lo calcola una testa lineare dai vettori semantici, in pochi secondi, alla fine di ogni calcolo dei vettori o con scandaglio quality; i punteggi vanno in data/quality.bin e pesano con search.quality_weight. Con false non si calcolano e la ricerca non li usa."
+head = "File JSON di una testa diversa da quella inclusa, addestrata con scandaglio quality --train; percorso dentro la cartella dei dati (per esempio models/qualita.json). Vuoto = la testa inclusa, addestrata sui giudizi umani di FineWeb-C. Dopo averla cambiata, rifare i punteggi."
 per_language_min = "Nell'ordinamento il punteggio si confronta con quello della pagina tipica (la mediana) della stessa lingua, perché la testa non dà lo stesso punteggio alla stessa pagina scritta in lingue diverse: una lingua ha la sua mediana se ha almeno queste pagine col punteggio, le altre usano quella di tutto l'indice. 0 = una mediana sola per tutte le lingue."
 
 # Avviso di mappe più recenti nella Panoramica.

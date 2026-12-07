@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ciclo principale del crawler: ripresa, siti segnalati, invio delle richieste, registro.
+//! Main crawler loop: resume, suggested sites, dispatching requests, logging.
 
 use super::fetch::{build_client, fetch_page, fetch_robots};
 use super::host::RobotsState;
@@ -15,14 +15,14 @@ use tracing::info;
 pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
     std::fs::create_dir_all(&cfg.data)?;
     let db_path = cfg.data.join("crawl.db");
-    let conn = store::open(&db_path).context("apertura archivio")?;
+    let conn = store::open(&db_path).context("opening the store")?;
     let (rows, stored) = store::load_state(&conn)?;
     let lang_stats = store::load_lang_stats(&conn)?;
     drop(conn);
     let (db, writer) = store::spawn_writer(db_path.clone())?;
     let client = build_client()?;
 
-    // Segnalazioni approvate dall'amministrazione, oltre a quelle della configurazione.
+    // Suggestions approved in the admin panel, in addition to those in the configuration.
     let mut approved = if cfg.refresh.is_none() { registry::approved_suggestions(&cfg.data) } else { vec![] };
     let (stale, feed_urls) = match &cfg.refresh {
         Some(r) => {
@@ -37,7 +37,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
     let mut c = setup::prepare(cfg, db, rows, stored, lang_stats, archive);
     if c.cfg.refresh.is_some() {
         let n = c.add_refresh_jobs(stale);
-        info!("aggiornamento: {n} pagine da ricontrollare");
+        info!("refresh: {n} pages to recheck");
         let feeds = super::feeds::read_all(&client, feed_urls).await;
         let mut fresh = 0;
         for (feed, items) in feeds {
@@ -48,7 +48,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
             }
             let _ = c.db.send(DbMsg::FeedChecked { url: feed });
         }
-        info!("feed: {fresh} pagine nuove trovate");
+        info!("feeds: {fresh} new pages found");
     }
 
 
@@ -82,7 +82,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                             continue;
                         };
                         let origin = url.origin().ascii_serialization();
-                        // Feed letti subito solo per i siti segnalati, non negli aggiornamenti.
+                        // Feeds read right away only for suggested sites, not during refresh.
                         let feeds = h.suggested && c.cfg.refresh.is_none() && crate::config::current().crawl.suggested_feeds;
                         h.robots = RobotsState::Fetching;
                         h.busy = true;
@@ -91,7 +91,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                         let delay = c.cfg.delay;
                         tokio::spawn(async move {
                             let (robot, reachable) = fetch_robots(client.clone(), origin.clone()).await;
-                            // Le sitemap dichiarate: pagine da scoprire senza seguire tutti i link.
+                            // The declared sitemaps: pages to discover without following every link.
                             let declared = robot.as_ref().map(|r| r.sitemaps.clone()).unwrap_or_default();
                             let sitemap = if reachable && !declared.is_empty() {
                                 super::sitemap::discover(&client, &declared, &host, delay).await
@@ -111,11 +111,11 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                         let Some(job) = c.take_job(&host, robot.as_deref()) else { continue };
                         let h = c.hosts.get_mut(&host).unwrap();
                         h.busy = true;
-                        // Le sostituzioni nei siti pieni non contano nel limite per sito.
+                        // Replacements in full sites do not count toward the per-site limit.
                         if !job.renew {
                             h.taken += 1;
                             if h.taken >= max_per_host {
-                                // Sito pieno: della sua coda restano solo le possibili sostituzioni.
+                                // Full site: only possible replacements remain in its queue.
                                 c.renew_queue(&host);
                             }
                         }
@@ -151,7 +151,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
             _ = tokio::time::sleep_until(wake) => {}
             _ = &mut ctrlc, if !stopping => {
                 stopping = true;
-                info!("interruzione richiesta: attendo le {inflight} richieste in corso");
+                info!("stop requested: waiting for the {inflight} requests in flight");
             }
         }
 
@@ -159,7 +159,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
             last_log = Instant::now();
             let secs = started.elapsed().as_secs_f64().max(1.0);
             info!(
-                "pagine {}/{} · {:.1} pagine/s · in corso {} · in coda {} · host {} · errori {}",
+                "pages {}/{} · {:.1} pages/s · in flight {} · queued {} · hosts {} · errors {}",
                 c.stored,
                 c.cfg.max_pages,
                 (c.stored - start_stored) as f64 / secs,
@@ -168,11 +168,11 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                 c.hosts.len(),
                 c.errors
             );
-            info!("lingue: {}", lang_shares(&c.stored_by_lang, c.stored));
+            info!("languages: {}", lang_shares(&c.stored_by_lang, c.stored));
             registry::progress(&c.db, run_id, c.stored, c.errors, false, stopping);
         }
-        // Ogni minuto: segnalazioni approvate nel frattempo dall'amministrazione,
-        // subito in testa alla coda; quelle già archiviate passano a «indicizzata».
+        // Every minute: suggestions approved meanwhile in the admin panel go
+        // straight to the head of the queue; those already stored are marked as indexed.
         if c.cfg.refresh.is_none() && !stopping && last_suggest.elapsed() >= Duration::from_secs(60) {
             last_suggest = Instant::now();
             let data = c.cfg.data.clone();
@@ -181,7 +181,7 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
                     continue;
                 }
                 if let Some(u) = crate::urlnorm::parse_abs(&s) {
-                    info!("nuova segnalazione approvata: {s}");
+                    info!("new approved suggestion: {s}");
                     c.push_suggested(u, None);
                 }
                 approved.push(s);
@@ -190,22 +190,22 @@ pub async fn run(mut cfg: CrawlConfig) -> Result<()> {
         }
     }
 
-    info!("lingue: {}", lang_shares(&c.stored_by_lang, c.stored));
+    info!("languages: {}", lang_shares(&c.stored_by_lang, c.stored));
     registry::progress(&c.db, run_id, c.stored, c.errors, true, stopping);
     let data = c.cfg.data.clone();
     let Crawler { db, stored, hosts, errors, .. } = c;
     drop(db);
-    writer.join().map_err(|_| anyhow::anyhow!("thread di scrittura terminato male"))??;
+    writer.join().map_err(|_| anyhow::anyhow!("writer thread ended abnormally"))??;
     registry::mark_indexed(&data, &approved);
     info!(
-        "fine: {stored} pagine archiviate, {} host visti, {errors} errori, {:.0} s",
+        "done: {stored} pages stored, {} hosts seen, {errors} errors, {:.0} s",
         hosts.len(),
         started.elapsed().as_secs_f64()
     );
     Ok(())
 }
 
-/// "en 35% · de 9% · it 8% …" per il registro.
+/// "en 35% · de 9% · it 8% …" for the log.
 pub(crate) fn lang_shares(by_lang: &HashMap<String, usize>, total: usize) -> String {
     let mut v: Vec<(&String, &usize)> = by_lang.iter().collect();
     v.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));

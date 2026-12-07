@@ -13,7 +13,7 @@ if [ ! -f scandaglio.docker.toml ]; then
     # Two containers start together: only one of them creates the configuration.
     if mkdir .prepara.lock 2>/dev/null; then
         trap 'rmdir /app/.prepara.lock 2>/dev/null || true' EXIT
-        [ -f scandaglio.toml ] || "$BIN" init --cartella /app
+        [ -f scandaglio.toml ] || "$BIN" init --dir /app
         SCANDAGLIO_DIST=/app python3 /opt/scandaglio/prepara.py
         rmdir .prepara.lock
         trap - EXIT

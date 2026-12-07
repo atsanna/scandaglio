@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pulizia: pagine e siti che non rispondono (in osservazione), rimozioni
-//! recenti, rimozione o conferma a mano. Le pagine tolte escono dai risultati
-//! alla prossima ricostruzione dell'indice.
+//! Cleanup: pages and sites that do not respond (under watch), recent
+//! removals, manual removal or confirmation. Removed pages leave the results
+//! at the next index rebuild.
 
 use super::format::{int, time};
 use super::layout::{check_post, flash, shell, token_field};
@@ -54,13 +54,13 @@ fn removed(c: &Connection) -> Result<Vec<(String, String, i64)>> {
 
 fn action(state: &AdminState, what: &str, key: &str, label: &str, class: &str) -> String {
     format!(
-        r#"<form method="post" action="/pulizia">{}<input type="hidden" name="what" value="{what}"><input type="hidden" name="key" value="{}"><button class="btn small {class}" type="submit">{label}</button></form>"#,
+        r#"<form method="post" action="/cleanup">{}<input type="hidden" name="what" value="{what}"><input type="hidden" name="key" value="{}"><button class="btn small {class}" type="submit">{label}</button></form>"#,
         token_field(state),
         esc(key)
     )
 }
 
-/// Tabella con intestazioni, o il messaggio se non ci sono righe.
+/// Table with headers, or the message if there are no rows.
 fn table(l: L, rows: &str, heads: &[&str], empty: &str) -> String {
     if rows.is_empty() {
         return format!(r#"<p class="sub">{}</p>"#, l.t(&format!("admin.cleanup.{empty}")));
@@ -106,7 +106,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
             String::new()
         };
         srow.push_str(&format!(
-            r#"<tr><td><a href="/sito?h={}">{}</a></td><td class="n">{} / {}</td><td>{}</td><td><span class="st st-{}">{}</span></td><td class="act">{acts}</td></tr>"#,
+            r#"<tr><td><a href="/site?h={}">{}</a></td><td class="n">{} / {}</td><td>{}</td><td><span class="st st-{}">{}</span></td><td class="act">{acts}</td></tr>"#,
             url::form_urlencoded::byte_serialize(host.as_bytes()).collect::<String>(), esc(host), fails,
             r.site_failures_before_removal, time(*last, l), if status == "osservato" { "in-attesa" } else { "esclusa" },
             esc(&ui::stored(l, "host", status)),
@@ -120,7 +120,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     let body = format!(
         r#"<h1>{title}</h1>{}
 <p class="lead">{}</p>
-<form method="post" action="/lavori/avvia">{}<input type="hidden" name="kind" value="aggiorna"><input type="hidden" name="then_index" value="1"><button class="btn primary" type="submit">{}</button></form>
+<form method="post" action="/jobs/start">{}<input type="hidden" name="kind" value="aggiorna"><input type="hidden" name="then_index" value="1"><button class="btn primary" type="submit">{}</button></form>
 <div class="cards" style="margin-top:18px">
 <section class="card wide"><h2>{} <small class="muted">{}</small></h2>{}</section>
 <section class="card wide"><h2>{} <small class="muted">{}</small></h2>{}</section>
@@ -146,7 +146,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
         t("removed_title"),
         table(l, &grow, &["url", "reason", "when"], "no_removed"),
     );
-    shell(&ui, title, "/pulizia", &body, None)
+    shell(&ui, title, "/cleanup", &body, None)
 }
 
 #[derive(Deserialize)]
@@ -156,7 +156,7 @@ pub struct ActionForm {
     key: String,
 }
 
-/// Esegue l'azione; restituisce la chiave del messaggio di esito.
+/// Performs the action; returns the key of the outcome message.
 fn apply(state: &AdminState, what: &str, key: &str) -> Result<&'static str> {
     let mut conn = crate::store::open(&state.crawl_db())?;
     let tx = conn.transaction()?;
@@ -188,8 +188,8 @@ pub async fn act(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(
         return r;
     }
     match apply(&state, &f.what, &f.key) {
-        Ok("cleanup_unknown") => redirect("/pulizia", "err", "cleanup_unknown"),
-        Ok(m) => redirect("/pulizia", "ok", m),
-        Err(e) => redirect("/pulizia", "err", &e.to_string()),
+        Ok("cleanup_unknown") => redirect("/cleanup", "err", "cleanup_unknown"),
+        Ok(m) => redirect("/cleanup", "ok", m),
+        Err(e) => redirect("/cleanup", "err", &e.to_string()),
     }
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Archivio dei vettori delle pagine (data/vectors.bin): per ogni pagina id,
-//! impronta del testo (per riusare il vettore se la pagina non cambia) e il
-//! vettore ridotto a 384 byte (un byte per componente, con la sua scala).
+//! Page vector store (data/vectors.bin): for each page its id, the text
+//! fingerprint (to reuse the vector if the page does not change) and the
+//! vector quantized to 384 bytes (one byte per component, with its scale).
 
 use super::embed::DIM;
 use anyhow::{Context, Result};
@@ -17,7 +17,7 @@ const MAGIC: &[u8; 4] = b"SCV1";
 pub struct Vector {
     pub simhash: u64,
     scale: f32,
-    /// Lunghezza del vettore ridotto (scala compresa), calcolata una volta sola.
+    /// Length of the quantized vector (scale included), computed only once.
     norm: f32,
     q: Vec<i8>,
 }
@@ -34,12 +34,12 @@ impl Vector {
         Vector { simhash, scale, norm, q }
     }
 
-    /// Il vettore in numeri reali (scala compresa).
+    /// The vector as floats (scale included).
     pub fn to_f32(&self) -> Vec<f32> {
         self.q.iter().map(|x| *x as f32 * self.scale).collect()
     }
 
-    /// Scala e componenti, come in vectors.bin (senza id e impronta).
+    /// Scale and components, as in vectors.bin (without id and fingerprint).
     pub fn write_quantized(&self, w: &mut impl Write) -> Result<()> {
         w.write_all(&self.scale.to_le_bytes())?;
         w.write_all(&self.q.iter().map(|x| *x as u8).collect::<Vec<u8>>())?;
@@ -53,12 +53,12 @@ impl Vector {
         Ok(Self::new(0, scale, buf[4..].iter().map(|b| *b as i8).collect()))
     }
 
-    /// Prodotto scalare con un vettore di numeri reali (scala compresa).
+    /// Dot product with a float vector (scale included).
     pub fn dot(&self, other: &[f32]) -> f32 {
         self.q.iter().zip(other).map(|(a, b)| *a as f32 * b).sum::<f32>() * self.scale
     }
 
-    /// Somiglianza coseno con un vettore normalizzato.
+    /// Cosine similarity with a normalized vector.
     pub fn cosine(&self, other: &[f32]) -> f32 {
         let dot: f32 = self.q.iter().zip(other).map(|(a, b)| *a as f32 * b).sum::<f32>() * self.scale;
         if self.norm == 0.0 { 0.0 } else { dot / self.norm }
@@ -73,15 +73,15 @@ pub fn load(data: &Path) -> Result<HashMap<u64, Vector>> {
     Ok(out)
 }
 
-/// Legge vectors.bin un vettore alla volta, senza tenerli tutti in memoria;
-/// restituisce quanti ne ha letti (0 se il file manca).
+/// Reads vectors.bin one vector at a time, without keeping them all in memory;
+/// returns how many it read (0 if the file is missing).
 pub fn scan(data: &Path, mut f: impl FnMut(u64, Vector)) -> Result<usize> {
     let Ok(file) = std::fs::File::open(data.join(FILE)) else { return Ok(0) };
     let mut r = BufReader::new(file);
     let mut head = [0u8; 8];
-    r.read_exact(&mut head).context("vectors.bin troppo corto")?;
-    anyhow::ensure!(&head[..4] == MAGIC, "vectors.bin non riconosciuto");
-    anyhow::ensure!(u32::from_le_bytes(head[4..8].try_into()?) as usize == DIM, "dimensione dei vettori diversa");
+    r.read_exact(&mut head).context("vectors.bin too short")?;
+    anyhow::ensure!(&head[..4] == MAGIC, "vectors.bin not recognized");
+    anyhow::ensure!(u32::from_le_bytes(head[4..8].try_into()?) as usize == DIM, "vector dimension differs");
     let mut buf = vec![0u8; 8 + 8 + 4 + DIM];
     let mut n = 0;
     while r.read_exact(&mut buf).is_ok() {
@@ -120,7 +120,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn riduzione_e_somiglianza() {
+    fn quantization_and_similarity() {
         let mut a = vec![0f32; DIM];
         a[0] = 0.8;
         a[1] = 0.6;

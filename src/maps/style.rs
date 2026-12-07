@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Stile MapLibre per le tile Protomaps (schema v4): colori chiari, etichette nella
-//! lingua dell'interfaccia con ripiego sul nome locale. Gli indirizzi sono
-//! relativi: la pagina li completa con l'origine del sito.
+//! MapLibre style for the Protomaps tiles (v4 schema): light colours, labels in
+//! the interface language with the local name as a fallback. URLs are relative:
+//! the page completes them with the site's origin.
 
 use serde_json::{json, Value};
 
@@ -18,7 +18,7 @@ fn fill(id: &str, layer: &str, kinds: &[&str], color: &str, minzoom: u8) -> Valu
     l
 }
 
-/// Spessore di una strada che cresce con lo zoom: (zoom, larghezza) a coppie.
+/// Road width that grows with the zoom: (zoom, width) pairs.
 fn width(stops: &[(f32, f32)]) -> Value {
     let mut v = vec![json!("interpolate"), json!(["exponential", 1.6]), json!(["zoom"])];
     for (z, w) in stops {
@@ -72,17 +72,17 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
         road("roads-highway", &["highway"], "#f6b77b", hw, 5, false),
         json!({"id": "rail", "type": "line", "source": "osm", "source-layer": "roads", "minzoom": 9, "filter": ["==", ["get", "kind"], "rail"],
             "paint": {"line-color": "#a8a39b", "line-dasharray": [3, 3], "line-width": width(&[(9.0, 0.5), (15.0, 1.6)])}}),
-        // Ombra morbida a terra attorno agli edifici in 3D (maps.shadow_3d): un
-        // contorno scuro e sfumato sotto l'estrusione, che ne copre la metà interna;
-        // largo circa 3–4 m al suolo a ogni zoom.
+        // Soft ground shadow around the 3D buildings (maps.shadow_3d): a dark,
+        // blurred outline under the extrusion, which covers its inner half;
+        // about 3–4 m wide on the ground at every zoom.
         json!({"id": "buildings-shadow", "type": "line", "source": "osm", "source-layer": "buildings", "minzoom": 14,
             "layout": {"visibility": "none", "line-join": "round"},
             "paint": {"line-color": "#1f1a15",
                 "line-opacity": ["interpolate", ["linear"], ["zoom"], 14, (shadow * 0.8).min(1.0), 16, (shadow * 1.8).min(1.0)],
                 "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 1.5, 18, 24],
                 "line-blur": ["interpolate", ["exponential", 2], ["zoom"], 14, 1.5, 18, 20]}}),
-        // Edifici in 3D (altezza dai dati OSM, 8 m se manca): accesi dal pulsante 3D.
-        // Le pareti sono più scure in basso (gradiente verticale), la luce viene dall'alto.
+        // 3D buildings (height from the OSM data, 8 m if missing): turned on by the 3D button.
+        // Walls are darker at the bottom (vertical gradient), the light comes from above.
         json!({"id": "buildings-3d", "type": "fill-extrusion", "source": "osm", "source-layer": "buildings", "minzoom": 14,
             "layout": {"visibility": "none"},
             "paint": {"fill-extrusion-color": "#ddd6cc", "fill-extrusion-opacity": 0.9, "fill-extrusion-vertical-gradient": true,
@@ -93,17 +93,17 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
         json!({"id": "water-labels", "type": "symbol", "source": "osm", "source-layer": "water", "filter": ["==", ["geometry-type"], "Point"],
             "layout": {"text-field": name, "text-font": [ITALIC], "text-size": 12, "text-max-width": 7},
             "paint": {"text-color": "#4f7fa3", "text-halo-color": "#cfe3ef", "text-halo-width": 1}}),
-        // Punti di interesse: icona per categoria (disegnata dalla pagina, «poi-<kind>»)
-        // e nome sotto; un clic apre il riquadro con la ricerca sul web.
-        // Solo i punti con un nome, più pochi servizi utili anche senza (parcheggi,
-        // bancomat, carburante…): niente panchine, alberi, attraversamenti, lampioni.
+        // Points of interest: an icon per category (drawn by the page, "poi-<kind>")
+        // with the name below; a click opens the panel with the web search.
+        // Only points with a name, plus a few services useful even without one
+        // (parking, ATMs, fuel…): no benches, trees, crossings, street lamps.
         json!({"id": "pois", "type": "symbol", "source": "osm", "source-layer": "pois", "minzoom": 15,
             "filter": ["any", ["has", "name"], ["in", ["get", "kind"], ["literal", ["parking", "atm", "fuel", "charging_station", "pharmacy", "bus_stop", "toilets"]]]],
             "layout": {"visibility": "none", "icon-image": ["concat", "poi-", ["get", "kind"]], "icon-size": 1, "icon-padding": 2, "icon-anchor": "bottom",
                 "text-field": name, "text-font": [MEDIUM], "text-size": 12, "text-anchor": "top", "text-offset": [0, 0.2], "text-max-width": 9,
                 "text-optional": true, "symbol-sort-key": ["get", "min_zoom"]},
             "paint": {"text-color": "#241e18", "text-halo-color": "#ffffff", "text-halo-width": 2, "text-halo-blur": 0.3}}),
-        // Numeri civici: spenti, si accendono col pulsante «Civici».
+        // House numbers: off, turned on by the house-numbers button.
         json!({"id": "housenumbers", "type": "symbol", "source": "osm", "source-layer": "buildings", "minzoom": 16, "filter": ["has", "addr_housenumber"],
             "layout": {"visibility": "none", "text-field": ["get", "addr_housenumber"], "text-font": [MEDIUM],
                 "text-size": ["interpolate", ["linear"], ["zoom"], 16, 12, 19, 16], "text-allow-overlap": true, "text-padding": 0},
@@ -120,20 +120,20 @@ pub fn style(lang: &str, max_zoom: u8) -> Value {
     layers.retain(|l| !l.is_null());
     json!({
         "version": 8,
-        "glyphs": "/mappe/font/{fontstack}/{range}.pbf",
-        // Luce quasi dall'alto e un po' più intensa del solito: tetti chiari, pareti
-        // più scure (e più scure in basso, col gradiente verticale degli edifici 3D).
+        "glyphs": "/maps/font/{fontstack}/{range}.pbf",
+        // Light almost from above and a bit stronger than usual: light roofs, darker
+        // walls (and darker at the bottom, with the 3D buildings' vertical gradient).
         "light": {"anchor": "viewport", "position": [1.15, 210, 25], "intensity": 0.6, "color": "#ffffff"},
-        "sources": {"osm": {"type": "vector", "tiles": ["/mappe/tile/{z}/{x}/{y}"], "minzoom": 0, "maxzoom": max_zoom,
+        "sources": {"osm": {"type": "vector", "tiles": ["/maps/tile/{z}/{x}/{y}"], "minzoom": 0, "maxzoom": max_zoom,
             "attribution": "<a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap</a> · <a href=\"https://protomaps.com\">Protomaps</a> · <a href=\"https://www.geonames.org\">GeoNames</a>"}},
         "layers": layers
     })
 }
 
-/// Aggiunge le immagini satellitari (spente): sopra i riempimenti, sotto strade ed
-/// etichette, così con il pulsante Satellite la mappa diventa «ibrida».
+/// Adds the satellite imagery (off): above the fills, below roads and labels, so
+/// that with the Satellite button the map becomes "hybrid".
 pub fn add_satellite(style: &mut Value, min_zoom: u8, max_zoom: u8) {
-    style["sources"]["sat"] = json!({"type": "raster", "tiles": ["/mappe/sat/{z}/{x}/{y}"], "tileSize": 256, "minzoom": min_zoom, "maxzoom": max_zoom,
+    style["sources"]["sat"] = json!({"type": "raster", "tiles": ["/maps/sat/{z}/{x}/{y}"], "tileSize": 256, "minzoom": min_zoom, "maxzoom": max_zoom,
         "attribution": super::satellite::ATTRIBUTION});
     let layer = json!({"id": "satellite", "type": "raster", "source": "sat", "layout": {"visibility": "none"}});
     if let Some(layers) = style["layers"].as_array_mut() {
@@ -142,23 +142,23 @@ pub fn add_satellite(style: &mut Value, min_zoom: u8, max_zoom: u8) {
     }
 }
 
-/// Colore del mare sotto le immagini (satellite e ortofoto), come il mare aperto delle foto.
+/// Sea colour under the imagery (satellite and orthophotos), like the open sea in the photos.
 pub const SAT_SEA: &str = "#0f2436";
 
-/// Aggiunge le ortofoto (spente) subito sopra le immagini satellitari, solo nel
-/// riquadro che coprono: altrove, e sotto il loro zoom minimo, resta il satellite.
+/// Adds the orthophotos (off) right above the satellite imagery, only within the
+/// box they cover: elsewhere, and below their minimum zoom, the satellite stays.
 pub fn add_ortho(style: &mut Value, min_zoom: u8, max_zoom: u8, bounds: [f64; 4]) {
-    style["sources"]["orto"] = json!({"type": "raster", "tiles": ["/mappe/orto/{z}/{x}/{y}"], "tileSize": 256, "minzoom": min_zoom, "maxzoom": max_zoom,
+    style["sources"]["orto"] = json!({"type": "raster", "tiles": ["/maps/ortho/{z}/{x}/{y}"], "tileSize": 256, "minzoom": min_zoom, "maxzoom": max_zoom,
         "bounds": bounds, "attribution": super::ortho::ATTRIBUTION});
     let layer = json!({"id": "ortho", "type": "raster", "source": "orto", "minzoom": min_zoom, "layout": {"visibility": "none"}});
-    // Da lontano il mare aperto prende un solo colore scuro: i fotogrammi AGEA
-    // lungo la costa hanno un mare più chiaro e lascerebbero dei riquadri. Da vicino
-    // (zoom 12–14) sfuma e lascia vedere il mare vero di porti e spiagge.
+    // From afar the open sea gets a single dark colour: the AGEA frames along the
+    // coast have a lighter sea and would leave visible rectangles. Close up
+    // (zoom 12–14) it fades out and shows the real sea of harbours and beaches.
     let sea = json!({"id": "sat-sea", "type": "fill", "source": "osm", "source-layer": "water", "maxzoom": 14,
         "filter": ["in", ["get", "kind"], ["literal", ["ocean", "bay"]]], "layout": {"visibility": "none"},
         "paint": {"fill-color": SAT_SEA, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 1, 14, 0]}});
     if let Some(layers) = style["layers"].as_array_mut() {
-        // Sopra il satellite, se c'è, altrimenti dove andrebbe: sotto confini, strade ed etichette.
+        // Above the satellite layer if present, otherwise where it would go: below boundaries, roads and labels.
         let at = layers.iter().position(|l| l["id"] == "satellite").map(|i| i + 1)
             .or_else(|| layers.iter().position(|l| l["id"] == "boundaries-region"))
             .unwrap_or(layers.len());
@@ -167,12 +167,12 @@ pub fn add_ortho(style: &mut Value, min_zoom: u8, max_zoom: u8, bounds: [f64; 4]
     }
 }
 
-/// Aggiunge il modello del terreno (spento): sorgente raster-dem in formato
-/// Terrarium e un livello di ombreggiatura; il pulsante 3D accende entrambi.
+/// Adds the terrain model (off): a raster-dem source in Terrarium format and a
+/// hillshade layer; the 3D button turns both on.
 pub fn add_terrain(style: &mut Value, max_zoom: u8) {
-    style["sources"]["dem"] = json!({"type": "raster-dem", "tiles": ["/mappe/dem/{z}/{x}/{y}"], "tileSize": 256, "maxzoom": max_zoom,
+    style["sources"]["dem"] = json!({"type": "raster-dem", "tiles": ["/maps/dem/{z}/{x}/{y}"], "tileSize": 256, "maxzoom": max_zoom,
         "encoding": "terrarium", "attribution": super::terrain::ATTRIBUTION});
-    // L'ombreggiatura usa una sorgente a parte (stesse tile): MapLibre rende meglio così.
+    // The hillshade uses a separate source (same tiles): MapLibre renders better this way.
     style["sources"]["dem-hs"] = style["sources"]["dem"].clone();
     let layer = json!({"id": "hillshade", "type": "hillshade", "source": "dem-hs", "layout": {"visibility": "none"},
         "paint": {"hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#5a5244", "hillshade-highlight-color": "#ffffff"}});

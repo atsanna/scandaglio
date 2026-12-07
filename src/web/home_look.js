@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-// Pannellino «Aspetto» della home: effetto e tema cambiati al volo, salvati nel
-// cookie delle impostazioni (/impostazioni/aspetto) senza toccare il resto.
+// Small «Appearance» panel on the home page: effect and theme changed on the fly,
+// saved in the settings cookie (/settings/look) without touching the rest.
 const lookBtn = document.querySelector('.lookbtn'), look = document.getElementById('look');
 if (lookBtn && look) {
   const open = on => { look.hidden = !on; lookBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); };
@@ -9,13 +9,13 @@ if (lookBtn && look) {
   look.querySelector('.lk-x').onclick = () => { open(false); lookBtn.focus(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !look.hidden) { open(false); lookBtn.focus(); } });
   document.addEventListener('click', e => { if (!look.hidden && !look.contains(e.target) && !lookBtn.contains(e.target)) open(false); });
-  const save = q => fetch('/impostazioni/aspetto?' + q, { credentials: 'same-origin' });
-  // Effetto: si salva e la pagina si ricarica col nuovo sfondo (il pannello resta aperto).
+  const save = q => fetch('/settings/look?' + q, { credentials: 'same-origin' });
+  // Effect: saved, then the page reloads with the new background (the panel stays open).
   look.querySelectorAll('input[name=lfx]').forEach(i => i.onchange = () => save('fx=' + encodeURIComponent(i.value)).then(() => {
     sessionStorage.setItem('scandaglio-look', '1');
     location.reload();
   }));
-  // Tema: subito, senza ricaricare; l'effetto ridisegna i suoi colori.
+  // Theme: applied at once, without reloading; the effect redraws its colours.
   look.querySelectorAll('input[name=lth]').forEach(i => i.onchange = () => {
     const v = i.value, root = document.documentElement;
     root.style.colorScheme = v || '';
@@ -25,7 +25,7 @@ if (lookBtn && look) {
     document.dispatchEvent(new Event('scandaglio-theme'));
     save('th=' + encodeURIComponent(v));
   });
-  // Lingua: si salva e la pagina si ricarica nella lingua scelta (il pannello resta aperto).
+  // Language: saved, then the page reloads in the chosen language (the panel stays open).
   const lui = look.querySelector('#lui');
   if (lui) lui.onchange = () => save('ui=' + encodeURIComponent(lui.value)).then(() => {
     sessionStorage.setItem('scandaglio-look', '1');

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Interfacce multilingua: cataloghi di testi per lingua, inclusi
-//! nell'eseguibile (src/i18n/<lingua>/*.toml) e correggibili o estendibili con
-//! file lang/<lingua>.toml accanto alla configurazione. Una lingua nuova si
-//! aggiunge con un file nuovo: le chiavi mancanti si prendono dall'italiano.
+//! Multilingual interfaces: text catalogs per language, embedded in the
+//! executable (src/i18n/<lang>/*.toml) and correctable or extendable with
+//! lang/<lang>.toml files next to the configuration. A new language is added
+//! with a new file: missing keys are taken from Italian.
 //!
-//! Nei testi, {nome} è un segnaposto (`L::f`). Le chiavi sono "area.nome".
+//! In the texts, {name} is a placeholder (`L::f`). Keys are "area.name".
 
 mod builtin;
 
@@ -13,12 +13,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// La lingua di riferimento: ogni chiave esiste qui.
+/// The reference language: every key exists here.
 pub const BASE: &str = "it";
 
 pub struct Catalog {
     pub code: String,
-    /// Nome della lingua nella lingua stessa ("Italiano", "English").
+    /// Name of the language in the language itself ("Italiano", "English").
     pub name: String,
     map: HashMap<String, String>,
 }
@@ -30,12 +30,12 @@ struct Catalogs {
 static CATALOGS: OnceLock<Catalogs> = OnceLock::new();
 static OVERRIDES: OnceLock<Option<PathBuf>> = OnceLock::new();
 
-/// Cartella dei cataloghi aggiuntivi (lang/ accanto alla configurazione); da chiamare all'avvio.
+/// Folder of the additional catalogs (lang/ next to the configuration); to be called at startup.
 pub fn set_override_dir(dir: Option<PathBuf>) {
     let _ = OVERRIDES.set(dir);
 }
 
-/// Appiattisce un TOML a sezioni in chiavi "sezione.chiave".
+/// Flattens a sectioned TOML into "section.key" keys.
 fn flatten(prefix: &str, t: &toml::Table, out: &mut HashMap<String, String>) {
     for (k, v) in t {
         let key = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
@@ -54,7 +54,7 @@ fn flatten(prefix: &str, t: &toml::Table, out: &mut HashMap<String, String>) {
 fn parse_into(text: &str, map: &mut HashMap<String, String>, origin: &str) {
     match toml::from_str::<toml::Table>(text) {
         Ok(t) => flatten("", &t, map),
-        Err(e) => tracing::warn!("catalogo {origin} non valido: {e}"),
+        Err(e) => tracing::warn!("invalid catalog {origin}: {e}"),
     }
 }
 
@@ -90,12 +90,12 @@ fn catalogs() -> &'static Catalogs {
     CATALOGS.get_or_init(load)
 }
 
-/// Una lingua dell'interfaccia.
+/// An interface language.
 #[derive(Clone, Copy)]
 pub struct L(&'static Catalog);
 
 impl L {
-    /// La lingua col codice indicato, o quella predefinita, o l'italiano.
+    /// The language with the given code, or the default one, or Italian.
     pub fn get(code: &str) -> L {
         let c = catalogs();
         let code = code.trim().to_lowercase();
@@ -107,14 +107,14 @@ impl L {
             .unwrap_or_else(L::default_lang)
     }
 
-    /// Lingua predefinita della configurazione (ui.lang).
+    /// Default language from the configuration (ui.lang).
     pub fn default_lang() -> L {
         let c = catalogs();
         let want = crate::config::current().ui.lang.clone();
-        c.langs.get(want.as_str()).or_else(|| c.langs.get(BASE)).map(|x| L(x)).expect("catalogo italiano mancante")
+        c.langs.get(want.as_str()).or_else(|| c.langs.get(BASE)).map(|x| L(x)).expect("Italian catalog missing")
     }
 
-    /// Sceglie fra la preferenza salvata e la lingua del browser (Accept-Language).
+    /// Chooses between the saved preference and the browser language (Accept-Language).
     pub fn choose(pref: Option<&str>, accept_language: Option<&str>) -> L {
         let c = catalogs();
         if let Some(p) = pref.filter(|p| !p.is_empty()) {
@@ -152,7 +152,7 @@ impl L {
         &self.0.name
     }
 
-    /// Il testo della chiave; se manca in questa lingua, quello italiano; poi la chiave stessa.
+    /// The text of the key; if missing in this language, the Italian one; then the key itself.
     pub fn t(&self, key: &str) -> &'static str {
         if let Some(s) = self.0.map.get(key) {
             return s;
@@ -163,7 +163,7 @@ impl L {
         Box::leak(key.to_string().into_boxed_str())
     }
 
-    /// Il testo con i segnaposto {nome} sostituiti.
+    /// The text with the {name} placeholders replaced.
     pub fn f(&self, key: &str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
         let mut s = self.t(key).to_string();
         for (k, v) in args {
@@ -172,24 +172,24 @@ impl L {
         s
     }
 
-    /// Testo che dipende dal numero: chiave.one per 1, chiave.other altrimenti, con {n}.
+    /// Text that depends on a number: key.one for 1, key.other otherwise, with {n}.
     pub fn n(&self, key: &str, n: u64) -> String {
         let k = if n == 1 { format!("{key}.one") } else { format!("{key}.other") };
         self.f(&k, &[("n", &crate::web::fmt_int_l(n, *self))])
     }
 
-    /// Il testo se la chiave esiste in questa lingua o in italiano.
+    /// The text if the key exists in this language or in Italian.
     pub fn try_t(&self, key: &str) -> Option<&'static str> {
         self.0.map.get(key).or_else(|| catalogs().langs.get(BASE).and_then(|b| b.map.get(key))).map(String::as_str)
     }
 }
 
-/// Le lingue disponibili: (codice, nome), in ordine di codice.
+/// The available languages: (code, name), ordered by code.
 pub fn available() -> Vec<(&'static str, &'static str)> {
     catalogs().langs.values().map(|c| (c.code.as_str(), c.name.as_str())).collect()
 }
 
-/// Scrive i cataloghi inclusi in `dir` (uno per lingua), senza sovrascrivere.
+/// Writes the built-in catalogs into `dir` (one per language), without overwriting.
 pub fn export(dir: &Path) -> anyhow::Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
     let mut by_lang: BTreeMap<&str, String> = BTreeMap::new();
@@ -214,15 +214,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ogni_lingua_ha_tutte_le_chiavi() {
+    fn every_language_has_all_keys() {
         let c = catalogs();
         let base = &c.langs[BASE].map;
         for (code, cat) in &c.langs {
             let missing: Vec<&String> = base.keys().filter(|k| !cat.map.contains_key(*k)).collect();
-            assert!(missing.is_empty(), "lingua {code}: mancano {missing:?}");
+            assert!(missing.is_empty(), "language {code}: missing {missing:?}");
             for (k, v) in &cat.map {
                 for ph in base.get(k).map(|b| placeholders(b)).unwrap_or_default() {
-                    assert!(v.contains(&ph), "lingua {code}, chiave {k}: manca il segnaposto {ph}");
+                    assert!(v.contains(&ph), "language {code}, key {k}: missing placeholder {ph}");
                 }
             }
         }
@@ -233,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn scelta_della_lingua() {
+    fn language_choice() {
         assert_eq!(L::choose(None, Some("fr-CH, fr;q=0.9, en;q=0.8")).code(), "fr");
         assert_eq!(L::choose(Some("de"), Some("fr")).code(), "de");
         assert_eq!(L::choose(None, Some("xx")).code(), BASE);

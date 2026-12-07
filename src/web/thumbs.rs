@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Immagini servite dal nostro server, così chi cerca non viene contattato dai
-//! siti d'origine. Si scaricano solo immagini presenti nell'indice (mai un
-//! indirizzo arbitrario), si rifiutano gli SVG (possono contenere script) e se
-//! ne tiene una copia in data/thumbs/, entro server.thumbs_cache_mb (le più
-//! vecchie si cancellano).
+//! Images served by our server, so searchers are not contacted by the
+//! originating sites. Only images present in the index are downloaded (never an
+//! arbitrary address), SVGs are refused (they can contain scripts) and a copy
+//! is kept in data/thumbs/, within server.thumbs_cache_mb (the oldest are
+//! deleted).
 
 use super::state::AppState;
 use axum::extract::{Query, State};
@@ -16,10 +16,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Copie scritte dall'ultimo controllo dello spazio.
+/// Copies written since the last disk space check.
 static WRITES: AtomicU32 = AtomicU32::new(0);
 
-/// Tiene la cartella delle copie entro il limite, togliendo le più vecchie.
+/// Keeps the copies folder within the limit, removing the oldest ones.
 fn prune(dir: &Path, max_bytes: u64) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     let mut files: Vec<(std::time::SystemTime, u64, std::path::PathBuf)> = rd
@@ -73,7 +73,7 @@ fn reply(bytes: Vec<u8>, ct: &str) -> Response {
 }
 
 async fn fetch(client: &reqwest::Client, url: &str) -> Option<(Vec<u8>, &'static str)> {
-    // Niente indirizzi della rete interna scritti come numero (i nomi li controlla la risoluzione).
+    // No internal-network addresses written as numbers (names are checked at resolution).
     if !url::Url::parse(url).is_ok_and(|u| crate::netguard::url_allowed(&u)) {
         return None;
     }
@@ -108,7 +108,7 @@ pub(crate) async fn image(State(app): State<Arc<AppState>>, Query(p): Query<ImgP
     let Ok(Some(url)) = tokio::task::spawn_blocking(move || e.image_source(p.d, &k)).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    // Immagine di un pacchetto Kiwix: si legge dal file ZIM, niente scaricamenti.
+    // Image from a Kiwix package: read from the ZIM file, no downloads.
     if url.starts_with("/offline/") {
         return match tokio::task::spawn_blocking(move || super::offline::read_local(&url)).await.ok().flatten() {
             Some((bytes, ct)) => match image_type(&ct) {
@@ -139,7 +139,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn solo_immagini_sicure() {
+    fn only_safe_images() {
         assert!(valid_key("og") && valid_key("v") && valid_key("3") && !valid_key("../etc") && !valid_key("123"));
         assert_eq!(image_type("image/jpeg; charset=binary"), Some("image/jpeg"));
         assert_eq!(image_type("image/svg+xml"), None);

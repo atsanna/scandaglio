@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Stessa pagina in più lingue: esempio.it/persone.html e esempio.it/fr/persone.html
-//! sono una pagina e la sua traduzione. Fra i risultati ne resta una sola, nella
-//! lingua preferita da chi cerca se c'è (search.collapse_translations).
+//! Same page in several languages: esempio.it/persone.html and esempio.it/fr/persone.html
+//! are a page and its translation. Only one of them stays among the results, in
+//! the searcher's preferred language if available (search.collapse_translations).
 
 use url::Url;
 
-/// Codici di lingua che compaiono nei percorsi e nei sottodomini.
+/// Language codes that appear in paths and subdomains.
 fn is_lang_code(s: &str) -> bool {
     let s = s.to_ascii_lowercase();
     let base = s.split(['-', '_']).next().unwrap_or("");
@@ -14,8 +14,8 @@ fn is_lang_code(s: &str) -> bool {
     base.len() == 2 && rest_ok && crate::urlnorm::LANG_CODES.contains(&base)
 }
 
-/// Chiave che due traduzioni della stessa pagina hanno in comune: sito senza
-/// sottodominio di lingua, percorso senza pezzi di lingua, parametri senza "lang".
+/// Key shared by two translations of the same page: site without the language
+/// subdomain, path without language segments, parameters without "lang".
 pub(crate) fn translation_key(url: &str) -> Option<String> {
     let u = Url::parse(url).ok()?;
     let host = u.host_str()?.trim_start_matches("www.");
@@ -38,14 +38,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn traduzioni_riconosciute() {
+    fn translations_recognized() {
         let k = |u: &str| translation_key(u).unwrap();
         assert_eq!(k("https://esempio.it/persone-mario-rossi.html"), k("https://esempio.it/fr/persone-mario-rossi.html"));
         assert_eq!(k("https://www.esempio.it/en-us/prodotti/"), k("https://esempio.it/prodotti"));
         assert_eq!(k("https://fr.esempio.org/a?lang=fr&id=3"), k("https://esempio.org/a?id=3&lang=it"));
         assert_ne!(k("https://esempio.it/a"), k("https://esempio.it/b"));
         assert_ne!(k("https://esempio.it/a"), k("https://altro.it/a"));
-        // "go" e "my" non sono lingue fra quelle riconosciute come pezzi di percorso.
+        // "go" and "my" are not among the languages recognized as path segments.
         assert_ne!(k("https://esempio.it/go/a"), k("https://esempio.it/a"));
     }
 }

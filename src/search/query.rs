@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Interpretazione della query: parole, frasi, OR, esclusioni e operatori in stile Google.
+//! Query parsing: words, phrases, OR, exclusions and Google-style operators.
 
-/// Dove deve comparire una parola.
+/// Where a word must appear.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Scope {
     #[default]
@@ -20,20 +20,20 @@ pub struct Word {
 
 #[derive(Default, Debug)]
 pub struct ParsedQuery {
-    /// Gruppi in AND; dentro un gruppo le alternative sono in OR.
+    /// Groups in AND; within a group the alternatives are in OR.
     pub groups: Vec<Vec<Word>>,
     pub phrases: Vec<(String, Scope)>,
     pub excluded: Vec<String>,
     pub site: Option<String>,
     pub lang: Option<String>,
-    /// Inizio (incluso) e fine (esclusa) dell'intervallo di date, secondi Unix.
+    /// Start (inclusive) and end (exclusive) of the date range, Unix seconds.
     pub after: Option<i64>,
     pub before: Option<i64>,
-    /// Siti esclusi con -site:.
+    /// Sites excluded with -site:.
     pub exclude_sites: Vec<String>,
-    /// Tipo di file (filetype: o ext:): html, pdf…
+    /// File type (filetype: or ext:): html, pdf…
     pub filetype: Option<String>,
-    /// define: — la risposta è una definizione.
+    /// define: — the answer is a definition.
     pub define: bool,
 }
 
@@ -42,7 +42,7 @@ pub(crate) const OPERATORS: &[&str] = &[
     "allintext", "filetype", "ext", "define",
 ];
 
-/// Intervallo numerico "2020..2024" → i numeri, se non sono troppi.
+/// Numeric range "2020..2024" → the numbers, if there aren't too many.
 fn number_range(t: &str) -> Option<Vec<String>> {
     let (a, b) = t.split_once("..")?;
     let (a, b): (i64, i64) = (a.trim().parse().ok()?, b.trim().parse().ok()?);
@@ -56,7 +56,7 @@ fn site_of(v: &str) -> Option<String> {
     (!r.is_empty()).then_some(r)
 }
 
-/// "2024", "2024-03", "2024-03-05" (anche con /) → inizio del periodo.
+/// "2024", "2024-03", "2024-03-05" (also with /) → start of the period.
 pub fn parse_day(s: &str) -> Option<i64> {
     let s = s.replace('/', "-");
     let mut it = s.split('-');
@@ -172,14 +172,14 @@ impl ParsedQuery {
         pq
     }
 
-    /// Solo parole, senza operatori, frasi, filtri o esclusioni.
+    /// Words only, without operators, phrases, filters or exclusions.
     pub fn is_plain(&self) -> bool {
         self.phrases.is_empty() && self.excluded.is_empty() && self.site.is_none() && self.lang.is_none()
             && self.after.is_none() && self.before.is_none() && self.exclude_sites.is_empty() && self.filetype.is_none()
             && self.groups.iter().all(|g| g.len() == 1 && g[0].scope == Scope::Any)
     }
 
-    /// Tutte le parole cercate, senza operatori.
+    /// All the searched words, without operators.
     pub fn words(&self) -> Vec<&str> {
         let mut v: Vec<&str> = self.groups.iter().flatten().map(|w| w.text.as_str()).collect();
         for (p, _) in &self.phrases {
@@ -198,7 +198,7 @@ mod tests {
     }
 
     #[test]
-    fn interpreta_query() {
+    fn parses_query() {
         let pq = ParsedQuery::parse(r#"gatto "divano rosso" -cane site:it.wikipedia.org lang:it"#);
         assert_eq!(pq.groups, vec![vec![w("gatto", Scope::Any)]]);
         assert_eq!(pq.phrases, vec![("divano rosso".to_string(), Scope::Any)]);
@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn operatori_google() {
+    fn google_operators() {
         let pq = ParsedQuery::parse(r#"roma OR milano intitle:storia inurl:wiki after:2020 before:2024-06"#);
         assert_eq!(pq.groups[0], vec![w("roma", Scope::Any), w("milano", Scope::Any)]);
         assert_eq!(pq.groups[1], vec![w("storia", Scope::Title)]);

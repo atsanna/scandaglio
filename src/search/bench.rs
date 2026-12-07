@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Misura dei tempi di ricerca su un indice vero, a mano:
-//! `SCANDAGLIO_BENCH=/percorso/dei/dati cargo test --release bench_ricerca -- --ignored --nocapture`.
-//! Ogni ricerca si ripete più volte; si stampano mediana e 90° percentile.
+//! Manual measurement of search times on a real index:
+//! `SCANDAGLIO_BENCH=/path/to/data cargo test --release bench_search -- --ignored --nocapture`.
+//! Each search is repeated several times; median and 90th percentile are printed.
 
 use super::{Engine, SearchOptions};
 use std::time::Instant;
@@ -18,11 +18,11 @@ const QUERIES: &[&str] = &[
 
 #[test]
 #[ignore]
-fn bench_ricerca() {
+fn bench_search() {
     let Ok(data) = std::env::var("SCANDAGLIO_BENCH") else { return };
     let e = Engine::open(&std::path::Path::new(&data).join("index")).unwrap();
     let o = SearchOptions { semantic: false, ..Default::default() };
-    // Primo giro a vuoto: cache del sistema e dell'indice.
+    // Warm-up round: system and index caches.
     for q in QUERIES {
         let _ = e.search(q, &o).unwrap();
     }
@@ -40,14 +40,14 @@ fn bench_ricerca() {
     times.sort_by(f64::total_cmp);
     let pct = |p: f64| times[((times.len() - 1) as f64 * p) as usize];
     println!(
-        "ricerche: {} · risultati mostrati: {hits} · mediana {:.2} ms · 90° {:.2} ms · massimo {:.2} ms",
+        "searches: {} · results shown: {hits} · median {:.2} ms · p90 {:.2} ms · max {:.2} ms",
         times.len(),
         pct(0.5),
         pct(0.9),
         pct(1.0)
     );
-    // Con SCANDAGLIO_BENCH_DUMP: risultati, estratti, domande e risposte in un
-    // file, per confrontare due indici (per esempio prima e dopo una modifica).
+    // With SCANDAGLIO_BENCH_DUMP: results, snippets, questions and answers in a
+    // file, to compare two indexes (for example before and after a change).
     if let Ok(path) = std::env::var("SCANDAGLIO_BENCH_DUMP") {
         let mut out = String::new();
         for q in QUERIES.iter().chain(&["come si fa il pane?", "cos'è linux?", "chi era dante alighieri?"]) {
@@ -72,11 +72,11 @@ fn bench_ricerca() {
         }
         std::fs::write(path, out).unwrap();
     }
-    // Copia cache: una pagina alla volta.
+    // Cached copies: one page at a time.
     let ids: Vec<u64> = QUERIES.iter().flat_map(|q| e.search(q, &o).unwrap().hits.into_iter().map(|h| h.id)).collect();
     let t = Instant::now();
     for id in &ids {
         let _ = e.cached(*id).unwrap();
     }
-    println!("copie cache: {} in {:.2} ms ({:.3} ms l'una)", ids.len(), t.elapsed().as_secs_f64() * 1000.0, t.elapsed().as_secs_f64() * 1000.0 / ids.len().max(1) as f64);
+    println!("cached copies: {} in {:.2} ms ({:.3} ms each)", ids.len(), t.elapsed().as_secs_f64() * 1000.0, t.elapsed().as_secs_f64() * 1000.0 / ids.len().max(1) as f64);
 }

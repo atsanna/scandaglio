@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Archivio SQLite del crawler: URL scoperti, pagine scaricate e link fra pagine.
-//! Le scritture passano da un unico thread, a transazioni raggruppate.
+//! SQLite store of the crawler: discovered URLs, downloaded pages and links between pages.
+//! Writes go through a single thread, in batched transactions.
 
 use anyhow::Result;
 use rusqlite::{params, Connection};
@@ -10,12 +10,12 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// Stati di un URL nella tabella `urls`.
+/// States of a URL in the `urls` table.
 pub const ST_QUEUED: i64 = 0;
 pub const ST_STORED: i64 = 1;
 pub const ST_SKIPPED: i64 = 2;
 pub const ST_DUPLICATE: i64 = 3;
-/// Pagina tolta dalla pulizia (sparita, irraggiungibile, vietata).
+/// Page removed by cleanup (gone, unreachable, forbidden).
 pub const ST_GONE: i64 = 4;
 
 pub struct PageRec {
@@ -28,13 +28,13 @@ pub struct PageRec {
     pub simhash: u64,
     pub http_status: u16,
     pub published: Option<i64>,
-    /// Dati strutturati (JSON), immagini (JSON) e immagine di anteprima; vuoti se assenti.
+    /// Structured data (JSON), images (JSON) and preview image; empty if absent.
     pub rich: String,
     pub images: String,
     pub og_image: String,
     pub filetype: String,
-    /// Tracker di terze parti: quanti siti distinti (trackers::UNKNOWN se non si
-    /// sa) e quali, separati da spazi.
+    /// Third-party trackers: how many distinct sites (trackers::UNKNOWN if not
+    /// known) and which ones, space-separated.
     pub trackers: i64,
     pub tracker_hosts: String,
 }
@@ -42,35 +42,35 @@ pub struct PageRec {
 pub enum DbMsg {
     Url { id: i64, url: String, host: String, depth: u32 },
     Done { id: i64, status: i64, page: Option<PageRec>, links: Vec<(i64, String)> },
-    /// Avanzamento o chiusura di un'esecuzione del crawler.
+    /// Progress or end of a crawler run.
     Run { id: i64, pages: i64, errors: i64, ended: bool, status: String },
-    /// Feed RSS o Atom trovato in una pagina.
+    /// RSS or Atom feed found in a page.
     Feed { url: String, host: String },
-    /// Feed letto durante un aggiornamento.
+    /// Feed read during a refresh.
     FeedChecked { url: String },
-    /// Ricontrollo: la pagina non è cambiata.
+    /// Recheck: the page has not changed.
     Touch { id: i64 },
-    /// Ricontrollo: la pagina non esiste più (o non va più indicizzata).
+    /// Recheck: the page no longer exists (or must no longer be indexed).
     Gone { id: i64, reason: String },
-    /// Ricontrollo fallito: dopo `threshold` fallimenti distanziati di `spacing` secondi la pagina si toglie.
+    /// Recheck failed: after `threshold` failures spaced `spacing` seconds apart, the page is removed.
     PageFail { id: i64, spacing: i64, threshold: i64 },
-    /// Sito irraggiungibile: dopo `threshold` fallimenti distanziati si tolgono tutte le sue pagine.
+    /// Site unreachable: after `threshold` spaced-out failures, all its pages are removed.
     HostFail { host: String, spacing: i64, threshold: i64 },
-    /// Sito di nuovo raggiungibile.
+    /// Site reachable again.
     HostOk { host: String },
-    /// Perché un indirizzo non è stato archiviato (codice[:dettaglio], vedi crawl::reasons).
+    /// Why a URL was not stored (code[:detail], see crawl::reasons).
     Reason { id: i64, reason: String },
-    /// Rinnovo di un sito pieno: archiviata la pagina `id` (data `date`), se il
-    /// sito supera `cap` pagine si toglie la sua pagina datata più vecchia.
+    /// Renewal of a full site: page `id` (date `date`) was stored; if the site
+    /// exceeds `cap` pages, its oldest dated page is removed.
     Renew { id: i64, host: String, date: i64, cap: usize },
 }
 
-/// Testo compresso con zstd, per l'archivio.
+/// Text compressed with zstd, for the store.
 pub fn pack(text: &str) -> Vec<u8> {
     zstd::encode_all(text.as_bytes(), 9).unwrap_or_else(|_| text.as_bytes().to_vec())
 }
 
-/// Testo di una pagina dall'archivio: compresso (body_z) o, negli archivi vecchi, in chiaro.
+/// Text of a page from the store: compressed (body_z) or, in old stores, plain.
 pub fn unpack(plain: String, packed: Option<Vec<u8>>) -> String {
     match packed {
         Some(z) if !z.is_empty() => zstd::decode_all(&z[..]).ok().and_then(|b| String::from_utf8(b).ok()).unwrap_or(plain),
@@ -78,9 +78,9 @@ pub fn unpack(plain: String, packed: Option<Vec<u8>>) -> String {
     }
 }
 
-/// Comprime il testo delle pagine archiviate in chiaro, sfoltisce la frontiera
-/// (al più `keep_queued` indirizzi in coda per sito, i più vicini ai semi) e
-/// recupera lo spazio (VACUUM). Restituisce (pagine compresse, indirizzi tolti).
+/// Compresses the text of pages stored as plain text, prunes the frontier
+/// (at most `keep_queued` queued URLs per site, those closest to the seeds) and
+/// reclaims space (VACUUM). Returns (pages compressed, URLs removed).
 pub fn compact(path: &Path, keep_queued: usize, max_frontier: usize) -> Result<(usize, usize)> {
     let mut c = open(path)?;
     let tx = c.transaction()?;
@@ -111,7 +111,7 @@ pub fn compact(path: &Path, keep_queued: usize, max_frontier: usize) -> Result<(
 
 pub fn open(path: &Path) -> Result<Connection> {
     let c = Connection::open(path)?;
-    // Un altro processo (crawl, indice, import) può scrivere nello stesso momento.
+    // Another process (crawl, index, import) may be writing at the same time.
     c.busy_timeout(std::time::Duration::from_secs(60))?;
     c.execute_batch(
         "PRAGMA journal_mode=WAL;
@@ -148,7 +148,7 @@ pub fn open(path: &Path) -> Result<Connection> {
              pages_end INTEGER NOT NULL,
              errors INTEGER NOT NULL);",
     )?;
-    // Migrazione: colonne aggiunte dopo la prima versione dell'archivio.
+    // Migration: columns added after the first version of the store.
     for (col, decl) in [
         ("published", "INTEGER NOT NULL DEFAULT 0"),
         ("rich", "TEXT NOT NULL DEFAULT ''"),
@@ -158,8 +158,8 @@ pub fn open(path: &Path) -> Result<Connection> {
         ("fail_count", "INTEGER NOT NULL DEFAULT 0"),
         ("last_fail", "INTEGER NOT NULL DEFAULT 0"),
         ("body_z", "BLOB"),
-        // Con un valore predefinito costante SQLite aggiunge la colonna senza
-        // riscrivere la tabella: istantaneo anche con un milione di pagine.
+        // With a constant default value, SQLite adds the column without
+        // rewriting the table: instant even with a million pages.
         ("trackers", "INTEGER NOT NULL DEFAULT -1"),
         ("tracker_hosts", "TEXT NOT NULL DEFAULT ''"),
     ] {
@@ -168,9 +168,9 @@ pub fn open(path: &Path) -> Result<Connection> {
             c.execute_batch(&format!("ALTER TABLE pages ADD COLUMN {col} {decl};"))?;
         }
     }
-    // Origine degli indirizzi entrati da un pacchetto Kiwix ("kiwix:<pacchetto>"):
-    // stanno nell'archivio e nell'indice, ma non contano nei limiti del crawler e
-    // non si ricontrollano sul sito (si aggiornano col pacchetto nuovo).
+    // Origin of URLs that came from a Kiwix package ("kiwix:<package>"):
+    // they are in the store and in the index, but do not count towards the crawler
+    // limits and are not rechecked on the site (they are updated with the new package).
     let has_origin: bool = c.prepare("SELECT 1 FROM pragma_table_info('urls') WHERE name = 'origin'")?.exists([])?;
     if !has_origin {
         c.execute_batch("ALTER TABLE urls ADD COLUMN origin TEXT;")?;
@@ -186,8 +186,8 @@ pub fn open(path: &Path) -> Result<Connection> {
         "CREATE TABLE IF NOT EXISTS feeds(
              url TEXT PRIMARY KEY, host TEXT NOT NULL, found INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0);",
     )?;
-    // Indici per i conteggi dell'amministrazione: senza, con un milione di pagine
-    // ogni conteggio scorre gigabyte di testo. La prima volta richiedono qualche secondo.
+    // Indexes for the administration's counts: without them, with a million pages
+    // every count scans gigabytes of text. The first time they take a few seconds.
     c.execute_batch(
         "CREATE INDEX IF NOT EXISTS urls_status ON urls(status);
          CREATE INDEX IF NOT EXISTS urls_host ON urls(host, status);
@@ -207,11 +207,11 @@ pub struct UrlRow {
     pub url: String,
     pub depth: u32,
     pub status: i64,
-    /// Entrato da un pacchetto Kiwix: noto al crawler, ma fuori dai suoi conti.
+    /// Came from a Kiwix package: known to the crawler, but outside its counts.
     pub external: bool,
 }
 
-/// Stato salvato, per riprendere un crawl interrotto.
+/// Saved state, to resume an interrupted crawl.
 pub fn load_state(c: &Connection) -> Result<(Vec<UrlRow>, usize)> {
     let mut st = c.prepare("SELECT id, url, depth, status, origin IS NOT NULL FROM urls ORDER BY id")?;
     let rows = st
@@ -219,14 +219,14 @@ pub fn load_state(c: &Connection) -> Result<(Vec<UrlRow>, usize)> {
             Ok(UrlRow { id: r.get(0)?, url: r.get(1)?, depth: r.get(2)?, status: r.get(3)?, external: r.get(4)? })
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    // Le pagine dei pacchetti Kiwix non contano nel limite di pagine.
+    // Pages from Kiwix packages do not count towards the page limit.
     let all: i64 = c.query_row("SELECT count(*) FROM pages", [], |r| r.get(0))?;
     let external: i64 = c.query_row("SELECT count(*) FROM urls WHERE origin IS NOT NULL AND status = ?1", [ST_STORED], |r| r.get(0))?;
     let stored = all - external;
     Ok((rows, stored as usize))
 }
 
-/// Pagine archiviate per sito e lingua, per riprendere le quote per lingua.
+/// Stored pages per site and language, to resume the per-language quotas.
 pub fn load_lang_stats(c: &Connection) -> Result<Vec<(String, String, i64)>> {
     let mut st = c.prepare(
         "SELECT u.host, p.lang, count(*) FROM pages p JOIN urls u ON u.id = p.url_id WHERE u.origin IS NULL GROUP BY u.host, p.lang",
@@ -361,10 +361,10 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// Un archivio di una versione precedente (senza le colonne dei tracker)
-    /// si aggiorna all'apertura: le pagine che c'erano restano «non si sa».
+    /// A store from a previous version (without the tracker columns) is upgraded
+    /// on open: existing pages stay "unknown".
     #[test]
-    fn migrazione_delle_colonne_dei_tracker() {
+    fn tracker_columns_migration() {
         let dir = std::env::temp_dir().join(format!("scandaglio-migrazione-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("crawl.db");
@@ -385,7 +385,7 @@ mod tests {
         assert_eq!((n, hosts.as_str()), (crate::trackers::UNKNOWN, ""));
         let has_index: bool = c.prepare("SELECT 1 FROM sqlite_master WHERE name = 'pages_trackers'").unwrap().exists([]).unwrap();
         assert!(has_index);
-        // Una seconda apertura non rifà nulla e non sbaglia.
+        // A second open redoes nothing and does not fail.
         drop(c);
         open(&path).unwrap();
         let _ = std::fs::remove_dir_all(dir);

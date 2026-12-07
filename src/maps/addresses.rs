@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Indirizzi con numero civico dagli estratti OpenStreetMap di Geofabrik (ODbL):
-//! nodi ed edifici con addr:housenumber e addr:street (o addr:place). Il file .pbf
-//! del paese si scarica, si legge in due passate (indirizzi, poi coordinate del
-//! primo nodo degli edifici) e si butta; resta addresses/<PAESE>.db con la
-//! ricerca a testo completo su via, città e CAP.
+//! Addresses with house numbers from the Geofabrik OpenStreetMap extracts (ODbL):
+//! nodes and buildings with addr:housenumber and addr:street (or addr:place). The
+//! country's .pbf file is downloaded, read in two passes (addresses, then the
+//! coordinates of the buildings' first node) and thrown away; what remains is
+//! addresses/<COUNTRY>.db with full-text search on street, town and postcode.
 
 use super::packages::Package;
 use super::places::Place;
@@ -31,12 +31,12 @@ struct Addr {
     number: String,
     city: String,
     postcode: String,
-    /// La via nelle lingue dell'interfaccia (`addr:street:xx`), names::encode.
+    /// The street in the interface languages (`addr:street:xx`), names::encode.
     names: String,
 }
 
-/// Nomi tradotti di una strada (`highway` con `name:xx`): le forme con cui la si
-/// può trovare in addr:street (nome, nome in ciascuna lingua) e i nomi per lingua.
+/// Translated names of a road (`highway` with `name:xx`): the forms it can be
+/// found under in addr:street (name, name in each language) and the names by language.
 fn street_names<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<(Vec<String>, String)> {
     let (mut highway, mut name) = (false, String::new());
     let mut names = super::names::Names::new();
@@ -86,7 +86,7 @@ fn addr<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<Addr> {
     (!a.number.is_empty() && !a.street.is_empty()).then_some(a)
 }
 
-/// Legge il .pbf e scrive il database (lavoro pesante: da chiamare fuori dal runtime async).
+/// Reads the .pbf and writes the database (heavy work: call it outside the async runtime).
 fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
     let tmp = dest.with_extension("db.part");
     let _ = std::fs::remove_file(&tmp);
@@ -98,8 +98,8 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
          CREATE TABLE pending (node INTEGER NOT NULL, street TEXT, number TEXT, city TEXT, postcode TEXT, names TEXT);",
     )?;
     super::pois::create(&db)?;
-    // Prima passata: indirizzi dei nodi (con le coordinate) e degli edifici (col
-    // primo nodo); strade con nomi tradotti (col primo nodo, per la vicinanza).
+    // First pass: addresses of nodes (with their coordinates) and of buildings
+    // (with their first node); roads with translated names (with their first node, for proximity).
     let mut streets: Vec<(i64, Vec<String>, String)> = Vec::new();
     let tx = db.transaction()?;
     {
@@ -120,7 +120,7 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
                     streets.push((first, keys, names));
                 }
             }
-            // Punti di interesse: nodi con le loro coordinate, edifici col primo nodo.
+            // Points of interest: nodes with their coordinates, buildings with their first node.
             let p = match &e {
                 Element::Node(n) => super::pois::from_tags(n.tags()).map(|t| poi.execute(params![t.name, t.kind, t.brand, t.city, n.lat(), n.lon(), t.names])),
                 Element::DenseNode(n) => super::pois::from_tags(n.tags()).map(|t| poi.execute(params![t.name, t.kind, t.brand, t.city, n.lat(), n.lon(), t.names])),
@@ -140,8 +140,8 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
     tx.commit()?;
     let mut wanted: HashSet<i64> = db.prepare("SELECT node FROM pending UNION SELECT node FROM pending_poi")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     wanted.extend(streets.iter().map(|(n, _, _)| *n));
-    info!("indirizzi: {} edifici con indirizzo, cerco le coordinate", wanted.len());
-    // Seconda passata: le coordinate dei nodi che servono agli edifici.
+    info!("addresses: {} buildings with an address, looking up coordinates", wanted.len());
+    // Second pass: the coordinates of the nodes the buildings need.
     let mut coords: HashMap<i64, (f64, f64)> = HashMap::with_capacity(wanted.len());
     ElementReader::from_path(pbf)?.for_each(|e| match e {
         Element::Node(n) if wanted.contains(&n.id()) => {
@@ -179,9 +179,9 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
     }
     tx.commit()?;
     let translated = translate_streets(&mut db, &streets, &coords)?;
-    info!("indirizzi: {} strade con nomi tradotti, {translated} indirizzi con la via tradotta", streets.len());
+    info!("addresses: {} roads with translated names, {translated} addresses with a translated street", streets.len());
     let pois = super::pois::finish(&db)?;
-    info!("indirizzi: {pois} punti di interesse");
+    info!("addresses: {pois} points of interest");
     db.execute_batch(
         "DROP TABLE pending;
          CREATE VIRTUAL TABLE addr_fts USING fts5(street, city, postcode, street_alt, content='addr', content_rowid='id', tokenize='unicode61 remove_diacritics 2');
@@ -194,13 +194,13 @@ fn build_db(pbf: &Path, dest: &Path) -> Result<usize> {
     Ok(n)
 }
 
-/// Distanza massima (in gradi, ~1 km) fra un indirizzo e la strada tradotta con
-/// lo stesso nome: «Via Roma» di Cagliari non prende il nome tedesco di quella di Bolzano.
+/// Maximum distance (in degrees, ~1 km) between an address and the translated road
+/// with the same name: "Via Roma" in Cagliari does not get the German name of the one in Bolzano.
 const NEAR_STREET: f64 = 0.01;
 
-/// Dà agli indirizzi senza nomi tradotti propri quelli della strada vicina con lo
-/// stesso nome (in qualsiasi lingua); riempie street_alt per la ricerca. Restituisce
-/// quanti indirizzi hanno la via tradotta.
+/// Gives addresses without their own translated names those of the nearby road
+/// with the same name (in any language); fills street_alt for the search. Returns
+/// how many addresses have a translated street.
 fn translate_streets(db: &mut Connection, streets: &[(i64, Vec<String>, String)], coords: &HashMap<i64, (f64, f64)>) -> Result<usize> {
     let mut by_name: HashMap<&str, Vec<(f64, f64, &str)>> = HashMap::new();
     for (node, keys, names) in streets {
@@ -242,27 +242,27 @@ fn translate_streets(db: &mut Connection, streets: &[(i64, Vec<String>, String)]
     Ok(n)
 }
 
-/// Indirizzo dell'estratto OpenStreetMap del paese (Geofabrik).
+/// URL of the country's OpenStreetMap extract (Geofabrik).
 pub fn source_url(p: &Package) -> String {
     format!("{GEOFABRIK}/{}-latest.osm.pbf", p.geofabrik)
 }
 
-/// Scarica l'estratto del paese e costruisce addresses/<PAESE>.db.
+/// Downloads the country's extract and builds addresses/<COUNTRY>.db.
 pub async fn import(data: &Path, p: &Package) -> Result<usize> {
     std::fs::create_dir_all(dir(data))?;
     let pbf = dir(data).join(format!("{}.osm.pbf", p.code));
     let url = source_url(p);
-    info!("indirizzi {}: scarico {url}", p.code);
-    super::fetch::download(&super::fetch::client()?, &url, &pbf, "indirizzi").await?;
+    info!("addresses {}: downloading {url}", p.code);
+    super::fetch::download(&super::fetch::client()?, &url, &pbf, "addresses").await?;
     let dest = file(data, p.code);
     let pbf2 = pbf.clone();
-    let n = tokio::task::spawn_blocking(move || build_db(&pbf2, &dest)).await.context("lettura del file OSM interrotta")??;
+    let n = tokio::task::spawn_blocking(move || build_db(&pbf2, &dest)).await.context("reading of the OSM file interrupted")??;
     std::fs::remove_file(&pbf)?;
-    info!("indirizzi {}: {n} indirizzi", p.code);
+    info!("addresses {}: {n} addresses", p.code);
     Ok(n)
 }
 
-/// Il numero civico nella ricerca ("10", "10a", "10/b") e le altre parole.
+/// The house number in the query ("10", "10a", "10/b") and the other words.
 fn split(q: &str) -> (Option<String>, Vec<String>) {
     let mut number = None;
     let mut words = Vec::new();
@@ -271,15 +271,15 @@ fn split(q: &str) -> (Option<String>, Vec<String>) {
         if number.is_none() && starts_digit && w.len() <= 8 {
             number = Some(w.to_lowercase());
         } else {
-            // Come il tokenizzatore dell'indice: «ir-Repubblika» sono due parole.
+            // Like the index tokenizer: "ir-Repubblika" is two words.
             words.extend(w.split(|c: char| !c.is_alphanumeric()).filter(|p| p.chars().count() >= 2).map(String::from));
         }
     }
     (number, words)
 }
 
-/// Un indirizzo trovato: il luogo (via nella lingua attiva) e il comune, che chi
-/// chiama può mostrare nella lingua attiva coi nomi di GeoNames.
+/// An address found: the place (street in the active language) and the
+/// municipality, which the caller can show in the active language using the GeoNames names.
 pub struct Hit {
     pub street: String,
     pub number: String,
@@ -290,7 +290,7 @@ pub struct Hit {
 }
 
 impl Hit {
-    /// «Via Roma 10, 09100 Cagliari», col comune già scelto da chi chiama.
+    /// "Via Roma 10, 09100 Cagliari", with the municipality already chosen by the caller.
     pub fn place(&self, city: &str, country: &str) -> Place {
         let place = [self.postcode.as_str(), city].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" ");
         let name = if place.is_empty() { format!("{} {}", self.street, self.number) } else { format!("{} {}, {place}", self.street, self.number) };
@@ -298,17 +298,17 @@ impl Hit {
     }
 }
 
-/// Indirizzi che corrispondono alla ricerca: solo se c'è un numero civico.
-/// Prima le parole intere, poi come prefissi; senza doppioni (lo stesso civico
-/// può essere sia un nodo sia un edificio). `near`: solo entro ~15 km da quel
-/// punto, più vicini prima (quando la città è stata riconosciuta a parte). La via
-/// si trova anche coi nomi tradotti e si mostra nella lingua `lang`, se c'è.
+/// Addresses matching the query: only if there is a house number.
+/// Whole words first, then as prefixes; without duplicates (the same house number
+/// can be both a node and a building). `near`: only within ~15 km of that point,
+/// nearest first (when the town was recognised separately). The street is also
+/// found by its translated names and is shown in language `lang`, if available.
 pub fn search(db: &Connection, q: &str, limit: usize, near: Option<(f64, f64)>, lang: &str) -> Result<Vec<Hit>> {
     let (Some(number), words) = split(q) else { return Ok(vec![]) };
     if words.is_empty() {
         return Ok(vec![]);
     }
-    // Archivi fatti prima dei nomi tradotti: senza le colonne street_names e street_alt.
+    // Archives built before translated names existed: no street_names and street_alt columns.
     let has_names = db.prepare("SELECT 1 FROM pragma_table_info('addr') WHERE name = 'street_names'")?.exists([])?;
     let (names_col, weights) = if has_names { ("a.street_names", "10.0, 1.0, 1.0, 8.0") } else { ("''", "10.0, 1.0, 1.0") };
     let lead: i64 = number.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0);
@@ -344,10 +344,10 @@ pub fn search(db: &Connection, q: &str, limit: usize, near: Option<(f64, f64)>, 
     Ok(out)
 }
 
-/// La ricerca senza le ultime `n` parole (che si provano come città).
+/// The query without the last `n` words (which are tried as a town).
 pub fn without_last_words(q: &str, n: usize) -> Option<(String, String)> {
     let parts: Vec<&str> = q.split_whitespace().collect();
-    // Almeno una parola deve restare oltre alla località («farmacia siniscola»).
+    // At least one word must remain besides the locality ("farmacia siniscola").
     if parts.len() <= n {
         return None;
     }
@@ -361,7 +361,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn numero_e_parole() {
+    fn number_and_words() {
         let (n, w) = split("via Roma 10, Cagliari");
         assert_eq!(n.as_deref(), Some("10"));
         assert_eq!(w, vec!["via", "Roma", "Cagliari"]);
@@ -369,12 +369,12 @@ mod tests {
         assert_eq!(split("corso Vittorio Emanuele II 23/b").0.as_deref(), Some("23/b"));
         assert!(split("piazza Yenne").0.is_none());
         assert_eq!(without_last_words("via Roma 10 Quartu Sant'Elena", 2), Some(("via Roma 10".into(), "Quartu Sant'Elena".into())));
-        assert_eq!(without_last_words("via Roma 10", 1), None, "una località non comincia con una cifra");
+        assert_eq!(without_last_words("via Roma 10", 1), None, "a locality does not start with a digit");
         assert_eq!(without_last_words("farmacia siniscola", 1), Some(("farmacia".into(), "siniscola".into())));
     }
 
     #[test]
-    fn strade_tradotte() {
+    fn translated_streets() {
         let t = [("highway", "residential"), ("name", "Via Museo - Museumstraße"), ("name:it", "Via Museo"), ("name:de", "Museumstraße")];
         let (keys, names) = street_names(t.into_iter()).unwrap();
         assert_eq!(keys, vec!["museumstraße", "via museo", "via museo - museumstraße"]);
@@ -386,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn via_tradotta_solo_se_vicina() {
+    fn street_translated_only_if_near() {
         let mut db = Connection::open_in_memory().unwrap();
         db.execute_batch(
             "CREATE TABLE addr (id INTEGER PRIMARY KEY, street TEXT NOT NULL, number TEXT NOT NULL, city TEXT NOT NULL, postcode TEXT NOT NULL, lat REAL, lon REAL,

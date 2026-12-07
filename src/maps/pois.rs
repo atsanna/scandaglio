@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Punti di interesse cercabili («distributore esso la caletta»): dal file OSM
-//! degli indirizzi si tengono i nodi e gli edifici con un nome (o una marca) e una
-//! categoria (amenity, shop, tourism, leisure, historic, office, craft,
-//! healthcare). Ogni categoria porta con sé parole di ricerca nelle lingue
-//! dell'interfaccia: fuel → distributore, benzina, carburante, fuel, Tankstelle…
+//! Searchable points of interest ("distributore esso la caletta"): from the OSM
+//! address file, the nodes and buildings with a name (or a brand) and a category
+//! (amenity, shop, tourism, leisure, historic, office, craft, healthcare) are
+//! kept. Each category carries search words in the interface languages:
+//! fuel → distributore, benzina, carburante, fuel, Tankstelle…
 
 use super::places::Place;
 use anyhow::Result;
@@ -12,18 +12,18 @@ use rusqlite::{params, Connection};
 
 const KEYS: [&str; 8] = ["amenity", "shop", "tourism", "leisure", "historic", "office", "craft", "healthcare"];
 
-/// Un punto di interesse dai tag OSM.
+/// A point of interest from the OSM tags.
 #[derive(Debug, PartialEq)]
 pub struct Poi {
     pub name: String,
     pub kind: String,
     pub brand: String,
     pub city: String,
-    /// Nomi nelle lingue dell'interfaccia (`name:xx`), in forma di testo (names::encode).
+    /// Names in the interface languages (`name:xx`), as text (names::encode).
     pub names: String,
 }
 
-/// Un punto di interesse dai tag OSM: nome, categoria, marca, comune e nomi tradotti.
+/// A point of interest from the OSM tags: name, category, brand, municipality and translated names.
 pub fn from_tags<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<Poi> {
     let (mut name, mut brand, mut city, mut kind) = (String::new(), String::new(), String::new(), String::new());
     let mut names = super::names::Names::new();
@@ -51,12 +51,12 @@ pub fn from_tags<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Option<P
     if name.is_empty() {
         name = if brand.is_empty() { names.values().next().cloned().unwrap_or_default() } else { brand.clone() };
     }
-    // Un nome tradotto uguale a quello locale non serve.
+    // A translated name equal to the local one is not needed.
     names.retain(|_, v| v.trim() != name.trim());
     Some(Poi { name, kind, brand, city, names: super::names::encode(&names) })
 }
 
-/// Parole di ricerca della categoria, nelle sei lingue (oltre al nome della categoria stessa).
+/// Search words for the category, in the six languages (besides the category name itself).
 pub fn words(kind: &str) -> &'static str {
     match kind {
         "fuel" => "distributore benzina carburante benzinaio gasolio rifornimento fuel petrol gas station essence station-service tankstelle gasolinera combustible posto combustível",
@@ -96,8 +96,8 @@ pub fn words(kind: &str) -> &'static str {
     }
 }
 
-/// Categoria tradotta di una categoria OSM (le stesse chiavi di maps.poi.* e
-/// dello script della mappa), per le schede dei risultati.
+/// Translated category of an OSM category (the same keys as maps.poi.* and the
+/// map script), for the result cards.
 pub fn group(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "restaurant" | "fast_food" | "food_court" => "food",
@@ -131,7 +131,7 @@ pub fn group(kind: &str) -> Option<&'static str> {
     })
 }
 
-/// Crea le tabelle dei punti di interesse in un archivio degli indirizzi.
+/// Creates the point-of-interest tables in an address archive.
 pub fn create(db: &Connection) -> Result<()> {
     db.execute_batch(
         "CREATE TABLE poi (id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, brand TEXT NOT NULL, city TEXT NOT NULL, lat REAL, lon REAL, names TEXT NOT NULL DEFAULT '');
@@ -140,7 +140,7 @@ pub fn create(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Indice a testo completo: nome, marca, parole della categoria, comune, nomi tradotti.
+/// Full-text index: name, brand, category words, municipality, translated names.
 pub fn finish(db: &Connection) -> Result<usize> {
     db.execute_batch(
         "DROP TABLE pending_poi;
@@ -160,17 +160,17 @@ pub fn finish(db: &Connection) -> Result<usize> {
     Ok(n)
 }
 
-/// Un punto di interesse trovato: il luogo da mostrare (nome nella lingua
-/// attiva) e tutti i suoi nomi, per riconoscere la ricerca esatta in qualsiasi lingua.
+/// A point of interest found: the place to show (name in the active language)
+/// and all its names, to recognise an exact search in any language.
 pub struct Hit {
     pub place: Place,
     pub city: String,
     pub names: Vec<String>,
 }
 
-/// Punti di interesse che contengono tutte le parole della ricerca (anche in un
-/// nome tradotto); `near`: solo entro ~15 km da quel punto, i più vicini prima.
-/// Il nome mostrato è quello della lingua `lang`, se c'è; il comune lo aggiunge chi chiama.
+/// Points of interest containing all the search words (also in a translated
+/// name); `near`: only within ~15 km of that point, nearest first.
+/// The name shown is the one in language `lang`, if any; the caller adds the municipality.
 pub fn search(db: &Connection, q: &str, limit: usize, near: Option<(f64, f64)>, lang: &str) -> Result<Vec<Hit>> {
     if db.query_row("SELECT 1 FROM sqlite_master WHERE name = 'poi_fts'", [], |_| Ok(())).is_err() {
         return Ok(vec![]);
@@ -179,7 +179,7 @@ pub fn search(db: &Connection, q: &str, limit: usize, near: Option<(f64, f64)>, 
     if words.is_empty() {
         return Ok(vec![]);
     }
-    // Archivi fatti prima dei nomi tradotti: senza colonna names.
+    // Archives built before translated names existed: no names column.
     let has_names = db.prepare("SELECT 1 FROM pragma_table_info('poi') WHERE name = 'names'")?.exists([])?;
     let names_col = if has_names { "p.names" } else { "''" };
     let weights = if has_names { "5.0, 3.0, 1.0, 2.0, 4.0" } else { "5.0, 3.0, 1.0, 2.0" };
@@ -211,7 +211,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dai_tag() {
+    fn from_osm_tags() {
         let t = [("amenity", "fuel"), ("brand", "Esso"), ("addr:city", "Siniscola")];
         assert_eq!(from_tags(t.into_iter()), Some(Poi { name: "Esso".into(), kind: "fuel".into(), brand: "Esso".into(), city: "Siniscola".into(), names: String::new() }));
         let t = [("tourism", "attraction"), ("name", "Colosseo"), ("name:en", "Colosseum"), ("name:de", "Kolosseum"), ("name:it", "Colosseo"), ("name:ru", "Колизей")];

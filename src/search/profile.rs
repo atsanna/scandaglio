@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Filtri di un profilo di ordinamento come clausole della query tantivy: siti
-//! (con i sottodomini), lingue, tipi di file e di pagina, età, parole
-//! dell'indirizzo. I pesi stanno in run.rs, i valori cambiati nella
-//! configurazione della ricerca (profiles::Active).
+//! Filters of a ranking profile as clauses of the tantivy query: sites (with
+//! subdomains), languages, file and page types, age, words of the address.
+//! The weights live in run.rs, the changed values in the search
+//! configuration (profiles::Active).
 
 use super::Engine;
 use crate::profiles::{rules, Profile};
@@ -21,7 +21,7 @@ fn term(field: Field, v: &str) -> Box<dyn Query> {
     Box::new(TermQuery::new(Term::from_field_text(field, v), IndexRecordOption::Basic))
 }
 
-/// Almeno una delle query: una clausola Must (niente se l'elenco è vuoto).
+/// At least one of the queries: a Must clause (nothing if the list is empty).
 fn any_of(qs: Vec<Box<dyn Query>>) -> Option<Clause> {
     match qs.len() {
         0 => None,
@@ -31,7 +31,7 @@ fn any_of(qs: Vec<Box<dyn Query>>) -> Option<Clause> {
 }
 
 impl Engine {
-    /// Le parole di un pezzo d'indirizzo come le ha l'indice: una parola o una frase.
+    /// The words of an address fragment as the index has them: a word or a phrase.
     fn path_query(&self, path: &str) -> Option<Box<dyn Query>> {
         let toks: Vec<String> = rules::path_words(path).iter().flat_map(|w| self.analyze(WORDS, w)).collect();
         match toks.len() {
@@ -41,7 +41,7 @@ impl Engine {
         }
     }
 
-    /// Le clausole dei filtri del profilo, da aggiungere alla query.
+    /// The clauses of the profile's filters, to add to the query.
     pub(crate) fn profile_clauses(&self, p: &Profile) -> Vec<Clause> {
         let f = &self.f;
         let mut out: Vec<Clause> = Vec::new();
@@ -68,8 +68,8 @@ impl Engine {
         out
     }
 
-    /// Toglie da `top` le pagine che non passano i filtri del profilo (quelle
-    /// aggiunte dalla ricerca semantica senza le parole); restituisce quante.
+    /// Removes from `top` the pages that don't pass the profile's filters (those
+    /// added by semantic search without the words); returns how many.
     pub(crate) fn drop_unmatched(&self, searcher: &Searcher, top: &mut Vec<(f32, DocAddress)>, p: &Profile) -> usize {
         let ids: Vec<Box<dyn Query>> = top
             .iter()
@@ -94,7 +94,7 @@ mod tests {
     use tantivy::schema::Schema;
     use tantivy::{Index, TantivyDocument};
 
-    /// Un piccolo indice: (sito, indirizzo, lingua, tipo di file, tipo di pagina, giorni fa).
+    /// A small index: (site, address, language, file type, page type, days ago).
     const PAGES: &[(&str, &str, &str, &str, &str, i64)] = &[
         ("www.esempio.it", "https://www.esempio.it/blog/gatti-neri", "it", "html", "", 2),
         ("negozio.it", "https://negozio.it/shop/gatti-di-peluche", "it", "html", "prodotto", 400),
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn filtri_e_pesi_del_profilo() {
+    fn profile_filters_and_weights() {
         let (dir, e) = engine("filtri");
         let base = || Profile { key: "x".into(), name: "X".into(), ..Default::default() };
         assert_eq!(hosts(&e, None).len(), 4);
@@ -162,15 +162,15 @@ mod tests {
         assert_eq!(only(Profile { exclude_kinds: vec!["prodotto".into()], ..base() }).len(), 3);
         assert_eq!(only(Profile { max_age_days: 30, ..base() }), vec!["altro.it", "www.esempio.it"]);
         assert_eq!(only(Profile { paths: vec!["/blog/".into(), "/manuale/".into()], ..base() }), vec!["docs.esempio.org", "www.esempio.it"]);
-        // Più parole: in sequenza, come una frase.
+        // Several words: in sequence, like a phrase.
         assert_eq!(only(Profile { paths: vec!["/news/sport/".into()], ..base() }), vec!["altro.it"]);
         assert!(only(Profile { paths: vec!["/sport/news/".into()], ..base() }).is_empty());
         assert_eq!(only(Profile { exclude_paths: vec!["/shop/".into()], ..base() }).len(), 3);
-        // Un peso porta il sito in cima senza togliere gli altri.
+        // A weight brings the site to the top without removing the others.
         let boosted = hosts(&e, Some(Profile { boosts: vec![SiteBoost { sites: vec!["negozio.it".into()], weight: 9.0 }], ..base() }));
         assert_eq!((boosted.len(), boosted[0].as_str()), (4, "negozio.it"));
-        // Le pagine arrivate senza passare dai filtri (come quelle aggiunte dalla
-        // ricerca semantica) si tolgono dopo.
+        // Pages that arrived without going through the filters (like those added
+        // by semantic search) are removed afterwards.
         let searcher = e.reader.searcher();
         let mut top = searcher.search(&tantivy::query::AllQuery, &tantivy::collector::TopDocs::with_limit(10).order_by_score()).unwrap();
         assert_eq!(top.len(), 4);

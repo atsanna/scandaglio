@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Archivio dei vettori delle immagini (data/image_vectors.bin): un vettore per
-//! immagine distinta (chiave: impronta dell'indirizzo), in mezza precisione
-//! (f16, 2 byte per componente); le immagini che non si sono potute leggere,
-//! con la data del tentativo (si riprovano dopo images.retry_days); e dove sta
-//! ogni immagine nell'indice (pagina e posizione), per mostrarla nei risultati.
+//! Store of image vectors (data/image_vectors.bin): one vector per distinct
+//! image (key: hash of the address), in half precision (f16, 2 bytes per
+//! component); the images that could not be read, with the date of the attempt
+//! (retried after images.retry_days); and where each image sits in the index
+//! (page and position), to show it in the results.
 //!
-//! Formato, tutto little-endian: "SCI1", dimensione (u32), nome del modello
-//! (u16 + byte); vettori (u64 quanti, poi impronta u64 + dimensione × f16);
-//! falliti (u64 quanti, poi impronta u64 + data i64); posizioni (u64 quante,
-//! poi impronta u64 + pagina u64 + posizione u16, KEY_OG per l'anteprima).
+//! Format, all little-endian: "SCI1", dimension (u32), model name
+//! (u16 + bytes); vectors (u64 count, then hash u64 + dimension × f16);
+//! failed (u64 count, then hash u64 + date i64); positions (u64 count,
+//! then hash u64 + page u64 + position u16, KEY_OG for the preview image).
 
 use anyhow::{Context, Result};
 use half::f16;
@@ -21,10 +21,10 @@ use std::path::Path;
 
 pub const FILE: &str = "image_vectors.bin";
 const MAGIC: &[u8; 4] = b"SCI1";
-/// Posizione dell'immagine di anteprima della pagina (og:image).
+/// Position of the page's preview image (og:image).
 pub const KEY_OG: u16 = u16::MAX;
 
-/// Dove compare un'immagine: pagina e posizione fra le sue immagini.
+/// Where an image appears: page and position among its images.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ref {
     pub hash: u64,
@@ -32,7 +32,7 @@ pub struct Ref {
     pub key: u16,
 }
 
-/// Impronta dell'indirizzo di un'immagine.
+/// Hash of an image's address.
 pub fn url_hash(url: &str) -> u64 {
     crate::text::fnv64(url.trim())
 }
@@ -43,10 +43,10 @@ pub struct Store {
     pub dim: usize,
     keys: Vec<u64>,
     rows: Vec<f16>,
-    /// Impronta → riga, per riusare i vettori (costruita solo quando serve).
+    /// Hash → row, to reuse vectors (built only when needed).
     pos: HashMap<u64, u32>,
     pub failed: HashMap<u64, i64>,
-    /// Ordinate per impronta.
+    /// Sorted by hash.
     refs: Vec<Ref>,
 }
 
@@ -55,7 +55,7 @@ impl Store {
         Store { model: model.to_string(), dim, ..Default::default() }
     }
 
-    /// Immagini con il vettore.
+    /// Images with a vector.
     pub fn len(&self) -> usize {
         self.keys.len()
     }
@@ -64,8 +64,8 @@ impl Store {
         self.keys.is_empty()
     }
 
-    /// Immagini con il vettore e immagini non leggibili, leggendo solo i
-    /// conteggi del file (per le pagine dell'amministrazione); None se manca.
+    /// Images with a vector and unreadable images, reading only the file's
+    /// counts (for the admin pages); None if the file is missing.
     pub fn counts(data: &Path) -> Option<(usize, usize)> {
         use std::io::{Seek, SeekFrom};
         let mut r = BufReader::new(std::fs::File::open(data.join(FILE)).ok()?);
@@ -94,14 +94,14 @@ impl Store {
         self.pos.contains_key(&hash)
     }
 
-    /// Il vettore di un'immagine, in mezza precisione.
+    /// An image's vector, in half precision.
     pub fn get(&mut self, hash: u64) -> Option<&[f16]> {
         self.index();
         let i = *self.pos.get(&hash)? as usize;
         Some(&self.rows[i * self.dim..(i + 1) * self.dim])
     }
 
-    /// Aggiunge (o sostituisce) il vettore di un'immagine.
+    /// Adds (or replaces) an image's vector.
     pub fn push(&mut self, hash: u64, v: &[f32]) {
         let mut h = vec![f16::ZERO; self.dim];
         h.convert_from_f32_slice(&v[..self.dim.min(v.len())]);
@@ -122,23 +122,23 @@ impl Store {
         self.failed.remove(&hash);
     }
 
-    /// Sostituisce le posizioni delle immagini nell'indice.
+    /// Replaces the positions of the images in the index.
     pub fn set_refs(&mut self, mut refs: Vec<Ref>) {
         refs.sort_unstable();
         refs.dedup();
         self.refs = refs;
     }
 
-    /// Le posizioni di un'immagine (pagine che la usano).
+    /// The positions of an image (pages that use it).
     pub fn refs_of(&self, hash: u64) -> &[Ref] {
         let start = self.refs.partition_point(|r| r.hash < hash);
         let end = start + self.refs[start..].partition_point(|r| r.hash == hash);
         &self.refs[start..end]
     }
 
-    /// Le `k` immagini più vicine al vettore normalizzato `q`, con somiglianza
-    /// almeno `min`: (somiglianza, impronta), dalla più vicina. Confronto con
-    /// tutte (in parallelo): pochi millisecondi anche con centinaia di migliaia.
+    /// The `k` images nearest to the normalised vector `q`, with similarity at
+    /// least `min`: (similarity, hash), nearest first. Compares against all of
+    /// them (in parallel): a few milliseconds even with hundreds of thousands.
     pub fn nearest(&self, q: &[f32], k: usize, min: f32) -> Vec<(f32, u64)> {
         if self.dim == 0 || q.len() != self.dim || k == 0 {
             return vec![];
@@ -170,15 +170,15 @@ impl Store {
         best.into_iter().map(|(s, i)| (s, self.keys[i as usize])).collect()
     }
 
-    /// Legge l'archivio; None se manca.
+    /// Reads the store; None if missing.
     pub fn load(data: &Path) -> Result<Option<Store>> {
         let Ok(file) = std::fs::File::open(data.join(FILE)) else { return Ok(None) };
         let mut r = BufReader::with_capacity(1 << 20, file);
         let mut magic = [0u8; 4];
-        r.read_exact(&mut magic).context("image_vectors.bin troppo corto")?;
-        anyhow::ensure!(&magic == MAGIC, "image_vectors.bin non riconosciuto");
+        r.read_exact(&mut magic).context("image_vectors.bin too short")?;
+        anyhow::ensure!(&magic == MAGIC, "image_vectors.bin not recognised");
         let dim = read_u32(&mut r)? as usize;
-        anyhow::ensure!(dim > 0 && dim <= 8192, "image_vectors.bin: dimensione dei vettori non valida");
+        anyhow::ensure!(dim > 0 && dim <= 8192, "image_vectors.bin: invalid vector dimension");
         let mut name = vec![0u8; read_u16(&mut r)? as usize];
         r.read_exact(&mut name)?;
         let mut s = Store::new(&String::from_utf8_lossy(&name), dim);
@@ -206,7 +206,7 @@ impl Store {
         Ok(Some(s))
     }
 
-    /// Scrive l'archivio (su un file temporaneo, poi lo sostituisce: il server non legge mai un file a metà).
+    /// Writes the store (to a temporary file, then swaps it in: the server never reads a half-written file).
     pub fn save(&self, data: &Path) -> Result<()> {
         let tmp = data.join(format!("{FILE}.tmp"));
         let mut w = BufWriter::with_capacity(1 << 20, std::fs::File::create(&tmp)?);
@@ -241,7 +241,7 @@ impl Store {
 }
 
 fn dot(a: &[f32], b: &[f32]) -> f32 {
-    // Quattro somme parziali: il compilatore le tiene in registri vettoriali.
+    // Eight partial sums: the compiler keeps them in vector registers.
     let mut s = [0f32; 8];
     let (ca, cb) = (a.chunks_exact(8), b.chunks_exact(8));
     let (ra, rb) = (ca.remainder(), cb.remainder());
@@ -283,14 +283,14 @@ mod tests {
     }
 
     #[test]
-    fn salvataggio_e_riuso() {
+    fn save_and_reuse() {
         let dir = std::env::temp_dir().join(format!("scandaglio-imgvec-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(Store::load(&dir).unwrap().is_none());
         let mut s = Store::new("google/siglip2-base-patch16-256", 16);
         s.push(url_hash("https://a.it/1.jpg"), &unit(16, 1));
         s.push(url_hash("https://a.it/2.jpg"), &unit(16, 2));
-        // Lo stesso indirizzo una seconda volta sostituisce il vettore, non lo duplica.
+        // The same address a second time replaces the vector, it does not duplicate it.
         s.push(url_hash("https://a.it/2.jpg"), &unit(16, 3));
         s.failed.insert(url_hash("https://b.it/rotta.png"), 1_700_000_000);
         s.set_refs(vec![
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(back.refs_of(url_hash("https://a.it/2.jpg")).iter().map(|r| (r.doc, r.key)).collect::<Vec<_>>(), vec![(8, 3), (9, 0)]);
         assert_eq!(back.refs_of(url_hash("https://a.it/1.jpg"))[0].key, KEY_OG);
         assert!(back.refs_of(12345).is_empty());
-        // Riuso: il vettore letto si copia tale e quale in un archivio nuovo.
+        // Reuse: the vector read is copied as is into a new store.
         let old = back.get(url_hash("https://a.it/2.jpg")).unwrap().to_vec();
         assert_eq!(old[3].to_f32(), 1.0);
         let mut fresh = Store::new(&back.model, back.dim);
@@ -320,13 +320,13 @@ mod tests {
     }
 
     #[test]
-    fn i_piu_vicini_in_ordine() {
+    fn nearest_in_order() {
         let dim = 64;
         let mut s = Store::new("m", dim);
-        // 5000 vettori: più blocchi del confronto in parallelo.
+        // 5000 vectors: several blocks of the parallel comparison.
         for i in 0..5000u64 {
             let mut v = vec![0f32; dim];
-            // In cima tre vettori ben distinti (la mezza precisione ha circa tre cifre).
+            // Three clearly distinct vectors at the top (half precision has about three digits).
             v[0] = match i {
                 4999 => 1.0,
                 4998 => 0.95,
@@ -344,10 +344,10 @@ mod tests {
         assert_eq!(s.nearest(&q, 10_000, 0.0).len(), 5000);
     }
 
-    /// Tempo della ricerca dei più vicini su 200 000 immagini da 768 componenti (con --nocapture).
+    /// Time of the nearest-neighbour search over 200 000 images of 768 components (with --nocapture).
     #[test]
     #[ignore]
-    fn velocita_dei_piu_vicini() {
+    fn nearest_speed() {
         let dim = 768;
         let mut s = Store::new("m", dim);
         let mut x = 1u64;
@@ -366,6 +366,6 @@ mod tests {
         for _ in 0..10 {
             let _ = s.nearest(&q, 200, 0.0);
         }
-        eprintln!("200 000 immagini: {:?} per ricerca", t.elapsed() / 10);
+        eprintln!("200 000 images: {:?} per query", t.elapsed() / 10);
     }
 }

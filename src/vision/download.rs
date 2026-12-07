@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scaricamento del modello immagini–testo (scandaglio modello immagini) da
-//! Hugging Face in data/models/<nome>/: ripreso da dove si era fermato se
-//! interrotto, con dimensione e impronta SHA-256 controllate quando Hugging
-//! Face le dichiara (i pesi sì, i file piccoli solo la dimensione).
+//! Download of the image–text model (scandaglio model images) from
+//! Hugging Face into data/models/<name>/: resumed where it stopped if
+//! interrupted, with size and SHA-256 digest checked when Hugging Face
+//! declares them (the weights have both, small files only the size).
 
 use super::model::{model_dir, FILES};
 use anyhow::{Context, Result};
@@ -26,14 +26,14 @@ struct Lfs {
     oid: String,
 }
 
-/// Dimensione e impronta attese di ogni file, se Hugging Face risponde.
+/// Expected size and digest of each file, if Hugging Face answers.
 async fn expected(client: &reqwest::Client, model: &str) -> HashMap<String, (Option<u64>, Option<String>)> {
     let url = format!("https://huggingface.co/api/models/{model}/tree/main");
     let list: Option<Vec<Entry>> = async { client.get(&url).send().await.ok()?.error_for_status().ok()?.json().await.ok() }.await;
     match list {
         Some(l) => l.into_iter().map(|e| (e.path, (e.size, e.lfs.map(|x| x.oid)))).collect(),
         None => {
-            warn!("elenco dei file del modello non disponibile: scarico senza controllare dimensioni e impronte");
+            warn!("model file list not available: downloading without checking sizes and digests");
             HashMap::new()
         }
     }
@@ -53,10 +53,10 @@ fn sha256_of(path: &Path) -> Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Scarica i file mancanti del modello `model` (nome su Hugging Face).
+/// Downloads the missing files of model `model` (name on Hugging Face).
 pub async fn download(data: &Path, model: &str) -> Result<()> {
     let model = model.trim().trim_matches('/');
-    anyhow::ensure!(model.contains('/') && !model.contains(".."), "images.model deve essere un nome Hugging Face come «autore/modello»");
+    anyhow::ensure!(model.contains('/') && !model.contains(".."), "images.model must be a Hugging Face name such as \"author/model\"");
     let dir = model_dir(data, model);
     std::fs::create_dir_all(&dir)?;
     let client = crate::maps::fetch::client()?;
@@ -64,27 +64,27 @@ pub async fn download(data: &Path, model: &str) -> Result<()> {
     for f in FILES {
         let target = dir.join(f);
         if target.is_file() {
-            info!("{f}: già presente");
+            info!("{f}: already present");
             continue;
         }
         let url = format!("https://huggingface.co/{model}/resolve/main/{f}");
-        let n = crate::maps::fetch::download(&client, &url, &target, f).await.with_context(|| format!("scaricamento di {url}"))?;
+        let n = crate::maps::fetch::download(&client, &url, &target, f).await.with_context(|| format!("downloading {url}"))?;
         let (size, sha) = want.get(f).cloned().unwrap_or((None, None));
         if let Some(size) = size.filter(|s| *s != n) {
             let _ = std::fs::remove_file(&target);
-            anyhow::bail!("{f}: {n} byte invece di {size}: file tolto, riprova");
+            anyhow::bail!("{f}: {n} bytes instead of {size}: file removed, try again");
         }
         if let Some(sha) = sha {
             let t = target.clone();
             let got = tokio::task::spawn_blocking(move || sha256_of(&t)).await??;
             if got != sha {
                 let _ = std::fs::remove_file(&target);
-                anyhow::bail!("{f}: impronta SHA-256 diversa da quella dichiarata: file tolto, riprova");
+                anyhow::bail!("{f}: SHA-256 digest differs from the declared one: file removed, try again");
             }
-            info!("{f}: impronta SHA-256 verificata");
+            info!("{f}: SHA-256 digest verified");
         }
         info!("{f}: {} MB", n / 1_048_576);
     }
-    info!("modello immagini pronto in {}", dir.display());
+    info!("image model ready in {}", dir.display());
     Ok(())
 }

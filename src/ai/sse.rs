@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Lettura degli eventi in streaming (server-sent events) delle API dei
-//! modelli: righe "data: …" separate da righe vuote, che arrivano a pezzi.
+//! Reading the streamed events (server-sent events) of the model APIs:
+//! "data: …" lines separated by blank lines, arriving in pieces.
 
 #[derive(Default)]
 pub struct SseLines {
@@ -9,7 +9,7 @@ pub struct SseLines {
 }
 
 impl SseLines {
-    /// Aggiunge un pezzo ricevuto; restituisce i contenuti "data:" delle righe complete.
+    /// Adds a received piece; returns the "data:" contents of the complete lines.
     pub fn push(&mut self, chunk: &[u8]) -> Vec<String> {
         self.buf.push_str(&String::from_utf8_lossy(chunk));
         let mut out = Vec::new();
@@ -29,7 +29,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn righe_a_pezzi() {
+    fn lines_in_pieces() {
         let mut s = SseLines::default();
         assert!(s.push(b"event: x\ndata: {\"a\"").is_empty());
         assert_eq!(s.push(b":1}\r\n\ndata: [DONE]\n"), vec!["{\"a\":1}".to_string(), "[DONE]".to_string()]);

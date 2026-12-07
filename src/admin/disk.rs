@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Spazio su disco per la Panoramica: la cartella dei dati divisa nelle sue
-//! parti, le cartelle in più di admin.disk_dirs (per esempio ollama, con i
-//! modelli del docker-compose) e lo spazio libero sul disco. Calcolato in
-//! background con gli altri conteggi (stats_cache), perché percorrere decine di
-//! GB di file richiede qualche secondo.
+//! Disk space for the Overview: the data folder split into its parts, the
+//! extra folders of admin.disk_dirs (for example ollama, with the docker-compose
+//! models) and the free space on the disk. Computed in the background with the
+//! other counts (stats_cache), because walking tens of GB of files takes a few
+//! seconds.
 
 use std::path::{Path, PathBuf};
 
-/// Una riga: chiave del catalogo (o nome della cartella) e byte.
+/// One row: catalog key (or folder name) and bytes.
 #[derive(Clone, Debug)]
 pub struct Item {
     pub key: String,
@@ -21,11 +21,11 @@ pub struct Disk {
     pub data: u64,
     pub parts: Vec<Item>,
     pub extra: Vec<Item>,
-    /// Liberi e totali sul disco della cartella dei dati.
+    /// Free and total bytes on the data folder's disk.
     pub free: Option<(u64, u64)>,
 }
 
-/// Dimensione di un file o di una cartella con tutto il suo contenuto (senza seguire i collegamenti).
+/// Size of a file, or of a folder with all its contents (without following symlinks).
 pub fn tree_size(p: &Path) -> u64 {
     let Ok(m) = std::fs::symlink_metadata(p) else { return 0 };
     if m.is_file() {
@@ -37,7 +37,7 @@ pub fn tree_size(p: &Path) -> u64 {
     std::fs::read_dir(p).map(|it| it.flatten().map(|e| tree_size(&e.path())).sum()).unwrap_or(0)
 }
 
-/// Parti della cartella dei dati: (chiave, nomi dei file o cartelle che la compongono).
+/// Parts of the data folder: (key, names of the files or folders that make it up).
 const PARTS: &[(&str, &[&str])] = &[
     ("index", &["index"]),
     ("crawl", &["crawl.db", "crawl.db-wal", "crawl.db-shm"]),
@@ -79,7 +79,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dimensioni() {
+    fn sizes() {
         let dir = std::env::temp_dir().join(format!("scandaglio-disk-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("index/sub")).unwrap();
         std::fs::write(dir.join("index/sub/a"), vec![0u8; 1000]).unwrap();

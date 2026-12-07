@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Interrogazioni in sola lettura sull'archivio del crawler (crawl.db).
+//! Read-only queries on the crawler's archive (crawl.db).
 
 use crate::store::{ST_DUPLICATE, ST_QUEUED, ST_SKIPPED, ST_STORED};
 use anyhow::Result;
@@ -27,7 +27,7 @@ pub struct Counts {
     pub hosts: i64,
     pub links: i64,
     pub dated: i64,
-    /// Pagine dei pacchetti offline (Kiwix): fuori da tutti gli altri conteggi, che sono del crawler.
+    /// Pages of offline packages (Kiwix): excluded from all other counts, which are the crawler's.
     pub offline: i64,
 }
 
@@ -87,7 +87,7 @@ pub fn runs(c: &Connection, limit: usize) -> Result<Vec<Run>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Pagine archiviate per giorno (data locale), gli ultimi `days` giorni con attività.
+/// Pages archived per day (local date), the last `days` days with activity.
 pub fn pages_per_day(c: &Connection, days: usize) -> Result<Vec<(String, i64)>> {
     let mut st = c.prepare(
         "SELECT date(p.fetched_at, 'unixepoch', 'localtime') AS d, count(*) FROM pages p JOIN urls u ON u.id = p.url_id
@@ -102,15 +102,15 @@ pub fn pages_per_day(c: &Connection, days: usize) -> Result<Vec<(String, i64)>> 
 #[derive(Clone)]
 pub struct SiteRow {
     pub host: String,
-    /// Pagine scaricate dal crawler.
+    /// Pages downloaded by the crawler.
     pub pages: i64,
-    /// Pagine importate dai pacchetti offline (Kiwix).
+    /// Pages imported from offline packages (Kiwix).
     pub offline: i64,
     pub lang: String,
     pub last_fetch: i64,
 }
 
-/// Siti con più pagine archiviate (del crawler e dei pacchetti offline, contate a parte), filtrati per parte del nome.
+/// Sites with the most archived pages (crawler and offline packages, counted separately), filtered by part of the name.
 pub fn sites(c: &Connection, filter: &str, limit: usize) -> Result<Vec<SiteRow>> {
     let mut langs: HashMap<String, (String, i64)> = HashMap::new();
     for (host, lang, n) in crate::store::load_lang_stats(c)? {
@@ -165,7 +165,7 @@ pub fn site_pages(c: &Connection, host: &str, limit: usize) -> Result<Vec<PageRo
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// URL di un sito per stato: (in coda, scartati, duplicati).
+/// URLs of a site by state: (queued, discarded, duplicates).
 pub fn site_status(c: &Connection, host: &str) -> Result<(i64, i64, i64)> {
     let q = |s: i64| -> Result<i64> {
         Ok(c.query_row("SELECT count(*) FROM urls WHERE host = ?1 AND status = ?2", params![host, s], |r| r.get(0))?)
@@ -173,8 +173,8 @@ pub fn site_status(c: &Connection, host: &str) -> Result<(i64, i64, i64)> {
     Ok((q(ST_QUEUED)?, q(ST_SKIPPED)?, q(ST_DUPLICATE)?))
 }
 
-/// Stato di un indirizzo nell'archivio del crawler e, se non è stato archiviato,
-/// il motivo annotato (codice della tabella skips). None se l'indirizzo non c'è.
+/// State of a URL in the crawler's archive and, if it was not archived, the
+/// recorded reason (code from the skips table). None if the URL is not there.
 pub fn crawl_state(c: &Connection, url: &str) -> Option<(i64, Option<String>)> {
     let u = crate::urlnorm::parse_abs(url)?;
     let has_skips = c.prepare("SELECT 1 FROM skips LIMIT 1").is_ok();
@@ -191,7 +191,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pacchetti_offline_contati_a_parte() {
+    fn offline_packages_counted_separately() {
         let dir = std::env::temp_dir().join(format!("scandaglio-data-offline-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("crawl.db");

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scaricamento dei modelli da Hugging Face (scandaglio modello): il modello
-//! semantico multilingual-e5-small in data/models/multilingual-e5-small/ e il
-//! reranker (rerank.model) in data/models/<nome del modello>/.
+//! Model download from Hugging Face (scandaglio model): the semantic model
+//! multilingual-e5-small into data/models/multilingual-e5-small/ and the
+//! reranker (rerank.model) into data/models/<model name>/.
 
 use anyhow::{Context, Result};
 use std::io::Write;
@@ -11,26 +11,26 @@ use tracing::info;
 
 pub const MODEL_DIR: &str = "models/multilingual-e5-small";
 const BASE: &str = "https://huggingface.co/intfloat/multilingual-e5-small/resolve/main";
-/// File di un modello: configurazione, token e pesi (uguali per i due modelli).
+/// Files of a model: configuration, tokenizer and weights (the same for both models).
 const FILES: [&str; 3] = ["config.json", "tokenizer.json", "model.safetensors"];
 
 pub fn model_dir(data: &Path) -> PathBuf {
     data.join(MODEL_DIR)
 }
 
-/// Il modello semantico è completo e utilizzabile.
+/// The semantic model is complete and usable.
 pub fn is_present(data: &Path) -> bool {
     complete(&model_dir(data))
 }
 
-/// Cartella del reranker: l'ultima parte del nome su Hugging Face
+/// Reranker folder: the last part of its Hugging Face name
 /// ("cross-encoder/mmarco-mMiniLMv2-L12-H384-v1" → models/mmarco-mMiniLMv2-L12-H384-v1).
 pub fn rerank_dir(data: &Path, model: &str) -> PathBuf {
     let name = model.trim().trim_end_matches('/').rsplit('/').next().unwrap_or("").replace("..", "");
     data.join("models").join(if name.is_empty() { "reranker" } else { &name })
 }
 
-/// Il reranker indicato è completo e utilizzabile.
+/// The given reranker is complete and usable.
 pub fn rerank_present(data: &Path, model: &str) -> bool {
     complete(&rerank_dir(data, model))
 }
@@ -39,15 +39,15 @@ fn complete(dir: &Path) -> bool {
     FILES.iter().all(|f| dir.join(f).is_file())
 }
 
-/// Scarica i file mancanti del modello semantico, mostrando l'avanzamento.
+/// Downloads the missing files of the semantic model, showing progress.
 pub async fn download(data: &Path) -> Result<()> {
     fetch(&model_dir(data), BASE).await
 }
 
-/// Scarica i file mancanti del reranker `model` (nome su Hugging Face).
+/// Downloads the missing files of the reranker `model` (Hugging Face name).
 pub async fn download_rerank(data: &Path, model: &str) -> Result<()> {
     let model = model.trim().trim_matches('/');
-    anyhow::ensure!(model.contains('/') && !model.contains(".."), "rerank.model deve essere un nome Hugging Face come «autore/modello»");
+    anyhow::ensure!(model.contains('/') && !model.contains(".."), "rerank.model must be a Hugging Face name such as \"author/model\"");
     fetch(&rerank_dir(data, model), &format!("https://huggingface.co/{model}/resolve/main")).await
 }
 
@@ -57,11 +57,11 @@ async fn fetch(dir: &Path, base: &str) -> Result<()> {
     for f in FILES {
         let target = dir.join(f);
         if target.is_file() {
-            info!("{f}: già presente");
+            info!("{f}: already present");
             continue;
         }
         let url = format!("{base}/{f}");
-        let mut resp = client.get(&url).send().await?.error_for_status().with_context(|| format!("scaricamento di {url}"))?;
+        let mut resp = client.get(&url).send().await?.error_for_status().with_context(|| format!("downloading {url}"))?;
         let total = resp.content_length().unwrap_or(0);
         let tmp = target.with_extension("part");
         let mut out = std::fs::File::create(&tmp)?;
@@ -71,14 +71,14 @@ async fn fetch(dir: &Path, base: &str) -> Result<()> {
             done += chunk.len() as u64;
             if total > 0 && done - last > total / 10 {
                 last = done;
-                info!("{f}: {} di {} MB", done / 1_048_576, total / 1_048_576);
+                info!("{f}: {} of {} MB", done / 1_048_576, total / 1_048_576);
             }
         }
         out.flush()?;
         std::fs::rename(&tmp, &target)?;
-        info!("{f}: {} MB scaricati", done / 1_048_576);
+        info!("{f}: {} MB downloaded", done / 1_048_576);
     }
-    info!("modello pronto in {}", dir.display());
+    info!("model ready in {}", dir.display());
     Ok(())
 }
 
@@ -87,7 +87,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cartella_del_reranker() {
+    fn reranker_folder() {
         let d = Path::new("/dati");
         assert_eq!(rerank_dir(d, "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"), PathBuf::from("/dati/models/mmarco-mMiniLMv2-L12-H384-v1"));
         assert_eq!(rerank_dir(d, " BAAI/bge-reranker-base/ "), PathBuf::from("/dati/models/bge-reranker-base"));

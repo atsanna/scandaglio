@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Modalità aggiornamento: ricontrolla le pagine archiviate da più tempo e
-//! decide cosa fare in base alla risposta (pulizia in crate::cleanup).
+//! Refresh mode: rechecks the pages stored longest ago and decides what to
+//! do based on the response (cleanup in crate::cleanup).
 
 use super::{Crawler, Fetched, Job};
 use crate::store::DbMsg;
@@ -17,7 +17,7 @@ pub(crate) struct Stale {
     pub fetched_at: i64,
 }
 
-/// Le pagine scaricate da più di `days` giorni, le più vecchie prima.
+/// Pages fetched more than `days` days ago, oldest first.
 pub(crate) fn load_stale(conn: &Connection, days: u64, limit: usize) -> Result<Vec<Stale>> {
     let before = chrono::Utc::now().timestamp() - (days as i64) * 86_400;
     let mut st = conn.prepare(
@@ -35,7 +35,7 @@ impl Crawler {
         self.cfg.refresh.as_ref().map_or(86_400, |r| r.failure_spacing_hours * 3600)
     }
 
-    /// Mette in coda i ricontrolli; i loro siti passano davanti (non contano nel limite di pagine).
+    /// Queues the rechecks; their sites jump ahead (they do not count toward the page limit).
     pub(crate) fn add_refresh_jobs(&mut self, stale: Vec<Stale>) -> usize {
         let mut n = 0;
         for s in stale {
@@ -54,8 +54,8 @@ impl Crawler {
         n
     }
 
-    /// Esito di un ricontrollo. `true` se è già stato gestito qui; `false` se la
-    /// pagina è stata riscaricata e va archiviata come sempre.
+    /// Outcome of a recheck. `true` if already handled here; `false` if the
+    /// page was fetched again and must be stored as usual.
     pub(crate) fn refresh_outcome(&mut self, job: &Job, result: &Result<Fetched, String>) -> bool {
         let (spacing, threshold) = (self.spacing(), self.cfg.refresh.as_ref().map_or(3, |r| r.failures_before_removal));
         let msg = match result {
@@ -80,7 +80,7 @@ impl Crawler {
         true
     }
 
-    /// Esito del robots.txt di un sito in aggiornamento: conta i siti irraggiungibili.
+    /// Outcome of the robots.txt of a site being refreshed: counts unreachable sites.
     pub(crate) fn refresh_host(&mut self, host: &str, reachable: bool) {
         let Some(r) = &self.cfg.refresh else { return };
         let msg = if reachable {

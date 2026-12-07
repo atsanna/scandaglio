@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina Profili: i profili di ordinamento (data/profili.toml) con aggiunta,
-//! modifica e cancellazione, l'anteprima di una ricerca con e senza profilo e
-//! la valutazione di un profilo sull'insieme di prova (`scandaglio valuta
-//! --profilo`). Il server pubblico ricarica il file da solo.
+//! Profiles page: the ranking profiles (data/profili.toml) with adding,
+//! editing and deleting, the preview of a search with and without a profile,
+//! and the evaluation of a profile on the test set (`scandaglio evaluate
+//! --profile`). The public server reloads the file by itself.
 
 mod form;
 mod preview;
@@ -21,7 +21,7 @@ use axum::response::{Html, Response};
 use serde::Deserialize;
 use std::sync::Arc;
 
-pub const PATH: &str = "/profili";
+pub const PATH: &str = "/profiles";
 
 fn t(l: L, k: &str) -> &'static str {
     l.t(&format!("admin.profiles.{k}"))
@@ -29,9 +29,9 @@ fn t(l: L, k: &str) -> &'static str {
 
 #[derive(Deserialize, Default)]
 pub struct PageParams {
-    /// Profilo da modificare.
+    /// Profile to edit.
     edit: Option<String>,
-    /// Anteprima: ricerca e profilo.
+    /// Preview: query and profile.
     q: Option<String>,
     pr: Option<String>,
     ok: Option<String>,
@@ -46,7 +46,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     shell(&ui, t(l, "title"), PATH, &body, None)
 }
 
-/// Le regole di un profilo in breve, per l'elenco.
+/// A profile's rules in short, for the list.
 fn summary(l: L, p: &Profile) -> String {
     let f = |k: &str, args: &[(&str, &dyn std::fmt::Display)]| l.f(&format!("admin.profiles.{k}"), args);
     let mut parts: Vec<String> = Vec::new();
@@ -173,7 +173,7 @@ pub async fn delete(State(state): State<Arc<AdminState>>, headers: HeaderMap, Fo
     }
 }
 
-/// Valutazione del profilo: `scandaglio valuta --profilo chiave` nella corsia in background.
+/// Profile evaluation: `scandaglio evaluate --profile key` in the background lane.
 pub async fn evaluate(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(f): Form<KeyForm>) -> Response {
     if let Err(r) = check_post(&state, &headers, &f.t) {
         return r;
@@ -186,7 +186,7 @@ pub async fn evaluate(State(state): State<Arc<AdminState>>, headers: HeaderMap, 
     if jobs.busy(Lane::Background) {
         return redirect(PATH, "err", "job_busy");
     }
-    match jobs.spawn(&state.ctx, Lane::Background, "eval", &["valuta".into(), "--profilo".into(), f.key.clone()], Then::Nothing) {
+    match jobs.spawn(&state.ctx, Lane::Background, "eval", &["evaluate".into(), "--profile".into(), f.key.clone()], Then::Nothing) {
         Ok(()) => redirect(PATH, "ok", "profile_eval_started"),
         Err(e) => redirect(PATH, "err", &e.to_string()),
     }

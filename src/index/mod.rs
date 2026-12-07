@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Costruzione dell'indice: dall'archivio del crawler all'indice tantivy.
-//! Passi: catalogo leggero delle pagine (docs), grafo dei link e PageRank
-//! (graph), quasi-duplicati (dedup), scrittura a lotti (write). L'indice nuovo sostituisce il vecchio solo a
-//! costruzione finita.
+//! Index build: from the crawler archive to the tantivy index.
+//! Steps: light page catalog (docs), link graph and PageRank (graph),
+//! near-duplicates (dedup), batched writing (write). The new index replaces
+//! the old one only once the build is complete.
 
 mod add;
 mod dedup;
@@ -27,7 +27,7 @@ use tantivy::store::{Compressor, ZstdCompressor};
 use tantivy::{Index, IndexSettings, IndexWriter};
 use tracing::info;
 
-/// Riepilogo dell'ultima costruzione, salvato accanto all'indice (index/build.json).
+/// Summary of the last build, saved next to the index (index/build.json).
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct BuildInfo {
     pub built_at: i64,
@@ -36,19 +36,19 @@ pub struct BuildInfo {
     pub indexed: usize,
     pub duplicates: usize,
     pub links: usize,
-    /// Ultimo aggiornamento senza ricostruzione (index --nuove), 0 se mai.
+    /// Last update without a rebuild (index --new), 0 if never.
     #[serde(default)]
     pub updated_at: i64,
 }
 
 pub const BUILD_INFO: &str = "build.json";
-/// Pagine scartate come quasi-duplicati dall'ultima ricostruzione (id, uno per riga):
-/// l'aggiornamento incrementale non le rimette nell'indice.
+/// Pages discarded as near-duplicates by the last rebuild (ids, one per line):
+/// the incremental update does not put them back in the index.
 pub const DUPLICATES: &str = "duplicati.txt";
 
-/// Un indice vuoto, se non c'è ancora (installazione nuova, prima del primo
-/// crawl): così il server di ricerca parte lo stesso e mostra zero risultati
-/// finché la prima indicizzazione non lo sostituisce.
+/// An empty index, if there is none yet (new install, before the first
+/// crawl): so the search server starts anyway and shows zero results until
+/// the first indexing replaces it.
 pub fn ensure_empty(data: &Path) -> Result<()> {
     let dir = data.join("index");
     if dir.join("meta.json").exists() {
@@ -59,7 +59,7 @@ pub fn ensure_empty(data: &Path) -> Result<()> {
     text::register_tokenizers(&index);
     let mut w: IndexWriter = index.writer(15_000_000)?;
     w.commit()?;
-    info!("indice vuoto creato in {} (si riempie col primo crawl e la prima indicizzazione)", dir.display());
+    info!("empty index created in {} (filled by the first crawl and the first indexing)", dir.display());
     Ok(())
 }
 
@@ -68,22 +68,22 @@ pub fn build(data: &Path) -> Result<()> {
     let cfg = crate::config::current();
     let ic = &cfg.index;
     let db = data.join("crawl.db");
-    anyhow::ensure!(db.exists(), "archivio del crawler non trovato: lancia prima `crawl`");
-    // store::open aggiorna anche gli archivi creati da versioni precedenti.
-    let conn = crate::store::open(&db).context("apertura dell'archivio")?;
+    anyhow::ensure!(db.exists(), "crawler archive not found: run `crawl` first");
+    // store::open also upgrades archives created by earlier versions.
+    let conn = crate::store::open(&db).context("opening the archive")?;
     let cat = docs::load_catalog(&conn)?;
     let n = cat.len();
-    info!("{n} pagine distinte nell'archivio, {} siti", cat.hosts.len());
-    anyhow::ensure!(n > 0, "nessuna pagina da indicizzare");
+    info!("{n} distinct pages in the archive, {} sites", cat.hosts.len());
+    anyhow::ensure!(n > 0, "no pages to index");
 
     let edges = graph::edges(&conn, &cat)?;
     let links = edges.len();
-    info!("{links} link fra pagine archiviate");
+    info!("{links} links between archived pages");
     let pr = pagerank(n, &edges, ic.pagerank_iterations);
     drop(edges);
     let dup = if ic.near_duplicates { dedup::near_duplicates(&cat.metas, &pr) } else { vec![false; n] };
     let dups = dup.iter().filter(|x| **x).count();
-    info!("{dups} quasi-duplicati scartati");
+    info!("{dups} near-duplicates discarded");
 
     let dir_new = data.join("index.new");
     if dir_new.exists() {
@@ -91,7 +91,7 @@ pub fn build(data: &Path) -> Result<()> {
     }
     std::fs::create_dir_all(&dir_new)?;
     let schema = schema();
-    // Campi conservati (non il testo, che resta nell'archivio) compressi con zstd a blocchi grandi: circa metà spazio di LZ4.
+    // Stored fields (not the text, which stays in the archive) compressed with zstd in large blocks: about half the space of LZ4.
     let settings = IndexSettings {
         docstore_compression: Compressor::Zstd(ZstdCompressor { compression_level: Some(9) }),
         docstore_blocksize: 65_536,
@@ -104,7 +104,7 @@ pub fn build(data: &Path) -> Result<()> {
     let hosts: std::collections::HashSet<String> = cat.hosts.iter().cloned().collect();
     let extras = write::Extras { links: quality::link_stats(&conn)?, adult: safesearch::adult_hosts(data, &hosts) };
     drop(hosts);
-    info!("{} siti per adulti secondo la lista SafeSearch", extras.adult.len());
+    info!("{} adult sites according to the SafeSearch list", extras.adult.len());
 
     let writer = write::DocWriter::new(&schema);
     let kept = n - dups;
@@ -124,7 +124,7 @@ pub fn build(data: &Path) -> Result<()> {
             *langs.entry(if d.lang.is_empty() { "?".into() } else { d.lang.clone() }).or_default() += 1;
             written += 1;
         }
-        info!("scritte {written} pagine su {kept}");
+        info!("written {written} pages of {kept}");
     }
     w.commit()?;
     w.wait_merging_threads()?;
@@ -146,11 +146,11 @@ pub fn build(data: &Path) -> Result<()> {
     let mut langs: Vec<_> = langs.into_iter().collect();
     langs.sort_by(|a, b| b.1.cmp(&a.1));
     let top: Vec<String> = langs.iter().take(12).map(|(l, c)| format!("{l} {c}")).collect();
-    info!("indice pronto: {} documenti · lingue: {}", info.indexed, top.join(", "));
+    info!("index ready: {} documents · languages: {}", info.indexed, top.join(", "));
     Ok(())
 }
 
-/// index.new prende il posto di index.
+/// index.new replaces index.
 fn swap_in(data: &Path) -> Result<()> {
     let (dir, dir_new, dir_old) = (data.join("index"), data.join("index.new"), data.join("index.old"));
     if dir_old.exists() {

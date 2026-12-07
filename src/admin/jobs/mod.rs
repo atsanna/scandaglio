@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Lavori lanciati dall'amministrazione, come processi separati dello stesso
-//! eseguibile, con il registro in data/logs/. Due corsie: quella principale
-//! (crawl, aggiornamento, import, indice, liste: uno alla volta) e quella in
-//! background per i vettori semantici e delle immagini (che durano ore e non
-//! devono bloccare il resto), i punteggi di qualità, le mappe e la valutazione
-//! dell'ordinamento.
+//! Jobs launched by the administration, as separate processes of the same
+//! executable, with their log in data/logs/. Two lanes: the main one
+//! (crawl, update, import, index, lists: one at a time) and the background
+//! one for the semantic and image vectors (which last hours and must not
+//! block the rest), the quality scores, the maps and the ranking
+//! evaluation.
 
 mod page;
 
@@ -29,17 +29,17 @@ pub enum Lane {
     Background,
 }
 
-/// Cosa fare dopo un lavoro riuscito.
+/// What to do after a successful job.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Then {
     Nothing,
     Index,
-    /// Aggiornamento dell'indice con le sole pagine nuove (index --nuove).
+    /// Index update with only the new pages (index --new).
     IndexAdd,
     Vectors,
 }
 
-/// `label` è la chiave del nome del lavoro nel catalogo (admin.job.<label>).
+/// `label` is the catalog key of the job's name (admin.job.<label>).
 struct Running {
     label: &'static str,
     child: Child,
@@ -61,11 +61,11 @@ pub struct Jobs {
     main: Option<Running>,
     background: Option<Running>,
     history: Vec<Finished>,
-    /// Segnalazione approvata mentre girava un altro lavoro: crawl appena possibile.
+    /// Suggestion approved while another job was running: crawl as soon as possible.
     pending_suggest: bool,
 }
 
-/// Che cosa è successo dopo l'approvazione di una segnalazione (chiave di admin.msg).
+/// What happened after a suggestion was approved (key in admin.msg).
 pub fn approved_message(outcome: SuggestOutcome) -> &'static str {
     match outcome {
         SuggestOutcome::Started => "sugg_crawl_started",
@@ -76,13 +76,13 @@ pub fn approved_message(outcome: SuggestOutcome) -> &'static str {
 }
 
 pub enum SuggestOutcome {
-    /// Avviato ora un crawl.
+    /// A crawl was started now.
     Started,
-    /// Un crawl è già in corso: la prende entro un minuto.
+    /// A crawl is already running: it picks it up within a minute.
     Running,
-    /// Gira un altro lavoro: il crawl parte appena finisce.
+    /// Another job is running: the crawl starts as soon as it ends.
     Queued,
-    /// Avvio automatico spento (admin.auto_crawl_suggestions).
+    /// Automatic start turned off (admin.auto_crawl_suggestions).
     Manual,
 }
 
@@ -90,7 +90,7 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-/// Inizio del nome del file di registro (data/logs/<inizio>-<data>.log).
+/// Start of the log file name (data/logs/<start>-<date>.log).
 fn log_stem(label: &str) -> &'static str {
     match label {
         "crawl" | "crawl_index" | "crawl_suggest" => "crawl",
@@ -110,18 +110,18 @@ fn log_stem(label: &str) -> &'static str {
     }
 }
 
-/// I vettori si calcolano dopo l'indice se la semantica è accesa e il modello c'è.
+/// The vectors are computed after the index if semantic search is on and the model is present.
 fn vectors_wanted(ctx: &Context) -> bool {
     crate::config::current().semantic.enabled && crate::semantic::download::is_present(&ctx.data)
 }
 
 impl Jobs {
-    /// Chiave del nome del lavoro in corso (admin.job.<chiave>).
+    /// Key of the running job's name (admin.job.<key>).
     pub fn running_label(&self) -> Option<&'static str> {
         self.main.as_ref().or(self.background.as_ref()).map(|r| r.label)
     }
 
-    /// Chiave del lavoro in corso sulla corsia, se ce n'è uno.
+    /// Key of the job running on the lane, if any.
     pub fn label(&self, lane: Lane) -> Option<&'static str> {
         match lane {
             Lane::Main => self.main.as_ref(),
@@ -130,7 +130,7 @@ impl Jobs {
         .map(|r| r.label)
     }
 
-    /// C'è un lavoro in corso sulla corsia?
+    /// Is a job running on the lane?
     pub(crate) fn busy(&mut self, lane: Lane) -> bool {
         self.slot(lane).is_some()
     }
@@ -143,17 +143,17 @@ impl Jobs {
     }
 
     pub(crate) fn spawn(&mut self, ctx: &Context, lane: Lane, label: &'static str, args: &[String], then: Then) -> Result<()> {
-        anyhow::ensure!(self.slot(lane).is_none(), "c'è già un lavoro in corso in questa corsia");
+        anyhow::ensure!(self.slot(lane).is_none(), "a job is already running in this lane");
         let logs = ctx.data.join("logs");
         std::fs::create_dir_all(&logs)?;
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
         let log = logs.join(format!("{}-{stamp}.log", log_stem(label)));
         let out = std::fs::File::create(&log)?;
-        // Se l'eseguibile è stato sostituito mentre l'amministrazione gira (dist.sh),
-        // Linux aggiunge " (deleted)" al percorso: si usa quello nuovo allo stesso posto.
-        let exe = std::env::current_exe().context("eseguibile non trovato")?;
+        // If the executable was replaced while the administration is running (dist.sh),
+        // Linux appends " (deleted)" to the path: use the new one at the same place.
+        let exe = std::env::current_exe().context("executable not found")?;
         let exe = std::path::PathBuf::from(exe.to_string_lossy().trim_end_matches(" (deleted)").to_string());
-        // I vettori (delle pagine e delle immagini) sulla scheda grafica girano con la variante CUDA, se c'è e la configurazione lo consente.
+        // Vectors (of pages and images) on the graphics card run with the CUDA build, if present and allowed by the configuration.
         let exe = match crate::gpu::cuda_exe() {
             Some(cuda) if (label == "vectors" || label == "images") && matches!(crate::gpu::plan(&crate::gpu::detect(), true), crate::gpu::Plan::Gpu { .. }) => cuda,
             _ => exe,
@@ -163,7 +163,7 @@ impl Jobs {
             cmd.arg("--config").arg(c);
         }
         cmd.arg("--data").arg(&ctx.data).args(args);
-        // Gruppo di processi proprio: un riavvio dell'amministrazione non interrompe il lavoro.
+        // Own process group: restarting the administration does not interrupt the job.
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -174,7 +174,7 @@ impl Jobs {
         Ok(())
     }
 
-    /// Controlla se i lavori sono finiti e avvia quelli in catena (indice, vettori).
+    /// Checks whether the jobs have finished and starts the chained ones (index, vectors).
     pub fn poll(&mut self, ctx: &Context) {
         for lane in [Lane::Main, Lane::Background] {
             let Some(r) = self.slot(lane).as_mut() else { continue };
@@ -188,20 +188,20 @@ impl Jobs {
             }
             let next = match r.then {
                 Then::Index => self.spawn(ctx, Lane::Main, "index", &["index".into()], Then::Vectors),
-                Then::IndexAdd => self.spawn(ctx, Lane::Main, "index_add", &["index".into(), "--nuove".into()], Then::Vectors),
+                Then::IndexAdd => self.spawn(ctx, Lane::Main, "index_add", &["index".into(), "--new".into()], Then::Vectors),
                 Then::Vectors if vectors_wanted(ctx) && self.background.is_none() => {
-                    self.spawn(ctx, Lane::Background, "vectors", &["vettori".into()], Then::Nothing)
+                    self.spawn(ctx, Lane::Background, "vectors", &["vectors".into()], Then::Nothing)
                 }
                 _ => Ok(()),
             };
             if let Err(e) = next {
-                tracing::warn!("lavoro in catena non avviato: {e}");
+                tracing::warn!("chained job not started: {e}");
             }
         }
         if self.pending_suggest && self.main.is_none() {
             self.pending_suggest = false;
             if let Err(e) = self.start_suggest_crawl(ctx) {
-                tracing::warn!("crawl delle segnalazioni non avviato: {e}");
+                tracing::warn!("suggestions crawl not started: {e}");
             }
         }
     }
@@ -210,14 +210,14 @@ impl Jobs {
         self.spawn(ctx, Lane::Main, "crawl_suggest", &["crawl".into()], Then::IndexAdd)
     }
 
-    /// All'avvio dell'amministrazione: se ci sono segnalazioni approvate non ancora
-    /// indicizzate, un crawl parte appena la corsia principale è libera (una volta sola).
+    /// At administration startup: if there are approved suggestions not yet
+    /// indexed, a crawl starts as soon as the main lane is free (only once).
     pub fn resume_suggestions(&mut self, ctx: &Context) {
         if !crate::config::current().admin.auto_crawl_suggestions {
             return;
         }
-        // Solo le segnalazioni mai provate: quelle già scartate con un motivo
-        // (noindex, sito che non risponde…) non rilanciano un crawl a ogni avvio.
+        // Only suggestions never tried: those already discarded with a reason
+        // (noindex, site not responding…) do not relaunch a crawl at every startup.
         let approved = crate::settings::Settings::open_existing(&ctx.data).ok().flatten().and_then(|s| s.approved_urls().ok()).unwrap_or_default();
         let conn = super::data::open_ro(&ctx.data.join("crawl.db")).ok().flatten();
         let waiting = approved.iter().any(|u| match conn.as_ref().and_then(|c| super::data::crawl_state(c, u)) {
@@ -225,17 +225,17 @@ impl Jobs {
             Some((status, reason)) => status == crate::store::ST_QUEUED && reason.is_none(),
         });
         if let Some(pid) = crate::lock::Lock::holder(&ctx.data, crate::lock::WRITER) {
-            tracing::info!("segnalazioni approvate in attesa, ma c'è già un lavoro in corso (processo {pid}): le prenderà quello");
+            tracing::info!("approved suggestions waiting, but a job is already running (process {pid}): it will pick them up");
             return;
         }
         if waiting {
-            tracing::info!("segnalazioni approvate in attesa: crawl appena possibile");
+            tracing::info!("approved suggestions waiting: crawl as soon as possible");
             self.pending_suggest = true;
         }
     }
 
-    /// Una segnalazione è stata approvata: un crawl la prende in carico subito,
-    /// entro un minuto se ne gira già uno, o appena finisce il lavoro in corso.
+    /// A suggestion was approved: a crawl takes it on at once, within a minute
+    /// if one is already running, or as soon as the running job ends.
     pub fn suggestion_approved(&mut self, ctx: &Context) -> SuggestOutcome {
         if !crate::config::current().admin.auto_crawl_suggestions {
             return SuggestOutcome::Manual;
@@ -251,21 +251,21 @@ impl Jobs {
             None => match self.start_suggest_crawl(ctx) {
                 Ok(()) => SuggestOutcome::Started,
                 Err(e) => {
-                    tracing::warn!("crawl delle segnalazioni non avviato: {e}");
+                    tracing::warn!("suggestions crawl not started: {e}");
                     SuggestOutcome::Manual
                 }
             },
         }
     }
 
-    /// Ferma il lavoro come Ctrl-C: il crawl salva lo stato e si chiude in ordine.
+    /// Stops the job like Ctrl-C: the crawl saves its state and shuts down cleanly.
     fn stop(&mut self, lane: Lane) -> Result<()> {
-        let r = self.slot(lane).as_mut().context("nessun lavoro in corso")?;
+        let r = self.slot(lane).as_mut().context("no job running")?;
         r.then = Then::Nothing;
-        // A tutto il gruppo del lavoro (process_group(0)): anche ai programmi che ha
-        // avviato, come GDAL per le immagini satellitari.
+        // To the job's whole group (process_group(0)): also to the programs it
+        // started, such as GDAL for satellite imagery.
         let ok = Command::new("kill").arg("-INT").arg("--").arg(format!("-{}", r.child.id())).status()?.success();
-        anyhow::ensure!(ok, "segnale di arresto non inviato");
+        anyhow::ensure!(ok, "stop signal not sent");
         Ok(())
     }
 }
@@ -279,7 +279,7 @@ pub struct StartForm {
     then_index: Option<String>,
 }
 
-/// Argomenti del crawl dal modulo; None se il numero di pagine non è valido.
+/// Crawl arguments from the form; None if the number of pages is invalid.
 fn crawl_args(f: &StartForm) -> Option<Vec<String>> {
     let mut args = vec!["crawl".to_string()];
     if let Some(n) = f.max_pages.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
@@ -306,25 +306,25 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
     let chain = |plain: &'static str, with_index: &'static str| if then == Then::Index { with_index } else { plain };
     let (lane, label, args, next) = match f.kind.as_str() {
         "index" => (Lane::Main, "index", vec!["index".into()], Then::Vectors),
-        "vettori" => (Lane::Background, "vectors", vec!["vettori".into()], Then::Nothing),
-        "immagini" => (Lane::Background, "images", vec!["immagini".into()], Then::Nothing),
-        "qualita" => (Lane::Background, "quality", vec!["qualita".into()], Then::Nothing),
-        "liste" => (Lane::Main, "lists", vec!["liste".into()], Then::Nothing),
-        "mappe" => (Lane::Background, "maps", vec!["mappe".into()], Then::Nothing),
-        "importa" => (Lane::Main, chain("import", "import_index"), vec!["importa".into(), "tutti".into()], then),
-        "aggiorna" => (Lane::Main, chain("refresh", "refresh_index"), vec!["aggiorna".into()], then),
+        "vettori" => (Lane::Background, "vectors", vec!["vectors".into()], Then::Nothing),
+        "immagini" => (Lane::Background, "images", vec!["images".into()], Then::Nothing),
+        "qualita" => (Lane::Background, "quality", vec!["quality".into()], Then::Nothing),
+        "liste" => (Lane::Main, "lists", vec!["lists".into()], Then::Nothing),
+        "mappe" => (Lane::Background, "maps", vec!["maps".into()], Then::Nothing),
+        "importa" => (Lane::Main, chain("import", "import_index"), vec!["import".into(), "all".into()], then),
+        "aggiorna" => (Lane::Main, chain("refresh", "refresh_index"), vec!["refresh".into()], then),
         "crawl" => match crawl_args(&f) {
             Some(args) => (Lane::Main, chain("crawl", "crawl_index"), args, then),
-            None => return redirect("/lavori", "err", "job_bad_pages"),
+            None => return redirect("/jobs", "err", "job_bad_pages"),
         },
-        _ => return redirect("/lavori", "err", "job_unknown"),
+        _ => return redirect("/jobs", "err", "job_unknown"),
     };
     if jobs.slot(lane).is_some() {
-        return redirect("/lavori", "err", "job_busy");
+        return redirect("/jobs", "err", "job_busy");
     }
     match jobs.spawn(&state.ctx, lane, label, &args, next) {
-        Ok(()) => Redirect::to("/lavori").into_response(),
-        Err(e) => redirect("/lavori", "err", &e.to_string()),
+        Ok(()) => Redirect::to("/jobs").into_response(),
+        Err(e) => redirect("/jobs", "err", &e.to_string()),
     }
 }
 
@@ -341,10 +341,10 @@ pub async fn stop(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
     let lane = if f.lane.as_deref() == Some("bg") { Lane::Background } else { Lane::Main };
     let mut jobs = state.jobs.lock().unwrap();
     if jobs.slot(lane).is_none() {
-        return redirect("/lavori", "err", "job_none");
+        return redirect("/jobs", "err", "job_none");
     }
     match jobs.stop(lane) {
-        Ok(()) => redirect("/lavori", "ok", "job_stop_requested"),
-        Err(e) => redirect("/lavori", "err", &e.to_string()),
+        Ok(()) => redirect("/jobs", "ok", "job_stop_requested"),
+        Err(e) => redirect("/jobs", "err", &e.to_string()),
     }
 }

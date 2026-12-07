@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-// Effetti della home (impostazioni «Effetto della home»; ui.home_effect): onda,
-// particelle e ricerche disegnati su un canvas al posto della carta nautica,
-// oppure un fondo fermo. Si fermano con «riduci animazioni», a scheda nascosta e
-// quando la home esce dallo schermo. Per restare fluidi: canvas a risoluzione
-// normale, fondo e velo disegnati una volta per dimensione e tema, punti
-// raggruppati per colore, caratteri presi da un'immagine preparata.
+// Home page effects (setting «Home page effect»; ui.home_effect): wave,
+// particles and queries drawn on a canvas in place of the nautical chart,
+// or a still background. They stop with «reduce motion», when the tab is hidden and
+// when the home page scrolls off screen. To stay smooth: canvas at normal
+// resolution, background and veil drawn once per size and theme, points
+// grouped by colour, characters taken from a prepared image.
 const fxSea = document.getElementById('sea');
 const fxMode = fxSea && fxSea.dataset.fx;
 if (fxSea && fxMode && fxMode !== 'chart') {
@@ -27,7 +27,7 @@ if (fxSea && fxMode && fxMode !== 'chart') {
     const debug = location.hash === '#fxdebug';
     let spent = 0, frames = 0;
 
-    // Tema scelto (data-theme sulla pagina) o, senza scelta, quello del sistema.
+    // Chosen theme (data-theme on the page) or, without a choice, the system's one.
     const isDark = () => { const f = document.documentElement.dataset.theme; return f ? f === 'dark' : darkQ.matches; };
     const colors = () => isDark()
       ? { a: [95, 224, 230], b: [96, 130, 255], bg: [7, 17, 31], glow: [40, 70, 190] }
@@ -35,8 +35,8 @@ if (fxSea && fxMode && fxMode !== 'chart') {
     const rgb = (c, k) => c.a.map((v, i) => Math.round(v + (c.b[i] - v) * k));
     const layer = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
 
-    // Tutto ciò che non si muove: fondo con chiarore, velo dietro la ricerca,
-    // colori a gruppi, sfumature delle righe, caratteri pronti.
+    // Everything that does not move: background with glow, veil behind the search,
+    // grouped colours, row gradients, ready-made characters.
     function prepare() {
       W = Math.max(1, fxSea.clientWidth); H = Math.max(1, fxSea.clientHeight);
       const dpr = fxMode === 'wave' ? Math.min(1.5, devicePixelRatio || 1) : 1;
@@ -69,7 +69,7 @@ if (fxSea && fxMode && fxMode !== 'chart') {
         }
       }
       if (fxMode === 'queries') {
-        // Un'immagine con ogni carattere usato, in ciascun colore della sfumatura.
+        // An image with every character used, in each colour of the gradient.
         const chars = [...new Set(TEXT.replace(/\s/g, ''))];
         const fs = W < 700 ? 10 : 11;
         gw = Math.ceil(fs * 0.7) + 2; gh = fs + 4;
@@ -87,8 +87,8 @@ if (fxSea && fxMode && fxMode !== 'chart') {
       }
     }
 
-    // La superficie: riga u (0 = lontana, 1 = vicina), ascissa x, tempo t; un
-    // nastro che attraversa la pagina in diagonale, più ampio verso chi guarda.
+    // The surface: row u (0 = far, 1 = near), abscissa x, time t; a
+    // ribbon crossing the page diagonally, wider towards the viewer.
     const y = (u, x) => {
       const base = H * (0.16 + 0.70 * u) + (x / W - 0.5) * H * 0.30 * (1 - u);
       const amp = H * (0.05 + 0.11 * u);
@@ -115,7 +115,7 @@ if (fxSea && fxMode && fxMode !== 'chart') {
           ctx.stroke();
         }
       } else if (fxMode === 'particles') {
-        // Punti raggruppati per colore e trasparenza: poche decine di riempimenti per fotogramma.
+        // Points grouped by colour and transparency: a few dozen fills per frame.
         const rows = small ? 26 : 38, step = small ? 8 : 7;
         const buckets = new Map();
         for (let r = 0; r < rows; r++) {
@@ -171,7 +171,7 @@ if (fxSea && fxMode && fxMode !== 'chart') {
       draw();
       if (debug) {
         spent += performance.now() - t0; frames++;
-        if (frames === 120) { console.log(`effetto ${fxMode}: ${(spent / frames).toFixed(2)} ms per fotogramma`); spent = 0; frames = 0; }
+        if (frames === 120) { console.log(`effect ${fxMode}: ${(spent / frames).toFixed(2)} ms per frame`); spent = 0; frames = 0; }
       }
       raf = running() ? requestAnimationFrame(frame) : 0;
     }

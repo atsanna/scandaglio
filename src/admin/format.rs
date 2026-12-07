@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Numeri, dimensioni, date e durate nella lingua dell'amministrazione.
+//! Numbers, sizes, dates and durations in the administration's language.
 
 use crate::i18n::L;
 
-/// Intero con il separatore delle migliaia della lingua.
+/// Integer with the language's thousands separator.
 pub fn int(n: u64, l: L) -> String {
     crate::web::fmt_int_l(n, l)
 }
 
-/// Numero con `digits` decimali e la virgola (o il punto) della lingua.
+/// Number with `digits` decimals and the language's decimal comma (or point).
 pub fn dec(v: f64, digits: usize, l: L) -> String {
     format!("{v:.digits$}").replace('.', l.t("num.decimal"))
 }
 
-/// Peso o fattore senza zeri inutili: 2, 0,5, 1,25.
+/// Weight or factor without useless zeros: 2, 0,5, 1,25.
 pub fn factor(w: f64, l: L) -> String {
     let s = format!("{w:.2}");
     s.trim_end_matches('0').trim_end_matches('.').replace('.', l.t("num.decimal"))
@@ -32,7 +32,7 @@ pub fn bytes(n: u64, l: L) -> String {
     format!("{} {u}", dec(v, 1, l))
 }
 
-/// Solo la data, nella forma della lingua (6 dic 2026, Dec 6, 2026…).
+/// Date only, in the language's format (6 dic 2026, Dec 6, 2026…).
 pub fn date(ts: i64, l: L) -> String {
     use chrono::Datelike;
     let Some(d) = chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&chrono::Local)) else {
@@ -42,7 +42,7 @@ pub fn date(ts: i64, l: L) -> String {
     l.f("admin.fmt.date", &[("d", &d.day()), ("m", &month), ("y", &d.year())])
 }
 
-/// Data e ora brevi: "5 dic 2026, 17:40" (l'ordine viene dal catalogo).
+/// Short date and time: "5 dic 2026, 17:40" (the order comes from the catalog).
 pub fn time(ts: i64, l: L) -> String {
     use chrono::{Datelike, Timelike};
     let Some(d) = chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&chrono::Local)) else {
@@ -74,7 +74,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn formati() {
+    fn formats() {
         let it = L::get("it");
         let en = L::get("en");
         assert_eq!(bytes(1536, it), "1,5 KB");

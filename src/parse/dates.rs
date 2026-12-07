@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Date di pubblicazione: ISO 8601, RFC 3339, RFC 2822, JSON-LD.
+//! Publication dates: ISO 8601, RFC 3339, RFC 2822, JSON-LD.
 
-/// Legge una data in formato ISO 8601 / RFC 3339 o RFC 2822; scarta le date
-/// impossibili per una pubblicazione (prima del 1995 o nel futuro).
+/// Reads a date in ISO 8601 / RFC 3339 or RFC 2822 format; discards dates
+/// impossible for a publication (before 1995 or in the future).
 pub fn parse_date(s: &str) -> Option<i64> {
     let ts = parse_date_any(s)?;
     (ts < chrono::Utc::now().timestamp() + 86_400).then_some(ts)
 }
 
-/// Come `parse_date`, ma accetta anche date future (eventi).
+/// Like `parse_date`, but also accepts future dates (events).
 pub fn parse_date_any(s: &str) -> Option<i64> {
     use chrono::{DateTime, NaiveDate, NaiveDateTime};
     let s = s.trim();
@@ -31,8 +31,8 @@ pub fn parse_date_any(s: &str) -> Option<i64> {
     (ts > 788_918_400).then_some(ts)
 }
 
-/// Cerca `"chiave": "valore"` in un blocco JSON-LD senza interpretarlo tutto
-/// (molti siti pubblicano JSON-LD non valido).
+/// Looks for `"key": "value"` in a JSON-LD block without parsing all of it
+/// (many sites publish invalid JSON-LD).
 pub(crate) fn json_date(txt: &str, key: &str) -> Option<i64> {
     let i = txt.find(key)?;
     let rest = &txt[i + key.len()..];
@@ -48,7 +48,7 @@ mod tests {
     use url::Url;
 
     #[test]
-    fn date() {
+    fn dates() {
         assert_eq!(parse_date("2024-03-05T10:00:00Z"), Some(1709632800));
         assert_eq!(parse_date("2024-03-05T11:00:00+01:00"), Some(1709632800));
         assert_eq!(parse_date("2024-03-05"), Some(1709596800));

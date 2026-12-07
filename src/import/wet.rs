@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Lettura in streaming dei file WET (WARC con il testo già estratto delle pagine).
+//! Streaming reader for WET files (WARC with the pages' text already extracted).
 
 use crate::text::iso3_to_2;
 use anyhow::Result;
 use std::io::{BufRead, BufReader, Read};
 
-/// Una pagina di un file WET.
+/// A page of a WET file.
 pub struct WetRecord {
     pub url: String,
     pub lang: String,
     pub text: String,
 }
 
-/// Legge i record di tipo "conversion" (testo delle pagine) da un WET.
+/// Reads the "conversion" records (page text) of a WET file.
 pub fn read_wet<R: Read>(reader: R, mut each: impl FnMut(WetRecord) -> bool) -> Result<usize> {
     let mut r = BufReader::new(reader);
     let mut n = 0;
     loop {
         let (mut kind, mut url, mut lang, mut len) = (String::new(), String::new(), String::new(), 0usize);
         let mut line = String::new();
-        // Intestazioni fino alla riga vuota.
+        // Headers up to the blank line.
         let mut started = false;
         loop {
             line.clear();
@@ -61,7 +61,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn legge_un_wet() {
+    fn reads_a_wet() {
         let rec = |kind: &str, url: &str, text: &str| {
             format!("WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Target-URI: {url}\r\nWARC-Identified-Content-Language: ita,eng\r\nContent-Length: {}\r\n\r\n{text}\r\n\r\n", text.len())
         };

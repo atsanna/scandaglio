@@ -18,7 +18,7 @@ copied.
    administration with preview and evaluation. *Work: medium.*
 2. ✅ **Sites with trackers ranked lower** (done). The crawler counts the
    third-party tracking scripts and pixels on each page (EasyPrivacy list,
-   downloaded with `scandaglio liste` like the SafeSearch list); ranking pushes
+   downloaded with `scandaglio lists` like the SafeSearch list); ranking pushes
    down the pages that have them with the weight `search.tracker_weight`, and
    the ⋮ menu of the results and the Overview show the counts. *Work: medium.*
 3. ✅ **Similar sites** (done). For each site, an average vector of its pages
@@ -37,12 +37,12 @@ copied.
    human judgements of FineWeb-C (about 90 languages, ODC-By), gives each page a
    score from 0 to 5 for the value of its content, like the FineWeb-Edu
    classifier: a few seconds for the whole index, in `data/quality.bin`
-   (`scandaglio qualita`, and automatically after the vectors). Ranking uses it
+   (`scandaglio quality`, and automatically after the vectors). Ranking uses it
    with the weight `search.quality_weight`, alongside the hand-written rules;
    also measured on languages other than English. *Work: medium.*
 7. ✅ **Test set for ranking** (done). About a hundred searches with their
    expected results and grades (`data/valutazione.toml`), the
-   `scandaglio valuta` command, which measures nDCG@10, MRR, P@5 and Recall@10
+   `scandaglio evaluate` command, which measures nDCG@10, MRR, P@5 and Recall@10
    comparing several configurations, and the Evaluation page of the
    administration with history, comparisons and editing of the searches (a
    basis for possible *learning to rank*). *Work: medium.*
@@ -57,7 +57,7 @@ copied.
    on. *Work: medium.*
 10. ✅ **Better language detection** (done). The fastText `lid.176` model
     (about 1 MB, CC BY-SA 3.0, read in pure Rust with `fasttext-pure-rs`),
-    downloaded with `scandaglio modello lingua`, detects the language of pages
+    downloaded with `scandaglio model language`, detects the language of pages
     and documents; without the model whatlang is used (`crawl.lang_model`,
     threshold `crawl.lang_min_prob`). On short test sentences: 96% against
     whatlang's 80%. *Work: small.*
@@ -72,9 +72,9 @@ copied.
 12. ✅ **Images searched by content** (done). With `[images]` on (off by
     default) the multilingual SigLIP 2 model
     (`google/siglip2-base-patch16-256`, Apache-2.0, about 1.5 GB, run locally
-    with candle), downloaded with `scandaglio modello immagini`, turns images
+    with candle), downloaded with `scandaglio model images`, turns images
     and searches into vectors in the same space: «sunset over the sea» finds the
-    photos even without alt text, in every language. `scandaglio immagini`
+    photos even without alt text, in every language. `scandaglio images`
     politely downloads the images of indexed pages (robots.txt, pause per site,
     Kiwix images from the ZIM file) and stores the vectors in half precision
     (1.5 KB per image), reusing them; in the Images tab, images found by content
@@ -105,7 +105,7 @@ copied.
 - ✅ **Backup and restore** (done): `scandaglio backup` (archive and settings
   with consistent copies, configuration, state files; full mode with index and
   vectors; manifest with SHA-256 fingerprints, rotation, scheduling) and
-  `scandaglio ripristina` (verifies, then after confirmation puts the files
+  `scandaglio restore` (verifies, then after confirmation puts the files
   back, setting the previous ones aside); a Backup tab in the administration.
 - ✅ **More relevant AI overview** (done): sources led by the encyclopedia entry
   on the topic and by pages in the searcher's language, instructions to start

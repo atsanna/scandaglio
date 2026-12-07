@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Antonio Sanna
-"""Ortofoto AGEA (voli 2022-2024, CC BY 4.0) in un MBTiles di tile WebP.
+"""AGEA orthophotos (2022-2024 flights, CC BY 4.0) into an MBTiles of WebP tiles.
 
-Legge la copia nazionale di MindEarth su source.coop (Zarr v3 a blocchi, in
-Web Mercator, livello 0 = zoom 18): prende il livello dello zoom massimo per il
-riquadro chiesto, taglia le tile da 256 px e salta quelle vuote (mare, fuori
-copertura); gli zoom più bassi si fanno rimpicciolendo le tile già fatte, senza
-scaricare altro. Gira bene su una macchina con molti processori.
+Reads MindEarth's national copy on source.coop (chunked Zarr v3, in Web
+Mercator, level 0 = zoom 18): takes the maximum-zoom level for the requested
+bounding box, cuts 256 px tiles and skips empty ones (sea, outside coverage);
+lower zooms are made by downscaling the tiles already made, without
+downloading anything else. Runs well on a machine with many CPUs.
 
-Uso, una regione alla volta nello stesso archivio di lavoro (i blocchi già fatti si saltano):
-     ortofoto.py LAVORO.mbtiles LON_MIN LAT_MIN LON_MAX LAT_MAX --delta REGIONE.mbtiles [--zmax 17] [--zmin 0] [--processi 24]
-  poi, dove gira il server, si unisce il delta, si verifica e si pota il satellite:
-     ortofoto.py orto-IT.mbtiles --unisci REGIONE.mbtiles --pota sat-IT.mbtiles
-Pacchetti: zarr>=3, obstore, numpy, pillow.
+Usage, one region at a time into the same working archive (blocks already done are skipped):
+     ortofoto.py WORK.mbtiles LON_MIN LAT_MIN LON_MAX LAT_MAX --delta REGION.mbtiles [--zmax 17] [--zmin 0] [--processi 24]
+  then, where the server runs, merge the delta, verify it and prune the satellite layer:
+     ortofoto.py orto-IT.mbtiles --unisci REGION.mbtiles --pota sat-IT.mbtiles
+Packages: zarr>=3, obstore, numpy, pillow.
 """
 import argparse, io, math, os, sqlite3, sys, time
 from multiprocessing import Pool
@@ -25,9 +25,9 @@ URL = "https://data.source.coop/mindearth/italy-aerial/italy-aerial.zarr"
 ATTRIBUTION = "Ortofoto © AGEA – Agenzia per le Erogazioni in Agricoltura, voli 2022–2024, CC BY 4.0 (copia MindEarth, ritagliata)"
 WORLD = 40075016.68557849
 HALF = WORLD / 2
-# Origine della piramide (coordinate Web Mercator dell'angolo in alto a sinistra).
+# Origin of the pyramid (Web Mercator coordinates of the top-left corner).
 X0, Y0 = 732113.8597653955, 5959030.723179791
-# Tile per lavoro: 32 colonne x 16 righe (le colonne sono sfalsate rispetto ai blocchi).
+# Tiles per job: 32 columns x 16 rows (the columns are offset relative to the chunks).
 UNIT_W, UNIT_H = 32, 16
 QUALITY = 75
 
@@ -53,7 +53,7 @@ def tile_range(z, lon0, lat0, lon1, lat1):
 
 
 def offset(z):
-    """Pixel della piramide in cui comincia la tile (0, 0) dello zoom z (frazioni comprese)."""
+    """Pyramid pixel where tile (0, 0) of zoom z starts (fractions included)."""
     t = WORLD / 2 ** z
     return (X0 + HALF) / t * 256, (HALF - Y0) / t * 256
 
@@ -67,7 +67,7 @@ def encode(rgba):
 
 
 def cut(job):
-    """Un blocco di tile dello zoom massimo: legge la finestra e restituisce le tile piene."""
+    """A block of maximum-zoom tiles: reads the window and returns the non-empty tiles."""
     z, level, x0t, y0t, x1t, y1t = job
     arr = array(level)
     ox, oy = offset(z)
@@ -93,19 +93,19 @@ def cut(job):
 
 
 def cut_job(job):
-    """Un blocco, con nuovi tentativi se la rete si interrompe (source.coop a volte va in timeout)."""
+    """One block, with retries if the network drops (source.coop sometimes times out)."""
     for attempt in range(6):
         try:
             return job, cut(job)
         except Exception as e:
             if attempt == 5:
                 raise
-            print(f"  blocco {job[2]},{job[3]}: {type(e).__name__}, riprovo fra {10 * (attempt + 1)} s", flush=True)
+            print(f"  block {job[2]},{job[3]}: {type(e).__name__}, retrying in {10 * (attempt + 1)} s", flush=True)
             time.sleep(10 * (attempt + 1))
 
 
 def shrink(job):
-    """Una tile dello zoom z-1 dalle quattro figlie dello zoom z."""
+    """A tile of zoom z-1 from its four children at zoom z."""
     (px, py), kids = job
     canvas = np.zeros((512, 512, 4), np.uint8)
     for (dx, dy), blob in kids:
@@ -115,20 +115,20 @@ def shrink(job):
 
 
 def opaque(blob):
-    """La tile WebP non ha trasparenze (niente canale alfa: copre tutto il riquadro)."""
+    """The WebP tile has no transparency (no alpha channel: it covers the whole square)."""
     if blob[12:16] == b"VP8X":
         return not blob[20] & 0x10
     return blob[12:16] in (b"VP8 ", b"VP8L") and not (blob[12:16] == b"VP8L" and blob[24] & 0x10)
 
 
 def verify(path, zmin, zmax):
-    """Controlla che ogni zoom fra zmin e zmax ci sia e che la piramide sia coerente:
-    allo zoom z c'è una tile per ogni gruppo di figlie dello zoom z+1, né una in più
-    né una in meno. Conta anche le tile con trasparenze (bordi della copertura,
-    costa, lacune della fonte). Restituisce False se qualcosa non torna."""
+    """Checks that every zoom between zmin and zmax is present and that the pyramid is
+    consistent: at zoom z there is one tile for each group of children at zoom z+1,
+    not one more and not one less. Also counts the tiles with transparency (edges of
+    the coverage, coast, gaps in the source). Returns False if something is off."""
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     ok, below = True, None
-    print("verifica degli zoom:", flush=True)
+    print("zoom check:", flush=True)
     for z in range(zmax, zmin - 1, -1):
         keys, partial = set(), 0
         for c, r, b in db.execute("SELECT tile_column, tile_row, tile_data FROM tiles WHERE zoom_level=?", (z,)):
@@ -136,21 +136,21 @@ def verify(path, zmin, zmax):
             partial += not opaque(b)
         note = ""
         if not keys:
-            ok, note = False, "  ← MANCA"
+            ok, note = False, "  ← MISSING"
         elif below is not None:
             want = {(x // 2, y // 2) for x, y in below}
             missing, extra = len(want - keys), len(keys - want)
             if missing or extra:
-                ok, note = False, f"  ← {missing} mancanti, {extra} in più rispetto allo zoom {z + 1}"
-        print(f"  zoom {z:2}: {len(keys):8} tile, {partial:6} con trasparenze{note}", flush=True)
+                ok, note = False, f"  ← {missing} missing, {extra} extra compared with zoom {z + 1}"
+        print(f"  zoom {z:2}: {len(keys):8} tiles, {partial:6} with transparency{note}", flush=True)
         below = keys
-    print("verifica: " + ("zoom completi e coerenti" if ok else "PROBLEMI, l'archivio non va installato"), flush=True)
+    print("check: " + ("zooms complete and consistent" if ok else "PROBLEMS, do not install the archive"), flush=True)
     return ok
 
 
 def prune(ortho, sat):
-    """Toglie dal satellite (WorldCover) le tile coperte per intero da una tile di
-    ortofoto dello stesso zoom: restano il mare aperto, i bordi e le zone non coperte."""
+    """Removes from the satellite layer (WorldCover) the tiles fully covered by an
+    orthophoto tile of the same zoom: open sea, edges and uncovered areas remain."""
     o = sqlite3.connect(f"file:{ortho}?mode=ro", uri=True)
     db = sqlite3.connect(sat)
     zooms = [z for (z,) in db.execute("SELECT DISTINCT zoom_level FROM tiles")]
@@ -160,12 +160,12 @@ def prune(ortho, sat):
         before = db.total_changes
         db.executemany("DELETE FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?", [(z, c, r) for c, r in full])
         gone += db.total_changes - before
-        print(f"  zoom {z}: {db.total_changes - before} tile satellitari tolte su {len(full)} ortofoto piene", flush=True)
+        print(f"  zoom {z}: {db.total_changes - before} satellite tiles removed out of {len(full)} full orthophoto tiles", flush=True)
     db.commit()
-    print("compatto l'archivio del satellite…", flush=True)
+    print("compacting the satellite archive…", flush=True)
     db.execute("VACUUM")
     db.close()
-    print(f"satellite: {gone} tile tolte, {os.path.getsize(sat) / 1e9:.2f} GB", flush=True)
+    print(f"satellite: {gone} tiles removed, {os.path.getsize(sat) / 1e9:.2f} GB", flush=True)
 
 
 def open_db(path):
@@ -182,7 +182,7 @@ def bounds_of(db):
 
 
 def write_meta(db, zmin, zmax, bbox):
-    """Metadati dell'archivio; il riquadro è l'unione con quello che c'era già."""
+    """Archive metadata; the bounding box is the union with the existing one."""
     old = bounds_of(db)
     if old:
         bbox = [min(old[0], bbox[0]), min(old[1], bbox[1]), max(old[2], bbox[2]), max(old[3], bbox[3])]
@@ -193,9 +193,9 @@ def write_meta(db, zmin, zmax, bbox):
 
 
 def blocks_in(zmax, bbox, inside=False):
-    """Blocchi della griglia comune (allineata a UNIT_W x UNIT_H tile dello zoom
-    massimo, uguale per tutte le regioni) che toccano il riquadro; con inside=True
-    solo quelli che ci stanno per intero."""
+    """Blocks of the common grid (aligned to UNIT_W x UNIT_H tiles of the maximum
+    zoom, the same for all regions) that touch the bounding box; with inside=True
+    only those that fit entirely inside it."""
     x0, y0, x1, y1 = tile_range(zmax, *bbox)
     out = []
     for by in range(y0 // UNIT_H, y1 // UNIT_H + 1):
@@ -209,7 +209,7 @@ def blocks_in(zmax, bbox, inside=False):
 
 
 def rebuild_parents(db, pool, changed, zmax, zmin, delta):
-    """Rifà, dallo zoom zmax-1 in giù, solo le tile madri delle tile cambiate."""
+    """Redoes, from zoom zmax-1 down, only the parent tiles of the changed tiles."""
     for z in range(zmax - 1, zmin - 1, -1):
         parents = {(x // 2, y // 2) for x, y in changed}
         jobs = []
@@ -230,12 +230,12 @@ def rebuild_parents(db, pool, changed, zmax, zmin, delta):
         if delta is not None:
             delta.executemany("INSERT OR REPLACE INTO tiles VALUES (?,?,?,?)", rows)
             delta.commit()
-        print(f"zoom {z}: {len(rows)} tile rifatte", flush=True)
+        print(f"zoom {z}: {len(rows)} tiles redone", flush=True)
         changed = parents
 
 
 def merge(target, delta_path, zmin, zmax, sat):
-    """Unisce all'archivio le tile di un delta (una regione), lo verifica e pota il satellite."""
+    """Merges the tiles of a delta (one region) into the archive, verifies it and prunes the satellite layer."""
     d = sqlite3.connect(f"file:{delta_path}?mode=ro", uri=True)
     db = open_db(target)
     n = 0
@@ -248,7 +248,7 @@ def merge(target, delta_path, zmin, zmax, sat):
     write_meta(db, zmin, zmax, bounds_of(d))
     db.execute("PRAGMA journal_mode=DELETE")
     db.close()
-    print(f"unione: {n} tile dal delta, archivio {os.path.getsize(target) / 1e9:.2f} GB", flush=True)
+    print(f"merge: {n} tiles from the delta, archive {os.path.getsize(target) / 1e9:.2f} GB", flush=True)
     if not verify(target, zmin, zmax):
         sys.exit(1)
     if sat:
@@ -262,18 +262,18 @@ def main():
     p.add_argument("--zmax", type=int, default=17)
     p.add_argument("--zmin", type=int, default=0)
     p.add_argument("--processi", type=int, default=24)
-    p.add_argument("--delta", metavar="DELTA.mbtiles", help="scrive qui anche le sole tile nuove o rifatte (da copiare e unire altrove)")
-    p.add_argument("--unisci", metavar="DELTA.mbtiles", help="unisce un delta all'archivio OUT, lo verifica e (con --pota) pota il satellite")
-    p.add_argument("--pota", metavar="SAT.mbtiles", help="toglie da questo archivio satellitare le tile coperte dalle ortofoto")
+    p.add_argument("--delta", metavar="DELTA.mbtiles", help="also write only the new or redone tiles here (to copy and merge elsewhere)")
+    p.add_argument("--unisci", metavar="DELTA.mbtiles", help="merge a delta into the OUT archive, verify it and (with --pota) prune the satellite layer")
+    p.add_argument("--pota", metavar="SAT.mbtiles", help="remove from this satellite archive the tiles covered by the orthophotos")
     a = p.parse_args()
     if a.unisci:
         return merge(a.out, a.unisci, a.zmin, a.zmax, a.pota)
     if len(a.bbox) != 4:
-        p.error("serve il riquadro: LON_MIN LAT_MIN LON_MAX LAT_MAX")
+        p.error("the bounding box is required: LON_MIN LAT_MIN LON_MAX LAT_MAX")
     level = 18 - a.zmax
     db = open_db(a.out)
-    # Blocchi già fatti (tabella di lavoro, non letta dal server). Un archivio
-    # cominciato prima della griglia comune conta come fatti i blocchi interi del suo riquadro.
+    # Blocks already done (working table, not read by the server). An archive
+    # started before the common grid counts the whole blocks of its bounding box as done.
     db.execute("CREATE TABLE IF NOT EXISTS done (bx INTEGER, by INTEGER, PRIMARY KEY (bx, by))")
     if not db.execute("SELECT 1 FROM done LIMIT 1").fetchone() and bounds_of(db):
         db.executemany("INSERT OR IGNORE INTO done VALUES (?,?)", blocks_in(a.zmax, bounds_of(db), inside=True))
@@ -283,15 +283,15 @@ def main():
     jobs = [(a.zmax, level, bx * UNIT_W, by * UNIT_H, bx * UNIT_W + UNIT_W - 1, by * UNIT_H + UNIT_H - 1) for bx, by in todo]
     delta = None
     if a.delta:
-        # Un delta già cominciato (ripresa dopo un'interruzione) si tiene: le sue
-        # tile dello zoom massimo contano fra quelle cambiate, per gli zoom bassi.
+        # A delta already started (resuming after an interruption) is kept: its
+        # maximum-zoom tiles count among the changed ones, for the lower zooms.
         delta = open_db(a.delta)
-    print(f"zoom {a.zmax}: {len(jobs)} blocchi da fare ({len(done)} già fatti)", flush=True)
+    print(f"zoom {a.zmax}: {len(jobs)} blocks to do ({len(done)} already done)", flush=True)
     t0, n, size, changed = time.time(), 0, 0, set()
     if delta is not None:
         changed = {(c, (1 << a.zmax) - 1 - r) for c, r in delta.execute("SELECT tile_column, tile_row FROM tiles WHERE zoom_level=?", (a.zmax,))}
         if changed:
-            print(f"ripresa: {len(changed)} tile già nel delta", flush=True)
+            print(f"resuming: {len(changed)} tiles already in the delta", flush=True)
     with Pool(a.processi) as pool:
         for i, (job, tiles) in enumerate(pool.imap_unordered(cut_job, jobs), 1):
             rows = [(a.zmax, x, (1 << a.zmax) - 1 - y, b) for x, y, b in tiles]
@@ -306,7 +306,7 @@ def main():
                 if delta is not None:
                     delta.commit()
                 el = time.time() - t0
-                print(f"  {i}/{len(jobs)} blocchi · {n} tile · {size / 1e9:.2f} GB · {el:.0f} s (restano ~{el / i * (len(jobs) - i):.0f} s)", flush=True)
+                print(f"  {i}/{len(jobs)} blocks · {n} tiles · {size / 1e9:.2f} GB · {el:.0f} s (~{el / i * (len(jobs) - i):.0f} s left)", flush=True)
         db.commit()
         rebuild_parents(db, pool, changed, a.zmax, a.zmin, delta)
     write_meta(db, a.zmin, a.zmax, a.bbox)
@@ -316,7 +316,7 @@ def main():
         write_meta(delta, a.zmin, a.zmax, a.bbox)
         delta.execute("PRAGMA journal_mode=DELETE")
         delta.close()
-    print(f"fatto: {time.time() - t0:.0f} s, {os.path.getsize(a.out) / 1e9:.2f} GB", flush=True)
+    print(f"done: {time.time() - t0:.0f} s, {os.path.getsize(a.out) / 1e9:.2f} GB", flush=True)
     if not verify(a.out, a.zmin, a.zmax):
         sys.exit(1)
     if a.pota:

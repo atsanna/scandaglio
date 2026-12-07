@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Lettura di una lista di filtri in formato Adblock Plus (EasyPrivacy) e
-//! riduzione alle sole regole che riguardano un dominio intero o un dominio con
-//! un percorso: `||dominio^`, `||dominio/percorso`, `||dominio^*/file.js`.
-//! Le altre (pezzi di indirizzo senza dominio, espressioni regolari, filtri
-//! cosmetici, regole limitate a certi siti con `domain=`) non servono a contare
-//! i tracker di una pagina e si scartano.
+//! Reading of a filter list in Adblock Plus format (EasyPrivacy) and
+//! reduction to only the rules about a whole domain or a domain with a path:
+//! `||domain^`, `||domain/path`, `||domain^*/file.js`.
+//! The others (address fragments without a domain, regular expressions,
+//! cosmetic filters, rules limited to certain sites with `domain=`) are of no
+//! use for counting the trackers of a page and are discarded.
 
-/// Opzioni che non cambiano il senso di una regola per noi: tipi di risorsa e
-/// «terze parti» (contiamo solo le risorse di un altro sito comunque).
+/// Options that do not change the meaning of a rule for us: resource types and
+/// "third-party" (we only count resources from another site anyway).
 const OK_OPTIONS: &[&str] = &[
     "third-party", "3p", "script", "image", "ping", "xmlhttprequest", "subdocument", "stylesheet",
     "websocket", "media", "object", "font", "other", "important", "all",
 ];
 
-/// Una regola ridotta: dominio e, se c'è, il resto del modello dopo il dominio.
+/// A reduced rule: domain and, if present, the rest of the pattern after the domain.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Rule {
-    /// Tutto il dominio (e i sottodomini) è un tracker.
+    /// The whole domain (and its subdomains) is a tracker.
     Domain(String),
-    /// Solo gli indirizzi del dominio il cui resto corrisponde al modello.
+    /// Only the addresses of the domain whose rest matches the pattern.
     Path(String, String),
-    /// Eccezione: il dominio non è un tracker.
+    /// Exception: the domain is not a tracker.
     Allow(String),
 }
 
@@ -29,7 +29,7 @@ fn options_ok(opts: &str) -> bool {
     opts.split(',').all(|o| {
         let o = o.trim();
         let bare = o.strip_prefix('~').unwrap_or(o);
-        // «~third-party» vuol dire «solo nello stesso sito»: non ci riguarda.
+        // "~third-party" means "only on the same site": not our concern.
         OK_OPTIONS.contains(&bare) && !(o.starts_with('~') && matches!(bare, "third-party" | "3p"))
     })
 }
@@ -38,7 +38,7 @@ fn is_domain_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_'
 }
 
-/// Una riga della lista, se è una regola utile.
+/// A line of the list, if it is a useful rule.
 pub(crate) fn parse_line(line: &str) -> Option<Rule> {
     let line = line.trim();
     let (allow, rest) = match line.strip_prefix("@@") {
@@ -62,15 +62,15 @@ pub(crate) fn parse_line(line: &str) -> Option<Rule> {
     if tail.is_empty() || tail == "^" || tail == "^|" {
         return Some(if allow { Rule::Allow(domain) } else { Rule::Domain(domain) });
     }
-    // Le eccezioni su un solo percorso non servono: contiamo per dominio.
+    // Exceptions on a single path are not needed: we count by domain.
     if allow || !matches!(tail.chars().next(), Some('/' | '^' | '*' | '?' | ':')) {
         return None;
     }
     Some(Rule::Path(domain, tail.to_string()))
 }
 
-/// Le regole utili di tutta la lista, in forma compatta: una per riga,
-/// `dominio`, `dominio<modello>` o `@@dominio`.
+/// The useful rules of the whole list, in compact form: one per line,
+/// `domain`, `domain<pattern>` or `@@domain`.
 pub(crate) fn reduce(text: &str) -> Vec<String> {
     let mut out: Vec<String> = text
         .lines()
@@ -86,9 +86,9 @@ pub(crate) fn reduce(text: &str) -> Vec<String> {
     out
 }
 
-/// Il modello di una regola (dopo il dominio) applicato al resto dell'indirizzo:
-/// `*` vale qualsiasi sequenza, `^` un separatore (o la fine), `|` finale la
-/// fine dell'indirizzo; il resto alla lettera. Basta che corrisponda l'inizio.
+/// The pattern of a rule (after the domain) applied to the rest of the address:
+/// `*` matches any sequence, `^` a separator (or the end), a trailing `|` the
+/// end of the address; everything else literally. Matching the start is enough.
 pub(crate) fn pattern_matches(pattern: &str, rest: &str) -> bool {
     fn sep(c: u8) -> bool {
         !(c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.' | b'%'))
@@ -105,7 +105,7 @@ pub(crate) fn pattern_matches(pattern: &str, rest: &str) -> bool {
             Some((c, tail)) => s.first().is_some_and(|x| x.eq_ignore_ascii_case(c)) && go(tail, &s[1..]),
         }
     }
-    // Modelli lunghi e indirizzi enormi: si limita il lavoro.
+    // Long patterns and huge addresses: the work is capped.
     pattern.len() <= 200 && go(pattern.as_bytes(), &rest.as_bytes()[..rest.len().min(2000)])
 }
 
@@ -114,13 +114,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn regole_ridotte() {
+    fn reduced_rules() {
         assert_eq!(parse_line("||google-analytics.com^$script,third-party,xmlhttprequest"), Some(Rule::Domain("google-analytics.com".into())));
         assert_eq!(parse_line("||clarity.ms^"), Some(Rule::Domain("clarity.ms".into())));
         assert_eq!(parse_line("||facebook.com/tr?"), Some(Rule::Path("facebook.com".into(), "/tr?".into())));
         assert_eq!(parse_line("||connect.facebook.net^*/fbds.js$third-party"), Some(Rule::Path("connect.facebook.net".into(), "^*/fbds.js".into())));
         assert_eq!(parse_line("@@||autocomplete.clearbit.com^$xmlhttprequest"), Some(Rule::Allow("autocomplete.clearbit.com".into())));
-        // Limitate a certi siti, solo nello stesso sito, senza dominio, commenti: scartate.
+        // Limited to certain sites, same site only, no domain, comments: discarded.
         assert_eq!(parse_line("||bam.nr-data.net^$script,domain=kapwing.com"), None);
         assert_eq!(parse_line("@@||analytics.amplitude.com^$~third-party"), None);
         assert_eq!(parse_line("||esempio.it^$redirect=noop.js"), None);
@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn modelli() {
+    fn patterns() {
         assert!(pattern_matches("/tr?", "/tr?id=1&ev=PageView"));
         assert!(!pattern_matches("/tr?", "/tracking"));
         assert!(pattern_matches("^*/fbds.js", "/en_US/fbds.js"));
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn riduzione_della_lista() {
+    fn list_reduction() {
         let text = "[Adblock Plus 1.1]\n! commento\n||b.example^$third-party\n||a.example^\n||a.example^\n||c.example/px.gif\n@@||d.example^\n##.banner\n";
         assert_eq!(reduce(text), vec!["@@d.example", "a.example", "b.example", "c.example/px.gif"]);
     }

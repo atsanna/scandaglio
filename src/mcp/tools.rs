@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Strumenti MCP per usare il motore: ricerca, lettura di una pagina, statistiche.
+//! MCP tools for using the engine: search, reading a page, statistics.
 
 use super::{admin_tools, Ctx};
 use crate::search::{SearchOptions, Vertical};
@@ -11,32 +11,32 @@ fn tool(name: &str, description: &str, props: Value, required: &[&str]) -> Value
     json!({ "name": name, "description": description, "inputSchema": { "type": "object", "properties": props, "required": required } })
 }
 
-/// Gli strumenti offerti (quelli di configurazione solo con mcp.allow_admin).
+/// The tools offered (the configuration ones only with mcp.allow_admin).
 pub fn list() -> Vec<Value> {
     let mut v = vec![
         tool(
             "search",
-            "Cerca nell'indice di Scandaglio, con gli stessi operatori della pagina web (\"frase esatta\", -parola, site:, lang:, filetype:, after:). Restituisce titolo, indirizzo, estratto, lingua e data dei risultati.",
+            "Searches the Scandaglio index, with the same operators as the web page (\"exact phrase\", -word, site:, lang:, filetype:, after:). Returns title, URL, snippet, language and date of the results.",
             json!({
-                "query": { "type": "string", "description": "La ricerca" },
-                "page": { "type": "integer", "minimum": 1, "description": "Pagina dei risultati (predefinita 1)" },
-                "lang": { "type": "string", "description": "Solo pagine in questa lingua (codice a due lettere)" },
-                "tab": { "type": "string", "enum": ["web", "news", "video"], "description": "Tipo di risultati" },
-                "safe": { "type": "boolean", "description": "SafeSearch (predefinito vero)" }
+                "query": { "type": "string", "description": "The search query" },
+                "page": { "type": "integer", "minimum": 1, "description": "Results page (default 1)" },
+                "lang": { "type": "string", "description": "Only pages in this language (two-letter code)" },
+                "tab": { "type": "string", "enum": ["web", "news", "video"], "description": "Type of results" },
+                "safe": { "type": "boolean", "description": "SafeSearch (default true)" }
             }),
             &["query"],
         ),
         tool(
             "get_page",
-            "Testo di una pagina dell'indice (la copia scaricata dal crawler), per leggerla senza visitarla.",
-            json!({ "url": { "type": "string" }, "max_chars": { "type": "integer", "description": "Caratteri al massimo (predefinito mcp.page_chars)" } }),
+            "Text of a page in the index (the copy downloaded by the crawler), to read it without visiting it.",
+            json!({ "url": { "type": "string" }, "max_chars": { "type": "integer", "description": "Maximum characters (default mcp.page_chars)" } }),
             &["url"],
         ),
-        tool("index_stats", "Statistiche dell'indice: pagine, siti, lingue, vettori semantici.", json!({}), &[]),
+        tool("index_stats", "Index statistics: pages, sites, languages, semantic vectors.", json!({}), &[]),
         tool(
             "similar_sites",
-            "Siti dal tema più vicino a quello indicato (secondo i vettori semantici medi delle loro pagine), con la somiglianza da 0 a 1.",
-            json!({ "site": { "type": "string", "description": "Nome del sito, per esempio www.esempio.it" }, "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
+            "Sites whose topic is closest to the given one (according to the mean semantic vectors of their pages), with the similarity from 0 to 1.",
+            json!({ "site": { "type": "string", "description": "Site name, for example www.example.com" }, "limit": { "type": "integer", "minimum": 1, "maximum": 50 } }),
             &["site"],
         ),
     ];
@@ -47,7 +47,7 @@ pub fn list() -> Vec<Value> {
 }
 
 fn engine(ctx: &Ctx) -> Result<&crate::search::Engine> {
-    ctx.engine.as_deref().ok_or_else(|| anyhow!("indice non disponibile: costruiscilo con scandaglio index"))
+    ctx.engine.as_deref().ok_or_else(|| anyhow!("index not available: build it with scandaglio index"))
 }
 
 fn strip_tags(s: &str) -> String {
@@ -65,7 +65,7 @@ fn strip_tags(s: &str) -> String {
 }
 
 fn search(ctx: &Ctx, a: &Value) -> Result<String> {
-    let q = a["query"].as_str().context("manca query")?;
+    let q = a["query"].as_str().context("missing query")?;
     let opts = SearchOptions {
         page: a["page"].as_u64().unwrap_or(1).max(1) as usize,
         lang: a["lang"].as_str().map(String::from),
@@ -89,20 +89,20 @@ fn search(ctx: &Ctx, a: &Value) -> Result<String> {
     Ok(serde_json::to_string_pretty(&json!({ "total": r.total, "page": r.page, "suggestion": r.suggestion, "results": hits }))?)
 }
 
-/// Id della pagina nell'archivio dall'indirizzo.
+/// Id of the page in the store, from its URL.
 fn page_id(ctx: &Ctx, url: &str) -> Result<u64> {
-    let u = crate::urlnorm::parse_abs(url).context("indirizzo non valido")?;
+    let u = crate::urlnorm::parse_abs(url).context("invalid URL")?;
     let c = crate::store::open(&ctx.data.join("crawl.db"))?;
     c.query_row("SELECT id FROM urls WHERE url = ?1", [u.as_str()], |r| r.get::<_, i64>(0))
         .or_else(|_| c.query_row("SELECT url_id FROM pages WHERE final_url = ?1", [u.as_str()], |r| r.get::<_, i64>(0)))
         .map(|i| i as u64)
-        .map_err(|_| anyhow!("pagina non presente nell'archivio: {url}"))
+        .map_err(|_| anyhow!("page not in the store: {url}"))
 }
 
 fn get_page(ctx: &Ctx, a: &Value) -> Result<String> {
-    let url = a["url"].as_str().context("manca url")?;
+    let url = a["url"].as_str().context("missing url")?;
     let id = page_id(ctx, url)?;
-    let c = engine(ctx)?.cached(id)?.ok_or_else(|| anyhow!("pagina archiviata ma non nell'indice: {url}"))?;
+    let c = engine(ctx)?.cached(id)?.ok_or_else(|| anyhow!("page stored but not in the index: {url}"))?;
     let max = a["max_chars"].as_u64().map(|n| n as usize).unwrap_or(crate::config::current().mcp.page_chars);
     let text: String = c.body.chars().take(max).collect();
     Ok(serde_json::to_string_pretty(&json!({ "title": c.title, "url": c.url, "lang": c.lang, "text": text, "truncated": c.body.chars().count() > max }))?)
@@ -122,12 +122,12 @@ pub fn call(ctx: &mut Ctx, name: &str, a: &Value) -> Result<String> {
         "get_page" => get_page(ctx, a),
         "index_stats" => index_stats(ctx),
         "similar_sites" => {
-            let site = a["site"].as_str().context("manca site")?.trim().trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/');
+            let site = a["site"].as_str().context("missing site")?.trim().trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/');
             let n = a["limit"].as_u64().unwrap_or(10).clamp(1, 50) as usize;
             let list: Vec<Value> = engine(ctx)?.similar_sites(site, n).into_iter().map(|(h, s)| json!({ "site": h, "similarity": (s * 1000.0).round() / 1000.0 })).collect();
             Ok(serde_json::to_string_pretty(&list)?)
         }
         other if crate::config::current().mcp.allow_admin => admin_tools::call(ctx, other, a),
-        other => Err(anyhow!("strumento sconosciuto o non consentito: {other} (gli strumenti di configurazione richiedono mcp.allow_admin)")),
+        other => Err(anyhow!("unknown or not allowed tool: {other} (the configuration tools require mcp.allow_admin)")),
     }
 }

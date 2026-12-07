@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scheda «Tracker di terze parti» della Panoramica: pagine contate, con e
-//! senza tracker, tracker più diffusi. I conteggi vengono dalla fotografia
-//! dell'archivio (stats_cache), rifatta ogni 2 minuti.
+//! "Third-party trackers" card of the Overview: pages counted, with and
+//! without trackers, most common trackers. The counts come from the archive
+//! snapshot (stats_cache), refreshed every 2 minutes.
 
 use super::format::{dec, int};
 use super::layout::bar_row;
@@ -11,23 +11,23 @@ use crate::web::esc;
 use rusqlite::Connection;
 use std::collections::HashMap;
 
-/// Tracker più diffusi mostrati nella scheda.
+/// Most common trackers shown in the card.
 const TOP: usize = 10;
 
 #[derive(Default, Clone)]
 pub struct Stats {
-    /// Pagine col conteggio noto, e fra queste quelle con almeno un tracker.
+    /// Pages with a known count, and among them those with at least one tracker.
     pub known: i64,
     pub with: i64,
-    /// Tracker contati in tutto (per la media).
+    /// Trackers counted in total (for the average).
     pub total: i64,
-    /// Siti traccianti più diffusi: (sito, pagine).
+    /// Most common tracking sites: (site, pages).
     pub top: Vec<(String, i64)>,
 }
 
-/// Conteggi dall'archivio. Legge solo l'indice parziale pages_trackers (le
-/// pagine col conteggio noto), non la tabella intera; un archivio non ancora
-/// aggiornato (senza le colonne) dà zero.
+/// Counts from the archive. Reads only the partial index pages_trackers (the
+/// pages with a known count), not the whole table; an archive not yet
+/// migrated (without the columns) gives zero.
 pub fn compute(c: &Connection) -> Stats {
     let mut s = Stats::default();
     let Ok(mut st) = c.prepare(
@@ -56,7 +56,7 @@ pub fn compute(c: &Connection) -> Stats {
     s
 }
 
-/// La scheda; `stored` sono le pagine archiviate in tutto.
+/// The card; `stored` is the total number of archived pages.
 pub fn card(l: L, s: &Stats, stored: i64) -> String {
     let title = l.t("admin.overview.trackers_title");
     if s.known == 0 {
@@ -82,7 +82,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn conteggi_dall_archivio() {
+    fn counts_from_archive() {
         let dir = std::env::temp_dir().join(format!("scandaglio-tracker-card-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("crawl.db");
@@ -102,7 +102,7 @@ mod tests {
         )
         .unwrap();
         let s = compute(&c);
-        // La pagina del pacchetto offline (5) non conta: i tracker sono una misura del web.
+        // The offline package page (5) does not count: trackers are a measure of the web.
         assert_eq!((s.known, s.with, s.total), (3, 2, 3));
         assert_eq!(s.top, vec![("google-analytics.com".to_string(), 2), ("doubleclick.net".to_string(), 1)]);
         let html = card(L::get("it"), &s, 4);

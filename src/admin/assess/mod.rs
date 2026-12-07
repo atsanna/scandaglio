@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina Valutazione: esecuzioni dell'insieme di prova con le medie, confronto
-//! ricerca per ricerca fra due esecuzioni, modifica delle ricerche di prova e
-//! avvio di una nuova esecuzione.
+//! Evaluation page: runs of the test set with their averages, query-by-query
+//! comparison between two runs, editing of the test queries and starting a
+//! new run.
 //!
-//! La valutazione gira come lavoro nella corsia in background (`scandaglio
-//! valuta`): legge l'indice senza scriverlo, quindi non deve aspettare né
-//! bloccare crawl, import e indice della corsia principale, che durano ore e
-//! tengono l'archivio; la corsia in background ospita i vettori (dopo il primo
-//! calcolo, pochi minuti) e le mappe, ed è libera quasi sempre.
+//! The evaluation runs as a job in the background lane (`scandaglio
+//! valuta`): it reads the index without writing it, so it need not wait for
+//! or block crawl, import and index in the main lane, which last hours and
+//! hold the archive; the background lane hosts the vectors (a few minutes
+//! after the first computation) and the maps, and is almost always free.
 
 mod editor;
 mod history;
@@ -28,22 +28,22 @@ use std::sync::Arc;
 
 pub use editor::{delete, save};
 
-pub const PATH: &str = "/valutazione";
+pub const PATH: &str = "/evaluation";
 
 #[derive(Deserialize, Default)]
 pub struct PageParams {
     ok: Option<String>,
     err: Option<String>,
-    /// Esecuzioni da confrontare: "file.json:indice della configurazione".
+    /// Runs to compare: "file.json:configuration index".
     a: Option<String>,
     b: Option<String>,
-    /// Ricerca da modificare (lingua:testo).
+    /// Query to edit (language:text).
     q: Option<String>,
-    /// Testo per una ricerca nuova (dai voti alla panoramica AI).
+    /// Text for a new query (from the votes on the AI overview).
     nuova: Option<String>,
 }
 
-/// Riquadro per avviare una valutazione, con le configurazioni che confronterà.
+/// Panel to start an evaluation, with the configurations it will compare.
 fn start_card(state: &AdminState, l: L, queries: &[judgments::Query]) -> String {
     let t = |k: &str| l.t(&format!("admin.assess.{k}"));
     let cfg = crate::config::current();
@@ -54,7 +54,7 @@ fn start_card(state: &AdminState, l: L, queries: &[judgments::Query]) -> String 
     }
     let lane = state.jobs.lock().unwrap().label(Lane::Background);
     let action = match lane {
-        Some("eval") => format!(r#"<p><span class="st st-in-corso">{}</span> <a href="/lavori">{}</a></p>"#, t("running"), t("running_link")),
+        Some("eval") => format!(r#"<p><span class="st st-in-corso">{}</span> <a href="/jobs">{}</a></p>"#, t("running"), t("running_link")),
         Some(other) => format!(
             r#"<button class="btn primary" type="submit" disabled>{}</button> <span class="muted small">{}</span>"#,
             t("start"),
@@ -111,7 +111,7 @@ pub async fn start(State(state): State<Arc<AdminState>>, headers: HeaderMap, For
     if jobs.busy(Lane::Background) {
         return redirect(PATH, "err", "job_busy");
     }
-    match jobs.spawn(&state.ctx, Lane::Background, "eval", &["valuta".into()], Then::Nothing) {
+    match jobs.spawn(&state.ctx, Lane::Background, "eval", &["evaluate".into()], Then::Nothing) {
         Ok(()) => redirect(PATH, "ok", "assess_started"),
         Err(e) => redirect(PATH, "err", &e.to_string()),
     }

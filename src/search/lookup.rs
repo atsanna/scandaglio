@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ricerca delle pagine di un sito per indirizzo, senza ordinamento: serve a
-//! controllare che i risultati attesi della valutazione siano nell'indice.
+//! Lookup of a site's pages by address, without ranking: used to check that
+//! the expected results of the evaluation are in the index.
 
 use super::Engine;
 use anyhow::Result;
@@ -11,8 +11,8 @@ use tantivy::schema::{IndexRecordOption, Value};
 use tantivy::{TantivyDocument, Term};
 
 impl Engine {
-    /// Pagine del sito `host` (sottodomini compresi, «www.» o no): quante sono
-    /// in tutto e i loro indirizzi, al massimo `limit`.
+    /// Pages of the site `host` (subdomains included, with or without "www."):
+    /// how many there are in total and their addresses, at most `limit`.
     pub fn site_urls(&self, host: &str, limit: usize) -> Result<(usize, Vec<String>)> {
         let searcher = self.reader.searcher();
         let host = host.trim().to_lowercase();

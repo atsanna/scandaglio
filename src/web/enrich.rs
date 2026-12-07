@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Arricchimenti dei risultati: riga dei dati strutturati, sitelink,
-//! «Le persone hanno chiesto anche».
+//! Result enrichments: structured data line, sitelinks,
+//! «People also ask».
 
 use super::util::{esc, fmt_date, fmt_dec};
 use crate::i18n::L;
@@ -14,7 +14,7 @@ fn stars(rating: f32, best: f32) -> String {
     format!(r#"<span class="stars" aria-hidden="true">{}{}</span>"#, "★".repeat(full), "☆".repeat(5 - full))
 }
 
-/// Il tipo di contenuto, salvato nell'indice in italiano, nella lingua dell'interfaccia.
+/// The content type, stored in the index in Italian, in the interface language.
 fn kind_label(kind: &str, l: L) -> String {
     let key = match kind {
         "Ricetta" => "rich.recipe",
@@ -25,7 +25,7 @@ fn kind_label(kind: &str, l: L) -> String {
     esc(l.t(key))
 }
 
-/// "★★★★☆ 4,6 · 128 recensioni · Ricetta · 30 min".
+/// "★★★★☆ 4.6 · 128 reviews · Recipe · 30 min".
 pub(crate) fn rich_line(r: &Rich, l: L) -> String {
     let mut parts: Vec<String> = Vec::new();
     if let Some(v) = r.rating {
@@ -100,7 +100,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn riga_arricchita() {
+    fn rich_line_test() {
         let r = Rich { rating: Some(4.6), reviews: Some(128), kind: Some("Ricetta".into()), minutes: Some(90), ..Default::default() };
         let h = rich_line(&r, L::get("it"));
         assert!(h.contains("★★★★★") && h.contains("4,6") && h.contains("128 recensioni") && h.contains("1 h 30 min"));

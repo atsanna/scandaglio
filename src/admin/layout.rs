@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Struttura delle pagine di amministrazione e controlli sulle richieste di modifica.
+//! Layout of the administration pages and checks on change requests.
 
 use super::ui::{self, Ui};
 use super::AdminState;
@@ -12,21 +12,21 @@ use axum::response::{Html, IntoResponse, Response};
 pub(crate) const PUBLIC_CSS: &str = include_str!("../web/style.css");
 pub(crate) const ADMIN_CSS: &str = include_str!("admin.css");
 
-/// Voci della barra laterale: indirizzo e chiave del titolo.
+/// Sidebar entries: path and title key.
 const NAV: [(&str, &str); 10] = [
     ("/", "admin.nav.overview"),
-    ("/siti", "admin.nav.sites"),
-    ("/pesi", "admin.nav.boosts"),
-    ("/segnalazioni", "admin.nav.suggestions"),
-    ("/pulizia", "admin.nav.cleanup"),
-    ("/scorciatoie", "admin.nav.bangs"),
-    ("/profili", "admin.nav.profiles"),
-    ("/lavori", "admin.nav.jobs"),
-    ("/valutazione", "admin.nav.assess"),
-    ("/configurazione", "admin.nav.config"),
+    ("/sites", "admin.nav.sites"),
+    ("/weights", "admin.nav.boosts"),
+    ("/suggestions", "admin.nav.suggestions"),
+    ("/cleanup", "admin.nav.cleanup"),
+    ("/bangs", "admin.nav.bangs"),
+    ("/profiles", "admin.nav.profiles"),
+    ("/jobs", "admin.nav.jobs"),
+    ("/evaluation", "admin.nav.assess"),
+    ("/config", "admin.nav.config"),
 ];
 
-/// Pagina completa: barra laterale, titolo, contenuto. `refresh` ricarica ogni N secondi.
+/// Full page: sidebar, title, content. `refresh` reloads every N seconds.
 pub fn shell(ui: &Ui, title: &str, active: &str, body: &str, refresh: Option<u32>) -> Html<String> {
     let l = ui.l;
     let mut nav = String::new();
@@ -50,21 +50,21 @@ pub fn shell(ui: &Ui, title: &str, active: &str, body: &str, refresh: Option<u32
         l.t("admin.shell.local"),
         lang = l.code(),
         brand = crate::web::BRAND_SVG,
-        // «Esci», solo con la password impostata.
+        // "Log out", only when a password is set.
         logout = if super::auth::stored(&crate::config::current().data).is_some() {
-            format!(r#"<form method="post" action="/esci" class="logout"><button class="btn small" type="submit">{}</button></form>"#, esc(l.t("admin.auth.logout")))
+            format!(r#"<form method="post" action="/logout" class="logout"><button class="btn small" type="submit">{}</button></form>"#, esc(l.t("admin.auth.logout")))
         } else {
             String::new()
         },
     ))
 }
 
-/// Campo nascosto con il gettone, da mettere in ogni modulo che modifica qualcosa.
+/// Hidden field with the token, to put in every form that changes something.
 pub fn token_field(state: &AdminState) -> String {
     format!(r#"<input type="hidden" name="t" value="{}">"#, state.token)
 }
 
-/// Accetta la modifica solo se il gettone è giusto e la richiesta viene da questa pagina.
+/// Accepts the change only if the token is right and the request comes from this page.
 pub fn check_post(state: &AdminState, headers: &HeaderMap, token: &str) -> Result<(), Response> {
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
     let origin = headers
@@ -80,7 +80,7 @@ pub fn check_post(state: &AdminState, headers: &HeaderMap, token: &str) -> Resul
     Ok(())
 }
 
-/// Messaggio di esito in cima alla pagina (?ok=… o ?err=…).
+/// Outcome message at the top of the page (?ok=… or ?err=…).
 pub fn flash(l: L, ok: Option<&str>, err: Option<&str>) -> String {
     match (ok, err) {
         (_, Some(e)) => format!(r#"<p class="flash err" role="alert">{}</p>"#, esc(&ui::message_text(l, e))),
@@ -89,7 +89,7 @@ pub fn flash(l: L, ok: Option<&str>, err: Option<&str>) -> String {
     }
 }
 
-/// Barra orizzontale con valore, per i grafici a righe.
+/// Horizontal bar with a value, for row charts.
 pub fn bar_row(l: L, label: &str, value: u64, max: u64, lead: bool) -> String {
     let pct = if max == 0 { 0.0 } else { (value as f64 / max as f64 * 100.0).max(0.5) };
     format!(
@@ -100,7 +100,7 @@ pub fn bar_row(l: L, label: &str, value: u64, max: u64, lead: bool) -> String {
     )
 }
 
-/// Errore di un lavoro in background, mostrato al posto della pagina.
+/// Error of a background job, shown in place of the page.
 pub fn task_error(l: L, e: impl std::fmt::Display) -> String {
     format!("<p>{}</p>", esc(&l.f("admin.shell.error", &[("e", &e)])))
 }

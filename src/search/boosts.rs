@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pesi dei siti decisi dall'amministrazione: moltiplicano il punteggio delle
-//! pagine di quel sito (e dei suoi sottodomini). Peso 0 = sito escluso.
+//! Site weights set by the admin: they multiply the score of the pages of that
+//! site (and of its subdomains). Weight 0 = site excluded.
 
 use crate::settings::Settings;
 use anyhow::Result;
@@ -21,7 +21,7 @@ impl Boosts {
         Ok(Boosts { version: s.version()?, weights })
     }
 
-    /// Pesi dati direttamente (per esempio quelli di un profilo di ordinamento).
+    /// Weights given directly (for example those of a ranking profile).
     pub fn from_weights(pairs: impl IntoIterator<Item = (String, f32)>) -> Self {
         Boosts { version: 0, weights: pairs.into_iter().collect() }
     }
@@ -35,13 +35,13 @@ impl Boosts {
         self.weights.is_empty()
     }
 
-    /// Peso del sito: vale la regola più specifica (it.wikipedia.org prima di wikipedia.org).
+    /// Weight of the site: the most specific rule wins (it.wikipedia.org before wikipedia.org).
     pub fn weight_for(&self, host: &str) -> f32 {
         if self.weights.is_empty() {
             return 1.0;
         }
-        // Dal sito intero ai domini superiori, senza allocare: si chiama per
-        // centinaia di migliaia di siti quando si preparano i pesi di un segmento.
+        // From the full host up to the parent domains, without allocating: this is
+        // called for hundreds of thousands of sites when preparing a segment's weights.
         let mut s = host.split(':').next().unwrap_or(host);
         loop {
             if let Some(w) = self.weights.get(s) {
@@ -54,7 +54,7 @@ impl Boosts {
         }
     }
 
-    /// Siti esclusi dai risultati (peso 0).
+    /// Sites excluded from the results (weight 0).
     pub fn excluded(&self) -> impl Iterator<Item = &str> {
         self.weights.iter().filter(|(_, w)| **w <= 0.0).map(|(s, _)| s.as_str())
     }
@@ -65,7 +65,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn piu_specifico_vince() {
+    fn most_specific_wins() {
         let b = Boosts::from_pairs(&[("wikipedia.org", 2.0), ("it.wikipedia.org", 4.0), ("spam.com", 0.0)]);
         assert_eq!(b.weight_for("it.wikipedia.org"), 4.0);
         assert_eq!(b.weight_for("de.wikipedia.org"), 2.0);

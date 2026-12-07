@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Funzioni di servizio per le pagine: escape, numeri e date nella lingua
-//! dell'interfaccia, nomi delle lingue, etichette.
+//! Helper functions for the pages: escaping, numbers and dates in the interface
+//! language, language names, labels.
 
 use crate::i18n::L;
 use crate::search::Engine;
@@ -25,7 +25,7 @@ pub(crate) fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
-/// Numero intero con il separatore delle migliaia della lingua.
+/// Integer with the language's thousands separator.
 pub(crate) fn fmt_int_l(n: u64, l: L) -> String {
     fmt_int(n).replace('.', l.t("num.thousands"))
 }
@@ -42,22 +42,22 @@ pub(crate) fn fmt_int(n: u64) -> String {
     out
 }
 
-/// Intero con segno e separatore delle migliaia: -1234567 → "-1.234.567".
+/// Signed integer with thousands separator: -1234567 → "-1.234.567".
 pub(crate) fn fmt_signed(n: i64) -> String {
     if n < 0 { format!("-{}", fmt_int(n.unsigned_abs())) } else { fmt_int(n as u64) }
 }
 
-/// Numero decimale con la virgola o il punto della lingua: 4.6 → "4,6".
+/// Decimal number with the language's decimal comma or point: 4.6 → "4,6" in Italian.
 pub(crate) fn fmt_dec(v: f64, decimals: usize, l: L) -> String {
     format!("{v:.decimals$}").replace('.', l.t("num.decimal"))
 }
 
-/// Mese abbreviato nella lingua (date.months del catalogo comune), da 0 a 11.
+/// Abbreviated month in the language (date.months of the common catalog), from 0 to 11.
 pub(crate) fn month_short(m0: usize, l: L) -> &'static str {
     l.t("date.months").split(',').nth(m0).unwrap_or("")
 }
 
-/// "3 ore fa" per le date recenti, altrimenti "5 mar 2024", nella lingua.
+/// "3 hours ago" for recent dates, otherwise "Mar 5, 2024", in the language.
 pub(crate) fn fmt_date(ts: i64, l: L) -> String {
     let now = chrono::Utc::now().timestamp();
     let ago = now - ts;
@@ -73,7 +73,7 @@ pub(crate) fn fmt_date(ts: i64, l: L) -> String {
     fmt_day(ts, l)
 }
 
-/// Sempre la data del giorno, anche se recente: "5 mar 2024".
+/// Always the calendar date, even if recent: "Mar 5, 2024".
 pub(crate) fn fmt_day(ts: i64, l: L) -> String {
     use chrono::Datelike;
     match chrono::DateTime::from_timestamp(ts, 0) {
@@ -82,7 +82,7 @@ pub(crate) fn fmt_day(ts: i64, l: L) -> String {
     }
 }
 
-/// Monogramma colorato al posto della favicon (che andrebbe chiesta al sito).
+/// Coloured monogram instead of the favicon (which would have to be requested from the site).
 pub(crate) fn monogram(host: &str) -> String {
     let name = host.trim_start_matches("www.");
     let initial = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
@@ -98,12 +98,12 @@ pub(crate) fn capitalize(s: &str) -> String {
     }
 }
 
-/// Nome della lingua dei risultati nella lingua dell'interfaccia: "inglese".
+/// Name of the results language in the interface language: "English".
 pub(crate) fn lang_name_l(code: &str, l: L) -> String {
     l.try_t(&format!("langs.{code}")).map(String::from).unwrap_or_else(|| code.to_string())
 }
 
-/// "Inglese (en)", o il solo codice se la lingua non ha un nome.
+/// "English (en)", or just the code if the language has no name.
 pub(crate) fn lang_label(code: &str, l: L) -> String {
     let n = lang_name_l(code, l);
     if n == code { code.to_string() } else { format!("{} ({code})", capitalize(&n)) }
@@ -128,7 +128,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn date_e_lingue() {
+    fn dates_and_languages() {
         let (it, en) = (L::get("it"), L::get("en"));
         assert_eq!(fmt_date(1_709_640_000, it), "5 mar 2024");
         assert_eq!(fmt_date(1_709_640_000, en), "Mar 5, 2024");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Protezioni del server pubblico: limite di ricerche al minuto per indirizzo
-//! IP (server.requests_per_minute) e intestazioni di sicurezza su ogni risposta.
+//! Protections of the public server: limit of searches per minute per IP
+//! address (server.requests_per_minute) and security headers on every response.
 
 use super::state::AppState;
 use axum::extract::{ConnectInfo, Request, State};
@@ -13,12 +13,12 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// Le pagine che costano lavoro al motore; le miniature e i file statici no.
-const LIMITED: &[&str] = &["/search", "/api/search", "/fortunato", "/ai", "/ai/voto", "/cache", "/suggest", "/segnala", "/mappe/cerca", "/mappe/vicino", "/meteo"];
+/// The pages that cost the engine work; thumbnails and static files do not.
+const LIMITED: &[&str] = &["/search", "/api/search", "/lucky", "/ai", "/ai/vote", "/cache", "/suggest", "/report", "/maps/search", "/maps/near", "/weather"];
 
 #[derive(Default)]
 pub struct RateLimit {
-    /// Per indirizzo: inizio del minuto corrente e richieste in quel minuto.
+    /// Per address: start of the current minute and requests in that minute.
     hits: Mutex<HashMap<IpAddr, (Instant, u32)>>,
 }
 
@@ -37,7 +37,7 @@ impl RateLimit {
     }
 }
 
-/// Indirizzo del visitatore: quello della connessione, o X-Forwarded-For dietro un proxy.
+/// Visitor address: the connection's, or X-Forwarded-For behind a proxy.
 fn client_ip(headers: &HeaderMap, peer: Option<SocketAddr>, trust_proxy: bool) -> Option<IpAddr> {
     if trust_proxy {
         let fwd = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(|v| v.split(',').next()).and_then(|s| s.trim().parse().ok());
@@ -65,7 +65,7 @@ pub(crate) async fn rate_limit(State(app): State<Arc<AppState>>, req: Request, n
     next.run(req).await
 }
 
-/// Nessuna risorsa esterna, niente cornici altrui, nessun dato al sito di destinazione.
+/// No external resources, no framing by others, no data to the destination site.
 pub(crate) async fn security_headers(req: Request, next: Next) -> Response {
     let tls = !crate::config::current().server.tls_cert.is_empty();
     let mut r = next.run(req).await;
@@ -93,7 +93,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn limite_al_minuto() {
+    fn per_minute_limit() {
         let l = RateLimit::default();
         let ip: IpAddr = "10.0.0.1".parse().unwrap();
         assert!((0..3).all(|_| l.allow(ip, 3)));
@@ -102,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn indirizzo_dietro_proxy() {
+    fn address_behind_proxy() {
         let mut h = HeaderMap::new();
         h.insert("x-forwarded-for", HeaderValue::from_static("203.0.113.9, 10.0.0.1"));
         let peer: SocketAddr = "127.0.0.1:5000".parse().unwrap();

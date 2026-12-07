@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Siti simili: per ogni sito con abbastanza pagine, il vettore medio dei
-//! vettori semantici delle sue pagine (data/sites.bin). Due siti sono simili se
-//! i loro vettori medi sono vicini: stesso tema, anche in lingue diverse.
-//! Prima del confronto si toglie il vettore medio di tutte le pagine: i vettori
-//! del modello si somigliano tutti un po', e senza questa correzione i siti con
-//! contenuti di ogni genere (raccolte, piattaforme) sembrerebbero simili a tutto.
+//! Similar sites: for each site with enough pages, the mean of the semantic
+//! vectors of its pages (data/sites.bin). Two sites are similar if their mean
+//! vectors are close: same topic, even in different languages.
+//! Before comparing, the mean vector of all pages is subtracted: the model's
+//! vectors all resemble each other a bit, and without this correction sites
+//! with all kinds of content (collections, platforms) would look similar to
+//! everything.
 
 use super::embed::DIM;
 use super::vectors::{self, Vector};
@@ -23,8 +24,8 @@ pub struct SiteVectors {
     index: HashMap<String, usize>,
 }
 
-/// Il dominio «registrabile» (esempio.it per blog.esempio.it): siti dello stesso
-/// dominio non si propongono come simili fra loro.
+/// The "registrable" domain (esempio.it for blog.esempio.it): sites of the same
+/// domain are not suggested as similar to each other.
 fn root(host: &str) -> String {
     let h = host.trim_start_matches("www.");
     let parts: Vec<&str> = h.split('.').collect();
@@ -32,10 +33,10 @@ fn root(host: &str) -> String {
     parts[parts.len().saturating_sub(n)..].join(".")
 }
 
-/// Calcola i vettori medi dei siti dai vettori delle pagine e dall'indice.
+/// Computes the mean site vectors from the page vectors and the index.
 pub fn build(data: &Path, min_pages: usize) -> Result<usize> {
     let pages = vectors::load(data)?;
-    // Vettore medio di tutte le pagine, da togliere a ogni media di sito.
+    // Mean vector of all pages, to subtract from each site mean.
     let mut global = vec![0f32; DIM];
     for v in pages.values() {
         for (g, x) in global.iter_mut().zip(v.to_f32()) {
@@ -44,7 +45,7 @@ pub fn build(data: &Path, min_pages: usize) -> Result<usize> {
     }
     let total = pages.len().max(1) as f32;
     global.iter_mut().for_each(|g| *g /= total);
-    let index = tantivy::Index::open_in_dir(data.join("index")).context("indice non trovato")?;
+    let index = tantivy::Index::open_in_dir(data.join("index")).context("index not found")?;
     let reader = index.reader()?;
     let searcher = reader.searcher();
     let mut acc: HashMap<String, (Vec<f32>, usize)> = HashMap::new();
@@ -111,7 +112,7 @@ impl SiteVectors {
         self.hosts.len()
     }
 
-    /// I siti più simili a `host` (somiglianza da 0 a 1), escluso lo stesso dominio.
+    /// The sites most similar to `host` (similarity from 0 to 1), excluding the same domain.
     pub fn similar(&self, host: &str, n: usize) -> Vec<(String, f32)> {
         let Some(&i) = self.index.get(host) else { return vec![] };
         let q = self.vecs[i].to_f32();
@@ -134,7 +135,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn domini() {
+    fn domains() {
         assert_eq!(root("www.blog.esempio.it"), "esempio.it");
         assert_eq!(root("news.bbc.co.uk"), "bbc.co.uk");
         assert_eq!(root("esempio.it"), "esempio.it");

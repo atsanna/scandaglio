@@ -21,26 +21,28 @@ cd dist
 `dist/` is self-contained: executable, configuration and data travel together.
 Run `./dist.sh` again after every code change; it only updates the executable.
 All jobs can also be started from the administration ("Crawl and index"); from
-the command line:
+the command line (the Italian command names of earlier versions, such as
+`aggiorna` or `vettori`, still work as aliases; so do the old Italian page
+addresses, such as `/impostazioni`, which redirect to the English ones):
 
 | Command | What it does |
 |---|---|
 | `crawl` | crawls the web from `seeds.txt` and from suggested sites; Ctrl-C stops it, the next run resumes |
-| `importa tutti` | imports pages from Common Crawl (WET files): up to `import.max_files` files of the collection, skipping those already imported. Also `importa ultimo`, a path or a URL |
+| `import all` | imports pages from Common Crawl (WET files): up to `import.max_files` files of the collection, skipping those already imported. Also `import latest`, a path or a URL |
 | `index` | rebuilds the index from the archive, in blocks (constant memory) |
-| `index --nuove` | updates the index without rebuilding it: adds new or refetched pages, removes those that left the archive (seconds instead of minutes; PageRank and duplicates stay as of the last rebuild) |
-| `vettori` | computes the semantic vectors of new or changed pages, at low priority; at the end it redoes similar sites and quality scores |
-| `immagini` | with `images.enabled`: downloads the new images of indexed pages and computes their vectors, at low priority, so they can be searched by content (see "Images searched by content") |
-| `qualita` | redoes the text quality scores from the semantic vectors (a few seconds); `qualita --addestra esempi.jsonl` trains a new head (see "Text quality") |
-| `aggiorna` | rechecks old pages, reads feeds, cleans up pages and sites that have disappeared |
-| `modello` | downloads the semantic model multilingual-e5-small (about 470 MB), with `rerank.enabled` the reranker (another 470 MB) and the fastText lid.176 language model (about 1 MB, if `crawl.lang_model` is not `whatlang`), with `images.enabled` the SigLIP 2 image–text model (about 1.5 GB); `modello semantico`, `modello reranker`, `modello lingua` or `modello immagini` for just one |
-| `liste` | downloads the external lists into `data/liste/`: UT1 adult sites for SafeSearch and EasyPrivacy third-party trackers; `liste safesearch` or `liste tracker` for just one |
-| `lingue` | copies the translation catalogues into `lang/` to correct them or add languages |
-| `mappe` | downloads the chosen map packages into `data/mappe/` (OpenStreetMap tiles, GeoNames places, MapLibre and fonts) and removes those no longer chosen; `--rifai` downloads the existing ones again too; `mappe tile`, `mappe luoghi`, `mappe file` for a single part |
+| `index --new` | updates the index without rebuilding it: adds new or refetched pages, removes those that left the archive (seconds instead of minutes; PageRank and duplicates stay as of the last rebuild) |
+| `vectors` | computes the semantic vectors of new or changed pages, at low priority; at the end it redoes similar sites and quality scores |
+| `images` | with `images.enabled`: downloads the new images of indexed pages and computes their vectors, at low priority, so they can be searched by content (see "Images searched by content") |
+| `quality` | redoes the text quality scores from the semantic vectors (a few seconds); `quality --train esempi.jsonl` trains a new head (see "Text quality") |
+| `refresh` | rechecks old pages, reads feeds, cleans up pages and sites that have disappeared |
+| `model` | downloads the semantic model multilingual-e5-small (about 470 MB), with `rerank.enabled` the reranker (another 470 MB) and the fastText lid.176 language model (about 1 MB, if `crawl.lang_model` is not `whatlang`), with `images.enabled` the SigLIP 2 image–text model (about 1.5 GB); `model semantic`, `model reranker`, `model language` or `model images` for just one |
+| `lists` | downloads the external lists into `data/liste/`: UT1 adult sites for SafeSearch and EasyPrivacy third-party trackers; `lists safesearch` or `lists tracker` for just one |
+| `langs` | copies the translation catalogues into `lang/` to correct them or add languages |
+| `maps` | downloads the chosen map packages into `data/mappe/` (OpenStreetMap tiles, GeoNames places, MapLibre and fonts) and removes those no longer chosen; `--redownload` downloads the existing ones again too; `maps tiles`, `maps places`, `maps files` for a single part |
 | `mcp` | MCP server on stdin/stdout for Claude and other assistants (see below) |
-| `compatta` | compresses the archive, trims the URL queue (per site and in total, `crawl.max_frontier`), VACUUM |
+| `compact` | compresses the archive, trims the URL queue (per site and in total, `crawl.max_frontier`), VACUUM |
 | `search …` | search from the command line, with semantics and reranker like the server |
-| `valuta` | measures ranking on the test set (`data/valutazione.toml`) and compares several configurations; `--verifica` only checks that the expected results are in the index (see "Ranking evaluation") |
+| `evaluate` | measures ranking on the test set (`data/valutazione.toml`) and compares several configurations; `--check` only checks that the expected results are in the index (see "Ranking evaluation") |
 | `init` | creates configuration and seeds next to the executable if missing |
 
 The public server picks up a rebuilt index, updated vectors, site weights and
@@ -58,7 +60,7 @@ than a tenth of a millisecond per page; search is actually faster, because the
 stored documents are six times smaller. A page refetched after indexing shows
 the new text in its cached copy; a page that left the archive but not yet the
 index shows its description. An index built before this change still stores
-the text and works as always (`index --nuove` also updates it with the schema
+the text and works as always (`index --new` also updates it with the schema
 it has): to free the space, about 2.2 KB per page (2 GB per million pages), a
 full rebuild with `scandaglio index` is needed.
 
@@ -142,7 +144,7 @@ the data directory.
 asks for it twice without echoing it (or reads it from one line of stdin, for
 scripts; at least 10 characters) and saves only its Argon2id hash in the
 `admin-password` file in the data directory, readable only by its owner;
-`scandaglio password --rimuovi` removes it. With Docker:
+`scandaglio password --remove` removes it. With Docker:
 `docker compose exec admin /opt/scandaglio/entrypoint.sh password`. With a
 password set, every page asks you to sign in: the session lasts
 `admin.session_hours` hours (12 by default) in an `HttpOnly`, `SameSite=Strict`
@@ -187,7 +189,7 @@ copies.
 
 **When suggestions are picked up.** Approving a suggestion (or adding one)
 starts a crawl by itself, which then updates the index with only the new pages
-(`index --nuove`) and computes their vectors: within a few minutes the site is
+(`index --new`) and computes their vectors: within a few minutes the site is
 searchable. If a crawl is already running, it picks the suggestion up within a
 minute (the crawler checks every minute) and puts it at the front of the queue;
 if another job is running, the crawl starts as soon as that one finishes. Turn
@@ -221,7 +223,7 @@ a DNS or network error, robots.txt, text too short, page limit reached.
   and the state files (`valutazione.toml` and the evaluation runs,
   `profili.toml`, `pianificazione.json`, AI overview votes, Kiwix state,
   imported WET files);
-- with `--completo` (or `backup.full = true`) also the index, vectors, quality
+- with `--full` (or `backup.full = true`) also the index, vectors, quality
   and similar sites, to start again without recomputing.
 
 Maps, models and Kiwix files are not included: they are downloaded again. A
@@ -229,13 +231,13 @@ manifest inside the archive holds the size and SHA-256 hash of each file; the
 last `backup.keep` backups (7) are kept. It is scheduled like the other jobs
 (`schedule.backup_at`, `schedule.backup_days`).
 
-`scandaglio ripristina <file>` extracts the backup into a working directory and
+`scandaglio restore <file>` extracts the backup into a working directory and
 **verifies** it (hashes of all files, `PRAGMA quick_check` of the databases)
-without touching anything; with `--si` it then puts the files back in place.
+without touching anything; with `--yes` it then puts the files back in place.
 Files that were there are not deleted: they go to `prima-del-ripristino-<data>/`
 next to the data. The restore takes the lock of the writing jobs (it does not
 start if one is running); if the backup did not contain the index, it must be
-rebuilt (`scandaglio index`, then `scandaglio vettori`); finally restart the
+rebuilt (`scandaglio index`, then `scandaglio vectors`); finally restart the
 server and the administration (`docker compose restart`) so they read the
 restored files.
 
@@ -273,7 +275,7 @@ vectors:
 
 Package pages have the origin `kiwix:<pacchetto>` (`urls.origin`): they are in
 the archive and in the index but **do not count** towards the page limit, the
-per-language quota or the per-site limit, and `aggiorna` does not recheck them
+per-language quota or the per-site limit, and `refresh` does not recheck them
 on the sites (they are updated with the new package). An entry already found by
 the crawler becomes part of the package, without duplicates. The state of the
 imported packages is in `data/kiwix/stato.json`.
@@ -315,7 +317,7 @@ searching the whole index, with the "Read offline" link next to package entries.
 
 ## Maps
 
-The **Maps** tab (`/mappe`) searches for places and shows them on a vector map,
+The **Maps** tab (`/maps`) searches for places and shows them on a vector map,
 entirely served by our own server: no requests to external map servers.
 
 - **Packages**: one per country (31 in the catalogue, from Italy to Tunisia),
@@ -340,7 +342,7 @@ entirely served by our own server: no requests to external map servers.
   `tiles/sat-<PAESE>.mbtiles`, WEBP tiles transparent where there is no data.
   The map's **Satellite** button shows them under roads and labels (hybrid
   view). For Italy about 30 GB read, a few GB on disk, more than an hour;
-  `scandaglio mappe satellite` does only this part. Imagery from commercial
+  `scandaglio maps satellite` does only this part. Imagery from commercial
   services (Google, Bing, Esri, Mapbox) and the old PCN orthophotos cannot be
   stored or hosted: they are not used.
 - **Newer maps notice** (`maps.update_check`, `maps.update_days` = 30): once a
@@ -379,7 +381,7 @@ entirely served by our own server: no requests to external map servers.
   archive must not be installed. With `--pota` it then removes from the
   WorldCover satellite layer the tiles entirely covered by an orthophoto at the
   same zoom: what remains is open sea, edges and areas not yet covered (they
-  can be recovered with `scandaglio mappe satellite`). The server shows the
+  can be recovered with `scandaglio maps satellite`). The server shows the
   orthophotos with the Satellite button, from zoom 0, above WorldCover and only
   in the bounding box they cover; from afar the open sea takes a single dark
   colour (the frames along the coast would leave lighter squares), up close you
@@ -409,7 +411,7 @@ entirely served by our own server: no requests to external map servers.
   million addresses, 405 MB). Whole words count before prefixes, and the same
   house number appears only once; if the whole query finds nothing (a quarter of
   OSM addresses have no city), the last words are tried as a GeoNames city and
-  the street is searched within about 15 km. `scandaglio mappe indirizzi` does
+  the street is searched within about 15 km. `scandaglio maps addresses` does
   only this part.
 - **3D view**: **3D buildings** tilts the map and raises the buildings to the
   height in the OSM data (8 m if missing), with walls darker at the bottom,
@@ -419,7 +421,7 @@ entirely served by our own server: no requests to external map servers.
   both are on, the buildings sit on the terrain. The terrain comes from the AWS
   Open Data "Terrain Tiles" (EU-DEM Copernicus, SRTM and GMTED2010 USGS, ETOPO1
   NOAA, attribution on the map) up to `maps.terrain_max_zoom` (11, about 75 m
-  per pixel), in `tiles/dem-<PAESE>.mbtiles`; `scandaglio mappe terreno` does
+  per pixel), in `tiles/dem-<PAESE>.mbtiles`; `scandaglio maps terrain` does
   only this part.
 - **Layers**: at the bottom left, as in the best-known map apps, a box with the
   **Satellite** preview (it becomes **Map** when satellite is on); hovering over
@@ -448,9 +450,9 @@ entirely served by our own server: no requests to external map servers.
 - Labels in the interface language (`name:it`, `name:en`…) falling back to the
   local name. The browser must have WebGL enabled.
 
-Download with `scandaglio mappe` or by saving the package selection in the
+Download with `scandaglio maps` or by saving the package selection in the
 administration: new packages are added, those no longer chosen are removed,
-places are redone. `scandaglio mappe --rifai` (or the "Download the existing
+places are redone. `scandaglio maps --redownload` (or the "Download the existing
 packages again too" checkbox) also fetches the existing packages again from the
 latest build; each new archive replaces the old one only when its download has
 finished.
@@ -461,7 +463,7 @@ marker appears to the right of the results, with the type of place, the
 population and the weather (now, minimum and maximum, wind and the next three
 days); a click opens the Maps tab. On phones the panel comes before the
 results. The weather (`maps.weather`) comes from Open-Meteo (CC BY 4.0): our
-server requests it from `/meteo` with only the coordinates of the place and
+server requests it from `/weather` with only the coordinates of the place and
 keeps it for 30 minutes; the browser contacts no one.
 Attributions, shown on the map: © OpenStreetMap contributors (ODbL),
 Protomaps, GeoNames (CC BY 4.0), © ESA WorldCover project / Contains modified
@@ -475,7 +477,7 @@ translated names written in the address (`addr:street:de`) or those of the
 street with the same name within about 1 km (so Cagliari's "Via Roma" does not
 become "Romstraße" because of Bolzano); the municipality is shown with the
 GeoNames names (Bolzano → Bozen). This needs addresses rebuilt with this version
-(`scandaglio mappe indirizzi --rifai`); old archives keep working with the
+(`scandaglio maps addresses --redownload`); old archives keep working with the
 local name only.
 
 The same goes for OpenStreetMap **points of interest**: with "bar vittoria
@@ -575,7 +577,7 @@ Public search and administration are in Italian, English, French, German,
 Spanish and Portuguese. The language is the one chosen in Settings (or in the
 selector at the bottom of the administration sidebar), otherwise the browser's,
 otherwise `ui.lang`. The texts live in `src/i18n/<lingua>/*.toml`;
-`scandaglio lingue` copies them into `lang/` next to the configuration, where
+`scandaglio langs` copies them into `lang/` next to the configuration, where
 they can be corrected or a new language can be added (missing keys stay in
 Italian). The AI overview also answers in the interface language.
 
@@ -584,7 +586,7 @@ Italian). The AI overview also answers in the interface language.
 With `ai.enabled` the search shows the **AI overview** at the top: the model
 (Claude, or a local OpenAI-compatible model such as the Ollama one in
 `docker-compose.yml`) summarises the top results, citing them, and follow-up
-questions can be asked below. The **AI Mode** tab (`/modalita-ai`, the first of
+questions can be asked below. The **AI Mode** tab (`/ai-mode`, the first of
 the tabs) is the same thing on a full page, as a conversation: each question
 searches the index and the answer cites the pages; for follow-up questions the
 sources must contain both the topic of the first question and a word from the
@@ -642,7 +644,7 @@ question and the texts of the top results to the chosen provider.
 judged not useful with their cited sources, to tell whether the search or the
 model was wrong. "Add to evaluation" opens a new search of the test set already
 filled in with that question: by giving the expected results, the fix can be
-measured with `scandaglio valuta`. Votes do not change the answers by
+measured with `scandaglio evaluate`. Votes do not change the answers by
 themselves.
 
 **Semantic search.** With the local multilingual-e5-small model every page has a
@@ -652,7 +654,7 @@ contains the words searched for, related pages appear.
 **Reranker** (section `[rerank]`, off by default). After the search, a
 multilingual cross-encoder model
 ([cross-encoder/mmarco-mMiniLMv2-L12-H384-v1](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1),
-Apache-2.0 license, about 470 MB, `scandaglio modello reranker`) reads the query
+Apache-2.0 license, about 470 MB, `scandaglio model reranker`) reads the query
 together with each of the top `top_n` results (title and beginning of the text,
 `passage_tokens` tokens) and gives each one a relevance judgement. The judgement
 (scaled between 0 and 1) is blended with the position the result had, with
@@ -685,7 +687,7 @@ space; an image and a text that resemble each other have nearby vectors.
   vision part 93 million parameters, text part 282 million, 768-number
   vectors), run locally with candle, on the CPU or on the graphics card
   (`scandaglio-cuda` variant, like the semantic vectors). It is downloaded from
-  Hugging Face with `scandaglio modello immagini` into `data/models/` (resumed
+  Hugging Face with `scandaglio model images` into `data/models/` (resumed
   if interrupted, sizes and SHA-256 hashes checked); the weights are not in the
   repository. Reference: M. Tschannen et al., "SigLIP 2: Multilingual
   Vision-Language Encoders with Improved Semantic Understanding, Localization,
@@ -693,7 +695,7 @@ space; an image and a text that resemble each other have nearby vectors.
   of the same family: `google/siglip2-base-patch16-224` (224-pixel images,
   about a quarter faster) or `google/siglip-base-patch16-256-multilingual` (the
   first multilingual version, Apache-2.0); changing it recomputes all vectors.
-- *Computation* (`scandaglio immagini`, from the administration "Compute vectors
+- *Computation* (`scandaglio images`, from the administration "Compute vectors
   of new images" in "Crawl and index", or scheduled with `schedule.images_at`):
   for the images of indexed pages and their preview (`og:image`) it downloads
   those that do not have a vector yet, with the crawler's User-Agent, respecting
@@ -709,8 +711,8 @@ space; an image and a text that resemble each other have nearby vectors.
 - *Images without a description*: the crawler usually keeps only images with
   alt text or a caption. With `images.enabled` it also keeps the others, in the
   free slots (`crawl.max_images_per_page`): they come in from pages fetched or
-  rechecked after it is turned on (`scandaglio aggiorna`, "Refetch the site"),
-  then `scandaglio index` and `scandaglio immagini`.
+  rechecked after it is turned on (`scandaglio refresh`, "Refetch the site"),
+  then `scandaglio index` and `scandaglio images`.
 - *Search*: the query becomes a vector with the text part of the model (on
   another thread, while the text search runs; the last 512 queries stay in
   memory), it is compared with all the image vectors (in parallel: about 35 ms
@@ -735,7 +737,7 @@ space; an image and a text that resemble each other have nearby vectors.
   images.
 
 To turn it on: `images.enabled = true` (administration Configuration or
-`scandaglio.toml`), `scandaglio modello immagini`, then `scandaglio immagini`
+`scandaglio.toml`), `scandaglio model images`, then `scandaglio images`
 (several times if needed, until the images run out). The server uses the
 vectors within 5 seconds of each save, without a restart.
 
@@ -744,7 +746,7 @@ on each page: scripts, images ("pixels"), iframes and stylesheets loaded from
 another site, plus the URLs written in inline scripts and in `noscript` blocks
 (so the Facebook pixel and Google Tag Manager inserted by code are seen too),
 matched against the [EasyPrivacy](https://easylist.to/) list (GPLv3 or
-CC BY-SA 3.0 license). `scandaglio liste` downloads it from `crawl.tracker_list`
+CC BY-SA 3.0 license). `scandaglio lists` downloads it from `crawl.tracker_list`
 and keeps only the rules by domain (`||domain^`) or by domain and path
 (`||facebook.com/tr?`), about 52,000, in `data/liste/tracker.txt`; rules
 restricted to certain sites (`domain=`), regular expressions and cosmetic
@@ -761,7 +763,7 @@ a fast field. Search multiplies the score by
 imported from Common Crawl (the WET file has only the text) and those archived
 before this feature, because the archive keeps the extracted text and not the
 HTML, so they cannot be recounted without fetching them again: they are counted
-automatically when they are refetched (`aggiorna` fetches changed pages again,
+automatically when they are refetched (`refresh` fetches changed pages again,
 "Refetch the site" and suggested pages fetch them in any case). The ⋮ menu of
 each result says how many trackers the page has, if known. A full index rebuild
 (`scandaglio index`) is needed for the field to enter the index: with an older
@@ -825,8 +827,8 @@ rules (pages that are too short, made of links, error pages), which remain.
 - *Computation and files.* The scores live in `data/quality.bin` (id and score
   in one byte, about 9 bytes per page), next to `vectors.bin`: no index rebuild,
   and without the file search works as before. They are redone automatically at
-  the end of every `scandaglio vettori` (and at each of its intermediate saves),
-  or with `scandaglio qualita` or from the "Text quality" box in "Crawl and
+  the end of every `scandaglio vectors` (and at each of its intermediate saves),
+  or with `scandaglio quality` or from the "Text quality" box in "Crawl and
   index": everything is redone each time, because for 938,000 pages a couple of
   seconds are enough (reading `vectors.bin` costs more than the computation).
   The expensive part is the vectors, already computed separately and only for
@@ -836,7 +838,7 @@ rules (pages that are too short, made of links, error pages), which remain.
 - *Retraining the head.* `python3 -I tools/esempi_qualita.py addestramento
   esempi.jsonl` downloads the examples (about 40 minutes, with pauses for the
   Hugging Face rate limit), `prova prova.jsonl` the JQL set; then
-  `scandaglio qualita --addestra esempi.jsonl --prova prova.jsonl` computes the
+  `scandaglio quality --train esempi.jsonl --test prova.jsonl` computes the
   vectors of the examples (on the graphics card if `[gpu]` allows it; the first
   time a couple of minutes on the card, half an hour or more on the CPU, then
   they stay in `esempi.jsonl.vettori`), chooses the regularisation on a tenth of
@@ -905,8 +907,8 @@ URL words and page types are heuristics: they recognise many pages but not all.
 With a filtering profile, related pages found by semantic search without the
 searched words go through the filters too.
 
-From the command line: `scandaglio search --profilo notizie elezioni sardegna`
-and `scandaglio valuta --profilo blog` (every configuration with that profile;
+From the command line: `scandaglio search --profile notizie elezioni sardegna`
+and `scandaglio evaluate --profile blog` (every configuration with that profile;
 the run name records it). The Profiles page has the same "Evaluate with the
 test set" button.
 
@@ -960,22 +962,22 @@ better) and look at the top 10 results, like the first page:
 | P@5 | the share of the top 5 results that are expected (with a single right answer the maximum is 0.2) |
 | Recall@10 | the share of the expected results that appear in the top 10 |
 
-**The command** `scandaglio valuta` passes each search to the engine like the
+**The command** `scandaglio evaluate` passes each search to the engine like the
 public server does (site weights, SafeSearch, semantics and reranker according
 to the configuration), once for each configuration to compare, and prints
 averages, the nDCG of each search with the differences, the 5 best and the 5
 worst, the searches without an answer and the expected results that are no
 longer in the index. The index is opened read-only. The configurations are
-those in `eval.variants`, or those given with `--variante` (repeatable), in the
+those in `eval.variants`, or those given with `--variant` (repeatable), in the
 form `"name: section.key=value …"`: `base` is the configuration in use as it is,
 the others change only the values given.
 
 ```bash
-scandaglio valuta                                       # the configurations in eval.variants
-scandaglio valuta --variante base --variante "r05: rerank.enabled=true rerank.weight=0.5"
-scandaglio valuta --solo cagliari --senza-salvare       # only some searches, without saving
-scandaglio valuta --verifica                            # are the expected results in the index?
-scandaglio valuta --profilo notizie                     # with a ranking profile
+scandaglio evaluate                                       # the configurations in eval.variants
+scandaglio evaluate --variant base --variant "r05: rerank.enabled=true rerank.weight=0.5"
+scandaglio evaluate --only cagliari --no-save       # only some searches, without saving
+scandaglio evaluate --check                            # are the expected results in the index?
+scandaglio evaluate --profile notizie                     # with a ranking profile
 ```
 
 Each run is saved in `data/valutazione/YYYYMMDD-HHMMSS.json` (date, pages in
@@ -1038,7 +1040,7 @@ Common Crawl (WET) ──► importa ─┴► data/crawl.db ─► index ─►
 | `search/` | operators, ranking, site weights on candidates, semantics, reranker, translated duplicates, results page |
 | `eval/` | ranking evaluation: test searches, URL comparison, measures, configurations to compare, saved runs |
 | `semantic/` | models (vectors and the reranker's cross-encoder), downloading, low-priority vector computation with periodic saves |
-| `vision/` | images searched by content: SigLIP model (vision and text parts), downloading with hash checks, the `immagini` job (polite downloading, decoding, vectors), the half-precision `image_vectors.bin` store, fusion by position |
+| `vision/` | images searched by content: SigLIP model (vision and text parts), downloading with hash checks, the `images` job (polite downloading, decoding, vectors), the half-precision `image_vectors.bin` store, fusion by position |
 | `quality/` | text quality classifier: linear head on the vectors, scores in quality.bin, training, ranking factor |
 | `ai/` | prompts, Anthropic and OpenAI streaming, safe Markdown |
 | `web/` | public server: pages, AI overview, cache, per-IP limit, HTTPS |
@@ -1070,11 +1072,11 @@ default), however, a more recent page can replace an old one. The rules:
   date (home pages, sections, evergreen pages) never leave. The site stays at
   `max_per_host` pages; the removed pages appear in Cleanup with the reason
   "replaced by a newer one" and disappear from the index at the next
-  `index --nuove`;
+  `index --new`;
 - *budget:* each crawl attempts at most `crawl.renew_per_host` replacements per
   site, newest first, with the usual rules (robots.txt, `noindex`, minimum text,
   pause between requests). Candidates come from the links of visited pages, from
-  sitemaps and from feeds (including those read by `aggiorna`); when a crawl
+  sitemaps and from feeds (including those read by `refresh`); when a crawl
   resumes, URLs of full sites still in the queue also go through renewal.
 
 A replacement does not make the archive grow, but it counts towards
@@ -1089,7 +1091,7 @@ tries the paths in `crawl.feed_paths` (`/feed`, `/rss`, `/feed.xml`…). It read
 at most `crawl.feed_max_per_site` feeds and `crawl.feed_max_items` entries per
 feed, one request at a time with the site's pause. The entries, newest first,
 join the queue right after the suggested page; on a full site they go through
-renewal. The feeds found stay in the archive and `aggiorna` rereads them.
+renewal. The feeds found stay in the archive and `refresh` rereads them.
 
 **Page language.** The language of each page and document (for the crawl's
 per-language quotas, the `lang:` filter, translated duplicates, quality medians)
@@ -1097,7 +1099,7 @@ is detected from the title and the beginning of the text with the
 [fastText `lid.176`](https://fasttext.cc/docs/en/language-identification.html)
 model (176 languages, quantized file `lid.176.ftz` of about 1 MB, read in pure
 Rust by the `fasttext-pure-rs` library, without C++). The model is not in the
-code: `scandaglio modello lingua` downloads it into `data/models/lid.176/`
+code: `scandaglio model language` downloads it into `data/models/lid.176/`
 (with resume, checking its size and SHA-256); with
 `crawl.lang_model = "fasttext"` crawl, refresh and Kiwix download it by
 themselves if it is missing. With `"auto"` (the default) it is used if present,
@@ -1127,7 +1129,7 @@ respects `robots.txt` (including `Crawl-delay`, up to
 makes only one request at a time per site with a pause of at least
 `crawl.delay_ms`, and downloads at most `crawl.max_page_kb` per page. The feed
 discovery for suggested sites and the replacements on full sites also go
-through robots.txt and the same pause. The `immagini` job downloads images with
+through robots.txt and the same pause. The `images` job downloads images with
 the same User-Agent, respects robots.txt (and its `Crawl-delay`), one at a time
 per site with a pause of at least `images.delay_ms`, at most `images.max_kb` per
 image.
@@ -1152,8 +1154,8 @@ see the license text for details.
 source code to those who use the service over a network. Scandaglio does this
 by itself: at the bottom of every page there is the "Source code" link, which
 leads to `server.source_url` (the address of your own repository, to be set in
-Configuration if you modify the program) or, if empty, to the `/licenza` page
-with the license and the full text (`/licenza.txt`). The note at the bottom of
+Configuration if you modify the program) or, if empty, to the `/license` page
+with the license and the full text (`/license.txt`). The note at the bottom of
 the home page (`ui.home_notice`, one line per language: "it: …", "en: …", and a
 line without a code for the others) and the copyright line (`ui.copyright`) are
 set in Configuration.

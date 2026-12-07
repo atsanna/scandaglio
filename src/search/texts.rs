@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Testo dei documenti trovati: dall'archivio del crawler (una query per tutte
-//! le pagine che servono) o, negli indici costruiti prima, dall'indice stesso.
+//! Text of the documents found: from the crawler's store (one query for all
+//! the pages needed) or, in indexes built earlier, from the index itself.
 
 use super::Engine;
 use crate::pagetext::PageText;
@@ -9,9 +9,9 @@ use tantivy::schema::Value;
 use tantivy::TantivyDocument;
 
 impl Engine {
-    /// Titoli interni e testo di questi documenti, nello stesso ordine. Una
-    /// pagina che l'archivio non ha più ha il testo vuoto (gli estratti usano
-    /// allora la descrizione).
+    /// Inner headings and text of these documents, in the same order. A page
+    /// no longer in the store has an empty text (snippets then use the
+    /// description).
     pub(crate) fn texts_of(&self, docs: &[&TantivyDocument]) -> Vec<PageText> {
         let get = |d: &TantivyDocument, f| d.get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
         if self.text_stored {
@@ -26,13 +26,13 @@ impl Engine {
         }
         let ids: Vec<u64> = docs.iter().map(|d| self.doc_id_of(d)).collect();
         let found = self.archive.texts(&ids).unwrap_or_else(|e| {
-            tracing::warn!("testo delle pagine dall'archivio: {e:#}");
+            tracing::warn!("page texts from the store: {e:#}");
             Default::default()
         });
         ids.iter().map(|id| found.get(id).cloned().unwrap_or_default()).collect()
     }
 
-    /// Come `texts_of`, per un documento solo; None se l'archivio non ha la pagina.
+    /// Like `texts_of`, for a single document; None if the store doesn't have the page.
     pub(crate) fn text_of(&self, doc: &TantivyDocument) -> Option<PageText> {
         if self.text_stored {
             return self.texts_of(&[doc]).pop();
@@ -40,7 +40,7 @@ impl Engine {
         match self.archive.text(self.doc_id_of(doc)) {
             Ok(t) => t,
             Err(e) => {
-                tracing::warn!("testo della pagina dall'archivio: {e:#}");
+                tracing::warn!("page text from the store: {e:#}");
                 None
             }
         }
@@ -69,8 +69,8 @@ mod tests {
         SearchOptions { semantic: false, ..Default::default() }
     }
 
-    /// Archivio di tre pagine; la parola «ornitorinco» è solo nel testo della
-    /// prima, mai nel titolo o nella descrizione.
+    /// Store with three pages; the word "ornitorinco" is only in the text of
+    /// the first one, never in the title or description.
     fn archive(dir: &std::path::Path) {
         let c = crate::store::open(&dir.join("crawl.db")).unwrap();
         let filler = |seed: &str| (0..80).map(|i| format!("{seed}{i}")).collect::<Vec<_>>().join(" ");
@@ -91,37 +91,37 @@ mod tests {
         }
     }
 
-    /// L'indice nuovo cerca nel testo senza conservarlo: estratti, copia cache
-    /// e pagine simili lo leggono dall'archivio.
+    /// The new index searches the text without storing it: snippets, cached copy
+    /// and similar pages read it from the store.
     #[test]
-    fn estratti_e_copia_cache_dall_archivio() {
+    fn snippets_and_cached_copy_from_store() {
         let dir = temp("nuovo");
         archive(&dir);
         crate::index::build(&dir).unwrap();
         let e = Engine::open(&dir.join("index")).unwrap();
         assert!(!e.text_stored);
-        // Il testo non è nei documenti conservati dell'indice.
+        // The text is not in the index's stored documents.
         let searcher = e.reader.searcher();
         let (_, doc) = e.find(&searcher, 1).unwrap().unwrap();
         assert!(doc.get_first(e.f.body).is_none() && doc.get_first(e.f.headings).is_none());
-        // Trovata per una parola del solo testo, con l'estratto in evidenza preso dall'archivio.
+        // Found by a word that is only in the text, with the highlighted snippet taken from the store.
         let r = e.search("ornitorinco", &opts()).unwrap();
         assert_eq!(r.hits.len(), 1);
         assert!(r.hits[0].snippet_html.contains("<b>ornitorinco</b>"), "{}", r.hits[0].snippet_html);
-        // Copia cache: testo intero, righe comprese, e data di scaricamento dall'archivio.
+        // Cached copy: full text, line breaks included, and fetch date from the store.
         let c = e.cached(1).unwrap().unwrap();
         assert!(c.body.contains("depone le uova") && c.body.contains('\n'));
         assert_eq!((c.title.as_str(), c.fetched), ("Animali strani", 100));
-        // Pagine simili: il testo dell'archivio entra nella ricerca per contenuto.
+        // Similar pages: the store's text goes into the content search.
         assert!(e.similar(1, &opts()).unwrap().is_some());
 
-        // Pagina riscaricata dopo l'indice: la copia cache mostra il testo nuovo.
+        // Page refetched after indexing: the cached copy shows the new text.
         let conn = crate::store::open(&dir.join("crawl.db")).unwrap();
         conn.execute("UPDATE pages SET body_z = ?1, fetched_at = 200 WHERE url_id = 1", [crate::store::pack("Testo riscaricato.")]).unwrap();
         let c = e.cached(1).unwrap().unwrap();
         assert_eq!((c.body.as_str(), c.fetched), ("Testo riscaricato.", 200));
-        // Pagina uscita dall'archivio ma ancora nell'indice: resta la descrizione,
-        // come estratto e come copia cache.
+        // Page gone from the store but still in the index: the description remains,
+        // as snippet and as cached copy.
         conn.execute("DELETE FROM pages WHERE url_id = 1", []).unwrap();
         let r = e.search("ornitorinco", &opts()).unwrap();
         assert_eq!(r.hits[0].snippet_html, "Una guida.");
@@ -129,10 +129,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Un indice costruito prima (testo conservato) funziona come sempre, anche
-    /// senza archivio accanto.
+    /// An index built earlier (with stored text) works as always, even without
+    /// a store next to it.
     #[test]
-    fn indice_di_prima_col_testo_conservato() {
+    fn old_index_with_stored_text() {
         let dir = temp("vecchio");
         let new = crate::index::schema();
         let mut sb = Schema::builder();

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scheda «Contenuti di Kiwix» nella pagina Crawl e indice: dal catalogo di
-//! Kiwix (filtrato per lingua e progetto, con due menu) si scelgono i pacchetti
-//! da importare (kiwix.packages); salvando parte il lavoro «scandaglio kiwix»
-//! (scarica, importa, toglie i non scelti) e poi l'aggiornamento dell'indice.
+//! "Kiwix content" card on the Crawl and index page: from the Kiwix catalog
+//! (filtered by language and project, with two menus) the packages to import
+//! are chosen (kiwix.packages); saving starts the "scandaglio kiwix" job
+//! (download, import, remove the unchosen ones) and then the index update.
 
 use crate::admin::format::{bytes, int};
 use crate::admin::jobs::{Lane, Then};
@@ -22,7 +22,7 @@ use axum::Form;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-/// Nome della lingua di una voce del catalogo (ISO 639-3), nella lingua dell'interfaccia.
+/// Language name of a catalog entry (ISO 639-3), in the interface language.
 fn lang_label(l: L, iso3: &str) -> String {
     let two = iso3_to_2(iso3);
     if two == iso3 {
@@ -48,7 +48,7 @@ fn label(l: L, e: &Entry, status: &str) -> String {
     if status.is_empty() { s } else { format!("{s} — {status}") }
 }
 
-/// Stato di un pacchetto scelto: importato, versione nuova, da importare.
+/// State of a chosen package: imported, new version, to import.
 fn status(l: L, e: &Entry, st: &State) -> String {
     match st.packages.get(&e.key()) {
         Some(i) if i.version == e.version() => l.f("admin.kiwix.st_have", &[("n", &int(i.pages as u64, l)), ("v", &i.version)]),
@@ -69,14 +69,14 @@ pub fn card(state: &AdminState, l: L, busy: bool, lang: Option<&str>, project: O
     let head = format!(r#"<section class="card wide" id="kiwix"><h2>{}</h2><p class="sub">{}</p>"#, t("title"), t("lead"));
     let Some(catalog) = Catalog::load(data) else {
         return format!(
-            r#"{head}<form method="post" action="/lavori/kiwix/catalogo">{}<p class="muted">{}</p><button class="btn" type="submit">{}</button></form></section>"#,
+            r#"{head}<form method="post" action="/jobs/kiwix/catalog">{}<p class="muted">{}</p><button class="btn" type="submit">{}</button></form></section>"#,
             token_field(state),
             t("no_catalog"),
             t("load_catalog")
         );
     };
     let st = State::load(data);
-    // Lingue del catalogo (con nome), la lingua dell'interfaccia di serie.
+    // Catalog languages (with names), the interface language by default.
     let mut langs: BTreeMap<String, String> = BTreeMap::new();
     for e in &catalog.entries {
         langs.entry(e.lang.clone()).or_insert_with(|| lang_label(l, &e.lang));
@@ -87,7 +87,7 @@ pub fn card(state: &AdminState, l: L, busy: bool, lang: Option<&str>, project: O
     let lang = lang.filter(|v| langs.iter().any(|(c, _)| c == v)).map(str::to_string).unwrap_or(ui_lang);
     let projects: Vec<(String, String)> = PROJECTS.iter().filter(|p| catalog.entries.iter().any(|e| e.category == **p)).map(|p| (p.to_string(), t(&format!("pr_{p}")).to_string())).collect();
     let project = project.filter(|v| PROJECTS.contains(v)).unwrap_or("wikipedia").to_string();
-    // Pacchetti del filtro, più quelli già scelti (restano selezionati).
+    // Packages matching the filter, plus those already chosen (they stay selected).
     let mut opts = String::new();
     let mut shown = Vec::new();
     for e in catalog.entries.iter().filter(|e| e.lang == lang && e.category == project) {
@@ -119,11 +119,11 @@ pub fn card(state: &AdminState, l: L, busy: bool, lang: Option<&str>, project: O
     };
     format!(
         r#"{head}
-<form class="inline-form" method="get" action="/lavori#kiwix">
+<form class="inline-form" method="get" action="/jobs#kiwix">
 <label>{} <select name="kl" onchange="this.form.submit()">{}</select></label>
 <label>{} <select name="kp" onchange="this.form.submit()">{}</select></label>
 <noscript><button class="btn" type="submit">{}</button></noscript></form>
-<form class="stack-form" method="post" action="/lavori/kiwix">{}
+<form class="stack-form" method="post" action="/jobs/kiwix">{}
 <label for="kiwix-packages">{}</label><input type="hidden" name="k" value=""><select id="kiwix-packages" name="k" multiple size="10">{opts}{kept}</select>
 <p class="muted small">{summary} · {}</p>
 {button}</form>{}</section>"#,
@@ -139,7 +139,7 @@ pub fn card(state: &AdminState, l: L, busy: bool, lang: Option<&str>, project: O
     )
 }
 
-/// Riquadro della modalità offline: stato e pulsante per accenderla o spegnerla.
+/// Offline mode panel: state and button to turn it on or off.
 fn offline_block(state: &AdminState, l: L, imported: usize, busy: bool) -> String {
     let t = |k: &str| l.t(&format!("admin.kiwix.{k}"));
     let on = crate::config::current().kiwix.offline_mode;
@@ -154,7 +154,7 @@ fn offline_block(state: &AdminState, l: L, imported: usize, busy: bool) -> Strin
     };
     let disabled = if (imported == 0 && !on) || busy { " disabled" } else { "" };
     format!(
-        r#"<h3 id="offline">{}</h3><p>{}</p>{note}<form method="post" action="/lavori/kiwix/offline">{}<input type="hidden" name="on" value="{}"><button class="btn{}" type="submit"{disabled}>{}</button></form>"#,
+        r#"<h3 id="offline">{}</h3><p>{}</p>{note}<form method="post" action="/jobs/kiwix/offline">{}<input type="hidden" name="on" value="{}"><button class="btn{}" type="submit"{disabled}>{}</button></form>"#,
         t("off_title"),
         esc(&text),
         token_field(state),
@@ -170,8 +170,8 @@ pub struct OfflineForm {
     on: String,
 }
 
-/// Accende o spegne la modalità offline; alla prima accensione, se l'indice non
-/// ha ancora il contrassegno delle pagine offline, lo ricostruisce.
+/// Turns offline mode on or off; when first turned on, if the index does not
+/// yet have the offline page marker, it rebuilds it.
 pub async fn offline(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMap, Form(f): Form<OfflineForm>) -> Response {
     if let Err(r) = check_post(&state, &headers, &f.t) {
         return r;
@@ -188,7 +188,7 @@ pub async fn offline(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMa
         Ok(())
     })();
     if let Err(e) = saved {
-        return redirect("/lavori", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))]));
+        return redirect("/jobs", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))]));
     }
     let imported: usize = State::load(&state.ctx.data).packages.values().map(|i| i.pages).sum();
     let in_index = state.engine().map(|e| e.stats().offline.docs).unwrap_or(0);
@@ -197,11 +197,11 @@ pub async fn offline(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMa
         jobs.poll(&state.ctx);
         if !jobs.busy(Lane::Main) {
             if let Err(e) = jobs.spawn(&state.ctx, Lane::Main, "index", &["index".into()], Then::Vectors) {
-                return redirect("/lavori", "err", &e.to_string());
+                return redirect("/jobs", "err", &e.to_string());
             }
         }
     }
-    Redirect::to("/lavori#offline").into_response()
+    Redirect::to("/jobs#offline").into_response()
 }
 
 pub async fn save(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMap, Form(pairs): Form<Vec<(String, String)>>) -> Response {
@@ -209,7 +209,7 @@ pub async fn save(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMap, 
     if let Err(r) = check_post(&state, &headers, get("t").first().map(String::as_str).unwrap_or("")) {
         return r;
     }
-    // Solo nomi che il catalogo conosce (o già scelti), senza doppioni.
+    // Only names the catalog knows (or already chosen), without duplicates.
     let catalog = Catalog::load(&state.ctx.data).unwrap_or_default();
     let old = crate::config::current().kiwix.packages.clone();
     let mut keys: Vec<String> = Vec::new();
@@ -229,16 +229,16 @@ pub async fn save(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMap, 
         Ok(())
     })();
     if let Err(e) = saved {
-        return redirect("/lavori", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))]));
+        return redirect("/jobs", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))]));
     }
     let mut jobs = state.jobs.lock().unwrap();
     jobs.poll(&state.ctx);
     if jobs.busy(Lane::Main) {
-        return redirect("/lavori", "err", "job_busy");
+        return redirect("/jobs", "err", "job_busy");
     }
     match jobs.spawn(&state.ctx, Lane::Main, "kiwix", &["kiwix".into()], Then::IndexAdd) {
-        Ok(()) => Redirect::to("/lavori").into_response(),
-        Err(e) => redirect("/lavori", "err", &e.to_string()),
+        Ok(()) => Redirect::to("/jobs").into_response(),
+        Err(e) => redirect("/jobs", "err", &e.to_string()),
     }
 }
 
@@ -247,14 +247,14 @@ pub struct TokenForm {
     t: String,
 }
 
-/// Legge il catalogo di Kiwix (la prima volta, o per averlo di oggi).
+/// Reads the Kiwix catalog (the first time, or to get today's).
 pub async fn load_catalog(AxState(state): AxState<Arc<AdminState>>, headers: HeaderMap, Form(f): Form<TokenForm>) -> Response {
     if let Err(r) = check_post(&state, &headers, &f.t) {
         return r;
     }
     let base = crate::config::current().kiwix.catalog.clone();
     match Catalog::fresh(&state.ctx.data, &base).await {
-        Ok(_) => Redirect::to("/lavori#kiwix").into_response(),
-        Err(e) => redirect("/lavori", "err", &msg("kiwix_catalog", &[("e", &format!("{e:#}"))])),
+        Ok(_) => Redirect::to("/jobs#kiwix").into_response(),
+        Err(e) => redirect("/jobs", "err", &msg("kiwix_catalog", &[("e", &format!("{e:#}"))])),
     }
 }

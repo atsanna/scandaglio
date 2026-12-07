@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Aggiornamento dell'indice senza ricostruirlo (scandaglio index --nuove):
-//! aggiunge le pagine archiviate che mancano o sono state riscaricate dopo
-//! l'ultima costruzione, e toglie quelle uscite dall'archivio. PageRank e
-//! quasi-duplicati restano quelli dell'ultima ricostruzione completa: le
-//! pagine nuove hanno il PageRank medio finché non si ricostruisce.
+//! Index update without a rebuild (scandaglio index --new): adds the
+//! archived pages that are missing or were fetched again after the last
+//! build, and removes those no longer in the archive. PageRank and
+//! near-duplicates stay as computed by the last full rebuild: new pages get
+//! the average PageRank until the next rebuild.
 
 use super::docs::{load_ids, Doc};
 use super::write::{DocWriter, Extras};
@@ -17,7 +17,7 @@ use std::time::Instant;
 use tantivy::{Index, IndexWriter, Term};
 use tracing::info;
 
-/// Testi dei link che citano la pagina, letti dall'archivio (vero = da un altro sito).
+/// Texts of the links pointing to the page, read from the archive (true = from another site).
 fn anchors(conn: &Connection, id: i64, host: &str) -> Result<Vec<(bool, String)>> {
     let mut st = conn.prepare_cached("SELECT l.anchor, u.host FROM links l JOIN urls u ON u.id = l.src WHERE l.dst = ?1 AND l.src != ?1")?;
     let rows = st.query_map(params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
@@ -32,7 +32,7 @@ fn anchors(conn: &Connection, id: i64, host: &str) -> Result<Vec<(bool, String)>
     Ok(out)
 }
 
-/// Link in uscita e caratteri del loro testo, per la qualità della pagina.
+/// Outgoing links and the characters of their text, for the page quality.
 fn link_stats(conn: &Connection, ids: &[i64]) -> Result<HashMap<i64, (u32, u64)>> {
     let mut st = conn.prepare_cached("SELECT count(*), coalesce(sum(length(anchor)), 0) FROM links WHERE src = ?1")?;
     let mut out = HashMap::new();
@@ -45,23 +45,23 @@ fn link_stats(conn: &Connection, ids: &[i64]) -> Result<HashMap<i64, (u32, u64)>
     Ok(out)
 }
 
-/// Restituisce quante pagine sono state aggiunte e quante tolte.
+/// Returns how many pages were added and how many removed.
 pub fn add_new(data: &Path) -> Result<(usize, usize)> {
     let started = Instant::now();
     let dir = data.join("index");
-    let index = Index::open_in_dir(&dir).context("indice non trovato: serve prima una ricostruzione completa (scandaglio index)")?;
+    let index = Index::open_in_dir(&dir).context("index not found: a full rebuild is needed first (scandaglio index)")?;
     crate::text::register_tokenizers(&index);
     let info_path = dir.join(BUILD_INFO);
     let mut info: BuildInfo = serde_json::from_str(&std::fs::read_to_string(&info_path)?)?;
     let schema = index.schema();
     let f_id = schema.get_field("id")?;
-    // Un indice costruito prima tiene i suoi campi: le pagine aggiunte qui
-    // conservano ancora il testo finché non si ricostruisce tutto.
+    // An index built earlier keeps its fields: pages added here still store
+    // their text until everything is rebuilt.
     if crate::pagetext::text_stored(&schema) {
-        info!("l'indice conserva ancora il testo delle pagine: una ricostruzione completa (scandaglio index) lo lascia solo nell'archivio e libera spazio");
+        info!("the index still stores the page text: a full rebuild (scandaglio index) keeps it only in the archive and frees space");
     }
 
-    // Pagine nell'indice.
+    // Pages in the index.
     let reader = index.reader()?;
     let searcher = reader.searcher();
     let mut indexed: HashSet<i64> = HashSet::new();
@@ -74,9 +74,9 @@ pub fn add_new(data: &Path) -> Result<(usize, usize)> {
         }
     }
 
-    // I quasi-duplicati scartati dall'ultima ricostruzione restano fuori.
+    // Near-duplicates discarded by the last rebuild stay out.
     let dups: HashSet<i64> = std::fs::read_to_string(dir.join(DUPLICATES)).unwrap_or_default().lines().filter_map(|l| l.trim().parse().ok()).collect();
-    // Pagine nell'archivio: nuove, riscaricate dopo l'ultima costruzione, uscite.
+    // Pages in the archive: new, fetched again after the last build, removed.
     let conn = crate::store::open(&data.join("crawl.db"))?;
     let since = info.updated_at.max(info.built_at);
     let mut archived: HashSet<i64> = HashSet::new();
@@ -96,7 +96,7 @@ pub fn add_new(data: &Path) -> Result<(usize, usize)> {
         }
     }
     let gone: Vec<i64> = indexed.iter().filter(|id| !archived.contains(id)).copied().collect();
-    info!("aggiornamento dell'indice: {} pagine da aggiungere o rinnovare, {} da togliere", todo.len(), gone.len());
+    info!("index update: {} pages to add or refresh, {} to remove", todo.len(), gone.len());
 
     let mut w: IndexWriter = index.writer(crate::config::current().index.memory_mb.min(256) * 1_048_576)?;
     for id in &gone {
@@ -121,6 +121,6 @@ pub fn add_new(data: &Path) -> Result<(usize, usize)> {
     info.indexed = info.indexed + added - gone.len().min(info.indexed + added);
     info.archived = archived.len();
     std::fs::write(&info_path, serde_json::to_string_pretty(&info)?)?;
-    info!("indice aggiornato in {:.1} s: {added} pagine aggiunte o rinnovate, {} tolte", started.elapsed().as_secs_f64(), gone.len());
+    info!("index updated in {:.1} s: {added} pages added or refreshed, {} removed", started.elapsed().as_secs_f64(), gone.len());
     Ok((added, gone.len()))
 }

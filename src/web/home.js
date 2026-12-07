@@ -20,11 +20,11 @@ const draw=()=>{
   out+=`<path d="${path(lines[0])}" fill="none" stroke="var(--coast)" stroke-width="1.5"/>`;
   lines.slice(1).forEach((p,i)=>{out+=`<path d="${path(p)}" fill="none" stroke="var(--iso)" stroke-width="1" ${i===1?'stroke-dasharray="6 4"':''} opacity=".8"/>`});
   const sr=sea.getBoundingClientRect(),fr=box.getBoundingClientRect(),br=btns.getBoundingClientRect();
-  // Il riquadro del contenuto centrale (logo, ricerca, pulsanti, cifre), non dell'intera colonna.
+  // The box of the central content (logo, search, buttons, figures), not of the whole column.
   const kids=[...hero.children].map(c=>c.getBoundingClientRect()).filter(r=>r.height>0);
   const hr={left:Math.min(...kids.map(r=>r.left)),right:Math.max(...kids.map(r=>r.right)),top:Math.min(...kids.map(r=>r.top)),bottom:Math.max(...kids.map(r=>r.bottom))};
   const boxr={x0:Math.min(hr.left,fr.left)-sr.left-30,x1:Math.max(hr.right,fr.right)-sr.left+30,y0:hr.top-sr.top-10,y1:Math.max(br.bottom,hr.bottom)-sr.top+16};
-  // La sagola parte sotto il blocco centrale (ricerca, pulsanti e cifre), non lo attraversa.
+  // The sounding line starts below the central block (search, buttons and figures), it does not cross it.
   const fx=fr.left-sr.left+Math.min(64,fr.width*.12),fy=Math.max(br.bottom,hr.bottom)-sr.top+10;
   const lb=H-46;
   const clear=(x,y)=>!(x>boxr.x0&&x<boxr.x1&&y>boxr.y0&&y<boxr.y1)&&Math.abs(x-fx)>60&&!(x>fx-20&&x<fx+250&&y>lb-34&&y<lb+20);

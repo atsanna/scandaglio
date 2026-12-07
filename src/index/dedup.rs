@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Quasi-duplicati: simhash a 4 bande da 16 bit, distanza di Hamming ≤ 3.
-//! Fra due copie resta quella con PageRank più alto.
+//! Near-duplicates: simhash in 4 bands of 16 bits, Hamming distance ≤ 3.
+//! Of two copies, the one with the higher PageRank is kept.
 
 use super::docs::Meta;
 use std::collections::HashMap;
@@ -17,7 +17,7 @@ pub(crate) fn near_duplicates(metas: &[Meta], pr: &[f64]) -> Vec<bool> {
             buckets.entry((b, (m.simhash >> (b * 16)) as u16)).or_default().push(i as u32);
         }
     }
-    // Ordine fisso dei gruppi: lo stesso archivio dà sempre lo stesso indice.
+    // Fixed group order: the same archive always gives the same index.
     let mut groups: Vec<(&(u8, u16), &Vec<u32>)> = buckets.iter().collect();
     groups.sort_unstable_by_key(|(k, _)| **k);
     for (_, group) in groups {

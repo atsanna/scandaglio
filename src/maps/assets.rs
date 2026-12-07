@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! File della mappa serviti dal nostro server, scaricati una volta in
-//! data/mappe/: MapLibre GL JS (BSD-3-Clause) e i font delle etichette di
-//! Protomaps (SIL Open Font License). Nessuna risorsa esterna nelle pagine.
+//! Map files served by our own server, downloaded once into data/mappe/:
+//! MapLibre GL JS (BSD-3-Clause) and the Protomaps label fonts (SIL Open Font
+//! License). No external resources in the pages.
 
 use anyhow::Result;
 use std::path::Path;
@@ -16,7 +16,7 @@ async fn get(client: &reqwest::Client, url: &str) -> Result<Vec<u8>> {
     Ok(client.get(url).send().await?.error_for_status()?.bytes().await?.to_vec())
 }
 
-/// Scarica ciò che manca (i file già presenti restano).
+/// Downloads what is missing (files already present are kept).
 pub async fn download(dir: &Path) -> Result<()> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
     let ml = dir.join("maplibre");
@@ -26,7 +26,7 @@ pub async fn download(dir: &Path) -> Result<()> {
         if !target.exists() {
             let url = format!("https://unpkg.com/maplibre-gl@{MAPLIBRE_VERSION}/{f}");
             std::fs::write(&target, get(&client, &url).await?)?;
-            info!("mappe: scaricato {url}");
+            info!("maps: downloaded {url}");
         }
     }
     for font in FONTS {
@@ -48,7 +48,7 @@ pub async fn download(dir: &Path) -> Result<()> {
                 Err(e) => tracing::warn!("font {font} {name}: {e}"),
             }
         }
-        info!("mappe: font {font}, {n} file nuovi");
+        info!("maps: font {font}, {n} new files");
     }
     Ok(())
 }

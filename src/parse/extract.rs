@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Testo visibile di una pagina, senza menu, piè di pagina e altro contorno.
+//! Visible text of a page, without menus, footers and other boilerplate.
 
 use ego_tree::NodeRef;
 use scraper::Node;
 
-/// Caratteri di testo conservati al massimo (crawl.max_text_chars).
+/// Maximum number of text characters kept (crawl.max_text_chars).
 fn max_chars() -> usize {
     crate::config::current().crawl.max_text_chars
 }
 
-/// Elementi il cui contenuto non è testo della pagina.
+/// Elements whose content is not page text.
 pub(crate) const SKIP_TAGS: &[&str] = &[
     "script", "style", "noscript", "template", "svg", "math", "nav", "footer", "header",
     "aside", "form", "iframe", "select", "button", "canvas", "object", "embed", "head",
     "dialog", "menu",
 ];
 
-/// Elementi di blocco: separano il testo con un a capo.
+/// Block elements: they separate text with a line break.
 pub(crate) const BLOCK_TAGS: &[&str] = &[
     "p", "div", "section", "article", "main", "li", "ul", "ol", "dl", "dt", "dd", "table",
     "tr", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "br", "hr",
     "figure", "figcaption", "caption", "address", "details", "summary",
 ];
 
-/// Classi o id che indicano contorno della pagina, non contenuto.
+/// Classes or ids that mark page boilerplate, not content.
 pub(crate) const BOILERPLATE: &[&str] = &[
     "cookie", "cookies", "navbar", "nav", "breadcrumb", "breadcrumbs", "sidebar", "footer",
     "menu", "share", "social", "banner", "advert", "ads", "popup", "modal", "navbox",
@@ -52,16 +52,16 @@ pub(crate) fn is_boilerplate(e: &scraper::node::Element) -> bool {
     e.attr("class").is_some_and(check) || e.attr("id").is_some_and(check)
 }
 
-/// Un form che racchiude la pagina invece di essere un modulo: i siti in
-/// ASP.NET (DotNetNuke, SharePoint…) mettono tutto il corpo in un unico
-/// `<form>`. Lo si riconosce dal contenuto: titoli o parte principale, che
-/// caselle di ricerca e moduli di accesso non hanno.
+/// A form that wraps the page instead of being a form: ASP.NET sites
+/// (DotNetNuke, SharePoint…) put the whole body in a single `<form>`. It is
+/// recognised by its content: headings or a main part, which search boxes and
+/// login forms do not have.
 fn wraps_page(node: NodeRef<'_, Node>) -> bool {
     node.descendants().any(|d| matches!(d.value(), Node::Element(e) if matches!(e.name(), "main" | "article" | "h1" | "h2")))
 }
 
-/// Testo visibile del sottoalbero, con visita iterativa (niente ricorsione:
-/// alcune pagine hanno annidamenti profondissimi).
+/// Visible text of the subtree, walked iteratively (no recursion: some pages
+/// are nested extremely deep).
 pub(crate) fn extract_text(root: NodeRef<'_, Node>, skip_boilerplate: bool) -> String {
     enum Step<'a> {
         Enter(NodeRef<'a, Node>),

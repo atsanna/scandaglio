@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Apertura dell'indice: campi, vocabolario e statistiche.
+//! Opening the index: fields, vocabulary and statistics.
 
 use super::{Engine, Fields, Stats, Vocab};
 use crate::text::{self, STEM_LANGS};
@@ -12,10 +12,10 @@ use tantivy::Index;
 
 impl Engine {
     pub fn open(dir: &Path) -> Result<Self> {
-        let index = Index::open_in_dir(dir).context("indice non trovato: lancia prima `index`")?;
+        let index = Index::open_in_dir(dir).context("index not found: run `index` first")?;
         text::register_tokenizers(&index);
         let schema = index.schema();
-        let g = |n: &str| schema.get_field(n).with_context(|| format!("campo {n} assente: ricostruisci l'indice"));
+        let g = |n: &str| schema.get_field(n).with_context(|| format!("field {n} missing: rebuild the index"));
         let f = Fields {
             id: g("id")?,
             url: g("url")?,
@@ -48,16 +48,16 @@ impl Engine {
         let reader = index.reader()?;
         let searcher = reader.searcher();
 
-        // Il vocabolario (milioni di parole con un milione di pagine) si costruisce
-        // in un thread a parte: la ricerca è subito disponibile, i suggerimenti
-        // arrivano appena è pronto.
+        // The vocabulary (millions of words with a million pages) is built in a
+        // separate thread: search is available right away, suggestions arrive
+        // as soon as it is ready.
         let vocab: Arc<OnceLock<Vocab>> = Arc::new(OnceLock::new());
         let (cell, s2, fields) = (vocab.clone(), searcher.clone(), [f.body, f.title]);
         std::thread::spawn(move || match build_vocab(&s2, fields) {
             Ok(v) => {
                 let _ = cell.set(v);
             }
-            Err(e) => tracing::warn!("vocabolario dei suggerimenti: {e}"),
+            Err(e) => tracing::warn!("suggestion vocabulary: {e}"),
         });
         let mut langs: HashMap<String, u32> = HashMap::new();
         let mut hosts: HashSet<String> = HashSet::new();
@@ -76,14 +76,14 @@ impl Engine {
         }
         let mut langs: Vec<(String, u32)> = langs.into_iter().collect();
         langs.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-        // Pagine con una data di pubblicazione dichiarata.
+        // Pages with a declared publication date.
         let mut dated = 0u64;
         for seg in searcher.segment_readers() {
             let col = seg.fast_fields().i64("published")?.first_or_default_col(0);
             dated += (0..seg.max_doc()).filter(|&d| !seg.is_deleted(d) && col.get_val(d) > 0).count() as u64;
         }
         let offline = offline_stats(&searcher, &f).unwrap_or_else(|e| {
-            tracing::warn!("statistiche delle pagine offline: {e}");
+            tracing::warn!("offline page statistics: {e}");
             Default::default()
         });
         let stats = Stats { docs: searcher.num_docs(), hosts: hosts.len(), langs, vocabulary: 0, dated, offline };
@@ -92,21 +92,21 @@ impl Engine {
         let text_stored = crate::pagetext::text_stored(&schema);
         let archive = crate::pagetext::Archive::new(&data);
         if text_stored {
-            tracing::info!("l'indice conserva ancora il testo delle pagine: una ricostruzione completa (scandaglio index) lo lascia solo nell'archivio e libera spazio");
+            tracing::info!("the index still stores the page text: a full rebuild (scandaglio index) keeps it only in the store and frees space");
         }
         let mut engine = Engine { data, index, reader, f, stems, vocab, site_stats: OnceLock::new(), stats, boosts: Default::default(), semantic: None, visual: None, quality: None, archive, text_stored };
-        // Punteggi di qualità accanto all'indice: senza il file (o spento) la ricerca resta com'era.
+        // Quality scores next to the index: without the file (or when disabled) search stays as it was.
         if crate::config::current().quality.enabled {
             match crate::quality::Scores::load(&engine.data) {
                 Ok(s) => engine.set_quality(s),
-                Err(e) => tracing::warn!("punteggi di qualità non letti: {e:#}"),
+                Err(e) => tracing::warn!("quality scores not read: {e:#}"),
             }
         }
         Ok(engine)
     }
 }
 
-/// Parole per "Forse cercavi" e per il completamento, con quanti documenti le contengono.
+/// Words for "Did you mean" and for completion, with how many documents contain them.
 fn build_vocab(searcher: &tantivy::Searcher, fields: [tantivy::schema::Field; 2]) -> Result<Vocab> {
     let mut vocab: HashMap<String, u32> = HashMap::new();
     for field in fields {
@@ -140,8 +140,8 @@ fn build_vocab(searcher: &tantivy::Searcher, fields: [tantivy::schema::Field; 2]
     Ok(Vocab { map: vocab, by_len, sorted })
 }
 
-/// Pagine dei pacchetti offline (kind = OFFLINE_KIND): quante, su quanti siti, in
-/// quali lingue e quante con la data; per le cifre della home in modalità offline.
+/// Pages of the offline packages (kind = OFFLINE_KIND): how many, on how many sites,
+/// in which languages and how many with a date; for the home page figures in offline mode.
 fn offline_stats(searcher: &tantivy::Searcher, f: &Fields) -> Result<super::OfflineStats> {
     use tantivy::{DocSet, TERMINATED};
     let term = tantivy::Term::from_field_text(f.kind, super::OFFLINE_KIND);

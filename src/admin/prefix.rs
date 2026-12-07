@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Amministrazione sotto un prefisso (admin.base_path, per esempio "/admin" dietro
-//! Traefik): le pagine scrivono i link dalla radice ("/siti"), qui si aggiunge il
-//! prefisso ai link delle pagine HTML e ai rinvii (Location).
+//! Administration under a prefix (admin.base_path, for example "/admin" behind
+//! Traefik): pages write links from the root ("/sites"); here the prefix is added
+//! to the links of HTML pages and to redirects (Location).
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -10,16 +10,16 @@ use axum::http::{header, HeaderValue};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-/// Aggiunge `base` ai percorsi che cominciano con "/" negli attributi href, action e src.
+/// Adds `base` to paths starting with "/" in href, action and src attributes.
 pub fn rewrite(html: &str, base: &str) -> String {
     let mut out = html.to_string();
     for attr in ["href=\"/", "action=\"/", "src=\"/"] {
         let with = format!("{}{base}/", &attr[..attr.len() - 1]);
         out = out.replace(attr, &with);
-        // Niente doppio prefisso né link protocol-relative («//host») toccati.
+        // No double prefix, and protocol-relative links ("//host") are left alone.
         out = out.replace(&format!("{with}/"), &format!("{}//", &attr[..attr.len() - 1])).replace(&format!("{with}{}/", &base[1..]), &with);
     }
-    // La pagina principale è il prefisso stesso, senza barra finale.
+    // The home page is the prefix itself, without a trailing slash.
     out.replace(&format!("=\"{base}/\""), &format!("=\"{base}\""))
 }
 
@@ -57,14 +57,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prefisso_ai_link() {
-        let h = r#"<a href="/">h</a><a href="/siti?x=1">s</a><form action="/lavori/avvia"></form><a href="//x.it/">e</a><a href="/admin/sito">g</a><a href="https://a.it/">a</a>"#;
+    fn prefix_on_links() {
+        let h = r#"<a href="/">h</a><a href="/sites?x=1">s</a><form action="/jobs/start"></form><a href="//x.it/">e</a><a href="/admin/site">g</a><a href="https://a.it/">a</a>"#;
         assert_eq!(
             rewrite(h, "/admin"),
-            r#"<a href="/admin">h</a><a href="/admin/siti?x=1">s</a><form action="/admin/lavori/avvia"></form><a href="//x.it/">e</a><a href="/admin/sito">g</a><a href="https://a.it/">a</a>"#
+            r#"<a href="/admin">h</a><a href="/admin/sites?x=1">s</a><form action="/admin/jobs/start"></form><a href="//x.it/">e</a><a href="/admin/site">g</a><a href="https://a.it/">a</a>"#
         );
-        assert_eq!(location("/lavori?ok=1", "/admin").as_deref(), Some("/admin/lavori?ok=1"));
+        assert_eq!(location("/jobs?ok=1", "/admin").as_deref(), Some("/admin/jobs?ok=1"));
         assert_eq!(location("/", "/admin").as_deref(), Some("/admin"));
-        assert_eq!(location("/admin/siti", "/admin"), None);
+        assert_eq!(location("/admin/sites", "/admin"), None);
     }
 }

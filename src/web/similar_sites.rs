@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina «Siti simili»: i siti dal tema più vicino a quello indicato,
-//! secondo i vettori semantici medi delle loro pagine.
+//! «Similar sites» page: the sites whose topic is closest to the given one,
+//! according to the mean semantic vectors of their pages.
 
 use super::layout::{footer, header, page};
 use super::params::Params;

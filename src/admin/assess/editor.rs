@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ricerche di prova: elenco, modulo per aggiungerne o modificarne una con i
-//! suoi risultati attesi, cancellazione. Il file data/valutazione.toml si
-//! riscrive in modo atomico (file temporaneo e poi rinomina).
+//! Test queries: list, form to add or edit one with its expected results,
+//! deletion. The file data/valutazione.toml is rewritten atomically
+//! (temporary file, then rename).
 
 use super::PATH;
 use crate::admin::layout::{check_post, token_field};
@@ -18,7 +18,7 @@ use axum::response::Response;
 use serde::Deserialize;
 use std::sync::Arc;
 
-/// Righe vuote in più nel modulo, per aggiungere risultati attesi.
+/// Extra empty rows in the form, to add expected results.
 const BLANK_ROWS: usize = 3;
 
 fn t(l: L, k: &str) -> &'static str {
@@ -37,7 +37,7 @@ fn options(pairs: &[(String, String)], chosen: &str) -> String {
     h
 }
 
-/// Una riga del modulo per un risultato atteso (vuota se `e` è None).
+/// One form row for an expected result (empty if `e` is None).
 fn expected_row(l: L, e: Option<&Expected>) -> String {
     let kinds: Vec<(String, String)> = Kind::ALL.iter().map(|k| (k.key().to_string(), t(l, &format!("pat_{}", k.key())).to_string())).collect();
     let grades: Vec<(String, String)> = (1..=3).map(|g| (g.to_string(), t(l, &format!("grade_{g}")).to_string())).collect();
@@ -54,7 +54,7 @@ fn expected_row(l: L, e: Option<&Expected>) -> String {
     )
 }
 
-/// `new_text`: testo già scritto per una ricerca nuova (dai voti «non utile» della panoramica AI).
+/// `new_text`: text already written for a new query (from the "not useful" votes on the AI overview).
 fn form_card(state: &AdminState, l: L, q: Option<&Query>, new_text: Option<&str>) -> String {
     let mut langs: Vec<(String, String)> = crate::urlnorm::LANG_CODES.iter().map(|c| (c.to_string(), format!("{} ({c})", lang_name(l, c)))).collect();
     langs.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
@@ -125,20 +125,20 @@ fn list_card(state: &AdminState, l: L, queries: &[Query]) -> String {
     )
 }
 
-/// Modulo (vuoto, o con la ricerca `edit`) ed elenco delle ricerche.
+/// Form (empty, or with query `edit`) and list of queries.
 pub fn cards(state: &AdminState, l: L, queries: &[Query], edit: Option<&str>, new_text: Option<&str>) -> String {
     let current = edit.and_then(|id| queries.iter().find(|q| q.id() == id));
     form_card(state, l, current, new_text) + &list_card(state, l, queries)
 }
 
-/// La ricerca descritta dal modulo; i risultati attesi senza valore si tolgono.
+/// The query described by the form; expected results without a value are dropped.
 fn from_form(pairs: &[(String, String)]) -> anyhow::Result<Query> {
     let one = |k: &str| pairs.iter().find(|(n, _)| n == k).map(|(_, v)| v.trim().to_string()).unwrap_or_default();
     let all = |k: &str| pairs.iter().filter(|(n, _)| n == k).map(|(_, v)| v.trim().to_string()).collect::<Vec<_>>();
     let (kinds, values, grades) = (all("ek"), all("ev"), all("eg"));
     let mut expected = Vec::new();
     for (i, value) in values.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
-        let kind = kinds.get(i).and_then(|k| Kind::from_key(k)).ok_or_else(|| anyhow::anyhow!("tipo di risultato atteso non valido"))?;
+        let kind = kinds.get(i).and_then(|k| Kind::from_key(k)).ok_or_else(|| anyhow::anyhow!("invalid expected result type"))?;
         let grade = grades.get(i).and_then(|g| g.parse().ok()).unwrap_or(0);
         expected.push(Expected { kind, value: value.clone(), grade });
     }
@@ -148,8 +148,8 @@ fn from_form(pairs: &[(String, String)]) -> anyhow::Result<Query> {
     Ok(q)
 }
 
-/// Aggiunge `q`, o sostituisce quella con identità `orig` restando al suo posto;
-/// falso se un'altra ricerca ha già lo stesso testo e la stessa lingua.
+/// Adds `q`, or replaces the one with identity `orig` keeping its position;
+/// false if another query already has the same text and language.
 fn upsert(queries: &mut Vec<Query>, orig: &str, q: Query) -> bool {
     let id = q.id();
     if queries.iter().any(|o| o.id() == id && o.id() != orig) {
@@ -221,7 +221,7 @@ mod tests {
     }
 
     #[test]
-    fn modulo_e_sostituzione() {
+    fn form_and_replacement() {
         let f = pairs(&[
             ("text", " python "), ("lang", "EN"), ("kind", "nav"), ("notes", ""),
             ("ek", "url"), ("ev", "https://www.python.org/"), ("eg", "3"),
@@ -236,10 +236,10 @@ mod tests {
         assert!(from_form(&pairs(&[("text", "a"), ("lang", "it"), ("ek", "boh"), ("ev", "x"), ("eg", "1")])).is_err());
 
         let mut list = vec![q.clone(), Query { text: "rust".into(), ..q.clone() }];
-        // Modifica sul posto, anche cambiando il testo.
+        // Edit in place, even when changing the text.
         assert!(upsert(&mut list, "en:python", Query { text: "python org".into(), ..q.clone() }));
         assert_eq!(list[0].text, "python org");
-        // Un doppione non passa; una nuova si aggiunge in fondo.
+        // A duplicate is rejected; a new one is appended at the end.
         assert!(!upsert(&mut list, "", Query { text: "Rust".into(), ..q.clone() }));
         assert!(upsert(&mut list, "", Query { text: "go".into(), ..q.clone() }));
         assert_eq!(list.len(), 3);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Modifica di `scandaglio.toml` da un modulo (pagina Configurazione
-//! dell'amministrazione). Le opzioni, il loro ordine e la loro spiegazione
-//! vengono dal file di esempio: ogni opzione nuova compare da sola nel modulo.
-//! Il file dell'utente si modifica senza perdere commenti e formattazione, e
-//! solo nei valori cambiati.
+//! Editing `scandaglio.toml` from a form (Configuration page of the
+//! administration). The options, their order and their explanation come from
+//! the example file: every new option shows up in the form by itself.
+//! The user's file is edited without losing comments and formatting, and only
+//! in the changed values.
 
 use super::TEMPLATE;
 use anyhow::{anyhow, bail, Result};
@@ -18,32 +18,32 @@ pub enum Kind {
     Float,
     Text,
     List,
-    /// Chiavi e segreti: il valore non si mostra mai; un campo vuoto lascia quello salvato.
+    /// Keys and secrets: the value is never shown; an empty field keeps the saved one.
     Secret,
 }
 
-/// Le opzioni segrete, riconosciute dal nome.
+/// Secret options, recognized by name.
 fn is_secret(key: &str) -> bool {
     key == "api_key" || key.ends_with("_secret") || key.ends_with("_password")
 }
 
 pub struct Field {
-    /// Nome nel modulo: "sezione.chiave", o "chiave" per quelle in cima al file.
+    /// Name in the form: "section.key", or "key" for those at the top of the file.
     pub name: String,
     pub key: String,
     pub help: String,
     pub kind: Kind,
-    /// Valore in uso (dal file, o il predefinito), come testo; le liste una voce per riga.
+    /// Value in use (from the file, or the default), as text; lists one entry per line.
     pub value: String,
     pub default: String,
-    /// Per i segreti: se un valore è salvato (il valore stesso non si mostra).
+    /// For secrets: whether a value is saved (the value itself is not shown).
     pub secret_set: bool,
-    /// Commento del file di esempio così com'è, da copiare quando l'opzione entra nel file.
+    /// Comment from the example file as it is, to copy when the option is added to the file.
     raw_comment: String,
 }
 
 pub struct Section {
-    /// "" per le opzioni in cima al file.
+    /// "" for the options at the top of the file.
     pub name: String,
     pub fields: Vec<Field>,
 }
@@ -69,7 +69,7 @@ fn show(v: &Value) -> String {
     }
 }
 
-/// Commento sopra una chiave, senza i #; solo l'ultimo paragrafo (quello della chiave).
+/// Comment above a key, without the #; only the last paragraph (the key's own).
 fn comment(prefix: Option<&str>) -> String {
     let text = prefix.unwrap_or("");
     let para = text.trim_end().rsplit("\n\n").next().unwrap_or("");
@@ -91,7 +91,7 @@ fn user_value<'a>(user: &'a DocumentMut, section: &str, key: &str) -> Option<&'a
     item.and_then(Item::as_value)
 }
 
-/// Le opzioni da mostrare, con i valori del file `user_text`.
+/// The options to show, with the values from the file `user_text`.
 pub fn describe(user_text: &str) -> Result<Vec<Section>> {
     let tpl: DocumentMut = TEMPLATE.parse()?;
     let user: DocumentMut = user_text.parse().map_err(|e| anyhow!("{e}"))?;
@@ -119,17 +119,17 @@ pub fn describe(user_text: &str) -> Result<Vec<Section>> {
     Ok(out)
 }
 
-/// Valore tipizzato da un campo del modulo.
+/// Typed value from a form field.
 fn parse_field(kind: Kind, name: &str, s: &str) -> Result<Value> {
     let s = s.trim();
     Ok(match kind {
         Kind::Bool => match s {
             "true" | "1" | "on" => true.into(),
             "false" | "0" | "off" | "" => false.into(),
-            _ => bail!("{name}: atteso sì o no"),
+            _ => bail!("{name}: expected yes or no"),
         },
-        Kind::Int => s.parse::<i64>().map_err(|_| anyhow!("{name}: numero intero non valido: «{s}»"))?.into(),
-        Kind::Float => s.replace(',', ".").parse::<f64>().map_err(|_| anyhow!("{name}: numero non valido: «{s}»"))?.into(),
+        Kind::Int => s.parse::<i64>().map_err(|_| anyhow!("{name}: invalid integer: '{s}'"))?.into(),
+        Kind::Float => s.replace(',', ".").parse::<f64>().map_err(|_| anyhow!("{name}: invalid number: '{s}'"))?.into(),
         Kind::Text | Kind::Secret => s.into(),
         Kind::List => {
             let mut a = Array::new();
@@ -141,11 +141,11 @@ fn parse_field(kind: Kind, name: &str, s: &str) -> Result<Value> {
     })
 }
 
-/// Il file `user_text` con i valori del modulo; controllato prima di restituirlo.
-/// Cambia solo i valori diversi da quelli in uso.
+/// The file `user_text` with the form's values; checked before being returned.
+/// Only values that differ from those in use are changed.
 pub fn apply(user_text: &str, form: &HashMap<String, String>) -> Result<String> {
     let mut user: DocumentMut = user_text.parse().map_err(|e| anyhow!("{e}"))?;
-    // Una chiave incollata nel campo del nome della variabile va nel campo della chiave.
+    // A key pasted into the variable-name field goes into the key field.
     let mut form = form.clone();
     if let Some(env) = form.get("ai.api_key_env").map(|s| s.trim().to_string()) {
         if !env.is_empty() && !crate::ai::is_env_name(&env) {
@@ -171,7 +171,7 @@ pub fn apply(user_text: &str, form: &HashMap<String, String>) -> Result<String> 
                     t.decor_mut().set_prefix("\n");
                     user.insert(&section.name, Item::Table(t));
                 }
-                user[&section.name].as_table_mut().ok_or_else(|| anyhow!("[{}] non è una sezione", section.name))?
+                user[&section.name].as_table_mut().ok_or_else(|| anyhow!("[{}] is not a section", section.name))?
             };
             if table.contains_key(&f.key) {
                 table.insert(&f.key, Item::Value(new));
@@ -186,8 +186,8 @@ pub fn apply(user_text: &str, form: &HashMap<String, String>) -> Result<String> 
     Ok(text)
 }
 
-/// Scrive il file di configurazione in modo atomico, leggibile solo dal proprietario
-/// (può contenere chiavi).
+/// Writes the configuration file atomically, readable only by the owner
+/// (it may contain keys).
 pub fn write(path: &std::path::Path, text: &str) -> Result<()> {
     let tmp = path.with_extension("toml.tmp");
     std::fs::write(&tmp, text)?;
@@ -205,7 +205,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn modulo_dal_file_di_esempio() {
+    fn form_from_example_file() {
         let s = describe("").unwrap();
         let crawl = s.iter().find(|x| x.name == "crawl").unwrap();
         let mp = crawl.fields.iter().find(|f| f.key == "max_pages").unwrap();
@@ -215,8 +215,8 @@ mod tests {
     }
 
     #[test]
-    fn modifica_senza_perdere_i_commenti() {
-        let user = "# mio commento\n[crawl]\nmax_pages = 500 # basta così\n";
+    fn edit_without_losing_comments() {
+        let user = "# my comment\n[crawl]\nmax_pages = 500 # that's enough\n";
         let form = HashMap::from([
             ("crawl.max_pages".to_string(), "500".to_string()),
             ("crawl.delay_ms".to_string(), "2000".to_string()),
@@ -224,23 +224,23 @@ mod tests {
             ("search.weight_title".to_string(), "4,5".to_string()),
         ]);
         let out = apply(user, &form).unwrap();
-        assert!(out.contains("# mio commento") && out.contains("max_pages = 500 # basta così"));
+        assert!(out.contains("# my comment") && out.contains("max_pages = 500 # that's enough"));
         assert!(out.contains("# Minimum pause between two requests"), "{out}");
         let cfg = super::super::parse(&out).unwrap();
         assert_eq!(cfg.crawl.delay_ms, 2000);
         assert_eq!(cfg.crawl.favor_langs, vec!["it", "fr"]);
         assert_eq!(cfg.search.weight_title, 4.5);
         assert!(apply(user, &HashMap::from([("crawl.delay_ms".to_string(), "10".to_string())])).is_err());
-        // Chiave nel campo sbagliato: finisce in ai.api_key e non si mostra.
+        // Key in the wrong field: it ends up in ai.api_key and is not shown.
         let k = "not-a-real-key-for-tests";
         let out = apply("", &HashMap::from([("ai.api_key_env".to_string(), k.to_string())])).unwrap();
         let cfg = super::super::parse(&out).unwrap();
         assert_eq!((cfg.ai.api_key.as_str(), cfg.ai.api_key_env.as_str()), (k, "ANTHROPIC_API_KEY"));
         let f = describe(&out).unwrap().into_iter().flat_map(|s| s.fields).find(|f| f.name == "ai.api_key").unwrap();
         assert!(f.kind == Kind::Secret && f.secret_set && f.value.is_empty());
-        // Campo vuoto: la chiave salvata resta.
+        // Empty field: the saved key stays.
         let again = apply(&out, &HashMap::from([("ai.api_key".to_string(), String::new())])).unwrap();
         assert_eq!(super::super::parse(&again).unwrap().ai.api_key, k);
-        assert!(apply(user, &HashMap::from([("crawl.max_pages".to_string(), "molte".to_string())])).is_err());
+        assert!(apply(user, &HashMap::from([("crawl.max_pages".to_string(), "many".to_string())])).is_err());
     }
 }

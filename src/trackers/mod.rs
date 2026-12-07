@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Tracker di terze parti: script, pixel, iframe e fogli di un altro sito
-//! che compaiono nella lista EasyPrivacy (data/liste/tracker.txt, scaricata e
-//! ridotta da `scandaglio liste`). Il crawler conta per ogni pagina i siti
-//! traccianti distinti da cui la pagina carica qualcosa; la ricerca abbassa
-//! un poco le pagine che ne hanno (search.tracker_weight).
+//! Third-party trackers: scripts, pixels, iframes and stylesheets from another
+//! site that appear in the EasyPrivacy list (data/liste/tracker.txt, downloaded
+//! and reduced by `scandaglio lists`). For each page the crawler counts the
+//! distinct tracking sites the page loads something from; search ranks pages
+//! that have them slightly lower (search.tracker_weight).
 
 pub(crate) mod easylist;
 
@@ -13,14 +13,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use url::Url;
 
-/// La lista ridotta, nella cartella dei dati.
+/// The reduced list, in the data directory.
 pub const LIST: &str = "liste/tracker.txt";
 
-/// Conteggio sconosciuto: pagina importata da Common Crawl (solo testo),
-/// archiviata prima di questa funzione o senza lista dei tracker.
+/// Unknown count: page imported from Common Crawl (text only), stored
+/// before this feature existed, or without a tracker list.
 pub const UNKNOWN: i64 = -1;
 
-/// Domini traccianti e regole sui percorsi, pronti per il confronto.
+/// Tracking domains and path rules, ready for matching.
 #[derive(Default)]
 pub struct List {
     domains: HashSet<String>,
@@ -29,7 +29,7 @@ pub struct List {
 }
 
 impl List {
-    /// Dalle righe della lista ridotta (vedi easylist::reduce).
+    /// From the lines of the reduced list (see easylist::reduce).
     pub fn from_lines<'a>(lines: impl IntoIterator<Item = &'a str>) -> Self {
         let mut l = List::default();
         for line in lines.into_iter().map(str::trim).filter(|x| !x.is_empty() && !x.starts_with('#')) {
@@ -48,7 +48,7 @@ impl List {
         l
     }
 
-    /// La lista salvata nella cartella dei dati, se c'è.
+    /// The list saved in the data directory, if there is one.
     pub fn load(data: &Path) -> Option<Self> {
         let text = std::fs::read_to_string(data.join(LIST)).ok()?;
         let l = List::from_lines(text.lines());
@@ -63,7 +63,7 @@ impl List {
         self.domains.len() + self.paths.values().map(Vec::len).sum::<usize>()
     }
 
-    /// Vero se l'indirizzo è di un tracker secondo la lista.
+    /// True if the address belongs to a tracker according to the list.
     pub fn matches(&self, u: &Url) -> bool {
         let Some(host) = u.host_str() else { return false };
         let host = host.to_ascii_lowercase();
@@ -74,7 +74,7 @@ impl List {
         if suffixes.iter().any(|s| self.domains.contains(s)) {
             return true;
         }
-        // Il resto dell'indirizzo dopo il nome del sito: porta, percorso, domanda.
+        // The rest of the address after the host name: port, path, query.
         let s = u.as_str();
         let rest = s.find(host.as_str()).map(|i| &s[i + host.len()..]).unwrap_or("");
         suffixes
@@ -85,14 +85,14 @@ impl List {
     }
 }
 
-/// Secondi livelli usati come suffissi pubblici sotto i domini nazionali
-/// (co.uk, com.br, gov.it…): bastano per distinguere i siti fra loro.
+/// Second levels used as public suffixes under country domains
+/// (co.uk, com.br, gov.it…): enough to tell sites apart.
 const SECOND_LEVEL: &[&str] = &[
     "ac", "co", "com", "edu", "gob", "go", "gov", "gouv", "ltd", "me", "mil", "ne", "net", "nhs", "nic", "nom",
     "or", "org", "plc", "sch", "asso", "info", "biz",
 ];
 
-/// Il sito di un nome (dominio registrabile, in modo approssimato):
+/// The site of a host name (registrable domain, approximately):
 /// "www.repubblica.it" → "repubblica.it", "news.bbc.co.uk" → "bbc.co.uk".
 pub fn site(host: &str) -> String {
     let host = host.split(':').next().unwrap_or(host).trim_end_matches('.').to_ascii_lowercase();
@@ -108,8 +108,8 @@ pub fn site(host: &str) -> String {
     labels[n.saturating_sub(keep)..].join(".")
 }
 
-/// Siti traccianti distinti fra le risorse di una pagina che stanno su un altro
-/// sito, in ordine alfabetico.
+/// Distinct tracking sites among the resources of a page that live on another
+/// site, in alphabetical order.
 pub fn found(page: &Url, resources: &[Url], list: &List) -> Vec<String> {
     let own = site(page.host_str().unwrap_or(""));
     let mut out: BTreeSet<String> = BTreeSet::new();
@@ -123,9 +123,9 @@ pub fn found(page: &Url, resources: &[Url], list: &List) -> Vec<String> {
     out.into_iter().collect()
 }
 
-/// Fattore di ordinamento per una pagina con `n` tracker: 1 se non ne ha o se
-/// non si sa (n < 0), poi scende piano col logaritmo: con peso 0,15 vale circa
-/// 0,91 con un tracker, 0,83 con tre, 0,74 con dieci.
+/// Ranking factor for a page with `n` trackers: 1 if it has none or if it is
+/// unknown (n < 0), then it decreases slowly with the logarithm: with weight 0.15
+/// it is about 0.91 with one tracker, 0.83 with three, 0.74 with ten.
 pub fn factor(weight: f32, n: i64) -> f32 {
     if weight <= 0.0 || n <= 0 {
         return 1.0;
@@ -146,7 +146,7 @@ mod tests {
     }
 
     #[test]
-    fn siti() {
+    fn sites() {
         assert_eq!(site("www.repubblica.it"), "repubblica.it");
         assert_eq!(site("news.bbc.co.uk"), "bbc.co.uk");
         assert_eq!(site("esempio.com.br:8080"), "esempio.com.br");
@@ -156,11 +156,11 @@ mod tests {
     }
 
     #[test]
-    fn confronto_con_la_lista() {
+    fn matching_against_the_list() {
         let l = list();
         assert!(l.matches(&u("https://www.google-analytics.com/analytics.js")));
         assert!(l.matches(&u("https://stats.g.doubleclick.net/x")));
-        assert!(!l.matches(&u("https://ok.doubleclick.net/x")), "eccezione");
+        assert!(!l.matches(&u("https://ok.doubleclick.net/x")), "exception");
         assert!(l.matches(&u("https://www.facebook.com/tr?id=1&ev=PageView")));
         assert!(!l.matches(&u("https://www.facebook.com/esempio")));
         assert!(l.matches(&u("https://connect.facebook.net/it_IT/fbds.js")));
@@ -170,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn solo_terze_parti_e_distinti() {
+    fn only_third_parties_and_distinct() {
         let l = list();
         let page = u("https://www.google-analytics.com/blog/");
         let res = vec![
@@ -180,12 +180,12 @@ mod tests {
             u("https://td.doubleclick.net/b"),
             u("https://cdn.esempio.it/app.js"),
         ];
-        // Lo script del sito stesso non conta; i due di doubleclick.net contano una volta.
+        // The site's own script does not count; the two from doubleclick.net count once.
         assert_eq!(found(&page, &res, &l), vec!["doubleclick.net", "googletagmanager.com"]);
     }
 
     #[test]
-    fn fattore_dolce() {
+    fn gentle_factor() {
         assert_eq!(factor(0.15, -1), 1.0);
         assert_eq!(factor(0.15, 0), 1.0);
         assert_eq!(factor(0.0, 9), 1.0);
@@ -194,9 +194,9 @@ mod tests {
         assert!((a - 0.906).abs() < 0.01);
     }
 
-    /// Dalla pagina HTML al conteggio, come nel crawler.
+    /// From the HTML page to the count, as in the crawler.
     #[test]
-    fn conteggio_su_una_pagina() {
+    fn count_on_a_page() {
         let l = List::from_lines(["google-analytics.com", "googletagmanager.com", "hotjar.com", "facebook.com/tr?", "doubleclick.net"]);
         let html = r#"<html><head><title>Notizia</title>
             <script async src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>
@@ -211,7 +211,7 @@ mod tests {
         let page = u("https://www.esempio.it/notizia");
         let p = crate::parse::parse(html, &page);
         assert_eq!(found(&page, &p.resources, &l), vec!["facebook.com", "google-analytics.com", "googletagmanager.com", "hotjar.com"]);
-        // Una pagina pulita: zero tracker, non «non si sa».
+        // A clean page: zero trackers, not "unknown".
         let clean = crate::parse::parse(r#"<html><body><p>Solo testo.</p><img src="/logo.png"></body></html>"#, &page);
         assert!(found(&page, &clean.resources, &l).is_empty());
     }

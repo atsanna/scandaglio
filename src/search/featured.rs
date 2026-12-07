@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Snippet in evidenza: per le domande ("chi è…", "how does…"), la frase dei
-//! primi risultati che contiene più parole della domanda.
+//! Featured snippet: for questions ("chi è…", "how does…"), the sentence of the
+//! top results that contains the most words of the question.
 
 use super::{Engine, STOPWORDS};
 use crate::web::esc;
@@ -10,21 +10,21 @@ use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Featured {
-    /// HTML sicuro: testo escapato con le parole della domanda in <b>.
+    /// Safe HTML: escaped text with the question's words in <b>.
     pub html: String,
     pub url: String,
     pub title: String,
     pub host: String,
 }
 
-/// Parole con cui comincia una domanda.
+/// Words a question starts with.
 const STARTERS: &[&str] = &[
     "chi", "cosa", "cos", "che", "come", "quando", "dove", "perché", "perche", "quanto", "quanti", "quanta",
     "quale", "quali", "what", "who", "how", "why", "when", "where", "which", "qui", "quoi", "comment",
     "pourquoi", "quand", "où", "wer", "was", "wie", "warum", "wann", "wo", "qué", "quién", "cómo", "cuándo", "dónde",
 ];
 
-/// Parole della domanda che non aiutano a trovare la risposta.
+/// Question words that don't help find the answer.
 const IGNORED: &[&str] = &["define", "is", "are", "does", "do", "è", "e", "sono", "significa", "significato", "porque", "quel", "quelle"];
 
 pub fn is_question(q: &str) -> bool {
@@ -33,7 +33,7 @@ pub fn is_question(q: &str) -> bool {
     q.trim_end().ends_with('?') || STARTERS.contains(&first) || first.starts_with("define:")
 }
 
-/// Le parole che contano della domanda, in forma corta per tollerare le flessioni.
+/// The meaningful words of the question, shortened to tolerate inflections.
 fn content_terms(e: &Engine, words: &[String]) -> Vec<String> {
     let mut v: Vec<String> = Vec::new();
     for w in words {
@@ -55,13 +55,13 @@ fn sentences(body: &str) -> Vec<&str> {
 }
 
 impl Engine {
-    /// `docs`: (testo, url, titolo, sito) dei primi risultati, in ordine.
+    /// `docs`: (text, url, title, site) of the top results, in order.
     pub(crate) fn featured(&self, words: &[String], docs: &[(String, String, String, String)]) -> Option<Featured> {
         let terms = content_terms(self, words);
         if terms.is_empty() {
             return None;
         }
-        let mut best: Option<(f32, usize, usize)> = None; // punteggio, documento, frase
+        let mut best: Option<(f32, usize, usize)> = None; // score, document, sentence
         let mut all: Vec<Vec<&str>> = Vec::new();
         for (d, (body, ..)) in docs.iter().enumerate() {
             let sents = sentences(body);
@@ -107,7 +107,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn domande() {
+    fn questions() {
         assert!(is_question("chi è il presidente della repubblica"));
         assert!(is_question("cos'è il PageRank"));
         assert!(is_question("how does photosynthesis work"));

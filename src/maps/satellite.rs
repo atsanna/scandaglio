@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Immagini satellitari dei pacchetti: il mosaico Sentinel-2 2021 di ESA
-//! WorldCover (10 m, CC BY 4.0, «© ESA WorldCover project / Contains modified
-//! Copernicus Sentinel data (2021)»): le celle 1°×1° del paese si scaricano dal
-//! bucket pubblico in una cartella di lavoro (in parallelo, poi si cancellano),
-//! GDAL le riproietta con tutti i core in tile WEBP allo zoom 14 (trasparenti dove
-//! non ci sono dati) e calcola gli zoom più bassi: tiles/sat-<PAESE>.mbtiles.
-//! Serve GDAL installato (gdal-bin).
+//! Satellite imagery for the packages: the ESA WorldCover 2021 Sentinel-2 mosaic
+//! (10 m, CC BY 4.0, "© ESA WorldCover project / Contains modified Copernicus
+//! Sentinel data (2021)"): the country's 1°×1° cells are downloaded from the
+//! public bucket into a working folder (in parallel, then deleted), GDAL
+//! reprojects them on all cores into WEBP tiles at zoom 14 (transparent where
+//! there is no data) and computes the lower zooms: tiles/sat-<COUNTRY>.mbtiles.
+//! Requires GDAL installed (gdal-bin).
 
 use super::packages::Package;
 use anyhow::{bail, Context, Result};
@@ -22,7 +22,7 @@ pub const ATTRIBUTION: &str = "© ESA WorldCover project / Contains modified Cop
 const MIN_ZOOM: u8 = 5;
 const MAX_ZOOM: u8 = 14;
 
-/// Raccoglie le tile z/x/y.webp di gdal2tiles in un MBTiles (righe TMS dal basso).
+/// Collects the z/x/y.webp tiles from gdal2tiles into an MBTiles file (TMS rows, counted from the bottom).
 fn pack(dir: &Path, out: &Path, bbox: [f64; 4]) -> Result<usize> {
     let _ = std::fs::remove_file(out);
     let mut db = rusqlite::Connection::open(out)?;
@@ -65,12 +65,12 @@ pub fn file(data: &Path, code: &str) -> PathBuf {
     super::packages::tiles_dir(data).join(format!("sat-{code}.mbtiles"))
 }
 
-/// Nome della cella 1°×1° col vertice sud-ovest in (lat, lon): N41E012, S05W070.
+/// Name of the 1°×1° cell whose south-west corner is at (lat, lon): N41E012, S05W070.
 fn cell(lat: i32, lon: i32) -> String {
     format!("{}{:02}{}{:03}", if lat >= 0 { 'N' } else { 'S' }, lat.abs(), if lon >= 0 { 'E' } else { 'W' }, lon.abs())
 }
 
-/// I file del bucket che toccano il riquadro del pacchetto (le celle di solo mare non esistono).
+/// The bucket files that touch the package's bounding box (sea-only cells do not exist).
 async fn cells(client: &reqwest::Client, p: &Package) -> Result<Vec<String>> {
     let [w, s, e, n] = p.bbox;
     let mut out = Vec::new();
@@ -99,14 +99,14 @@ async fn run(args: &[&str]) -> Result<()> {
         .env("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
         .status()
         .await
-        .with_context(|| format!("{} non avviato: serve GDAL (gdal-bin)", args[0]))?;
+        .with_context(|| format!("{} did not start: GDAL is required (gdal-bin)", args[0]))?;
     if !status.success() {
-        bail!("{} terminato con errore ({status})", args[0]);
+        bail!("{} exited with an error ({status})", args[0]);
     }
     Ok(())
 }
 
-/// Scarica una cella nella cartella di lavoro (se non c'è già, da un tentativo precedente).
+/// Downloads a cell into the working folder (unless it is already there from a previous attempt).
 async fn fetch(client: &reqwest::Client, url: &str, dir: &Path) -> Result<PathBuf> {
     let dest = dir.join(url.rsplit('/').next().unwrap_or("cella.tif"));
     if !dest.exists() {
@@ -115,14 +115,14 @@ async fn fetch(client: &reqwest::Client, url: &str, dir: &Path) -> Result<PathBu
     Ok(dest)
 }
 
-/// Costruisce sat-<PAESE>.mbtiles; il file nuovo sostituisce il vecchio solo alla fine.
+/// Builds sat-<COUNTRY>.mbtiles; the new file replaces the old one only at the end.
 pub async fn build(data: &Path, p: &Package) -> Result<()> {
     let client = super::fetch::client()?;
     let list = cells(&client, p).await?;
     if list.is_empty() {
-        bail!("nessuna immagine WorldCover per {}", p.code);
+        bail!("no WorldCover imagery for {}", p.code);
     }
-    info!("satellite {}: {} celle WorldCover", p.code, list.len());
+    info!("satellite {}: {} WorldCover cells", p.code, list.len());
     let dest = file(data, p.code);
     let work = dest.with_extension("lavoro");
     std::fs::create_dir_all(&work)?;
@@ -133,7 +133,7 @@ pub async fn build(data: &Path, p: &Package) -> Result<()> {
         local.push(path?.to_string_lossy().into_owned());
         done += 1;
         if done % 10 == 0 || done == list.len() {
-            info!("satellite {}: scaricate {done}/{} celle", p.code, list.len());
+            info!("satellite {}: downloaded {done}/{} cells", p.code, list.len());
         }
     }
     drop(downloads);
@@ -144,21 +144,21 @@ pub async fn build(data: &Path, p: &Package) -> Result<()> {
     let mut args = vec!["gdalbuildvrt", "-q", "-b", "1", "-b", "2", "-b", "3", "-srcnodata", "0", "-vrtnodata", "0", &src];
     args.extend(local.iter().map(String::as_str));
     run(&args).await?;
-    // Riflettanza 0–0,25 in 1–255 con un po' di gamma: colori naturali; 0 resta «nessun dato».
+    // Reflectance 0–0.25 mapped to 1–255 with a little gamma: natural colours; 0 stays "no data".
     run(&["gdal_translate", "-q", "-of", "VRT", "-ot", "Byte", "-scale", "0", "2500", "1", "255", "-exponent", "0.75", "-a_nodata", "0", &src, &byte]).await?;
-    // gdal2tiles riproietta e taglia in tile WEBP con un processo per core,
-    // scrivendo ogni tile una volta sola (gdalwarp verso MBTiles riscriveva di
-    // continuo le tile a metà, su un core solo).
+    // gdal2tiles reprojects and cuts into WEBP tiles with one process per core,
+    // writing each tile only once (gdalwarp to MBTiles kept rewriting
+    // half-finished tiles, on a single core).
     let dir = w("tile");
     let _ = std::fs::remove_dir_all(&dir);
     let procs = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).to_string();
     let zooms = format!("{MIN_ZOOM}-{MAX_ZOOM}");
-    info!("satellite {}: tile dallo zoom {MIN_ZOOM} al {MAX_ZOOM} con {procs} processi", p.code);
+    info!("satellite {}: tiles from zoom {MIN_ZOOM} to {MAX_ZOOM} with {procs} processes", p.code);
     run(&["gdal2tiles", "-q", "--xyz", "-z", &zooms, "--processes", &procs, "-r", "bilinear", "--tiledriver=WEBP", "--webp-quality=75", "-x", "-w", "none", "-a", "0", &byte, &dir]).await?;
-    info!("satellite {}: raccolgo le tile in un archivio", p.code);
+    info!("satellite {}: collecting the tiles into an archive", p.code);
     let (d2, o2, b2) = (PathBuf::from(&dir), PathBuf::from(&out), p.bbox);
     let n = tokio::task::spawn_blocking(move || pack(&d2, &o2, b2)).await??;
-    info!("satellite {}: {n} tile", p.code);
+    info!("satellite {}: {n} tiles", p.code);
     std::fs::remove_dir_all(&dir)?;
     std::fs::rename(&out, &dest)?;
     std::fs::remove_dir_all(&work)?;
@@ -169,7 +169,7 @@ pub async fn build(data: &Path, p: &Package) -> Result<()> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn nomi_delle_celle() {
+    fn cell_names() {
         assert_eq!(super::cell(41, 12), "N41E012");
         assert_eq!(super::cell(-5, -70), "S05W070");
     }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Luoghi da GeoNames (CC BY 4.0): l'Italia completa (IT.zip) e le città del
-//! mondo con più di 500 abitanti (cities500.zip), in data/mappe/places.db con
-//! ricerca a testo completo su nome, nome senza accenti e nomi alternativi.
+//! Places from GeoNames (CC BY 4.0): the whole of Italy (IT.zip) and the world's
+//! towns with more than 500 inhabitants (cities500.zip), in data/mappe/places.db
+//! with full-text search on name, name without accents and alternate names.
 
 use anyhow::{Context, Result};
 use rusqlite::{OptionalExtension, params, Connection};
@@ -18,18 +18,18 @@ pub struct Place {
     pub name: String,
     pub lat: f64,
     pub lon: f64,
-    /// Classe e codice GeoNames (P.PPL città, H.LK lago, T.MT monte…).
+    /// GeoNames class and code (P.PPL town, H.LK lake, T.MT mountain…).
     pub kind: String,
     pub country: String,
     pub population: i64,
 }
 
 
-/// Indirizzo di un file di GeoNames (paese o staterello: «IT», «SM»…).
+/// URL of a GeoNames file (country or microstate: "IT", "SM"…).
 pub fn source_url(f: &str) -> String {
     format!("{BASE}/{f}.zip")
 }
-/// Scarica e importa i file indicati (per esempio ["IT", "cities500"]) in places.db.
+/// Downloads and imports the given files (for example ["IT", "cities500"]) into places.db.
 pub async fn import(dir: &Path, files: &[String]) -> Result<usize> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
     let tmp = dir.join("places.db.part");
@@ -46,7 +46,7 @@ pub async fn import(dir: &Path, files: &[String]) -> Result<usize> {
         let url = source_url(f);
         let zip_bytes = client.get(&url).send().await?.error_for_status()?.bytes().await?;
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes.to_vec()))?;
-        let mut file = zip.by_name(&format!("{f}.txt")).with_context(|| format!("{f}.txt non trovato nello zip"))?;
+        let mut file = zip.by_name(&format!("{f}.txt")).with_context(|| format!("{f}.txt not found in the zip"))?;
         let mut text = String::new();
         file.read_to_string(&mut text)?;
         let tx = db.transaction()?;
@@ -70,13 +70,13 @@ pub async fn import(dir: &Path, files: &[String]) -> Result<usize> {
             }
         }
         tx.commit()?;
-        info!("mappe: {f}, {n} luoghi");
+        info!("maps: {f}, {n} places");
         total += n;
-        // Nomi nelle lingue dell'interfaccia (Roma, Rome, Rom…): solo per i file di un paese.
+        // Names in the interface languages (Roma, Rome, Rom…): only for country files.
         if f.len() == 2 {
             match local_names(&client, &mut db, f).await {
-                Ok(k) => info!("mappe: {f}, {k} nomi nelle lingue dell'interfaccia"),
-                Err(e) => tracing::warn!("mappe: nomi alternativi di {f} non scaricati: {e:#}"),
+                Ok(k) => info!("maps: {f}, {k} names in the interface languages"),
+                Err(e) => tracing::warn!("maps: alternate names of {f} not downloaded: {e:#}"),
             }
         }
     }
@@ -86,16 +86,16 @@ pub async fn import(dir: &Path, files: &[String]) -> Result<usize> {
     Ok(total)
 }
 
-/// Lingue dell'interfaccia di cui si tengono i nomi dei luoghi.
+/// Interface languages whose place names are kept.
 const UI_LANGS: [&str; 6] = ["it", "en", "fr", "de", "es", "pt"];
 
-/// Scarica i nomi alternativi del paese (alternatenames/<CC>.zip di GeoNames) e
-/// tiene quelli nelle lingue dell'interfaccia, senza nomi storici o colloquiali.
+/// Downloads the country's alternate names (GeoNames alternatenames/<CC>.zip) and
+/// keeps those in the interface languages, without historic or colloquial names.
 async fn local_names(client: &reqwest::Client, db: &mut Connection, cc: &str) -> Result<usize> {
     let url = format!("{BASE}/alternatenames/{cc}.zip");
     let zip_bytes = client.get(&url).send().await?.error_for_status()?.bytes().await?;
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes.to_vec()))?;
-    let mut file = zip.by_name(&format!("{cc}.txt")).with_context(|| format!("{cc}.txt non trovato nello zip"))?;
+    let mut file = zip.by_name(&format!("{cc}.txt")).with_context(|| format!("{cc}.txt not found in the zip"))?;
     let mut text = String::new();
     file.read_to_string(&mut text)?;
     let tx = db.transaction()?;
@@ -103,7 +103,7 @@ async fn local_names(client: &reqwest::Client, db: &mut Connection, cc: &str) ->
     {
         let mut ins = tx.prepare("INSERT INTO local(id, lang, name, pref) VALUES (?1, ?2, ?3, ?4)")?;
         for line in text.lines() {
-            // alternateNameId, geonameid, lingua, nome, preferito, breve, colloquiale, storico, …
+            // alternateNameId, geonameid, language, name, preferred, short, colloquial, historic, …
             let c: Vec<&str> = line.split('\t').collect();
             if c.len() < 8 || !UI_LANGS.contains(&c[2]) || c[6] == "1" || c[7] == "1" {
                 continue;
@@ -117,8 +117,8 @@ async fn local_names(client: &reqwest::Client, db: &mut Connection, cc: &str) ->
     Ok(n)
 }
 
-/// Espressione SQL del nome nella lingua ?L (il preferito, poi il più corto), se
-/// places.db ha i nomi locali; altrimenti il nome di GeoNames.
+/// SQL expression for the name in language ?L (the preferred one, then the
+/// shortest), if places.db has the local names; otherwise the GeoNames name.
 fn name_sql(db: &Connection, lang_param: &str) -> String {
     let has = db.query_row("SELECT 1 FROM sqlite_master WHERE name = 'local'", [], |_| Ok(())).is_ok();
     if has {
@@ -128,9 +128,9 @@ fn name_sql(db: &Connection, lang_param: &str) -> String {
     }
 }
 
-/// Il nome nella lingua `lang` del centro abitato chiamato `city` più vicino al
-/// punto (entro mezzo grado): per mostrare il comune di un indirizzo o di un punto
-/// di interesse nella lingua attiva («Bolzano» → «Bozen»).
+/// The name in language `lang` of the populated place called `city` nearest to
+/// the point (within half a degree): to show the municipality of an address or
+/// point of interest in the active language ("Bolzano" → "Bozen").
 pub fn localize(db: &Connection, city: &str, lat: f64, lon: f64, lang: &str) -> Result<Option<String>> {
     let terms: Vec<String> = city.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect();
     if terms.is_empty() {
@@ -146,8 +146,8 @@ pub fn localize(db: &Connection, city: &str, lat: f64, lon: f64, lang: &str) -> 
     Ok(st.query_row(params![terms.join(" "), city.trim(), lat, lon, lang], |r| r.get::<_, String>(0)).optional()?)
 }
 
-/// Luoghi che corrispondono alla ricerca: prima le città e i luoghi più abitati,
-/// poi quelli del paese preferito.
+/// Places matching the search: first towns and the most populated places, then
+/// those in the preferred country.
 pub fn search(db: &Connection, q: &str, country: &str, lang: &str, allowed: &[&str], limit: usize) -> Result<Vec<Place>> {
     let terms: Vec<String> = q.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect();
     if terms.is_empty() {
@@ -168,10 +168,10 @@ pub fn search(db: &Connection, q: &str, country: &str, lang: &str, allowed: &[&s
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Il comune (o la città) di un punto: fra i centri abitati con popolazione nota
-/// entro circa 25 km, quello con la distanza più piccola pesata sulla grandezza
-/// (così vicino al Pantheon vince Roma e non la Città del Vaticano). Frazioni,
-/// quartieri e località (PPLX, PPLL…) restano fuori.
+/// The municipality (or town) of a point: among the populated places with a known
+/// population within about 25 km, the one with the smallest distance weighted by
+/// size (so near the Pantheon Rome wins, not Vatican City). Hamlets,
+/// neighbourhoods and localities (PPLX, PPLL…) are left out.
 pub fn nearest_town(db: &Connection, lat: f64, lon: f64, lang: &str) -> Result<Option<String>> {
     let name = name_sql(db, "?3");
     let mut st = db.prepare_cached(&format!(

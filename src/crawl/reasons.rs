@@ -1,36 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Perché un indirizzo non è entrato nell'archivio: codici salvati nella tabella
-//! skips e mostrati (tradotti) dall'amministrazione. Formato: codice[:dettaglio].
+//! Why an address did not make it into the store: codes saved in the skips
+//! table and shown (translated) by the admin panel. Format: code[:detail].
 
 use super::Crawler;
 use crate::store::DbMsg;
 
-/// La pagina chiede di non essere indicizzata (meta robots noindex).
+/// The page asks not to be indexed (meta robots noindex).
 pub(crate) const NOINDEX: &str = "noindex";
-/// Testo troppo breve per essere utile.
+/// Text too short to be useful.
 pub(crate) const SHORT: &str = "short";
-/// Limite di pagine (totale o per sito) raggiunto.
+/// Page limit (total or per site) reached.
 pub(crate) const LIMIT: &str = "limit";
-/// Vietata da robots.txt.
+/// Disallowed by robots.txt.
 pub(crate) const ROBOTS: &str = "robots";
-/// Il sito non risponde (robots.txt non raggiungibile).
+/// The site does not respond (robots.txt unreachable).
 pub(crate) const UNREACHABLE: &str = "unreachable";
-/// Non è una pagina HTML né un documento leggibile, o è troppo grande.
+/// Not an HTML page nor a readable document, or too large.
 pub(crate) const NOT_HTML: &str = "not_html";
-/// La stessa pagina è già arrivata da un altro indirizzo (reindirizzamento).
+/// The same page already arrived from another address (redirect).
 pub(crate) const DUPLICATE: &str = "duplicate";
-/// La pagina dichiara un altro indirizzo come canonico, scaricato al suo posto.
+/// The page declares another address as canonical, fetched in its place.
 pub(crate) const CANONICAL: &str = "canonical";
-/// La pagina rimanda subito a un'altra (meta refresh).
+/// The page immediately redirects to another (meta refresh).
 pub(crate) const REFRESH: &str = "refresh";
 
-/// Codice per una risposta HTTP diversa da 200.
+/// Code for an HTTP response other than 200.
 pub(crate) fn http(status: u16) -> String {
     format!("http:{status}")
 }
 
-/// Codice per un errore di rete: dns, timeout, connect o altro.
+/// Code for a network error: dns, timeout, connect or other.
 pub(crate) fn network(err: &str) -> String {
     let e = err.to_lowercase();
     let kind = if e.contains("dns") || e.contains("resolve") || e.contains("lookup") {
@@ -46,7 +46,7 @@ pub(crate) fn network(err: &str) -> String {
 }
 
 impl Crawler {
-    /// Annota il motivo per cui l'indirizzo `id` non è stato archiviato.
+    /// Records why the address `id` was not stored.
     pub(crate) fn why(&self, id: i64, reason: impl Into<String>) {
         let _ = self.db.send(DbMsg::Reason { id, reason: reason.into() });
     }
@@ -57,7 +57,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn codici() {
+    fn codes() {
         assert_eq!(http(404), "http:404");
         assert_eq!(network("error sending request: dns error: failed to lookup address"), "network:dns");
         assert_eq!(network("operation timed out"), "network:timeout");

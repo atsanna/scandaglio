@@ -287,12 +287,12 @@ r17.d = "Published before that date."
 r18.q = "!w rome"
 r18.d = "Shortcut: opens the search directly on another site (!w Wikipedia, !gh GitHub, !osm OpenStreetMap…)."
 tools = "Tools"
-tools_p1 = '''Below the search box, on the results page: <b>date</b> (past hour, 24 hours, week, month, year), <b>language</b> and <b>verbatim</b>, which searches for the words exactly as you type them, with no word forms or corrections. The date filter only considers pages that state when they were published. To combine everything in one form, use <a href="/avanzata">Advanced search</a>.'''
+tools_p1 = '''Below the search box, on the results page: <b>date</b> (past hour, 24 hours, week, month, year), <b>language</b> and <b>verbatim</b>, which searches for the words exactly as you type them, with no word forms or corrections. The date filter only considers pages that state when they were published. To combine everything in one form, use <a href="/advanced">Advanced search</a>.'''
 tools_p2 = '''The <b>⋮</b> menu next to each result offers the <b>cached</b> copy (the stored text, with your search words highlighted), <b>similar pages</b> and more results from the same site. <b>I'm Feeling Lucky</b>, on the home page, opens the first result directly.'''
 tabs = "Tabs, meaning, answers"
 tabs_p = '''Below the search box you can choose between all results, <b>Images</b>, <b>News</b> (pages from the last 90 days, newest first) and <b>Videos</b>. <b>Semantic search</b> also ranks results by meaning and, if no page contains the words you searched for, suggests pages with a similar meaning. At the top you may see calculations and conversions, the sentence that answers a question, the Wikipedia panel and, if enabled by whoever runs the engine, an AI-generated answer with sources.'''
 ranking = "How results are ranked"
-ranking_p = '''Each page gets a relevance score (BM25) computed separately for the title, headings, URL, description, text and the words of the links pointing to it: the title and links weigh more. The score is then adjusted by the page's importance in the link graph (PageRank), by the depth of its URL and, if you chose one in <a href="/impostazioni">Settings</a>, by the preferred language. Each site appears at most twice at the top, so results stay varied.'''
+ranking_p = '''Each page gets a relevance score (BM25) computed separately for the title, headings, URL, description, text and the words of the links pointing to it: the title and links weigh more. The score is then adjusted by the page's importance in the link graph (PageRank), by the depth of its URL and, if you chose one in <a href="/settings">Settings</a>, by the preferred language. Each site appears at most twice at the top, so results stay varied.'''
 languages = "Languages"
 languages_p = '''Case and accents don't matter. In 18 languages, search also finds word forms: “cats” finds “cat”. Chinese and Japanese are searched by sequences of characters. If no page contains all the words, pages containing some of them appear; if a word looks misspelled, “Did you mean” appears.'''
 
@@ -529,7 +529,7 @@ none = "No places found."
 population = "Population"
 search_web = "Search the web"
 disabled = "Maps are not enabled on this engine."
-missing = "The map data has not been downloaded yet: the engine's administrator can do it from the admin panel or with «scandaglio mappe»."
+missing = "The map data has not been downloaded yet: the engine's administrator can do it from the admin panel or with «scandaglio maps»."
 
 [maps.kind]
 X = "Address"
@@ -596,7 +596,7 @@ index = "Package index"
 search_in = "Search {name}"
 
 [license]
-# Pagina /licenza e link «Codice sorgente» (AGPL, sezione 13).
+# Pagina /license e link «Codice sorgente» (AGPL, sezione 13).
 footer = "Source code"
 title = "License and source code"
 intro = "Scandaglio is free software: you can use, study, change and redistribute it under the GNU Affero General Public License, version 3 or (at your option) any later version."

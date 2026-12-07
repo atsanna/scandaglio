@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Panoramica: indice, archivio del crawler, esecuzioni, lingue, pesi attivi,
-//! tracker e qualità dei testi.
+//! Overview: index, crawler archive, runs, languages, active weights,
+//! trackers and text quality.
 
 use super::data::{self, Counts};
 use super::format::{bytes, date, dec, duration, int, time};
@@ -30,7 +30,7 @@ fn build_info(state: &AdminState) -> Option<BuildInfo> {
 fn archive_section(l: L, c: &Counts) -> String {
     let max = [c.stored, c.skipped, c.duplicate, c.queued, c.offline].into_iter().max().unwrap_or(1).max(1) as u64;
     let n = |v: i64| int(v as u64, l);
-    // Le pagine dei pacchetti offline non sono lavoro del crawler: barra a parte, sotto le altre.
+    // Offline package pages are not the crawler's work: separate bar, below the others.
     let offline = if c.offline > 0 {
         format!(
             r#"<p class="sub">{}</p><div class="bars">{}</div>"#,
@@ -112,7 +112,7 @@ fn langs_section(l: L, langs: &[(String, u32)], total: u64) -> String {
     )
 }
 
-/// Spazio su disco: dati divisi per parte, cartelle in più, spazio libero.
+/// Disk space: data split by part, extra folders, free space.
 fn disk_section(l: L, d: &super::disk::Disk) -> String {
     let max = d.parts.iter().chain(&d.extra).map(|i| i.bytes).max().unwrap_or(1).max(1);
     let row = |i: &super::disk::Item| {
@@ -137,7 +137,7 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap) -> H
     shell(&ui, l.t("admin.nav.overview"), "/", &body, None)
 }
 
-/// Cifre in testa e scheda dell'ultima indicizzazione.
+/// Headline figures and card of the latest indexing.
 fn index_cards(state: &AdminState, l: L, e: &Engine, counts: &Counts) -> String {
     let s = e.stats();
     let build = build_info(state).unwrap_or_default();
@@ -159,7 +159,7 @@ fn index_cards(state: &AdminState, l: L, e: &Engine, counts: &Counts) -> String 
         figure(&int(counts.queued as u64, l), t("fig_queued")),
         figure(&format!("{boosted} / {excluded}"), t("fig_boosts")),
     );
-    // Senza password l'amministrazione è sicura solo in locale: lo si ricorda.
+    // Without a password the administration is safe only locally: remind the user.
     if super::auth::stored(&state.ctx.data).is_none() {
         h.push_str(&format!(r#"<p class="flash warn" role="status">{}</p>"#, crate::web::esc(l.t("admin.auth.nopass"))));
     }
@@ -181,7 +181,7 @@ fn index_cards(state: &AdminState, l: L, e: &Engine, counts: &Counts) -> String 
     h
 }
 
-/// Avviso di mappe più recenti (dall'ultimo controllo giornaliero, maps::updates).
+/// Notice of newer maps (from the latest daily check, maps::updates).
 fn map_updates(state: &AdminState, l: L) -> String {
     if !crate::config::current().maps.update_check {
         return String::new();
@@ -194,7 +194,7 @@ fn map_updates(state: &AdminState, l: L) -> String {
         items.push_str(&format!("<li>{}</li>", esc(&l.f(&format!("admin.updates.{}", u.kind), &[("pkg", &pkg), ("local", &local), ("remote", &remote)]))));
     }
     format!(
-        r#"<div class="flash ok"><b>{}</b><ul>{items}</ul><p>{} <a href="/lavori">{}</a> · <span class="muted small">{}</span></p></div>"#,
+        r#"<div class="flash ok"><b>{}</b><ul>{items}</ul><p>{} <a href="/jobs">{}</a> · <span class="muted small">{}</span></p></div>"#,
         l.t("admin.updates.title"),
         esc(&l.f("admin.updates.action", &[("page", &l.t("admin.nav.jobs")), ("card", &l.t("admin.maps.title")), ("check", &l.t("admin.maps.refresh"))])),
         l.t("admin.maps.title"),
@@ -205,7 +205,7 @@ fn map_updates(state: &AdminState, l: L) -> String {
 fn render(state: &AdminState, l: L) -> String {
     let engine = state.engine();
     let conn = data::open_ro(&state.crawl_db()).ok().flatten();
-    // Conteggi dall'ultima fotografia (stats_cache); la prima volta si calcolano qui.
+    // Counts from the latest snapshot (stats_cache); the first time they are computed here.
     let snap = state.stats.get();
     let counts = match &snap {
         Some(s) => s.counts.clone(),
@@ -224,7 +224,7 @@ fn render(state: &AdminState, l: L) -> String {
     }
     if let Some(job) = state.jobs.lock().unwrap().running_label() {
         h.push_str(&format!(
-            r#"<p class="flash ok">{} · <a href="/lavori">{}</a></p>"#,
+            r#"<p class="flash ok">{} · <a href="/jobs">{}</a></p>"#,
             esc(&l.f("admin.overview.running_job", &[("job", &l.t(&format!("admin.job.{job}")))])),
             l.t("admin.overview.follow")
         ));
@@ -241,7 +241,7 @@ fn render(state: &AdminState, l: L) -> String {
         h.push_str(&super::trackers_card::card(l, &s.trackers, counts.stored));
     }
     if let Some(e) = &engine {
-        // Mediane delle lingue più presenti (quelle che ne hanno una loro).
+        // Medians of the most common languages (those that have their own).
         let langs: Vec<(String, f32)> = e.stats().langs.iter().take(8).filter_map(|(c, _)| Some((c.clone(), e.quality_median(c)?))).collect();
         h.push_str(&super::quality_card::card(l, e.quality_stats(), e.stats().docs, &langs));
     }

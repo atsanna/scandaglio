@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Punteggi di qualità dei testi nel motore (data/quality.bin). All'apertura
-//! si calcola la pagina tipica (la mediana) di ogni lingua dell'indice, poi per
-//! ogni segmento un byte per documento col rapporto fra il suo punteggio e
-//! quello tipico della sua lingua: l'ordinamento lo legge come un campo veloce,
-//! senza cercare l'id, e lo trasforma in fattore con una tabella.
+//! Text quality scores in the engine (data/quality.bin). On open, the typical
+//! page (the median) of each language in the index is computed, then for each
+//! segment one byte per document with the ratio between its score and the
+//! typical one of its language: ranking reads it like a fast field, without
+//! looking up the id, and turns it into a factor through a table.
 
 use super::Engine;
 use crate::quality::file::{decode, Scores, NONE};
@@ -15,13 +15,13 @@ use tantivy::{DocAddress, DocId, Searcher, SegmentReader};
 
 pub(crate) struct QualityIndex {
     scores: Scores,
-    /// Mediana di ogni lingua (codice di lang_code) con abbastanza pagine.
+    /// Median of each language (lang_code code) with enough pages.
     medians: HashMap<u64, f32>,
-    /// Byte del rapporto di ogni documento, per segmento.
+    /// Ratio byte of each document, per segment.
     by_segment: Mutex<HashMap<SegmentId, Arc<Vec<u8>>>>,
 }
 
-/// Mediana di un istogramma dei byte dei punteggi.
+/// Median of a histogram of score bytes.
 fn median_of(hist: &[u64; 256]) -> Option<f32> {
     let n: u64 = hist.iter().sum();
     let mut seen = 0;
@@ -35,7 +35,7 @@ fn median_of(hist: &[u64; 256]) -> Option<f32> {
 }
 
 impl QualityIndex {
-    /// `min_pages`: pagine col punteggio perché una lingua abbia la sua mediana (0 = una sola per tutte).
+    /// `min_pages`: scored pages needed for a language to get its own median (0 = one for all).
     pub(crate) fn new(scores: Scores, searcher: &Searcher, min_pages: usize) -> Self {
         let mut hist: HashMap<u64, [u64; 256]> = HashMap::new();
         if min_pages > 0 {
@@ -62,7 +62,7 @@ impl QualityIndex {
         q
     }
 
-    /// I byte dei documenti di un segmento (preparati alla prima richiesta).
+    /// The bytes of a segment's documents (prepared on first request).
     fn segment(&self, seg: &SegmentReader) -> Arc<Vec<u8>> {
         if let Some(v) = self.by_segment.lock().unwrap().get(&seg.segment_id()) {
             return v.clone();
@@ -83,23 +83,23 @@ impl QualityIndex {
 }
 
 impl Engine {
-    /// Punteggi di qualità (None: file assente, classificatore spento o vuoto).
+    /// Quality scores (None: file missing, classifier disabled or empty).
     pub(crate) fn set_quality(&mut self, scores: Option<Scores>) {
         let searcher = self.reader.searcher();
         let min = crate::config::current().quality.per_language_min;
         self.quality = scores.filter(|s| !s.is_empty()).map(|s| QualityIndex::new(s, &searcher, min));
     }
 
-    /// Byte dei rapporti dei segmenti di `searcher`, per l'ordinamento.
+    /// Ratio bytes of the segments of `searcher`, for ranking.
     pub(crate) fn quality_segments(&self, searcher: &Searcher) -> Option<HashMap<SegmentId, Arc<Vec<u8>>>> {
         let q = self.quality.as_ref()?;
         Some(searcher.segment_readers().iter().map(|seg| (seg.segment_id(), q.segment(seg))).collect())
     }
 
-    /// Moltiplica i punteggi di `top` per il fattore di qualità (search.quality_weight).
-    /// Serve dopo la fusione con la ricerca semantica, che guarda solo le
-    /// posizioni: senza, il fattore varrebbe solo per l'ordine delle parole e
-    /// non per le pagine aggiunte perché affini.
+    /// Multiplies the scores of `top` by the quality factor (search.quality_weight).
+    /// Needed after the fusion with semantic search, which only looks at
+    /// positions: without it, the factor would apply only to the keyword ranking
+    /// and not to the pages added as related.
     pub(crate) fn apply_quality(&self, searcher: &Searcher, top: &mut [(f32, DocAddress)]) {
         let weight = crate::config::current().search.quality_weight;
         let Some(q) = self.quality.as_ref().filter(|_| weight > 0.0) else { return };
@@ -110,17 +110,17 @@ impl Engine {
         }
     }
 
-    /// Punteggio di una pagina, se calcolato.
+    /// Score of a page, if computed.
     pub fn quality_of(&self, id: u64) -> Option<f32> {
         self.quality.as_ref().and_then(|q| q.scores.get(id))
     }
 
-    /// Pagine col punteggio, mediana e pagine per fascia (0-1 … 4-5), se ci sono punteggi.
+    /// Scored pages, median and pages per band (0-1 … 4-5), if there are scores.
     pub fn quality_stats(&self) -> Option<(usize, f32, [u64; 5])> {
         self.quality.as_ref().map(|q| (q.scores.len(), q.scores.median, q.scores.histogram()))
     }
 
-    /// Mediana dei punteggi di una lingua, se ne ha una sua.
+    /// Median score of a language, if it has its own.
     pub fn quality_median(&self, lang: &str) -> Option<f32> {
         self.quality.as_ref().and_then(|q| q.medians.get(&crate::text::lang_code(lang)).copied())
     }
@@ -133,7 +133,7 @@ mod tests {
     use crate::search::{Engine, SearchOptions};
 
     #[test]
-    fn mediana_da_istogramma() {
+    fn median_from_histogram() {
         let mut h = [0u64; 256];
         assert_eq!(median_of(&h), None);
         h[encode(1.0) as usize] = 3;
@@ -141,10 +141,10 @@ mod tests {
         assert_eq!(median_of(&h), Some(1.0));
     }
 
-    /// Dall'archivio all'ordinamento: senza punteggi vince la pagina con più
-    /// parole cercate, con i punteggi quella giudicata migliore.
+    /// From the store to ranking: without scores the page with more searched
+    /// words wins, with scores the one judged better.
     #[test]
-    fn la_qualita_cambia_l_ordine() {
+    fn quality_changes_the_order() {
         let dir = std::env::temp_dir().join(format!("scandaglio-quality-search-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -164,18 +164,18 @@ mod tests {
         drop(c);
         crate::index::build(&dir).unwrap();
         let first = |e: &Engine| e.search("gatto", &SearchOptions { semantic: false, ..Default::default() }).unwrap().hits[0].id;
-        // Senza quality.bin la ricerca funziona come prima.
+        // Without quality.bin search works as before.
         let mut e = Engine::open(&dir.join("index")).unwrap();
         assert!(e.quality_stats().is_none());
         assert_eq!(first(&e), 1);
         e.set_quality(Some(Scores::from_pairs(vec![(1, encode(0.5)), (2, encode(4.5))], 0)));
-        // Il peso è spento di serie: qui lo si accende solo per questo thread.
+        // The weight is off by default: here it is enabled only for this thread.
         let mut cfg = crate::config::current().as_ref().clone();
         cfg.search.quality_weight = 0.4;
         let _scope = crate::config::scoped(std::sync::Arc::new(cfg));
         assert_eq!(e.quality_of(2), Some(4.5));
         assert_eq!(first(&e), 2);
-        // Due pagine sole: troppo poche perché l'italiano abbia una mediana sua.
+        // Only two pages: too few for Italian to have its own median.
         assert_eq!(e.quality_median("it"), None);
         let _ = std::fs::remove_dir_all(dir);
     }

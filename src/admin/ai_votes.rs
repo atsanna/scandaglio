@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scheda «Voti alla panoramica AI» nella pagina Valutazione: quanti «utile» e
-//! «non utile», per modello, e le ultime risposte giudicate non utili con le
-//! fonti citate, da cui si può aprire una ricerca nuova dell'insieme di prova.
-//! I voti sono in data/ai-voti.jsonl (domanda, voto, ora, modello, fonti).
+//! "AI overview votes" card on the Evaluation page: how many "useful" and
+//! "not useful", per model, and the latest answers judged not useful with the
+//! cited sources, from which a new test-set query can be opened.
+//! The votes are in data/ai-voti.jsonl (question, vote, time, model, sources).
 
 use crate::admin::format::{dec, int, time};
 use crate::i18n::L;
@@ -12,9 +12,9 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Voti letti al massimo (gli ultimi), perché il file cresce.
+/// Maximum number of votes read (the latest), because the file grows.
 const MAX_VOTES: usize = 20_000;
-/// Risposte «non utile» elencate.
+/// "Not useful" answers listed.
 const LIST: usize = 25;
 
 #[derive(Deserialize)]
@@ -34,7 +34,7 @@ fn load(data: &Path) -> Vec<Vote> {
     lines[lines.len().saturating_sub(MAX_VOTES)..].iter().filter_map(|l| serde_json::from_str(l).ok()).collect()
 }
 
-/// «12 su 20 (60%)»: voti utili sul totale.
+/// "12 of 20 (60%)": useful votes over the total.
 fn share(l: L, up: usize, all: usize) -> String {
     if all == 0 {
         return "—".into();
@@ -42,9 +42,9 @@ fn share(l: L, up: usize, all: usize) -> String {
     l.f("admin.ai_votes.share", &[("up", &int(up as u64, l)), ("all", &int(all as u64, l)), ("pct", &dec(up as f64 * 100.0 / all as f64, 0, l))])
 }
 
-/// Nome del sito di una fonte (o «Mappe» per la scheda della mappa).
+/// Site name of a source (or "Maps" for the map card).
 fn site(l: L, url: &str) -> String {
-    if url.starts_with("/mappe") {
+    if url.starts_with("/maps") {
         return l.t("admin.ai_votes.map").to_string();
     }
     url::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())).unwrap_or_else(|| url.to_string())
@@ -60,7 +60,7 @@ pub fn card(data: &Path, l: L) -> String {
     let recent: Vec<&Vote> = votes.iter().filter(|v| now - v.at < 30 * 86_400).collect();
     let ups = |vs: &[&Vote]| vs.iter().filter(|v| v.up).count();
     let all: Vec<&Vote> = votes.iter().collect();
-    // Per modello (i voti più vecchi, senza modello, a parte).
+    // Per model (the oldest votes, without a model, separately).
     let mut by_model: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for v in &votes {
         let e = by_model.entry(if v.model.is_empty() { t("no_model").to_string() } else { v.model.clone() }).or_default();
@@ -126,12 +126,12 @@ pub fn card(data: &Path, l: L) -> String {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn voti_vecchi_e_nuovi() {
+    fn old_and_new_votes() {
         let dir = std::env::temp_dir().join(format!("scandaglio-voti-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("ai-voti.jsonl"),
-            "{\"at\":1,\"q\":\"vecchio\",\"up\":true}\n{\"at\":2,\"q\":\"bar vittoria\",\"up\":false,\"model\":\"openai · qwen\",\"sources\":[\"https://esempio.it/a\",\"/mappe#18/1/2\"]}\nrotta\n",
+            "{\"at\":1,\"q\":\"vecchio\",\"up\":true}\n{\"at\":2,\"q\":\"bar vittoria\",\"up\":false,\"model\":\"openai · qwen\",\"sources\":[\"https://esempio.it/a\",\"/maps#18/1/2\"]}\nrotta\n",
         )
         .unwrap();
         let v = super::load(&dir);

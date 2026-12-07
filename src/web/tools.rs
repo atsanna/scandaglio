@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Barra Strumenti (periodo, lingua, alla lettera, profilo) e pannello Affina.
+//! Tools bar (period, language, verbatim, profile) and Refine panel.
 
 use super::layout::more_menu;
 use super::params::{Params, PERIODS};
@@ -8,12 +8,12 @@ use super::util::{esc, fmt_int_l, lang_label};
 use crate::i18n::L;
 use crate::search::{Engine, Results};
 
-/// Classe "on" per la voce scelta di un menu.
+/// "on" class for the selected item of a menu.
 fn on(sel: bool) -> &'static str {
     if sel { r#" class="on""# } else { "" }
 }
 
-/// Menu del periodo di pubblicazione.
+/// Publication period menu.
 fn period_menu(p: &Params, e: &Engine, l: L) -> String {
     let (q, t, lr, v) = (p.q(), p.t(), p.lr(), p.verbatim());
     let any = l.t("tools.any_time");
@@ -33,7 +33,7 @@ fn period_menu(p: &Params, e: &Engine, l: L) -> String {
     h
 }
 
-/// Menu della lingua dei risultati.
+/// Results language menu.
 fn lang_menu(p: &Params, e: &Engine, res: Option<&Results>, l: L) -> String {
     let (q, t, lr, v) = (p.q(), p.t(), p.lr(), p.verbatim());
     let any = l.t("tools.any_lang");
@@ -63,7 +63,7 @@ fn lang_menu(p: &Params, e: &Engine, res: Option<&Results>, l: L) -> String {
     h
 }
 
-/// Barra Strumenti: periodo, lingua, alla lettera e il menu dei profili già pronto.
+/// Tools bar: period, language, verbatim and the ready-made profiles menu.
 pub(crate) fn tools_bar(p: &Params, e: &Engine, res: Option<&Results>, profiles: &str, l: L) -> String {
     let (q, t, lr, v) = (p.q(), p.t(), p.lr(), p.verbatim());
     let mut h = format!(r#"<nav class="tools" aria-label="{}">"#, esc(l.t("tools.label")));
@@ -89,7 +89,7 @@ pub(crate) fn tools_bar(p: &Params, e: &Engine, res: Option<&Results>, profiles:
     h
 }
 
-/// Sostituisce (o aggiunge) un operatore `chiave:valore` nella query.
+/// Replaces (or adds) a `key:value` operator in the query.
 pub(crate) fn with_operator(q: &str, key: &str, value: &str) -> String {
     let prefix = format!("{key}:");
     let mut parts: Vec<&str> = q.split_whitespace().filter(|t| !t.starts_with(&prefix)).collect();
@@ -153,7 +153,7 @@ mod tests {
     use crate::web::util::{esc, fmt_int};
 
     #[test]
-    fn operatori() {
+    fn operators() {
         assert_eq!(with_operator("gatto lang:en", "lang", "it"), "gatto lang:it");
         assert_eq!(without_operator("gatto site:x.it", "site"), "gatto");
         assert_eq!(fmt_int(1234567), "1.234.567");

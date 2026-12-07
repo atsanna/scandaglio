@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Menu «Profilo» della barra Strumenti: i profili di ordinamento, con quello
-//! in uso segnato; il link cambia solo il profilo (pr=) della stessa ricerca.
+//! «Profile» menu of the Tools bar: the ranking profiles, with the one in use
+//! marked; the link changes only the profile (pr=) of the same search.
 
 use super::params::Params;
 use super::util::esc;
@@ -9,7 +9,7 @@ use crate::i18n::L;
 use crate::profiles::{Profile, NONE};
 use std::sync::Arc;
 
-/// Il menu; vuoto se non ci sono profili. `current` è la chiave del profilo in uso.
+/// The menu; empty if there are no profiles. `current` is the key of the profile in use.
 pub(crate) fn profile_menu(p: &Params, list: &[Arc<Profile>], current: Option<&str>, l: L) -> String {
     if list.is_empty() {
         return String::new();
@@ -46,7 +46,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn menu_dei_profili() {
+    fn profile_menu_entries() {
         let l = L::get("it");
         let p = Params { q: Some("roma".into()), ..Default::default() };
         assert_eq!(profile_menu(&p, &[], None, l), "");

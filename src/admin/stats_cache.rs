@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Conteggi dell'archivio calcolati in background: con milioni di indirizzi
-//! ogni conteggio richiede secondi, quindi le pagine Panoramica e Siti leggono
-//! l'ultima fotografia (rifatta ogni 2 minuti) invece di aspettare.
+//! Archive counts computed in the background: with millions of URLs each
+//! count takes seconds, so the Overview and Sites pages read the latest
+//! snapshot (refreshed every 2 minutes) instead of waiting.
 
 use super::data::{self, Counts, SiteRow};
 use super::AdminState;
@@ -18,7 +18,7 @@ pub struct Snapshot {
     pub per_day: Vec<(String, i64)>,
     pub disk: super::disk::Disk,
     pub trackers: super::trackers_card::Stats,
-    /// Quando è stata fatta (secondi Unix).
+    /// When it was taken (Unix seconds).
     pub at: i64,
 }
 
@@ -46,7 +46,7 @@ fn compute(db: &Path, data_dir: &Path) -> Option<Snapshot> {
     })
 }
 
-/// Rifà la fotografia subito e poi ogni 2 minuti; prepara anche le statistiche per sito dell'indice.
+/// Takes the snapshot now and then every 2 minutes; also prepares the index's per-site statistics.
 pub fn spawn(state: Arc<AdminState>) {
     tokio::spawn(async move {
         loop {

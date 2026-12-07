@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Richieste HTTP: client, robots.txt, pagine con limite di dimensione.
+//! HTTP requests: client, robots.txt, pages with a size limit.
 
 use super::Fetched;
 use crate::parse;
@@ -10,7 +10,7 @@ use std::time::Duration;
 use texting_robots::Robot;
 use url::Url;
 
-/// Come il crawler si presenta ai siti (crawl.user_agent).
+/// How the crawler introduces itself to sites (crawl.user_agent).
 pub fn user_agent() -> String {
     crate::config::current().crawl.user_agent.clone()
 }
@@ -29,11 +29,11 @@ pub(crate) fn build_client() -> Result<reqwest::Client> {
         .connect_timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::custom(|a| {
             if a.previous().len() >= 5 {
-                a.error("troppi reindirizzamenti")
+                a.error("too many redirects")
             } else if !crate::netguard::url_allowed(a.url()) {
-                a.error("reindirizzamento verso la rete interna")
+                a.error("redirect to the internal network")
             } else if is_downgrade(a.previous().last(), a.url()) {
-                // Da https a http sullo stesso sito: ci si ferma e si prova https (vedi fetch_page).
+                // From https to http on the same site: stop and try https (see fetch_page).
                 a.stop()
             } else {
                 a.follow()
@@ -48,13 +48,13 @@ fn same_site(a: &Url, b: &Url) -> bool {
     h(a) == h(b)
 }
 
-/// Un reindirizzamento che passa da https a http sullo stesso sito.
+/// A redirect that goes from https to http on the same site.
 fn is_downgrade(from: Option<&Url>, to: &Url) -> bool {
     from.is_some_and(|f| f.scheme() == "https" && to.scheme() == "http" && same_site(f, to))
 }
 
-/// Indirizzo https al posto di un reindirizzamento verso http sullo stesso sito,
-/// come fanno i browser: alcuni siti mandano a http dove poi rispondono 404.
+/// https address in place of a redirect to http on the same site, as browsers
+/// do: some sites redirect to http and then answer 404 there.
 fn upgraded_location(resp: &reqwest::Response) -> Option<Url> {
     if !resp.status().is_redirection() {
         return None;
@@ -68,12 +68,12 @@ fn upgraded_location(resp: &reqwest::Response) -> Option<Url> {
     Some(to)
 }
 
-/// Manda la richiesta riprovando fino a 3 volte, con pause crescenti, se fallisce
-/// la connessione o la risoluzione del nome (reti e DNS instabili).
+/// Sends the request, retrying up to 3 times with growing pauses if the
+/// connection or name resolution fails (unstable networks and DNS).
 async fn send_retry(req: reqwest::RequestBuilder) -> Result<reqwest::Response, reqwest::Error> {
     let mut wait = 1;
     loop {
-        let attempt = req.try_clone().expect("richiesta GET senza corpo");
+        let attempt = req.try_clone().expect("GET request without a body");
         match attempt.send().await {
             Err(e) if e.is_connect() && wait <= 4 => {
                 tokio::time::sleep(Duration::from_secs(wait)).await;
@@ -108,16 +108,16 @@ pub(crate) async fn fetch_robots(client: reqwest::Client, origin: String) -> (Op
             Err(_) => (None, true),
         }
     } else if status.is_server_error() {
-        // Server in errore: per prudenza il sito va considerato chiuso.
+        // Server error: to be safe, the site is treated as closed.
         (None, false)
     } else {
-        // 4xx: nessun robots.txt, tutto permesso.
+        // 4xx: no robots.txt, everything allowed.
         (None, true)
     }
 }
 
-/// Scarica e analizza una pagina o un documento. `since`: per un ricontrollo,
-/// chiede al server solo se è cambiata da allora (risposta 304 se no).
+/// Fetches and parses a page or a document. `since`: for a recheck, asks the
+/// server only whether it changed since then (304 response if not).
 pub(crate) async fn fetch_page(client: reqwest::Client, url: Url, since: Option<i64>) -> Result<Fetched, String> {
     let mut req = client.get(url.clone());
     if let Some(t) = since.and_then(|t| chrono::DateTime::from_timestamp(t, 0)) {

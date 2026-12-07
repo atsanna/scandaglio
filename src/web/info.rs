@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Statistiche pubbliche dell'indice e guida alla ricerca.
+//! Public index statistics and search help.
 
 use super::layout::{footer, page, simple_header, title};
 use super::prefs::Prefs;
@@ -11,14 +11,14 @@ use axum::http::HeaderMap;
 use axum::response::Html;
 use std::sync::Arc;
 
-// ---------------------------------------------------------------- statistiche e guida
+// ---------------------------------------------------------------- statistics and help
 
 pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
     let e = app.engine();
     let prefs = Prefs::from_headers(&headers);
     let l = prefs.l;
     let s0 = e.stats();
-    // In modalità offline le statistiche sono quelle delle sole pagine dei pacchetti.
+    // In offline mode the statistics cover only the package pages.
     let offline_mode = super::offline::mode();
     let s = if offline_mode {
         crate::search::Stats { docs: s0.offline.docs, hosts: s0.offline.hosts, langs: s0.offline.langs.clone(), vocabulary: s0.vocabulary, dated: s0.offline.dated, offline: s0.offline.clone() }
@@ -50,10 +50,10 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
     let nlangs = s.langs.iter().filter(|(c, _)| !c.is_empty()).count();
     let heading = l.f("stats.heading", &[("pages", &fmt_int_l(s.docs, l)), ("langs", &nlangs)]);
     let fig = |v: u64, key: &str| format!("<div><b>{}</b><span>{}</span></div>", fmt_int_l(v, l), l.t(key));
-    // Pagine dei pacchetti offline (Kiwix), già comprese fra le indicizzate.
+    // Pages of the offline packages (Kiwix), already counted among the indexed ones.
     let n_off = super::offline::pages(&app.data).min(s.docs);
     let offline = if n_off > 0 && !offline_mode {
-        format!(r#"<div><b>{}</b><span><a href="/aiuto#offline">{}</a></span></div>"#, fmt_int_l(n_off, l), esc(l.t("stats.offline")))
+        format!(r#"<div><b>{}</b><span><a href="/help#offline">{}</a></span></div>"#, fmt_int_l(n_off, l), esc(l.t("stats.offline")))
     } else {
         String::new()
     };
@@ -72,19 +72,19 @@ pub(crate) async fn stats(State(app): State<Arc<AppState>>, headers: HeaderMap) 
     page(&title(l, "stats.title"), &prefs, &body, "")
 }
 
-/// Righe della guida agli operatori: chiavi help.rN.q (la ricerca) e help.rN.d.
+/// Rows of the operators guide: keys help.rN.q (the query) and help.rN.d.
 const HELP_ROWS: usize = 18;
 
-/// Paragrafi della guida, in ordine: (chiave del titolo, o "" se continua il precedente; chiave del testo HTML).
+/// Help paragraphs, in order: (heading key, or "" if it continues the previous one; key of the HTML text).
 const HELP_PARAS: [(&str, &str); 12] = [
     ("help.tools", "help.tools_p1"),
     ("", "help.tools_p2"),
     ("help.tabs", "help.tabs_p"),
     ("help.ranking", "help.ranking_p"),
     ("help.languages", "help.languages_p"),
-    // «Leggi offline»: le copie dei pacchetti Kiwix; il pulsante nei risultati rimanda qui col suo suggerimento.
+    // «Read offline»: the copies of Kiwix packages; the button in the results links here through its tooltip.
     ("help.offline", "help.offline_p"),
-    // Privacy: la scritta «Nessun tracciamento» in fondo alle pagine porta qui.
+    // Privacy: the «No tracking» note at the bottom of the pages links here.
     ("help.privacy", "help.privacy_p1"),
     ("", "help.privacy_p2"),
     ("", "help.privacy_p3"),
@@ -96,7 +96,7 @@ const HELP_PARAS: [(&str, &str); 12] = [
 pub(crate) async fn help(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
     let prefs = Prefs::from_headers(&headers);
     let l = prefs.l;
-    // Scorciatoie «!bang» in uso, dall'elenco dell'amministrazione.
+    // «!bang» shortcuts in use, from the administration's list.
     let mut bangs = String::new();
     if crate::config::current().search.bangs {
         let list = app.bangs_list();

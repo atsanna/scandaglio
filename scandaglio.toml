@@ -140,7 +140,7 @@ feed_max_items = 30
 
 # Counts third-party trackers on every page: scripts, pixels, iframes and
 # stylesheets from another site that appear in the tracker list (scandaglio
-# liste). Without the list, or with false, pages keep an unknown count, which
+# lists). Without the list, or with false, pages keep an unknown count, which
 # neither helps nor hurts them in search.
 count_trackers = true
 
@@ -154,7 +154,7 @@ tracker_list = "https://easylist.to/easylist/easyprivacy.txt"
 # data/models/lid.176/, otherwise whatlang; "fasttext": like auto, and if
 # missing it is downloaded automatically before crawl, refresh and Kiwix;
 # "whatlang": always whatlang. The model can also be downloaded with scandaglio
-# modello lingua.
+# model language.
 lang_model = "auto"
 
 # Minimum probability (0 to 1) for the language found by fastText to override
@@ -163,7 +163,7 @@ lang_model = "auto"
 lang_min_prob = 0.5
 
 [refresh]
-# Refresh and cleanup: scandaglio aggiorna (also from the admin). Rechecks pages
+# Refresh and cleanup: scandaglio refresh (also from the admin). Rechecks pages
 # fetched more than this many days ago.
 older_than_days = 7
 
@@ -265,7 +265,7 @@ quality_weight = 0.0
 
 [semantic]
 # Semantic search with the multilingual-e5-small model, run locally. Requires
-# the model (scandaglio modello, about 470 MB); without it, it stays off. Page
+# the model (scandaglio model, about 470 MB); without it, it stays off. Page
 # vectors are computed at every index rebuild (reusing those of unchanged
 # pages).
 enabled = true
@@ -297,7 +297,7 @@ similar_min_pages = 3
 [rerank]
 # Reranker: a multilingual cross-encoder model reads the query together with
 # each of the top results and reorders them. Requires the model (scandaglio
-# modello reranker, about 470 MB); without it, the order stays as before. Off by
+# model reranker, about 470 MB); without it, the order stays as before. Off by
 # default: on the CPU it costs about one second per search with the values
 # below; it uses the graphics card if [gpu] allows it.
 enabled = false
@@ -334,8 +334,8 @@ max_parallel = 2
 # Images searched by content: in the Images tab you also find the photos that
 # show what you are looking for («sunset over the sea»), not only those with the
 # words in their alternative text, in every language. It needs the model
-# (scandaglio modello immagini, about 1.5 GB) and the image vectors (scandaglio
-# immagini, which downloads the images of indexed pages). Off by default.
+# (scandaglio model images, about 1.5 GB) and the image vectors (scandaglio
+# images, which downloads the images of indexed pages). Off by default.
 enabled = false
 
 # Image–text model on Hugging Face, of the SigLIP family (multilingual), with
@@ -343,7 +343,7 @@ enabled = false
 # downloading it and recomputing all image vectors.
 model = "google/siglip2-base-patch16-256"
 
-# Images processed at most by each run of scandaglio immagini (the others next
+# Images processed at most by each run of scandaglio images (the others next
 # time); 0 = all. On the processor each image costs about half a second.
 max_per_run = 5000
 
@@ -382,7 +382,7 @@ candidates = 300
 weight = 1.0
 
 [eval]
-# Ranking evaluation (scandaglio valuta, Evaluation page of the administration):
+# Ranking evaluation (scandaglio evaluate, Evaluation page of the administration):
 # about a hundred searches with their expected results, in
 # data/valutazione.toml. Configurations compared at every run, one per line, in
 # the form "name: section.key=value …". "base" is the configuration of this file
@@ -430,13 +430,13 @@ locked = [
 # its content (0 problematic: spam, broken text; 1 no value; 2 minimal; 3 basic;
 # 4 good; 5 excellent), like the FineWeb-Edu classifier. A linear head computes
 # it from the semantic vectors, in a few seconds, at the end of every vector
-# computation or with scandaglio qualita; the scores go to data/quality.bin and
+# computation or with scandaglio quality; the scores go to data/quality.bin and
 # weigh with search.quality_weight. With false they are not computed and search
 # does not use them.
 enabled = true
 
 # JSON file of a head other than the built-in one, trained with scandaglio
-# qualita --addestra; a path inside the data folder (for example
+# quality --train; a path inside the data folder (for example
 # models/qualita.json). Empty = the built-in head, trained on the human
 # judgements of FineWeb-C. After changing it, recompute the scores.
 head = ""
@@ -449,11 +449,11 @@ head = ""
 per_language_min = 1000
 
 [import]
-# Import from Common Crawl (scandaglio importa): WET files with page text.
+# Import from Common Crawl (scandaglio import): WET files with page text.
 # Collection to use, e.g. "CC-MAIN-2026-47"; empty = the latest.
 collection = ""
 
-# Maximum WET files imported with "scandaglio importa tutti".
+# Maximum WET files imported with "scandaglio import all".
 max_files = 60
 
 # Minimum text characters to import a page.
@@ -584,7 +584,7 @@ thumbs_cache_mb = 500
 # Address of the source code of this installation, shown as «Source code» at the
 # bottom of every page: the AGPL license asks to offer it to whoever uses the
 # service over a network. With your own changes, point to your own repository.
-# Empty = the link goes to the /licenza page.
+# Empty = the link goes to the /license page.
 source_url = ""
 
 [schedule]
@@ -632,7 +632,7 @@ backup_days = []
 [maps]
 # Maps tab: OpenStreetMap vector tiles (© OpenStreetMap contributors, ODbL)
 # extracted from the Protomaps planet, places from GeoNames (CC BY 4.0),
-# MapLibre GL JS: all downloaded into data/mappe with «scandaglio mappe» (or
+# MapLibre GL JS: all downloaded into data/mappe with «scandaglio maps» (or
 # from the admin) and served by our server.
 enabled = true
 
@@ -726,7 +726,7 @@ home_notice = []
 copyright = ""
 
 # To fix a translation or add a language: a lang/<code>.toml file next to this
-# one, with the same keys as the built-in catalogs (scandaglio lingue copies them
+# one, with the same keys as the built-in catalogs (scandaglio langs copies them
 # into lang/ as a starting point). Needs a restart.
 
 [admin]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Dati strutturati schema.org (JSON-LD) per i risultati arricchiti:
-//! valutazioni, ricette, eventi, prodotti, domande frequenti, video.
+//! schema.org structured data (JSON-LD) for rich results: ratings, recipes,
+//! events, products, FAQs, videos.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,12 +16,12 @@ pub struct Rich {
     pub best: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reviews: Option<u32>,
-    /// Minuti totali di una ricetta.
+    /// Total minutes of a recipe.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minutes: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub servings: Option<String>,
-    /// Inizio di un evento (secondi Unix) e luogo.
+    /// Start of an event (Unix seconds) and place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -30,7 +30,7 @@ pub struct Rich {
     pub price: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub faq: Vec<(String, String)>,
-    /// Video: miniatura e durata in secondi.
+    /// Video: thumbnail and duration in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_thumb: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,7 +43,7 @@ impl Rich {
     }
 }
 
-/// Tutti gli oggetti di un blocco JSON-LD, anche dentro @graph e liste.
+/// All objects of a JSON-LD block, including those inside @graph and lists.
 fn objects(v: &Value, out: &mut Vec<Value>) {
     match v {
         Value::Array(a) => a.iter().for_each(|x| objects(x, out)),
@@ -85,7 +85,7 @@ fn text(v: Option<&Value>) -> Option<String> {
     (!s.is_empty()).then(|| s.chars().take(160).collect())
 }
 
-/// Durata ISO 8601 ("PT1H30M", "PT45M", "P0DT2H") → secondi.
+/// ISO 8601 duration ("PT1H30M", "PT45M", "P0DT2H") → seconds.
 pub fn iso_duration(s: &str) -> Option<u32> {
     let s = s.trim().strip_prefix('P')?;
     let (mut total, mut n, mut in_time) = (0u32, String::new(), false);
@@ -109,7 +109,7 @@ pub fn iso_duration(s: &str) -> Option<u32> {
     Some(total)
 }
 
-/// Unisce i dati utili di tutti i blocchi JSON-LD della pagina.
+/// Merges the useful data of all the page's JSON-LD blocks.
 pub fn extract(blocks: &[String]) -> Rich {
     let mut objs = Vec::new();
     for b in blocks {
@@ -179,7 +179,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ricetta_e_valutazione() {
+    fn recipe_and_rating() {
         let b = r#"{"@context":"https://schema.org","@graph":[{"@type":"Recipe","name":"Carbonara","totalTime":"PT30M","recipeYield":"4 porzioni",
             "aggregateRating":{"@type":"AggregateRating","ratingValue":"4,6","reviewCount":128}}]}"#;
         let r = extract(&[b.to_string()]);
@@ -190,7 +190,7 @@ mod tests {
     }
 
     #[test]
-    fn faq_evento_prodotto() {
+    fn faq_event_product() {
         let faq = r#"{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Quanto costa?","acceptedAnswer":{"@type":"Answer","text":"<p>Dieci euro.</p>"}}]}"#;
         assert_eq!(extract(&[faq.into()]).faq, vec![("Quanto costa?".to_string(), "Dieci euro.".to_string())]);
         let ev = r#"[{"@type":"MusicEvent","startDate":"2026-12-20T21:00:00+01:00","location":{"@type":"Place","name":"Teatro alla Scala"}}]"#;

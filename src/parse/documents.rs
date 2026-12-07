@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Documenti non HTML: PDF, Word (DOCX) e OpenDocument (ODT). Se ne estrae il
-//! testo e il titolo; il resto (lingua, descrizione) come per le pagine.
+//! Non-HTML documents: PDF, Word (DOCX) and OpenDocument (ODT). Their text and
+//! title are extracted; the rest (language, description) as for pages.
 
 use super::extract::collapse;
 use super::{Parsed, Rich};
@@ -26,7 +26,7 @@ impl DocKind {
     }
 }
 
-/// Riconosce un documento dal tipo dichiarato dal server o dall'estensione.
+/// Recognises a document from the type declared by the server or from the extension.
 pub fn kind_of(content_type: &str, url: &Url) -> Option<DocKind> {
     let ct = content_type.to_ascii_lowercase();
     let path = url.path().to_ascii_lowercase();
@@ -41,7 +41,7 @@ pub fn kind_of(content_type: &str, url: &Url) -> Option<DocKind> {
     }
 }
 
-/// Testo di un file XML dentro uno ZIP (DOCX, ODT), con un a capo a fine paragrafo.
+/// Text of an XML file inside a ZIP (DOCX, ODT), with a line break at the end of each paragraph.
 fn zip_xml_text(bytes: &[u8], file: &str, para_end: &str) -> Option<String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
     let mut xml = String::new();
@@ -60,7 +60,7 @@ fn zip_xml_text(bytes: &[u8], file: &str, para_end: &str) -> Option<String> {
     Some(out.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'"))
 }
 
-/// Titolo dai metadati di un DOCX/ODT (dc:title).
+/// Title from the metadata of a DOCX/ODT (dc:title).
 fn zip_title(bytes: &[u8], file: &str) -> Option<String> {
     let text = zip_xml_text(bytes, file, "</dc:title>")?;
     let t = collapse(text.lines().next().unwrap_or(""));
@@ -69,7 +69,7 @@ fn zip_title(bytes: &[u8], file: &str) -> Option<String> {
 
 fn pdf_text(bytes: &[u8]) -> Option<String> {
     let owned = bytes.to_vec();
-    // Alcuni PDF malformati mandano in panico l'estrattore: lo si isola.
+    // Some malformed PDFs make the extractor panic: it is isolated.
     std::panic::catch_unwind(move || pdf_extract::extract_text_from_mem(&owned).ok()).ok().flatten()
 }
 
@@ -116,7 +116,7 @@ mod tests {
     use std::io::Write;
 
     #[test]
-    fn riconosce_e_legge_un_odt() {
+    fn recognises_and_reads_an_odt() {
         let u = Url::parse("https://esempio.it/relazione.pdf").unwrap();
         assert_eq!(kind_of("", &u), Some(DocKind::Pdf));
         assert_eq!(kind_of("application/vnd.oasis.opendocument.text", &Url::parse("https://a.it/x").unwrap()), Some(DocKind::Odt));

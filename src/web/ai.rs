@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Panoramica AI in cima ai risultati, in streaming: la pagina la chiede dopo
-//! il caricamento (la ricerca non aspetta il modello) e il testo compare man
-//! mano. Le domande successive ("Chiedi qualsiasi cosa") continuano la
-//! conversazione con fonti cercate di nuovo. Limite al minuto e piccola cache.
+//! AI overview at the top of the results, streamed: the page requests it after
+//! loading (the search does not wait for the model) and the text appears
+//! progressively. Follow-up questions ("Ask anything") continue the
+//! conversation with freshly searched sources. Per-minute limit and a small cache.
 
 use super::ai_box::{source_cards, Card};
 use super::prefs::Prefs;
@@ -27,10 +27,10 @@ use tokio::sync::mpsc;
 
 #[derive(Default)]
 pub struct AiState {
-    /// Inizio del minuto corrente e risposte date in quel minuto.
+    /// Start of the current minute and answers given in that minute.
     window: Mutex<(Option<Instant>, u32)>,
-    /// Prima risposta per (lingua, domanda): fonti, HTML e testo.
-    /// Risposte recenti: fonti (HTML), testo (HTML), testo grezzo, fine (modello e fonti citate).
+    /// First answer per (language, question): sources, HTML and text.
+    /// Recent answers: sources (HTML), text (HTML), raw text, done (model and cited sources).
     cache: Mutex<HashMap<String, (String, String, String, String)>>,
 }
 
@@ -49,11 +49,11 @@ impl AiState {
 #[derive(Deserialize)]
 pub(crate) struct AiParams {
     q: String,
-    /// Profilo di ordinamento dei risultati della pagina ("-" = nessuno).
+    /// Ranking profile of the page results ("-" = none).
     pr: Option<String>,
 }
 
-/// Domanda successiva: il testo nuovo e i turni precedenti.
+/// Follow-up question: the new text and the previous turns.
 #[derive(Deserialize)]
 pub(crate) struct FollowUp {
     q: String,
@@ -70,7 +70,7 @@ fn to_sse(rx: mpsc::UnboundedReceiver<Event>) -> Stream {
     Sse::new(Box::pin(s) as futures_util::stream::BoxStream<'static, _>)
 }
 
-/// Parole che nelle domande successive non dicono di che cosa si parla.
+/// Words that, in follow-up questions, do not say what the topic is.
 const ASK_WORDS: &[&str] = &[
     "cosa", "dimmi", "dici", "dire", "sai", "puoi", "altro", "altra", "altri", "qualcos", "qualcosa", "ancora", "parlami", "spiega",
     "quale", "quali", "quando", "dove", "perché", "perche", "chi", "come", "mi", "ci", "di", "più", "meglio",
@@ -78,7 +78,7 @@ const ASK_WORDS: &[&str] = &[
     "quoi", "dis", "plus", "autre", "was", "noch", "mehr", "über", "qué", "dime", "otra", "algo", "conte", "mais",
 ];
 
-/// Le parole che indicano l'argomento della domanda (senza parole vuote né domande generiche).
+/// The words that indicate the topic of the question (without stopwords or generic question words).
 fn topic_words(q: &str) -> Vec<String> {
     q.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -87,19 +87,19 @@ fn topic_words(q: &str) -> Vec<String> {
         .collect()
 }
 
-/// Le fonti. Prima domanda: i primi risultati. Domanda successiva: i risultati
-/// della prima domanda insieme a questa e poi di questa sola, purché contengano
-/// una parola dell'argomento della prima domanda e una di questa ("qual è il più
-/// famoso?" dopo "cosa sono i nuraghi" vuole pagine sui nuraghi famosi); se la
-/// domanda non ha parole d'argomento ("dimmi altro") o nessuna pagina le
-/// contiene, quelli della prima domanda, che restano il contesto.
-/// Fonti della prima domanda: fra i primi risultati, prima la voce enciclopedica
-/// dell'argomento (quella della scheda a destra), poi le pagine nella lingua di chi
-/// cerca; le altre lingue solo se non bastano (al massimo una se ce ne sono già tre).
+/// The sources. First question: the top results. Follow-up question: the results
+/// of the first question together with this one and then of this one alone, provided they
+/// contain a word from the topic of the first question and one from this one ("which is the
+/// most famous?" after "what are nuraghi" wants pages about famous nuraghi); if the
+/// question has no topic words ("tell me more") or no page contains them,
+/// those of the first question, which remain the context.
+/// Sources of the first question: among the top results, first the encyclopedia article
+/// on the topic (the one in the right-hand panel), then the pages in the searcher's
+/// language; other languages only if those are not enough (at most one if there are already three).
 fn first_sources(res: crate::search::Results, lang: &str) -> (Vec<crate::search::Hit>, Option<crate::search::Panel>) {
     let panel_url = res.panel.as_ref().map(|p| p.url.clone());
     let mut hits: Vec<_> = res.hits.into_iter().take(10).collect();
-    // Ordine stabile: voce della scheda, stessa lingua, altre lingue.
+    // Stable order: panel article, same language, other languages.
     hits.sort_by_key(|h| (Some(&h.url) != panel_url.as_ref(), h.lang != lang));
     let same = hits.iter().filter(|h| h.lang == lang).count();
     let mut out = Vec::new();
@@ -116,7 +116,7 @@ fn first_sources(res: crate::search::Results, lang: &str) -> (Vec<crate::search:
         }
         out.push(h);
     }
-    // La voce della scheda non è fra i risultati: il suo riassunto fa da prima fonte.
+    // The panel article is not among the results: its summary serves as the first source.
     let panel = res.panel.filter(|p| !out.iter().any(|h| h.url == p.url));
     (out, panel)
 }
@@ -172,7 +172,7 @@ fn find_sources(app: &AppState, q: &str, first: Option<&str>, profile: Option<Ar
     (sources, cards)
 }
 
-/// Numeri delle fonti citate nel testo ([2], [1][3]).
+/// Numbers of the sources cited in the text ([2], [1][3]).
 fn cited(text: &str, n: usize) -> Vec<usize> {
     let mut out = Vec::new();
     for part in text.split('[').skip(1) {
@@ -186,7 +186,7 @@ fn cited(text: &str, n: usize) -> Vec<usize> {
     out
 }
 
-/// Genera la risposta mandando gli eventi: sources (HTML), html (testo finora), done (testo), error.
+/// Generates the answer by sending the events: sources (HTML), html (text so far), done (text), error.
 async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profile: Option<Arc<Active>>, tx: mpsc::UnboundedSender<Event>) {
     let conf = crate::config::current();
     let cfg = &conf.ai;
@@ -210,9 +210,9 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
     let (sources, cards) = tokio::task::spawn_blocking(move || {
         let is_first = first.is_none();
         let (mut sources, mut cards) = find_sources(&a2, &q2, first.as_deref(), profile, l.code());
-        // Prima domanda su un luogo o un punto di interesse («bar vittoria nocera
-        // inferiore»): la scheda della mappa è la prima fonte, anche se nessuna
-        // pagina web ne parla.
+        // First question about a place or a point of interest («bar vittoria nocera
+        // inferiore»): the map card is the first source, even if no
+        // web page talks about it.
         if is_first {
             if let Some((title, url, text)) = super::maps::ai_place(&a2.data, &q2, l) {
                 cards.insert(0, Card { title: title.clone(), url: url.clone(), site: l.t("ai.map_source").to_string(), snippet: text.chars().take(170).collect(), thumb: None });
@@ -246,7 +246,7 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
         Ok(Ok(full)) => {
             let html = render(&full);
             send("html", html.clone());
-            // A risposta finita restano solo le fonti citate, nell'ordine dei numeri.
+            // Once the answer is complete only the cited sources remain, in numeric order.
             let used = cited(&full, cards.len());
             let src_html = if used.is_empty() || used.len() == cards.len() {
                 src_html
@@ -256,8 +256,8 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
                 send("sources", h.clone());
                 h
             };
-            // Modello e fonti citate tornano col voto (data/ai-voti.jsonl), per capire
-            // nell'amministrazione se una risposta «non utile» veniva dal modello o dalle fonti.
+            // Model and cited sources come back with the vote (data/ai-voti.jsonl), so the
+            // administration can tell whether a «not helpful» answer came from the model or the sources.
             let urls: Vec<&str> = if used.is_empty() { cards.iter().map(|c| c.url.as_str()).collect() } else { used.iter().map(|k| cards[k - 1].url.as_str()).collect() };
             let done = serde_json::json!({ "text": full, "model": format!("{} · {}", cfg.provider, cfg.model), "sources": urls }).to_string();
             send("done", done.clone());
@@ -270,7 +270,7 @@ async fn produce(app: Arc<AppState>, l: L, q: String, history: Vec<Turn>, profil
             }
         }
         Ok(Err(err)) => {
-            tracing::warn!("risposta AI: {err:#}");
+            tracing::warn!("AI answer: {err:#}");
             send("error", l.t("ai.unavailable").into());
         }
         Err(_) => {}
@@ -288,22 +288,22 @@ fn start(app: Arc<AppState>, l: L, q: &str, history: Vec<Turn>, profile: Option<
     to_sse(rx)
 }
 
-/// Prima risposta, per la domanda della pagina.
+/// First answer, for the page's question.
 pub(crate) async fn ai_answer(State(app): State<Arc<AppState>>, headers: HeaderMap, Query(p): Query<AiParams>) -> Stream {
     let prefs = Prefs::from_headers(&headers);
     let profile = app.profile_for(p.pr.as_deref(), &prefs);
     start(app, prefs.l, &p.q, vec![], profile)
 }
 
-/// Domanda successiva nella conversazione.
+/// Follow-up question in the conversation.
 pub(crate) async fn ai_follow(State(app): State<Arc<AppState>>, headers: HeaderMap, Json(f): Json<FollowUp>) -> Stream {
     let prefs = Prefs::from_headers(&headers);
     let profile = app.profile_for(f.pr.as_deref(), &prefs);
     start(app, prefs.l, &f.q, f.history.into_iter().take(6).collect(), profile)
 }
 
-/// Voto alla risposta (utile o no), annotato in data/ai-voti.jsonl.
-/// Solo la domanda, il voto, l'ora, il modello e le fonti citate: niente indirizzo né cookie.
+/// Vote on the answer (helpful or not), recorded in data/ai-voti.jsonl.
+/// Only the question, the vote, the time, the model and the cited sources: no address or cookies.
 #[derive(Deserialize)]
 pub(crate) struct Vote {
     q: String,
@@ -315,8 +315,8 @@ pub(crate) struct Vote {
 }
 
 pub(crate) async fn ai_vote(State(app): State<Arc<AppState>>, Json(v): Json<Vote>) -> &'static str {
-    // Arrivano dal browser: si tengono corti e solo indirizzi veri.
-    let sources: Vec<String> = v.sources.into_iter().filter(|u| u.len() <= 500 && (u.starts_with("http://") || u.starts_with("https://") || u.starts_with("/mappe"))).take(12).collect();
+    // They come from the browser: keep them short and only real addresses.
+    let sources: Vec<String> = v.sources.into_iter().filter(|u| u.len() <= 500 && (u.starts_with("http://") || u.starts_with("https://") || u.starts_with("/maps"))).take(12).collect();
     let model: String = v.model.chars().take(100).collect();
     let line = serde_json::json!({ "at": chrono::Utc::now().timestamp(), "q": v.q.chars().take(300).collect::<String>(), "up": v.up, "model": model, "sources": sources }).to_string();
     let path = app.data.join("ai-voti.jsonl");
@@ -333,7 +333,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn argomento_e_citazioni() {
+    fn topic_and_citations() {
         assert!(topic_words("Mi sai dire qualcos'altro?").is_empty());
         assert_eq!(topic_words("cosa mi dici di BIMopen"), vec!["bimopen"]);
         assert_eq!(cited("Uno [2]. Due [1][3] e [9] [2].", 5), vec![1, 2, 3]);

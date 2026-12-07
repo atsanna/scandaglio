@@ -287,12 +287,12 @@ r17.d = "Publicadas antes de esa fecha."
 r18.q = "!w roma"
 r18.d = "Atajo: abre la búsqueda directamente en otro sitio (!w Wikipedia, !gh GitHub, !osm OpenStreetMap…)."
 tools = "Herramientas"
-tools_p1 = '''Debajo del cuadro de búsqueda, en la página de resultados: <b>fecha</b> (última hora, 24 horas, semana, mes, año), <b>idioma</b> y <b>al pie de la letra</b>, que busca las palabras exactamente como las escribes, sin formas flexionadas ni correcciones. El filtro por fecha solo tiene en cuenta las páginas que indican cuándo se publicaron. Para combinarlo todo en un formulario está la <a href="/avanzata">Búsqueda avanzada</a>.'''
+tools_p1 = '''Debajo del cuadro de búsqueda, en la página de resultados: <b>fecha</b> (última hora, 24 horas, semana, mes, año), <b>idioma</b> y <b>al pie de la letra</b>, que busca las palabras exactamente como las escribes, sin formas flexionadas ni correcciones. El filtro por fecha solo tiene en cuenta las páginas que indican cuándo se publicaron. Para combinarlo todo en un formulario está la <a href="/advanced">Búsqueda avanzada</a>.'''
 tools_p2 = '''El menú <b>⋮</b> junto a cada resultado ofrece la versión <b>en caché</b> (el texto archivado, con las palabras buscadas resaltadas), las <b>páginas similares</b> y más resultados del mismo sitio. <b>Voy a tener suerte</b>, en la página principal, abre directamente el primer resultado.'''
 tabs = "Pestañas, significado, respuestas"
 tabs_p = '''Debajo del cuadro de búsqueda puedes elegir entre todos los resultados, <b>Imágenes</b>, <b>Noticias</b> (páginas de los últimos 90 días, las más recientes primero) y <b>Vídeos</b>. La <b>búsqueda semántica</b> ordena los resultados también según su significado y, si ninguna página contiene las palabras buscadas, propone páginas de significado similar. Arriba pueden aparecer cálculos y conversiones, la frase que responde a una pregunta, la ficha de Wikipedia y, si quien gestiona el buscador la ha activado, una respuesta generada por IA con sus fuentes.'''
 ranking = "Cómo se ordenan los resultados"
-ranking_p = '''Cada página recibe una puntuación de relevancia (BM25) calculada por separado para el título, los encabezados, la dirección, la descripción, el texto y las palabras de los enlaces que la citan: el título y los enlaces pesan más. Después, la puntuación se corrige según la importancia de la página en el grafo de enlaces (PageRank), la profundidad de la dirección y, si lo has elegido en la <a href="/impostazioni">Configuración</a>, el idioma preferido. Cada sitio aparece como máximo dos veces arriba, para que los resultados sean variados.'''
+ranking_p = '''Cada página recibe una puntuación de relevancia (BM25) calculada por separado para el título, los encabezados, la dirección, la descripción, el texto y las palabras de los enlaces que la citan: el título y los enlaces pesan más. Después, la puntuación se corrige según la importancia de la página en el grafo de enlaces (PageRank), la profundidad de la dirección y, si lo has elegido en la <a href="/settings">Configuración</a>, el idioma preferido. Cada sitio aparece como máximo dos veces arriba, para que los resultados sean variados.'''
 languages = "Idiomas"
 languages_p = '''Las mayúsculas y los acentos no importan. En 18 idiomas la búsqueda encuentra también las formas flexionadas: «gatos» encuentra «gato». El chino y el japonés se buscan por secuencias de ideogramas. Si ninguna página contiene todas las palabras, aparecen las que contienen algunas; si una palabra parece mal escrita, aparece «Quizás quisiste decir».'''
 
@@ -527,7 +527,7 @@ none = "No se encontraron lugares."
 population = "Habitantes"
 search_web = "Buscar en la web"
 disabled = "Los mapas no están activados en este buscador."
-missing = "Los datos de los mapas aún no se han descargado: quien administra el buscador puede hacerlo desde la administración o con «scandaglio mappe»."
+missing = "Los datos de los mapas aún no se han descargado: quien administra el buscador puede hacerlo desde la administración o con «scandaglio maps»."
 
 [maps.kind]
 X = "Dirección"
@@ -594,7 +594,7 @@ index = "Índice del paquete"
 search_in = "Buscar en {name}"
 
 [license]
-# Pagina /licenza e link «Codice sorgente» (AGPL, sezione 13).
+# Pagina /license e link «Codice sorgente» (AGPL, sezione 13).
 footer = "Código fuente"
 title = "Licencia y código fuente"
 intro = "Scandaglio es software libre: puedes usarlo, estudiarlo, modificarlo y redistribuirlo según la GNU Affero General Public License, versión 3 o (a tu elección) cualquier versión posterior."

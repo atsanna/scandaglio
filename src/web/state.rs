@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Stato del server pubblico: il motore in uso, sostituibile senza riavvio.
-//! Ogni 5 secondi controlla la cartella dei dati e la configurazione: se
-//! l'indice è stato ricostruito o i vettori semantici (o i punteggi di qualità, o i vettori delle immagini) aggiornati riapre il
-//! motore, se i pesi dei siti sono cambiati li ricarica, se scandaglio.toml è
-//! cambiato (per esempio dall'amministrazione) applica i nuovi valori; lo
-//! stesso per i profili di ordinamento (data/profili.toml).
+//! State of the public server: the engine in use, replaceable without a restart.
+//! Every 5 seconds it checks the data folder and the configuration: if the
+//! index was rebuilt or the semantic vectors (or the quality scores, or the image vectors) updated, it reopens the
+//! engine; if the site weights changed, it reloads them; if scandaglio.toml
+//! changed (for example from the administration), it applies the new values; the
+//! same for the ranking profiles (data/profili.toml).
 
 use crate::index::BUILD_INFO;
 use crate::profiles::{Active, Profile};
@@ -20,23 +20,23 @@ use tracing::{info, warn};
 pub struct AppState {
     engine: RwLock<Arc<Engine>>,
     pub data: PathBuf,
-    /// File di configurazione da tenere d'occhio (se c'è).
+    /// Configuration file to watch (if any).
     config_path: Option<PathBuf>,
-    /// Client HTTP per le immagini servite dal nostro server.
+    /// HTTP client for the images served by our server.
     pub http: reqwest::Client,
-    /// Risposta AI: limite al minuto e cache (la configurazione è in config::current()).
+    /// AI answer: per-minute limit and cache (the configuration is in config::current()).
     pub ai_state: super::ai::AiState,
-    /// Ricerche recenti.
+    /// Recent searches.
     pub(crate) cache: super::search_cache::SearchCache,
-    /// Ricerche al minuto per indirizzo IP.
+    /// Searches per minute per IP address.
     pub(crate) limits: super::guard::RateLimit,
-    /// Scorciatoie «!bang», ricaricate con i pesi dei siti.
+    /// «!bang» shortcuts, reloaded with the site weights.
     bangs: RwLock<Arc<std::collections::HashMap<String, crate::bangs::Bang>>>,
-    /// Profili di ordinamento, ricaricati quando cambia data/profili.toml.
+    /// Ranking profiles, reloaded when data/profili.toml changes.
     profiles: RwLock<Arc<Vec<Arc<Profile>>>>,
 }
 
-/// Date di modifica dei file da cui dipende il server.
+/// Modification times of the files the server depends on.
 #[derive(PartialEq, Clone, Copy, Default)]
 struct Stamps {
     index: Option<SystemTime>,
@@ -55,7 +55,7 @@ fn modified(p: &Path) -> Option<SystemTime> {
 impl AppState {
     pub fn open(data: &Path, config_path: Option<PathBuf>) -> Result<Arc<Self>> {
         let engine = open_engine(data)?;
-        // Le miniature scaricano immagini indicate dalle pagine: niente rete interna (netguard).
+        // Thumbnails download images referenced by pages: no internal network (netguard).
         let http = crate::netguard::guard(reqwest::Client::builder())
             .user_agent(crate::crawl::user_agent())
             .redirect(reqwest::redirect::Policy::custom(|a| if a.previous().len() >= 5 || !crate::netguard::url_allowed(a.url()) { a.stop() } else { a.follow() }))
@@ -63,19 +63,19 @@ impl AppState {
         Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default(), cache: Default::default(), limits: Default::default(), bangs: RwLock::new(Arc::new(crate::bangs::map(data))), profiles: RwLock::new(Arc::new(load_profiles(data))) }))
     }
 
-    /// Il motore in uso adesso.
+    /// The engine in use right now.
     pub fn engine(&self) -> Arc<Engine> {
         self.engine.read().unwrap().clone()
     }
 
-    /// Le scorciatoie «!bang» in uso, in ordine di chiave (per la pagina d'aiuto).
+    /// The «!bang» shortcuts in use, sorted by key (for the help page).
     pub(crate) fn bangs_list(&self) -> Vec<crate::bangs::Bang> {
         let mut v: Vec<_> = self.bangs.read().unwrap().values().cloned().collect();
         v.sort_by(|a, b| a.key.cmp(&b.key));
         v
     }
 
-    /// Destinazione di una scorciatoia «!bang» nella ricerca, se ce n'è una nota.
+    /// Destination of a «!bang» shortcut in the query, if there is a known one.
     pub(crate) fn bang_target(&self, q: &str, lang: &str) -> Option<String> {
         if !crate::config::current().search.bangs {
             return None;
@@ -85,7 +85,7 @@ impl AppState {
         bangs.get(&key).map(|b| crate::bangs::target(b, &rest, lang))
     }
 
-    /// I profili di ordinamento in uso (vuoto se spenti da profiles.enabled).
+    /// The ranking profiles in use (empty if turned off by profiles.enabled).
     pub(crate) fn profiles(&self) -> Arc<Vec<Arc<Profile>>> {
         if !crate::config::current().profiles.enabled {
             return Arc::new(Vec::new());
@@ -93,13 +93,13 @@ impl AppState {
         self.profiles.read().unwrap().clone()
     }
 
-    /// Il profilo per una richiesta: `pr` dell'indirizzo, poi le impostazioni,
-    /// poi profiles.default (profiles::choose); None se nessuno o sconosciuto.
+    /// The profile for a request: `pr` from the address, then the settings,
+    /// then profiles.default (profiles::choose); None if none or unknown.
     pub(crate) fn profile_for(&self, pr: Option<&str>, prefs: &super::prefs::Prefs) -> Option<Arc<Active>> {
         let cfg = crate::config::current();
         let key = crate::profiles::choose(pr, prefs.profile.as_deref(), &cfg.profiles.default)?;
         let p = self.profiles().iter().find(|p| p.key == key)?.clone();
-        Active::new(p, &cfg).map_err(|e| warn!("profilo {key}: {e:#}")).ok().map(Arc::new)
+        Active::new(p, &cfg).map_err(|e| warn!("profile {key}: {e:#}")).ok().map(Arc::new)
     }
 
     fn replace(&self, e: Engine) {
@@ -130,12 +130,12 @@ fn open_engine(data: &Path) -> Result<Engine> {
     Ok(e)
 }
 
-/// I profili del file (o quelli di esempio); con un file sbagliato, nessuno.
+/// The profiles from the file (or the example ones); with a broken file, none.
 fn load_profiles(data: &Path) -> Vec<Arc<Profile>> {
     match crate::profiles::store::load(data) {
         Ok(list) => list.into_iter().map(Arc::new).collect(),
         Err(e) => {
-            warn!("profili di ordinamento non caricati: {e:#}");
+            warn!("ranking profiles not loaded: {e:#}");
             Vec::new()
         }
     }
@@ -145,7 +145,7 @@ fn settings_version(data: &Path) -> i64 {
     Settings::open_existing(data).ok().flatten().and_then(|s| s.version().ok()).unwrap_or(0)
 }
 
-/// Controllo periodico di indice, vettori, pesi e configurazione.
+/// Periodic check of index, vectors, weights and configuration.
 pub fn spawn_watcher(state: Arc<AppState>) {
     tokio::spawn(async move {
         let mut stamps = state.stamps();
@@ -154,14 +154,14 @@ pub fn spawn_watcher(state: Arc<AppState>) {
             let st = state.clone();
             match tokio::task::spawn_blocking(move || check(&st, stamps)).await {
                 Ok(Ok(s)) => stamps = s,
-                Ok(Err(e)) => warn!("controllo di indice e configurazione: {e}"),
-                Err(e) => warn!("controllo di indice e configurazione interrotto: {e}"),
+                Ok(Err(e)) => warn!("index and configuration check: {e}"),
+                Err(e) => warn!("index and configuration check interrupted: {e}"),
             }
         }
     });
 }
 
-/// Applica il file di configurazione cambiato; i percorsi restano quelli dell'avvio.
+/// Applies the changed configuration file; the paths stay those set at startup.
 fn reload_config(state: &AppState) -> Result<bool> {
     let Some(path) = &state.config_path else { return Ok(false) };
     let mut cfg = crate::config::Config::load(path, true)?;
@@ -174,27 +174,27 @@ fn reload_config(state: &AppState) -> Result<bool> {
         || cfg.images.enabled != old.images.enabled
         || cfg.images.model != old.images.model;
     if cfg.server.addr != old.server.addr || cfg.server.tls_cert != old.server.tls_cert || cfg.server.tls_key != old.server.tls_key {
-        warn!("indirizzo o certificati del server cambiati: valgono dal prossimo riavvio");
+        warn!("server address or certificates changed: they take effect at the next restart");
     }
     crate::config::set_current(cfg);
     state.cache.clear();
-    info!("configurazione ricaricata");
+    info!("configuration reloaded");
     Ok(semantic_changed)
 }
 
-/// Ricarica ciò che è cambiato; restituisce le nuove date dei file.
+/// Reloads what has changed; returns the new file times.
 fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
     let now = state.stamps();
     let mut reopen = false;
     if now.config != old.config {
         match reload_config(state) {
             Ok(semantic_changed) => reopen |= semantic_changed,
-            Err(e) => warn!("configurazione non ricaricata, resta la precedente: {e:#}"),
+            Err(e) => warn!("configuration not reloaded, keeping the previous one: {e:#}"),
         }
     }
     if now.profiles != old.profiles {
         let list = load_profiles(&state.data);
-        info!("profili di ordinamento ricaricati: {}", list.len());
+        info!("ranking profiles reloaded: {}", list.len());
         *state.profiles.write().unwrap() = Arc::new(list);
         state.cache.clear();
     }
@@ -202,7 +202,7 @@ fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
     reopen |= now.vectors != old.vectors || now.sites != old.sites || now.quality != old.quality || now.images != old.images;
     if reopen {
         let e = open_engine(&state.data)?;
-        info!("motore riaperto: {} documenti", e.stats().docs);
+        info!("engine reopened: {} documents", e.stats().docs);
         e.warm_up();
         state.replace(e);
         return Ok(now);
@@ -210,7 +210,7 @@ fn check(state: &AppState, old: Stamps) -> Result<Stamps> {
     let engine = state.engine();
     if settings_version(&state.data) != engine.boosts().version {
         let b = Boosts::load(&state.data)?;
-        info!("pesi dei siti e scorciatoie aggiornati (versione {})", b.version);
+        info!("site weights and shortcuts updated (version {})", b.version);
         engine.set_boosts(b);
         *state.bangs.write().unwrap() = Arc::new(crate::bangs::map(&state.data));
         state.cache.clear();

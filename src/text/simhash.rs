@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Impronte dei testi: FNV-1a e simhash per i quasi-duplicati.
+//! Text fingerprints: FNV-1a, and simhash for near-duplicates.
 
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -13,8 +13,8 @@ pub fn fnv64(s: &str) -> u64 {
     h
 }
 
-/// Simhash a 64 bit su terne di parole consecutive: testi quasi uguali
-/// danno impronte che differiscono per pochi bit.
+/// 64-bit simhash over triples of consecutive words: nearly identical texts
+/// give fingerprints that differ by only a few bits.
 pub fn simhash(text: &str) -> u64 {
     let words: Vec<String> = text.unicode_words().take(8000).map(|w| w.to_lowercase()).collect();
     let mut v = [0i32; 64];
@@ -50,7 +50,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn simhash_vicini() {
+    fn simhash_near_texts() {
         let a = "il gatto dorme sul divano rosso del salotto tutto il giorno";
         let b = "il gatto dorme sul divano rosso del salotto tutto il pomeriggio";
         assert!((simhash(a) ^ simhash(b)).count_ones() < 20);

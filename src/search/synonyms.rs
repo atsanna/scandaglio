@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Sinonimi e abbreviazioni comuni, in italiano e in inglese. Ogni parola di un
-//! gruppo trova anche le altre, con un peso più basso della parola esatta.
+//! Common synonyms and abbreviations, in Italian and English. Each word of a
+//! group also matches the others, with a lower weight than the exact word.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -78,7 +78,7 @@ static MAP: LazyLock<HashMap<&'static str, Vec<&'static str>>> = LazyLock::new(|
     m
 });
 
-/// Sinonimi di una parola (già in minuscolo e senza accenti).
+/// Synonyms of a word (already lowercased and without accents).
 pub fn synonyms(word: &str) -> &'static [&'static str] {
     MAP.get(word).map(|v| v.as_slice()).unwrap_or(&[])
 }
@@ -88,7 +88,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gruppi() {
+    fn groups() {
         assert!(synonyms("auto").contains(&"automobile"));
         assert!(synonyms("automobile").contains(&"car"));
         assert!(synonyms("ue").contains(&"unione europea"));

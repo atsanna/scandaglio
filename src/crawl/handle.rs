@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Cosa fare con una pagina scaricata: duplicati, canonici, link, archivio.
+//! What to do with a fetched page: duplicates, canonicals, links, storage.
 
 use super::host::RobotsState;
 use super::{reasons, Crawler, Fetched, Job, Outcome};
@@ -34,8 +34,8 @@ impl Crawler {
                 }
                 if !reachable {
                     self.queued -= dropped + self.renewals.get_mut(&host).map_or(0, |r| r.clear());
-                    debug!("host irraggiungibile: {host}");
-                    // Restano in coda per il prossimo crawl; si annota solo il perché.
+                    debug!("host unreachable: {host}");
+                    // They stay queued for the next crawl; only the reason is recorded.
                     for id in dropped_ids {
                         self.why(id, reasons::UNREACHABLE);
                     }
@@ -47,13 +47,13 @@ impl Crawler {
                     self.add_link_dated(u, depth, None, date);
                 }
                 if found > 0 {
-                    debug!("{host}: {found} pagine dalle sitemap");
+                    debug!("{host}: {found} pages from the sitemaps");
                 }
-                // Voci dei feed dopo le sitemap, così passano davanti a tutto
-                // (salvo la pagina segnalata). I feed restano per gli aggiornamenti.
+                // Feed entries after the sitemaps, so they jump ahead of everything
+                // (except the suggested page). The feeds are kept for refreshes.
                 for (feed, items) in feeds {
                     let n = self.add_first(&host, items, depth);
-                    debug!("{host}: {n} pagine dal feed {feed}");
+                    debug!("{host}: {n} pages from feed {feed}");
                     let _ = self.db.send(DbMsg::Feed { url: feed.to_string(), host: host.clone() });
                 }
                 self.finish_host(&host);
@@ -74,7 +74,7 @@ impl Crawler {
             Ok(f) => f,
             Err(e) => {
                 self.errors += 1;
-                debug!("errore {}: {e}", job.url);
+                debug!("error {}: {e}", job.url);
                 self.why(job.id, reasons::network(&e));
                 let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_SKIPPED, page: None, links: vec![] });
                 return;
@@ -88,14 +88,14 @@ impl Crawler {
             return skip(self);
         };
 
-        // Stessa pagina raggiunta per un'altra strada (redirect).
+        // Same page reached another way (redirect).
         if !self.fetched_final.insert(f.final_url.as_str().to_string()) {
             self.why(job.id, reasons::DUPLICATE);
             let _ = self.db.send(DbMsg::Done { id: job.id, status: ST_DUPLICATE, page: None, links: vec![] });
             return;
         }
 
-        // Rinvio automatico (meta refresh): si scarica la destinazione, non questa pagina.
+        // Automatic redirect (meta refresh): fetch the target, not this page.
         if let Some(r) = &p.refresh {
             if r != &f.final_url && !self.fetched_final.contains(r.as_str()) {
                 self.add_url(r.clone(), job.depth, true, Some(&p.lang));
@@ -108,7 +108,7 @@ impl Crawler {
             let _ = self.db.send(DbMsg::Feed { url: feed.as_str().to_string(), host: crate::urlnorm::host_key(feed) });
         }
 
-        // L'URL canonico dichiarato è un altro, sullo stesso host: scarichiamo quello.
+        // The declared canonical URL is a different one, on the same host: fetch that one.
         if let Some(c) = &p.canonical {
             if c != &f.final_url
                 && c != &job.url
@@ -123,9 +123,9 @@ impl Crawler {
             }
         }
 
-        // Il sito segnalato rimanda a un altro nome dello stesso sito (acca.it →
-        // www.acca.it): segnalato anche quello, o con la coda piena (crawl.max_frontier)
-        // i suoi link resterebbero fuori e si fermerebbe alla prima pagina.
+        // The suggested site redirects to another name of the same site (acca.it →
+        // www.acca.it): mark that one as suggested too, or with a full queue
+        // (crawl.max_frontier) its links would be left out and it would stop at the first page.
         let final_host = crate::urlnorm::host_key(&f.final_url);
         if final_host != host && self.hosts.get(host).is_some_and(|h| h.suggested) && same_site(host, &final_host) {
             self.host_mut(&final_host).suggested = true;
@@ -159,11 +159,11 @@ impl Crawler {
         let indexable = !p.noindex && p.body.chars().count() >= crate::config::current().crawl.min_text_chars;
         let suggested = self.hosts.get(host).is_some_and(|h| h.suggested);
         let refetch = self.refetch.remove(&job.id);
-        // In aggiornamento le pagine nuove (dai feed) rispettano sempre il limite.
+        // During refresh, new pages (from feeds) always respect the limit.
         let room = self.stored < self.cfg.max_pages || (suggested && self.cfg.refresh.is_none());
-        // Sostituzione in un sito pieno: vale la data di pubblicazione trovata nella
-        // pagina, se c'è, altrimenti quella con cui era stata ammessa. Prende il
-        // posto di una pagina più vecchia, quindi non fa crescere l'archivio.
+        // Replacement in a full site: the publication date found in the page
+        // counts, if any, otherwise the one it was admitted with. It takes the
+        // place of an older page, so it does not grow the store.
         let renew = job.renew.then(|| p.published.or(job.date));
         let fits = match renew {
             Some(date) => indexable && self.renew_admits(host, date),
@@ -212,7 +212,7 @@ impl Crawler {
     }
 }
 
-/// Due nomi dello stesso sito: uguali senza «www.» o uno sottodominio dell'altro.
+/// Two names of the same site: equal without "www.", or one a subdomain of the other.
 fn same_site(a: &str, b: &str) -> bool {
     let (a, b) = (a.strip_prefix("www.").unwrap_or(a), b.strip_prefix("www.").unwrap_or(b));
     a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}"))
@@ -221,7 +221,7 @@ fn same_site(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn stesso_sito() {
+    fn same_site_names() {
         assert!(super::same_site("acca.it", "www.acca.it"));
         assert!(super::same_site("www.esempio.it", "blog.esempio.it"));
         assert!(!super::same_site("acca.it", "accasoftware.com"));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Riquadro «Pianificazione» nella pagina Crawl e indice: per ogni lavoro quando
-//! è pianificato, il prossimo avvio e l'ultimo; si modifica in Configurazione.
+//! "Schedule" panel on the Crawl and index page: for each job when it is
+//! scheduled, the next start and the last one; edited in Configuration.
 
 use super::schedule::{last_runs, next, tz, when, Next, DAYS, PLANNED};
 use super::AdminState;
@@ -9,7 +9,7 @@ use crate::i18n::L;
 use crate::web::esc;
 use chrono::{Datelike, Utc};
 
-/// Ora (testo) e giorni scritti nella configurazione per un lavoro.
+/// Time (text) and days written in the configuration for a job.
 fn raw(key: &str) -> (String, Vec<String>) {
     let s = crate::config::current().schedule.clone();
     let (at, days) = match key {
@@ -25,7 +25,7 @@ fn raw(key: &str) -> (String, Vec<String>) {
     (at.trim().to_string(), days.iter().map(|d| d.trim().to_lowercase()).collect())
 }
 
-/// Menu dell'ora: «non pianificato» e ogni mezz'ora (più l'ora scritta, se diversa).
+/// Time menu: "not scheduled" and every half hour (plus the written time, if different).
 fn time_select(l: L, key: &str, at: &str) -> String {
     let mut times: Vec<String> = (0..48).map(|i| format!("{:02}:{:02}", i / 2, (i % 2) * 30)).collect();
     if !at.is_empty() && !times.iter().any(|t| t == at) {
@@ -39,7 +39,7 @@ fn time_select(l: L, key: &str, at: &str) -> String {
     h + "</select>"
 }
 
-/// Giorni come caselline (nessuna scelta = tutti i giorni).
+/// Days as checkboxes (none chosen = every day).
 fn day_boxes(l: L, key: &str, days: &[String]) -> String {
     DAYS.iter()
         .map(|d| {
@@ -82,8 +82,8 @@ pub fn card(state: &AdminState, l: L) -> String {
     }
     format!(
         r#"<section class="card wide"><h2>{}</h2><p class="sub">{}</p>
-<form method="post" action="/lavori/pianificazione">{}<table class="tbl sched"><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr></thead><tbody>{rows}</tbody></table>
-<p class="sub">{}</p><p><button class="btn primary" type="submit">{}</button> <a class="btn" href="/configurazione#schedule">{}</a></p></form></section>"#,
+<form method="post" action="/jobs/schedule">{}<table class="tbl sched"><thead><tr><th>{}</th><th>{}</th><th>{}</th><th>{}</th><th>{}</th></tr></thead><tbody>{rows}</tbody></table>
+<p class="sub">{}</p><p><button class="btn primary" type="submit">{}</button> <a class="btn" href="/config#schedule">{}</a></p></form></section>"#,
         l.t("admin.schedule.title"),
         l.f("admin.schedule.lead", &[("tz", &tz().name())]),
         super::layout::token_field(state),
@@ -98,7 +98,7 @@ pub fn card(state: &AdminState, l: L) -> String {
     )
 }
 
-/// Salva orari e giorni scelti nel riquadro.
+/// Saves the times and days chosen in the panel.
 pub async fn save(
     axum::extract::State(state): axum::extract::State<std::sync::Arc<AdminState>>,
     headers: axum::http::HeaderMap,
@@ -112,7 +112,7 @@ pub async fn save(
     for p in &PLANNED {
         let at = get(&format!("{}_at", p.key)).into_iter().next().unwrap_or_default();
         if !at.is_empty() && chrono::NaiveTime::parse_from_str(&at, "%H:%M").is_err() {
-            return super::ui::redirect("/lavori", "err", &super::ui::msg("cfg_not_saved", &[("e", &at)]));
+            return super::ui::redirect("/jobs", "err", &super::ui::msg("cfg_not_saved", &[("e", &at)]));
         }
         let days: Vec<String> = get(&format!("{}_days", p.key)).into_iter().filter(|d| DAYS.contains(&d.as_str())).collect();
         form.insert(format!("schedule.{}_at", p.key), at);
@@ -126,7 +126,7 @@ pub async fn save(
         if new != old {
             crate::config::form::write(&path, &new)?;
             state.reload_config();
-            // Gli orari cambiati, se oggi sono già passati, partono da domani.
+            // Changed times that have already passed today start from tomorrow.
             for (p, old) in PLANNED.iter().zip(&before) {
                 if raw(p.key) != *old {
                     super::schedule::skip_today_if_passed(&state.ctx, p.key);
@@ -136,7 +136,7 @@ pub async fn save(
         Ok(())
     })();
     match result {
-        Ok(()) => super::ui::redirect("/lavori", "ok", "schedule_saved"),
-        Err(e) => super::ui::redirect("/lavori", "err", &super::ui::msg("cfg_not_saved", &[("e", &format!("{e:#}"))])),
+        Ok(()) => super::ui::redirect("/jobs", "ok", "schedule_saved"),
+        Err(e) => super::ui::redirect("/jobs", "err", &super::ui::msg("cfg_not_saved", &[("e", &format!("{e:#}"))])),
     }
 }

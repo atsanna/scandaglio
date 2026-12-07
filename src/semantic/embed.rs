@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Calcolo dei vettori con multilingual-e5-small: token, modello BERT, media
-//! sui token reali, normalizzazione. Le pagine si preparano con "passage: ",
-//! le query con "query: ", come richiede il modello.
+//! Vector computation with multilingual-e5-small: tokens, BERT model, mean
+//! over the real tokens, normalization. Pages are prefixed with "passage: ",
+//! queries with "query: ", as the model requires.
 
 use super::download::model_dir;
 use anyhow::{anyhow, Result};
@@ -21,12 +21,12 @@ pub struct Embedder {
 }
 
 impl Embedder {
-    /// Carica il modello sul processore; `max_tokens` taglia i testi lunghi.
+    /// Loads the model on the CPU; `max_tokens` truncates long texts.
     pub fn load(data: &Path, max_tokens: usize) -> Result<Self> {
         Self::load_on(data, max_tokens, None)
     }
 
-    /// Come `load`, sulla scheda grafica `gpu` se indicata (solo nella variante con CUDA).
+    /// Like `load`, on GPU `gpu` if given (only in the CUDA build).
     pub fn load_on(data: &Path, max_tokens: usize, gpu: Option<u32>) -> Result<Self> {
         let dir = model_dir(data);
         let config: Config = serde_json::from_str(&std::fs::read_to_string(dir.join("config.json"))?)?;
@@ -40,15 +40,15 @@ impl Embedder {
             #[cfg(feature = "cuda")]
             Some(i) => Device::new_cuda(i as usize)?,
             #[cfg(not(feature = "cuda"))]
-            Some(_) => anyhow::bail!("questa versione è compilata senza CUDA"),
+            Some(_) => anyhow::bail!("this build was compiled without CUDA"),
         };
-        // SAFETY: il file dei pesi non viene modificato mentre è mappato in memoria.
+        // SAFETY: the weights file is not modified while it is memory-mapped.
         let vb = unsafe { VarBuilder::from_mmaped_safetensors(&[dir.join("model.safetensors")], DType::F32, &device)? };
         let model = BertModel::load(vb, &config)?;
         Ok(Embedder { model, tokenizer, device })
     }
 
-    /// Vettori normalizzati (lunghezza 1) di un gruppo di testi.
+    /// Normalized vectors (length 1) of a group of texts.
     pub fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
         let enc = self.tokenizer.encode_batch(texts.to_vec(), true).map_err(|e| anyhow!("tokenizer: {e}"))?;
         let n = enc.len();
@@ -59,7 +59,7 @@ impl Embedder {
         let mask = Tensor::from_vec(mask, (n, len), &self.device)?;
         let types = ids.zeros_like()?;
         let out = self.model.forward(&ids, &types, Some(&mask))?; // (n, len, 384)
-        // Media sui soli token reali (non quelli di riempimento).
+        // Mean over the real tokens only (not the padding ones).
         let m = mask.to_dtype(DType::F32)?.unsqueeze(2)?;
         let summed = out.broadcast_mul(&m)?.sum(1)?;
         let counts = m.sum(1)?;

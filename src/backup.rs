@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Backup e ripristino (scandaglio backup, scandaglio ripristina).
+//! Backup and restore (scandaglio backup, scandaglio restore).
 //!
-//! Il backup salva ciò che non si ricostruisce: l'archivio del crawler e le
-//! impostazioni dell'amministrazione (copie coerenti fatte con VACUUM INTO, che
-//! funziona anche mentre il motore lavora), la configurazione e i file di stato
-//! scritti a mano o dai lavori. Con «completo» anche indice, vettori, qualità e
-//! siti simili, per ripartire senza ricalcoli. Tutto in un solo archivio
-//! tar compresso con zstd, con un manifesto che ha l'impronta SHA-256 di ogni
-//! file. Mappe, modelli e file di Kiwix non entrano: si riscaricano.
+//! The backup saves what cannot be rebuilt: the crawler store and the
+//! administration settings (consistent copies made with VACUUM INTO, which
+//! works even while the engine is running), the configuration and the state
+//! files written by hand or by jobs. A "full" backup also includes the index,
+//! vectors, quality and similar sites, to restart without recomputing. Everything
+//! goes into a single zstd-compressed tar archive, with a manifest holding the
+//! SHA-256 hash of every file. Maps, models and Kiwix files are not included:
+//! they are downloaded again.
 //!
-//! Il ripristino prima verifica (impronte, integrità dei database) e, solo se
-//! confermato, rimette i file; quelli che c'erano non si cancellano ma vanno in
-//! una cartella «prima-del-ripristino-<data>» accanto ai dati.
+//! Restore first verifies (hashes, database integrity) and, only if confirmed,
+//! puts the files back; the existing ones are not deleted but moved into a
+//! "prima-del-ripristino-<date>" folder next to the data.
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -20,9 +21,9 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use tracing::info;
 
-/// Database copiati con VACUUM INTO (relativi alla cartella dei dati).
+/// Databases copied with VACUUM INTO (relative to the data folder).
 const DATABASES: &[&str] = &["crawl.db", "settings.db"];
-/// File e cartelle piccoli scritti a mano o dai lavori (relativi ai dati).
+/// Small files and folders written by hand or by jobs (relative to the data).
 const STATE: &[&str] = &[
     "valutazione.toml",
     "valutazione",
@@ -32,9 +33,9 @@ const STATE: &[&str] = &[
     "kiwix/stato.json",
     "import/importati.txt",
 ];
-/// Parti ricostruibili, solo nel backup completo.
+/// Rebuildable parts, only in the full backup.
 const REBUILDABLE: &[&str] = &["index", "vectors.bin", "quality.bin", "sites.bin", "image_vectors.bin"];
-/// File di configurazione accanto all'eseguibile (oltre a quello in uso).
+/// Configuration files next to the executable (besides the one in use).
 const CONFIG: &[&str] = &["scandaglio.toml", "scandaglio.docker.toml", "seeds.txt", "profili.toml"];
 
 const PREFIX: &str = "scandaglio-";
@@ -42,7 +43,7 @@ const SUFFIX: &str = ".tar.zst";
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Entry {
-    /// Percorso nell'archivio: «dati/crawl.db», «config/scandaglio.toml».
+    /// Path in the archive: "dati/crawl.db", "config/scandaglio.toml".
     pub path: String,
     pub size: u64,
     pub sha256: String,
@@ -57,7 +58,7 @@ pub struct Manifest {
     pub files: Vec<Entry>,
 }
 
-/// Cartella dei backup: backup.dir, relativa alla cartella della configurazione.
+/// Backup folder: backup.dir, relative to the configuration folder.
 pub fn dir(base: &Path) -> PathBuf {
     let d = crate::config::current().backup.dir.trim().to_string();
     let d = if d.is_empty() { "backup".to_string() } else { d };
@@ -72,7 +73,7 @@ fn sha256_file(path: &Path) -> Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// File (anche dentro cartelle) sotto `root`, con il percorso relativo.
+/// Files (including inside folders) under `root`, with their relative path.
 fn walk(root: &Path, rel: &Path, out: &mut Vec<(PathBuf, PathBuf)>) -> Result<()> {
     let full = root.join(rel);
     if full.is_dir() {
@@ -87,34 +88,34 @@ fn walk(root: &Path, rel: &Path, out: &mut Vec<(PathBuf, PathBuf)>) -> Result<()
     Ok(())
 }
 
-/// Copia coerente di un database SQLite (anche mentre altri lo scrivono).
+/// Consistent copy of an SQLite database (even while others write to it).
 fn snapshot(src: &Path, dest: &Path) -> Result<()> {
     let c = rusqlite::Connection::open_with_flags(src, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     c.busy_timeout(std::time::Duration::from_secs(120))?;
-    c.execute("VACUUM INTO ?1", [dest.to_string_lossy().as_ref()]).with_context(|| format!("copia di {}", src.display()))?;
+    c.execute("VACUUM INTO ?1", [dest.to_string_lossy().as_ref()]).with_context(|| format!("copying {}", src.display()))?;
     Ok(())
 }
 
-/// Nome del backup: scandaglio-AAAAMMGG-HHMMSS[-completo].tar.zst.
+/// Backup name: scandaglio-YYYYMMDD-HHMMSS[-completo].tar.zst.
 fn name(full: bool) -> String {
     format!("{PREFIX}{}{}{SUFFIX}", chrono::Local::now().format("%Y%m%d-%H%M%S"), if full { "-completo" } else { "" })
 }
 
-/// Fa un backup in `out_dir`; restituisce il file creato. `base`: cartella della
-/// configurazione (per i file di configurazione), `config`: il file in uso.
+/// Makes a backup in `out_dir`; returns the created file. `base`: configuration
+/// folder (for the configuration files), `config`: the file in use.
 pub fn create(data: &Path, base: &Path, config: Option<&Path>, out_dir: &Path, full: bool) -> Result<PathBuf> {
     std::fs::create_dir_all(out_dir)?;
     let work = out_dir.join(format!(".in-corso-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(work.join("dati"))?;
     let result = (|| -> Result<PathBuf> {
-        // (file da mettere nell'archivio, percorso nell'archivio)
+        // (file to put in the archive, path in the archive)
         let mut items: Vec<(PathBuf, String)> = Vec::new();
         for db in DATABASES {
             let src = data.join(db);
             if src.exists() {
                 let dest = work.join("dati").join(db);
-                info!("backup: copia coerente di {db}");
+                info!("backup: consistent copy of {db}");
                 snapshot(&src, &dest)?;
                 items.push((dest, format!("dati/{db}")));
             }
@@ -127,7 +128,7 @@ pub fn create(data: &Path, base: &Path, config: Option<&Path>, out_dir: &Path, f
             let mut files = Vec::new();
             walk(data, Path::new(rel), &mut files)?;
             for (abs, r) in files {
-                // L'indice si salva com'è: tantivy non riscrive i segmenti già scritti.
+                // The index is saved as it is: tantivy does not rewrite segments already written.
                 if r.file_name().is_some_and(|n| n == ".tantivy-writer.lock" || n == ".tantivy-meta.lock") {
                     continue;
                 }
@@ -169,7 +170,7 @@ pub fn create(data: &Path, base: &Path, config: Option<&Path>, out_dir: &Path, f
         }
         std::fs::rename(&part, &file)?;
         let total: u64 = manifest.files.iter().map(|e| e.size).sum();
-        info!("backup: {} ({} file, {} MB prima della compressione, {} MB)", file.display(), manifest.files.len(), total >> 20, std::fs::metadata(&file)?.len() >> 20);
+        info!("backup: {} ({} files, {} MB before compression, {} MB)", file.display(), manifest.files.len(), total >> 20, std::fs::metadata(&file)?.len() >> 20);
         Ok(file)
     })();
     let _ = std::fs::remove_dir_all(&work);
@@ -178,7 +179,7 @@ pub fn create(data: &Path, base: &Path, config: Option<&Path>, out_dir: &Path, f
     Ok(file)
 }
 
-/// Backup presenti (dal più recente): nome, dimensione, data di modifica.
+/// Existing backups (newest first): name, size, modification time.
 pub fn list(out_dir: &Path) -> Vec<(String, u64, i64)> {
     let mut v: Vec<(String, u64, i64)> = std::fs::read_dir(out_dir)
         .map(|it| {
@@ -198,46 +199,46 @@ pub fn list(out_dir: &Path) -> Vec<(String, u64, i64)> {
     v
 }
 
-/// Tiene i `keep` backup più recenti (0 = tutti).
+/// Keeps the `keep` most recent backups (0 = all).
 fn rotate(out_dir: &Path, keep: usize) -> Result<()> {
     if keep == 0 {
         return Ok(());
     }
     for (n, _, _) in list(out_dir).into_iter().skip(keep) {
-        info!("backup: tolgo il vecchio {n}");
+        info!("backup: removing the old {n}");
         std::fs::remove_file(out_dir.join(n))?;
     }
     Ok(())
 }
 
-/// Esito della verifica di un backup.
+/// Result of verifying a backup.
 pub struct Checked {
     pub manifest: Manifest,
-    /// Cartella con i file estratti e verificati.
+    /// Folder with the extracted and verified files.
     pub extracted: PathBuf,
 }
 
-/// Estrae e verifica un backup: impronte di tutti i file e integrità dei database.
+/// Extracts and verifies a backup: hashes of all files and database integrity.
 pub fn verify(archive: &Path, work: &Path) -> Result<Checked> {
     let _ = std::fs::remove_dir_all(work);
     std::fs::create_dir_all(work)?;
-    let f = std::fs::File::open(archive).with_context(|| format!("apertura di {}", archive.display()))?;
+    let f = std::fs::File::open(archive).with_context(|| format!("opening {}", archive.display()))?;
     let mut tar = tar::Archive::new(zstd::Decoder::new(f)?);
     for e in tar.entries()? {
         let mut e = e?;
         let p = e.path()?.to_path_buf();
-        // Solo percorsi relativi semplici: niente «..» né assoluti.
+        // Only simple relative paths: no ".." and no absolute paths.
         if p.is_absolute() || p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
-            bail!("percorso non valido nel backup: {}", p.display());
+            bail!("invalid path in the backup: {}", p.display());
         }
         e.unpack_in(work)?;
     }
-    let manifest: Manifest = serde_json::from_slice(&std::fs::read(work.join("manifesto.json")).context("manifesto mancante")?)?;
+    let manifest: Manifest = serde_json::from_slice(&std::fs::read(work.join("manifesto.json")).context("manifest missing")?)?;
     for e in &manifest.files {
         let p = work.join(&e.path);
-        let got = sha256_file(&p).with_context(|| format!("{} mancante", e.path))?;
+        let got = sha256_file(&p).with_context(|| format!("{} missing", e.path))?;
         if got != e.sha256 {
-            bail!("{}: impronta diversa da quella del manifesto, backup guasto", e.path);
+            bail!("{}: hash differs from the manifest, backup corrupted", e.path);
         }
     }
     for db in DATABASES {
@@ -246,21 +247,21 @@ pub fn verify(archive: &Path, work: &Path) -> Result<Checked> {
             let c = rusqlite::Connection::open_with_flags(&p, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             let ok: String = c.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
             if ok != "ok" {
-                bail!("{db}: controllo d'integrità fallito ({ok})");
+                bail!("{db}: integrity check failed ({ok})");
             }
         }
     }
     Ok(Checked { manifest, extracted: work.to_path_buf() })
 }
 
-/// Rimette i file di un backup verificato. Quelli attuali vanno in
-/// «prima-del-ripristino-<data>» accanto ai dati; restituisce quella cartella.
+/// Puts back the files of a verified backup. The current ones are moved into
+/// "prima-del-ripristino-<date>" next to the data; returns that folder.
 pub fn apply(c: &Checked, data: &Path, base: &Path) -> Result<PathBuf> {
     let parent = data.parent().unwrap_or(data);
     let aside = parent.join(format!("prima-del-ripristino-{}", chrono::Local::now().format("%Y%m%d-%H%M%S")));
     std::fs::create_dir_all(aside.join("dati"))?;
     std::fs::create_dir_all(aside.join("config"))?;
-    // Parti di primo livello da sostituire per intero (una cartella come l'indice va messa da parte tutta).
+    // Top-level parts to replace entirely (a folder such as the index is set aside as a whole).
     let mut tops: Vec<(String, PathBuf, PathBuf)> = Vec::new();
     for e in &c.manifest.files {
         let (area, rest) = e.path.split_once('/').unwrap_or(("", e.path.as_str()));
@@ -277,9 +278,9 @@ pub fn apply(c: &Checked, data: &Path, base: &Path) -> Result<PathBuf> {
     }
     for (_, current, keep) in &tops {
         if current.exists() {
-            std::fs::rename(current, keep).with_context(|| format!("spostamento di {}", current.display()))?;
+            std::fs::rename(current, keep).with_context(|| format!("moving {}", current.display()))?;
         }
-        // Con i database vanno via anche i loro file -wal e -shm.
+        // Together with the databases, their -wal and -shm files go too.
         for ext in ["-wal", "-shm"] {
             let side = PathBuf::from(format!("{}{ext}", current.display()));
             if side.exists() {
@@ -292,7 +293,7 @@ pub fn apply(c: &Checked, data: &Path, base: &Path) -> Result<PathBuf> {
         if let Some(p) = current.parent() {
             std::fs::create_dir_all(p)?;
         }
-        std::fs::rename(&from, current).or_else(|_| copy_all(&from, current)).with_context(|| format!("ripristino di {key}"))?;
+        std::fs::rename(&from, current).or_else(|_| copy_all(&from, current)).with_context(|| format!("restoring {key}"))?;
     }
     Ok(aside)
 }
@@ -309,7 +310,7 @@ fn copy_all(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Comando «scandaglio ripristina»: senza `yes` verifica soltanto.
+/// The "scandaglio restore" command: without `yes` it only verifies.
 pub fn restore(data: &Path, base: &Path, archive: &Path, yes: bool) -> Result<()> {
     let work = dir(base).join(format!(".verifica-{}", std::process::id()));
     let checked = verify(archive, &work);
@@ -321,19 +322,19 @@ pub fn restore(data: &Path, base: &Path, archive: &Path, yes: bool) -> Result<()
         }
     };
     let when = chrono::DateTime::from_timestamp(checked.manifest.created_at, 0).map(|d| d.with_timezone(&chrono::Local).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default();
-    info!("ripristino: backup del {when}, {} file{}, verificato (impronte e integrità dei database)", checked.manifest.files.len(), if checked.manifest.full { ", completo" } else { "" });
+    info!("restore: backup of {when}, {} files{}, verified (hashes and database integrity)", checked.manifest.files.len(), if checked.manifest.full { ", full" } else { "" });
     if !yes {
-        info!("ripristino: solo verifica; per rimettere i file aggiungi --si (quelli attuali vanno in una cartella prima-del-ripristino-…)");
+        info!("restore: verification only; to put the files back add --yes (the current ones go into a prima-del-ripristino-… folder)");
         let _ = std::fs::remove_dir_all(&work);
         return Ok(());
     }
     let aside = apply(&checked, data, base)?;
     let _ = std::fs::remove_dir_all(&work);
-    info!("ripristino fatto; i file di prima sono in {}", aside.display());
+    info!("restore done; the previous files are in {}", aside.display());
     if !checked.manifest.full {
-        info!("ripristino: il backup non ha l'indice: va ricostruito (scandaglio index, poi scandaglio vettori)");
+        info!("restore: the backup has no index: it must be rebuilt (scandaglio index, then scandaglio vectors)");
     }
-    info!("ripristino: riavvia il server e l'amministrazione perché leggano i file ripristinati");
+    info!("restore: restart the server and the administration so they read the restored files");
     Ok(())
 }
 
@@ -341,10 +342,10 @@ pub fn restore(data: &Path, base: &Path, archive: &Path, yes: bool) -> Result<()
 mod tests {
     use super::*;
 
-    /// Backup e ripristino di una cartella di prova: i file tornano uguali,
-    /// quelli di prima restano da parte, un backup guasto si riconosce.
+    /// Backup and restore of a test folder: the files come back identical,
+    /// the previous ones are kept aside, a corrupted backup is detected.
     #[test]
-    fn backup_e_ripristino() {
+    fn backup_and_restore() {
         let root = std::env::temp_dir().join(format!("scandaglio-backup-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (data, base, out) = (root.join("data"), root.clone(), root.join("backup"));
@@ -358,7 +359,7 @@ mod tests {
         let file = create(&data, &base, None, &out, false).unwrap();
         assert!(file.file_name().unwrap().to_string_lossy().starts_with(PREFIX));
         assert_eq!(list(&out).len(), 1);
-        // Dopo il backup cambiano: il ripristino deve rimettere i valori di prima.
+        // They change after the backup: restore must put back the previous values.
         std::fs::write(data.join("valutazione.toml"), "cambiato").unwrap();
         let c = crate::store::open(&data.join("crawl.db")).unwrap();
         c.execute("DELETE FROM urls", []).unwrap();
@@ -373,7 +374,7 @@ mod tests {
         let n: i64 = c.query_row("SELECT count(*) FROM urls", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 1);
         drop(c);
-        // Un byte cambiato: la verifica lo dice.
+        // One byte changed: verification reports it.
         let mut bytes = std::fs::read(&file).unwrap();
         let k = bytes.len() / 2;
         bytes[k] ^= 0xff;

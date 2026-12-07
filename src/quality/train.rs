@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Addestramento della testa (scandaglio qualita --addestra esempi.jsonl):
-//! ogni esempio (testo e punteggio da 0 a 5, una riga JSON con "text",
-//! "score", "lang") passa dallo stesso modello e dallo stesso brano delle
-//! pagine dell'indice (prima riga come titolo, poi il testo, come nell'import
-//! da Common Crawl); sui vettori si calcola una regressione ridge, in forma
-//! chiusa. Un decimo degli esempi resta fuori per scegliere la regolarizzazione
-//! e misurare; `--prova` misura anche su un insieme a parte, lingua per lingua.
-//! I vettori degli esempi si salvano accanto al file (.vettori) e si riusano.
+//! Head training (scandaglio quality --train esempi.jsonl): each example
+//! (text and score from 0 to 5, one JSON line with "text", "score", "lang")
+//! goes through the same model and the same passage as the index pages (first
+//! line as the title, then the text, as in the Common Crawl import); a ridge
+//! regression is computed on the vectors, in closed form. A tenth of the
+//! examples is held out to choose the regularization and to measure; `--test`
+//! also measures on a separate set, language by language.
+//! The example vectors are saved next to the file (.vettori) and reused.
 
 use super::head::Head;
 use crate::semantic::embed::DIM;
@@ -27,26 +27,26 @@ pub struct Example {
     pub lang: String,
 }
 
-/// Regolarizzazioni provate; vince quella con l'errore più basso sugli esempi tenuti fuori.
+/// Regularizations tried; the one with the lowest error on the held-out examples wins.
 const LAMBDAS: [f64; 7] = [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0];
 
 pub fn read_examples(path: &Path) -> Result<Vec<Example>> {
-    let f = std::fs::File::open(path).with_context(|| format!("lettura di {}", path.display()))?;
+    let f = std::fs::File::open(path).with_context(|| format!("reading {}", path.display()))?;
     let mut out = Vec::new();
     for (i, line) in BufReader::new(f).lines().enumerate() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
-        let e: Example = serde_json::from_str(&line).with_context(|| format!("{} riga {}", path.display(), i + 1))?;
-        anyhow::ensure!((0.0..=5.0).contains(&e.score), "{} riga {}: punteggio fuori da 0-5", path.display(), i + 1);
+        let e: Example = serde_json::from_str(&line).with_context(|| format!("{} line {}", path.display(), i + 1))?;
+        anyhow::ensure!((0.0..=5.0).contains(&e.score), "{} line {}: score outside 0-5", path.display(), i + 1);
         out.push(e);
     }
-    anyhow::ensure!(!out.is_empty(), "{}: nessun esempio", path.display());
+    anyhow::ensure!(!out.is_empty(), "{}: no examples", path.display());
     Ok(out)
 }
 
-/// Il brano di un esempio, come quello di una pagina importata da Common Crawl.
+/// The passage of an example, like that of a page imported from Common Crawl.
 fn passage_of(text: &str) -> String {
     let mut lines = text.lines();
     let title: String = lines.next().unwrap_or("").chars().take(200).collect();
@@ -57,7 +57,7 @@ fn fnv(h: u64, bytes: &[u8]) -> u64 {
     bytes.iter().fold(h, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3))
 }
 
-/// Vettori degli esempi, dal file .vettori se corrisponde agli stessi testi.
+/// Example vectors, from the .vettori file if it matches the same texts.
 fn embed_all(data: &Path, ex: &[Example], cache: &Path) -> Result<Vec<Vec<f32>>> {
     let tokens = crate::config::current().semantic.passage_tokens;
     let key = ex.iter().fold(fnv(0xcbf29ce484222325, &(tokens as u64).to_le_bytes()), |h, e| fnv(h, e.text.as_bytes()));
@@ -67,13 +67,13 @@ fn embed_all(data: &Path, ex: &[Example], cache: &Path) -> Result<Vec<Vec<f32>>>
             let mut buf = Vec::new();
             f.read_to_end(&mut buf)?;
             if buf.len() == ex.len() * DIM * 4 {
-                info!("vettori degli esempi da {}", cache.display());
+                info!("example vectors from {}", cache.display());
                 return Ok(buf.chunks_exact(DIM * 4).map(|c| c.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect()).collect());
             }
         }
     }
     let cfg = crate::config::current();
-    let (model, batch) = crate::semantic::load_embedder(data, tokens, cfg.semantic.batch, "vettori degli esempi")?;
+    let (model, batch) = crate::semantic::load_embedder(data, tokens, cfg.semantic.batch, "example vectors")?;
     let start = Instant::now();
     let mut out = Vec::with_capacity(ex.len());
     for chunk in ex.chunks(batch) {
@@ -81,7 +81,7 @@ fn embed_all(data: &Path, ex: &[Example], cache: &Path) -> Result<Vec<Vec<f32>>>
         out.extend(model.embed(&texts)?);
         if out.len() % (batch * 20) < chunk.len() || out.len() == ex.len() {
             let rate = out.len() as f64 / start.elapsed().as_secs_f64().max(0.1);
-            info!("vettori degli esempi: {}/{} ({rate:.1} al secondo)", out.len(), ex.len());
+            info!("example vectors: {}/{} ({rate:.1} per second)", out.len(), ex.len());
         }
     }
     let mut w = BufWriter::new(std::fs::File::create(cache)?);
@@ -96,10 +96,10 @@ fn embed_all(data: &Path, ex: &[Example], cache: &Path) -> Result<Vec<Vec<f32>>>
     Ok(out)
 }
 
-/// Regressione ridge con termine noto: pesi = (XᵀX + λI)⁻¹ Xᵀy sui dati centrati.
+/// Ridge regression with intercept: weights = (XᵀX + λI)⁻¹ Xᵀy on centered data.
 pub fn fit(xs: &[&[f32]], ys: &[f32], lambda: f64) -> Result<Head> {
     let n = xs.len() as f64;
-    anyhow::ensure!(n >= 2.0, "servono almeno due esempi");
+    anyhow::ensure!(n >= 2.0, "at least two examples are needed");
     let mut mean = vec![0f64; DIM];
     for x in xs {
         for (m, v) in mean.iter_mut().zip(x.iter()) {
@@ -126,12 +126,12 @@ pub fn fit(xs: &[&[f32]], ys: &[f32], lambda: f64) -> Result<Head> {
     for i in 0..DIM {
         a[i * DIM + i] += lambda;
     }
-    let w = cholesky_solve(&mut a, &b).context("sistema non risolvibile: troppi pochi esempi?")?;
+    let w = cholesky_solve(&mut a, &b).context("system cannot be solved: too few examples?")?;
     let bias = ym - w.iter().zip(&mean).map(|(w, m)| w * m).sum::<f64>();
     Ok(Head { about: String::new(), bias: bias as f32, weights: w.iter().map(|x| *x as f32).collect() })
 }
 
-/// Risolve A x = b con A simmetrica definita positiva (si usa il triangolo inferiore).
+/// Solves A x = b with A symmetric positive definite (the lower triangle is used).
 fn cholesky_solve(a: &mut [f64], b: &[f64]) -> Option<Vec<f64>> {
     let n = b.len();
     for j in 0..n {
@@ -178,7 +178,7 @@ fn pearson(a: &[f32], b: &[f32]) -> f64 {
     if saa == 0.0 || sbb == 0.0 { 0.0 } else { sab / (saa * sbb).sqrt() }
 }
 
-/// Posizioni medie (i pari merito prendono la media delle loro posizioni).
+/// Average ranks (ties get the mean of their positions).
 fn ranks(v: &[f32]) -> Vec<f32> {
     let mut idx: Vec<usize> = (0..v.len()).collect();
     idx.sort_by(|a, b| v[*a].total_cmp(&v[*b]));
@@ -201,7 +201,7 @@ pub fn spearman(a: &[f32], b: &[f32]) -> f64 {
     pearson(&ranks(a), &ranks(b))
 }
 
-/// Misure di una serie di previsioni: Spearman, Pearson, errore medio assoluto, medie.
+/// Metrics of a series of predictions: Spearman, Pearson, mean absolute error, means.
 pub struct Metrics {
     pub n: usize,
     pub spearman: f64,
@@ -226,20 +226,20 @@ impl Metrics {
 
     fn line(&self, name: &str) -> String {
         format!(
-            "{name:>8}: {:>5} esempi, Spearman {:.3}, Pearson {:.3}, errore medio {:.2}, media prevista {:.2} (vera {:.2})",
+            "{name:>8}: {:>5} examples, Spearman {:.3}, Pearson {:.3}, mean error {:.2}, predicted mean {:.2} (true {:.2})",
             self.n, self.spearman, self.pearson, self.mae, self.mean_pred, self.mean_true
         )
     }
 }
 
-/// Misure lingua per lingua (le lingue con meno di `min` esempi insieme, come «altre»), più il totale.
+/// Metrics language by language (languages with fewer than `min` examples grouped as "others"), plus the total.
 fn report(title: &str, head: &Head, ex: &[&Example], vecs: &[&Vec<f32>], min: usize) {
     let mut by: BTreeMap<String, (Vec<f32>, Vec<f32>)> = BTreeMap::new();
     let count = |l: &str| ex.iter().filter(|e| e.lang == l).count();
     let (mut all_p, mut all_t) = (Vec::new(), Vec::new());
     for (e, v) in ex.iter().zip(vecs) {
         let p = head.raw(v);
-        let lang = if count(&e.lang) >= min { e.lang.clone() } else { "altre".to_string() };
+        let lang = if count(&e.lang) >= min { e.lang.clone() } else { "others".to_string() };
         let slot = by.entry(lang).or_default();
         slot.0.push(p);
         slot.1.push(e.score);
@@ -250,16 +250,16 @@ fn report(title: &str, head: &Head, ex: &[&Example], vecs: &[&Vec<f32>], min: us
     for (lang, (p, t)) in &by {
         info!("{}", Metrics::of(p, t).line(lang));
     }
-    info!("{}", Metrics::of(&all_p, &all_t).line("tutte"));
+    info!("{}", Metrics::of(&all_p, &all_t).line("all"));
 }
 
-/// Addestra la testa su `input`, la misura e la scrive in `out`.
+/// Trains the head on `input`, measures it and writes it to `out`.
 pub fn train(data: &Path, input: &Path, test: Option<&Path>, out: &Path) -> Result<()> {
-    anyhow::ensure!(crate::semantic::download::is_present(data), "modello semantico assente: lancia prima `scandaglio modello`");
+    anyhow::ensure!(crate::semantic::download::is_present(data), "semantic model missing: run `scandaglio model` first");
     let ex = read_examples(input)?;
     let cache = |p: &Path| PathBuf::from(format!("{}.vettori", p.display()));
     let vecs = embed_all(data, &ex, &cache(input))?;
-    // Un esempio su dieci (scelto dal testo, sempre lo stesso) resta fuori.
+    // One example in ten (chosen from the text, always the same) is held out.
     let held = |e: &Example| fnv(0xcbf29ce484222325, e.text.as_bytes()) % 10 == 0;
     let (mut tr_x, mut tr_y, mut ho_x, mut ho_e) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (e, v) in ex.iter().zip(&vecs) {
@@ -277,20 +277,20 @@ pub fn train(data: &Path, input: &Path, test: Option<&Path>, out: &Path) -> Resu
         let h = fit(&tr_x, &tr_y, lambda)?;
         let pred: Vec<f32> = ho_x.iter().map(|v| h.raw(v)).collect();
         let m = Metrics::of(&pred, &ho_y);
-        info!("λ = {lambda}: errore medio {:.3}, Spearman {:.3}", m.mae, m.spearman);
+        info!("λ = {lambda}: mean error {:.3}, Spearman {:.3}", m.mae, m.spearman);
         if best.is_none_or(|(_, mae)| m.mae < mae) {
             best = Some((lambda, m.mae));
         }
     }
-    let (lambda, _) = best.context("nessuna regolarizzazione provata")?;
+    let (lambda, _) = best.context("no regularization tried")?;
     let check = fit(&tr_x, &tr_y, lambda)?;
-    report(&format!("esempi tenuti fuori (λ = {lambda})"), &check, &ho_e, &ho_x, 30);
-    // La testa finale usa tutti gli esempi.
+    report(&format!("held-out examples (λ = {lambda})"), &check, &ho_e, &ho_x, 30);
+    // The final head uses all examples.
     let all_x: Vec<&[f32]> = vecs.iter().map(|v| v.as_slice()).collect();
     let all_y: Vec<f32> = ex.iter().map(|e| e.score).collect();
     let mut head = fit(&all_x, &all_y, lambda)?;
     head.about = format!(
-        "Regressione ridge (λ = {lambda}) sui vettori multilingual-e5-small ({} token) di {} esempi di {}. Punteggio 0-5: 0 problematico, 1 nessun valore, 2 minimo, 3 di base, 4 buono, 5 eccellente.",
+        "Ridge regression (λ = {lambda}) on the multilingual-e5-small vectors ({} tokens) of {} examples from {}. Score 0-5: 0 problematic, 1 no value, 2 minimal, 3 basic, 4 good, 5 excellent.",
         crate::config::current().semantic.passage_tokens,
         ex.len(),
         input.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()
@@ -299,10 +299,10 @@ pub fn train(data: &Path, input: &Path, test: Option<&Path>, out: &Path) -> Resu
         let tex = read_examples(t)?;
         let tv = embed_all(data, &tex, &cache(t))?;
         let refs: Vec<&Example> = tex.iter().collect();
-        report(&format!("insieme di prova {}", t.display()), &head, &refs, &tv.iter().collect::<Vec<_>>(), 1);
+        report(&format!("test set {}", t.display()), &head, &refs, &tv.iter().collect::<Vec<_>>(), 1);
     }
     std::fs::write(out, serde_json::to_string(&head)? + "\n")?;
-    info!("testa scritta in {}", out.display());
+    info!("head written to {}", out.display());
     Ok(())
 }
 
@@ -311,8 +311,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ridge_ritrova_una_retta() {
-        // y = 2 + 3·x0 - x1, con vettori piccoli e diversi.
+    fn ridge_recovers_a_line() {
+        // y = 2 + 3·x0 - x1, with small, distinct vectors.
         let mut xs = Vec::new();
         let mut ys = Vec::new();
         for i in 0..400 {
@@ -330,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn misure() {
+    fn metrics() {
         assert!((spearman(&[1.0, 2.0, 3.0], &[10.0, 20.0, 35.0]) - 1.0).abs() < 1e-9);
         assert!((spearman(&[1.0, 2.0, 3.0], &[3.0, 2.0, 1.0]) + 1.0).abs() < 1e-9);
         assert_eq!(ranks(&[5.0, 1.0, 5.0]), vec![1.5, 0.0, 1.5]);

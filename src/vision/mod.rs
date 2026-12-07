@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Immagini cercate per contenuto ([images], spente di default): un modello
-//! immagini–testo multilingue (SigLIP 2, in locale con candle) trasforma le
-//! immagini delle pagine indicizzate e le ricerche in vettori dello stesso
-//! spazio, così «tramonto sul mare» trova le foto di tramonti anche senza
-//! testo alternativo. I vettori si calcolano a parte (scandaglio immagini), a
-//! bassa priorità; nella scheda Immagini i risultati trovati per contenuto si
-//! fondono con quelli trovati per testo.
+//! Images searched by content ([images], off by default): a multilingual
+//! image–text model (SigLIP 2, run locally with candle) turns the images of
+//! indexed pages and the queries into vectors in the same space, so "sunset
+//! over the sea" finds photos of sunsets even without alt text. The vectors
+//! are computed separately (scandaglio images), at low priority; in the
+//! Images tab the results found by content are merged with those found by text.
 
 pub mod download;
 pub mod job;
@@ -16,9 +15,9 @@ pub mod store;
 use std::collections::HashMap;
 use std::hash::Hash;
 
-/// Fusione di più ordinamenti per posizione (reciprocal rank fusion): ogni
-/// elenco dà a ciascun elemento peso / (k + posizione); vince la somma più alta.
-/// A pari punteggio resta l'ordine del primo elenco in cui l'elemento compare.
+/// Merges several rankings by position (reciprocal rank fusion): each list
+/// gives every item weight / (k + position); the highest sum wins.
+/// On equal scores, the order of the first list the item appears in is kept.
 pub fn fuse<K: Hash + Eq + Clone>(lists: &[(&[K], f32)], k: f32) -> Vec<K> {
     let mut score: HashMap<K, (f32, usize)> = HashMap::new();
     let mut order = 0usize;
@@ -41,18 +40,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fusione_per_posizione() {
+    fn fusion_by_position() {
         let text = ["a", "b", "c"];
         let visual = ["c", "d", "a"];
-        // Alla pari: «a» e «c» compaiono in entrambi e salgono in cima.
+        // Equal weights: "a" and "c" appear in both and rise to the top.
         let f = fuse(&[(&text[..], 1.0), (&visual[..], 1.0)], 60.0);
         assert_eq!(&f[..2], &["a", "c"]);
         assert_eq!(f.len(), 4);
-        // Peso 0 per il contenuto: resta l'ordine per testo, senza le immagini solo visive.
+        // Weight 0 for content: the text order stays, without the visual-only images.
         assert_eq!(fuse(&[(&text[..], 1.0), (&visual[..], 0.0)], 60.0), vec!["a", "b", "c"]);
-        // Senza risultati per testo: l'ordine per contenuto.
+        // No text results: the content order.
         assert_eq!(fuse(&[(&[][..], 1.0), (&visual[..], 1.0)], 60.0), vec!["c", "d", "a"]);
-        // Il contenuto pesa di più: «d» (secondo per contenuto) supera «b» (secondo per testo).
+        // Content weighs more: "d" (second by content) beats "b" (second by text).
         let f = fuse(&[(&text[..], 1.0), (&visual[..], 2.0)], 60.0);
         assert!(f.iter().position(|x| *x == "d") < f.iter().position(|x| *x == "b"));
     }

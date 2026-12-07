@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! File di configurazione `scandaglio.toml`. Ogni valore può essere
-//! sovrascritto dalla riga di comando; quelli assenti prendono il valore del
-//! file di esempio incluso nell'eseguibile. La configurazione in uso è
-//! leggibile da ogni parte del programma con `current()`; il server pubblico
-//! la sostituisce quando il file cambia (per esempio dall'amministrazione).
+//! Configuration file `scandaglio.toml`. Every value can be overridden from
+//! the command line; missing ones take the value of the example file embedded
+//! in the executable. The configuration in use can be read from anywhere in the
+//! program with `current()`; the public server replaces it when the file
+//! changes (for example from the administration).
 
 pub mod form;
 mod sections;
@@ -19,7 +19,7 @@ use std::sync::{Arc, OnceLock, RwLock};
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    /// Cartella dei dati (archivio del crawler e indice).
+    /// Data folder (crawler store and index).
     pub data: PathBuf,
     pub crawl: CrawlSection,
     pub server: ServerSection,
@@ -47,21 +47,21 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         static DEFAULT: OnceLock<Config> = OnceLock::new();
-        DEFAULT.get_or_init(|| toml::from_str(TEMPLATE).expect("file di configurazione di esempio non valido")).clone()
+        DEFAULT.get_or_init(|| toml::from_str(TEMPLATE).expect("invalid example configuration file")).clone()
     }
 }
 
 static CURRENT: RwLock<Option<Arc<Config>>> = RwLock::new(None);
 
 thread_local! {
-    /// Configurazione di una sola ricerca (profilo di ordinamento), valida solo
-    /// su questo thread finché vive la `Scope` che l'ha impostata.
+    /// Configuration of a single search (ranking profile), valid only on this
+    /// thread while the `Scope` that set it is alive.
     static SCOPED: std::cell::RefCell<Option<Arc<Config>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Finché vive, `current()` su questo thread restituisce la configurazione data
-/// (per i profili di ordinamento: cambiano i pesi di una sola ricerca, senza
-/// toccare quella in uso per le altre). Alla fine torna quella di prima.
+/// While alive, `current()` on this thread returns the given configuration
+/// (for ranking profiles: they change the weights of a single search without
+/// touching the one in use for the others). Afterwards the previous one returns.
 pub struct Scope(Option<Arc<Config>>);
 
 pub fn scoped(cfg: Arc<Config>) -> Scope {
@@ -76,17 +76,17 @@ impl Drop for Scope {
 }
 static BASE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
-/// La cartella della configurazione, se impostata.
+/// The configuration folder, if set.
 pub fn base_dir() -> Option<&'static Path> {
     BASE_DIR.get().map(PathBuf::as_path)
 }
 
-/// Cartella della configurazione (per .env e lang/); da impostare all'avvio.
+/// Configuration folder (for .env and lang/); to be set at startup.
 pub fn set_base_dir(dir: PathBuf) {
     let _ = BASE_DIR.set(dir);
 }
 
-/// Valore di una variabile dal file .env accanto alla configurazione (righe NOME=valore).
+/// Value of a variable from the .env file next to the configuration (NAME=value lines).
 pub fn dotenv(name: &str) -> Option<String> {
     let text = std::fs::read_to_string(BASE_DIR.get()?.join(".env")).ok()?;
     text.lines().find_map(|l| {
@@ -96,7 +96,7 @@ pub fn dotenv(name: &str) -> Option<String> {
     })
 }
 
-/// La configurazione in uso (quella predefinita finché non se ne imposta una).
+/// The configuration in use (the default one until one is set).
 pub fn current() -> Arc<Config> {
     if let Some(c) = SCOPED.with(|s| s.borrow().clone()) {
         return c;
@@ -113,7 +113,7 @@ pub fn set_current(cfg: Config) {
     *CURRENT.write().unwrap() = Some(Arc::new(cfg));
 }
 
-/// Unisce i valori del file a quelli del file di esempio, sezione per sezione.
+/// Merges the file's values into those of the example file, section by section.
 fn merge(base: &mut toml::Table, over: toml::Table) {
     for (k, v) in over {
         match (base.get_mut(&k), v) {
@@ -125,7 +125,7 @@ fn merge(base: &mut toml::Table, over: toml::Table) {
     }
 }
 
-/// Legge un testo di configurazione completandolo con il file di esempio.
+/// Reads a configuration text, filling it in from the example file.
 pub fn parse(text: &str) -> Result<Config> {
     let mut base: toml::Table = toml::from_str(TEMPLATE)?;
     merge(&mut base, toml::from_str(text)?);
@@ -134,16 +134,16 @@ pub fn parse(text: &str) -> Result<Config> {
     Ok(cfg)
 }
 
-/// Come `parse`, poi con alcuni valori cambiati: coppie ("sezione.chiave",
-/// valore scritto come in TOML; un testo senza virgolette vale come stringa).
-/// Le opzioni devono esistere nel file di esempio (contro gli errori di battitura).
+/// Like `parse`, then with some values changed: pairs ("section.key",
+/// value written as in TOML; unquoted text counts as a string).
+/// The options must exist in the example file (against typos).
 pub fn parse_with(text: &str, overrides: &[(String, String)]) -> Result<Config> {
     let mut base: toml::Table = toml::from_str(TEMPLATE)?;
     merge(&mut base, toml::from_str(text)?);
     for (name, raw) in overrides {
         let (section, key) = name.split_once('.').unwrap_or(("", name.as_str()));
         let table = if section.is_empty() { Some(&mut base) } else { base.get_mut(section).and_then(toml::Value::as_table_mut) };
-        let table = table.filter(|t| t.contains_key(key)).with_context(|| format!("opzione sconosciuta: {name}"))?;
+        let table = table.filter(|t| t.contains_key(key)).with_context(|| format!("unknown option: {name}"))?;
         let value = toml::from_str::<toml::Table>(&format!("v = {raw}"))
             .ok()
             .and_then(|mut t| t.remove("v"))
@@ -155,18 +155,18 @@ pub fn parse_with(text: &str, overrides: &[(String, String)]) -> Result<Config> 
     Ok(cfg)
 }
 
-/// Il file di esempio, incluso nell'eseguibile per `scandaglio init`.
+/// The example file, embedded in the executable for `scandaglio init`.
 pub const TEMPLATE: &str = include_str!("../../scandaglio.toml");
-/// I semi predefiniti, inclusi nell'eseguibile per `scandaglio init`.
+/// The default seeds, embedded in the executable for `scandaglio init`.
 pub const SEEDS_TEMPLATE: &str = include_str!("../../seeds.txt");
 pub const FILE_NAME: &str = "scandaglio.toml";
 
-/// Cartella dell'eseguibile in uso.
+/// Folder of the running executable.
 pub fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe().ok()?.canonicalize().ok()?.parent().map(Path::to_path_buf)
 }
 
-/// Dove cercare la configurazione: accanto all'eseguibile, poi nella cartella corrente.
+/// Where to look for the configuration: next to the executable, then in the current folder.
 pub fn find() -> Option<PathBuf> {
     [exe_dir().map(|d| d.join(FILE_NAME)), Some(PathBuf::from(FILE_NAME))]
         .into_iter()
@@ -175,7 +175,7 @@ pub fn find() -> Option<PathBuf> {
 }
 
 impl Config {
-    /// I percorsi relativi del file valgono rispetto alla cartella che lo contiene.
+    /// Relative paths in the file are relative to the folder that contains it.
     pub fn resolve_paths(&mut self, base: &Path) {
         if self.data.is_relative() {
             self.data = base.join(&self.data);
@@ -185,65 +185,65 @@ impl Config {
         }
     }
 
-    /// Legge il file; se manca e non è stato chiesto esplicitamente, usa i predefiniti.
+    /// Reads the file; if it is missing and was not requested explicitly, uses the defaults.
     pub fn load(path: &Path, explicit: bool) -> Result<Self> {
         if !path.exists() {
             if explicit {
-                anyhow::bail!("file di configurazione {} non trovato", path.display());
+                anyhow::bail!("configuration file {} not found", path.display());
             }
             return Ok(Config::default());
         }
-        let text = std::fs::read_to_string(path).with_context(|| format!("lettura di {}", path.display()))?;
-        parse(&text).with_context(|| format!("errore in {}", path.display()))
+        let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        parse(&text).with_context(|| format!("error in {}", path.display()))
     }
 
     pub fn validate(&self) -> Result<()> {
         let c = &self.crawl;
-        anyhow::ensure!(c.max_pages > 0, "crawl.max_pages deve essere maggiore di zero");
-        anyhow::ensure!(c.max_per_host > 0, "crawl.max_per_host deve essere maggiore di zero");
-        anyhow::ensure!(c.concurrency > 0, "crawl.concurrency deve essere maggiore di zero");
-        anyhow::ensure!(c.delay_ms >= 250, "crawl.delay_ms sotto 250 ms non è educato verso i siti");
+        anyhow::ensure!(c.max_pages > 0, "crawl.max_pages must be greater than zero");
+        anyhow::ensure!(c.max_per_host > 0, "crawl.max_per_host must be greater than zero");
+        anyhow::ensure!(c.concurrency > 0, "crawl.concurrency must be greater than zero");
+        anyhow::ensure!(c.delay_ms >= 250, "crawl.delay_ms below 250 ms is not polite towards sites");
         anyhow::ensure!(
             c.max_lang_share > 0.0 && c.max_lang_share <= 1.0,
-            "crawl.max_lang_share va fra 0 (escluso) e 1"
+            "crawl.max_lang_share must be between 0 (excluded) and 1"
         );
         anyhow::ensure!(
             crate::text::langid::MODES.contains(&c.lang_model.as_str()),
-            "crawl.lang_model va scelto fra {}",
+            "crawl.lang_model must be one of {}",
             crate::text::langid::MODES.join(", ")
         );
-        anyhow::ensure!((0.0..=1.0).contains(&c.lang_min_prob), "crawl.lang_min_prob va fra 0 e 1");
-        anyhow::ensure!(!c.user_agent.trim().is_empty(), "crawl.user_agent non può essere vuoto");
-        anyhow::ensure!(c.queue_per_host >= c.max_per_host, "crawl.queue_per_host deve essere almeno crawl.max_per_host");
-        anyhow::ensure!(self.index.batch_pages >= 100, "index.batch_pages deve essere almeno 100");
-        anyhow::ensure!(self.index.memory_mb >= 50, "index.memory_mb deve essere almeno 50");
-        anyhow::ensure!(self.search.results_per_page > 0, "search.results_per_page deve essere maggiore di zero");
-        anyhow::ensure!(self.search.max_results_per_site > 0, "search.max_results_per_site deve essere maggiore di zero");
-        anyhow::ensure!((0.0..=5.0).contains(&self.search.tracker_weight), "search.tracker_weight va fra 0 e 5");
-        anyhow::ensure!((0.0..=3.0).contains(&self.search.quality_weight), "search.quality_weight va fra 0 e 3");
+        anyhow::ensure!((0.0..=1.0).contains(&c.lang_min_prob), "crawl.lang_min_prob must be between 0 and 1");
+        anyhow::ensure!(!c.user_agent.trim().is_empty(), "crawl.user_agent cannot be empty");
+        anyhow::ensure!(c.queue_per_host >= c.max_per_host, "crawl.queue_per_host must be at least crawl.max_per_host");
+        anyhow::ensure!(self.index.batch_pages >= 100, "index.batch_pages must be at least 100");
+        anyhow::ensure!(self.index.memory_mb >= 50, "index.memory_mb must be at least 50");
+        anyhow::ensure!(self.search.results_per_page > 0, "search.results_per_page must be greater than zero");
+        anyhow::ensure!(self.search.max_results_per_site > 0, "search.max_results_per_site must be greater than zero");
+        anyhow::ensure!((0.0..=5.0).contains(&self.search.tracker_weight), "search.tracker_weight must be between 0 and 5");
+        anyhow::ensure!((0.0..=3.0).contains(&self.search.quality_weight), "search.quality_weight must be between 0 and 3");
         let qh = self.quality.head.trim();
-        anyhow::ensure!(!qh.contains("..") && !qh.starts_with('/'), "quality.head deve essere un percorso dentro la cartella dei dati");
+        anyhow::ensure!(!qh.contains("..") && !qh.starts_with('/'), "quality.head must be a path inside the data folder");
         let tl = c.tracker_list.trim();
-        anyhow::ensure!(tl.starts_with("https://") || tl.starts_with("http://"), "crawl.tracker_list deve essere un indirizzo http o https");
-        anyhow::ensure!(self.semantic.fusion_k > 0.0, "semantic.fusion_k deve essere maggiore di zero");
+        anyhow::ensure!(tl.starts_with("https://") || tl.starts_with("http://"), "crawl.tracker_list must be an http or https URL");
+        anyhow::ensure!(self.semantic.fusion_k > 0.0, "semantic.fusion_k must be greater than zero");
         let im = &self.images;
-        anyhow::ensure!(im.model.contains('/') && !im.model.contains(".."), "images.model deve essere un nome Hugging Face come «autore/modello»");
-        anyhow::ensure!(im.delay_ms >= 250, "images.delay_ms sotto 250 ms non è educato verso i siti");
-        anyhow::ensure!(im.concurrency > 0 && im.batch > 0 && im.max_kb > 0 && im.candidates > 0, "images.concurrency, images.batch, images.max_kb e images.candidates devono essere maggiori di zero");
-        anyhow::ensure!((0.0..=5.0).contains(&im.weight), "images.weight va fra 0 e 5");
-        anyhow::ensure!((-30.0..=30.0).contains(&im.min_logit), "images.min_logit va fra -30 e 30");
+        anyhow::ensure!(im.model.contains('/') && !im.model.contains(".."), "images.model must be a Hugging Face name like \"author/model\"");
+        anyhow::ensure!(im.delay_ms >= 250, "images.delay_ms below 250 ms is not polite towards sites");
+        anyhow::ensure!(im.concurrency > 0 && im.batch > 0 && im.max_kb > 0 && im.candidates > 0, "images.concurrency, images.batch, images.max_kb and images.candidates must be greater than zero");
+        anyhow::ensure!((0.0..=5.0).contains(&im.weight), "images.weight must be between 0 and 5");
+        anyhow::ensure!((-30.0..=30.0).contains(&im.min_logit), "images.min_logit must be between -30 and 30");
         let r = &self.rerank;
-        anyhow::ensure!((0.0..=1.0).contains(&r.weight), "rerank.weight va fra 0 e 1");
-        anyhow::ensure!(r.top_n >= 2, "rerank.top_n deve essere almeno 2");
-        anyhow::ensure!((16..=500).contains(&r.passage_tokens), "rerank.passage_tokens va fra 16 e 500");
-        anyhow::ensure!(r.max_parallel > 0 && r.batch > 0, "rerank.max_parallel e rerank.batch devono essere maggiori di zero");
+        anyhow::ensure!((0.0..=1.0).contains(&r.weight), "rerank.weight must be between 0 and 1");
+        anyhow::ensure!(r.top_n >= 2, "rerank.top_n must be at least 2");
+        anyhow::ensure!((16..=500).contains(&r.passage_tokens), "rerank.passage_tokens must be between 16 and 500");
+        anyhow::ensure!(r.max_parallel > 0 && r.batch > 0, "rerank.max_parallel and rerank.batch must be greater than zero");
         let d = self.profiles.default.trim();
-        anyhow::ensure!(d.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'), "profiles.default: chiave di profilo non valida");
-        anyhow::ensure!(self.eval.keep_runs > 0, "eval.keep_runs deve essere maggiore di zero");
+        anyhow::ensure!(d.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'), "profiles.default: invalid profile key");
+        anyhow::ensure!(self.eval.keep_runs > 0, "eval.keep_runs must be greater than zero");
         let i = &self.import;
-        anyhow::ensure!(i.max_lang_share > 0.0 && i.max_lang_share <= 1.0, "import.max_lang_share va fra 0 (escluso) e 1");
+        anyhow::ensure!(i.max_lang_share > 0.0 && i.max_lang_share <= 1.0, "import.max_lang_share must be between 0 (excluded) and 1");
         let s = &self.server;
-        anyhow::ensure!(s.tls_cert.is_empty() == s.tls_key.is_empty(), "server.tls_cert e server.tls_key vanno indicati insieme");
+        anyhow::ensure!(s.tls_cert.is_empty() == s.tls_key.is_empty(), "server.tls_cert and server.tls_key must be set together");
         Ok(())
     }
 }
@@ -253,7 +253,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn il_file_di_esempio_e_valido() {
+    fn example_file_is_valid() {
         let text = include_str!("../../scandaglio.toml");
         let cfg = parse(text).unwrap();
         assert_eq!(format!("{cfg:?}"), format!("{:?}", Config::default()));
@@ -261,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn percorsi_relativi() {
+    fn relative_paths() {
         let mut cfg = Config::default();
         cfg.resolve_paths(Path::new("/opt/scandaglio"));
         assert_eq!(cfg.data, PathBuf::from("/opt/scandaglio/data"));
@@ -272,7 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn valori_parziali_e_errori() {
+    fn partial_values_and_errors() {
         let cfg = parse("[crawl]\nmax_pages = 500").unwrap();
         assert_eq!(cfg.crawl.max_pages, 500);
         assert_eq!(cfg.crawl.delay_ms, 1000);
@@ -284,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn valori_cambiati_al_volo() {
+    fn values_changed_on_the_fly() {
         let o = |k: &str, v: &str| (k.to_string(), v.to_string());
         let cfg = parse_with("[rerank]\nweight = 0.2", &[o("rerank.enabled", "true"), o("semantic.fusion_k", "30")]).unwrap();
         assert!(cfg.rerank.enabled);
@@ -297,14 +297,14 @@ mod tests {
     }
 
     #[test]
-    fn configurazione_di_una_sola_ricerca() {
+    fn single_search_configuration() {
         let mut c = Config::default();
         c.search.pagerank_weight = 9.0;
         let before = current().search.pagerank_weight;
         {
             let _s = scoped(Arc::new(c));
             assert_eq!(current().search.pagerank_weight, 9.0);
-            // Su un altro thread vale quella di sempre.
+            // On another thread the usual one applies.
             let other = std::thread::spawn(|| current().search.pagerank_weight).join().unwrap();
             assert_eq!(other, before);
         }

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Riconoscimento della lingua di un testo (crawl.lang_model): il modello
-//! fastText lid.176 (176 lingue, circa 1 MB, licenza CC BY-SA 3.0) se è in
-//! data/models/lid.176/, altrimenti whatlang. lid.176 è molto più preciso sui
-//! testi brevi (titoli, pagine con poco testo, documenti corti); il modello si
-//! scarica con `scandaglio modello lingua` e si carica una volta sola.
+//! Language identification of a text (crawl.lang_model): the fastText model
+//! lid.176 (176 languages, about 1 MB, CC BY-SA 3.0 license) if it is in
+//! data/models/lid.176/, otherwise whatlang. lid.176 is much more accurate on
+//! short texts (titles, pages with little text, short documents); the model is
+//! downloaded with `scandaglio model language` and loaded only once.
 
 use crate::text::iso3_to_2;
 use anyhow::Result;
@@ -15,19 +15,19 @@ use tracing::{info, warn};
 
 pub const MODEL_DIR: &str = "models/lid.176";
 pub const MODEL_FILE: &str = "lid.176.ftz";
-/// Il modello quantizzato pubblicato da Meta (fastText, «Language identification»).
+/// The quantized model published by Meta (fastText, "Language identification").
 const MODEL_URL: &str = "https://dl.fbaipublicfiles.com/fasttext/supervised-models/lid.176.ftz";
 const MODEL_SIZE: u64 = 938_013;
 const MODEL_SHA256: &str = "8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83";
-/// Caratteri letti da fastText: oltre non cambia la risposta, costa solo tempo.
+/// Characters read by fastText: more does not change the answer, it only costs time.
 const FASTTEXT_CHARS: usize = 2000;
 
-/// Valori di crawl.lang_model.
+/// Values of crawl.lang_model.
 pub const MODES: [&str; 3] = ["auto", "fasttext", "whatlang"];
 
-/// Lingua riconosciuta: codice a due lettere (tre dove non esiste) e se la
-/// risposta è sicura (fastText: probabilità almeno crawl.lang_min_prob;
-/// whatlang: il suo giudizio di affidabilità).
+/// Detected language: two-letter code (three where none exists) and whether the
+/// answer is reliable (fastText: probability at least crawl.lang_min_prob;
+/// whatlang: its own reliability judgement).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Guess {
     pub lang: String,
@@ -42,14 +42,14 @@ pub fn is_present(data: &Path) -> bool {
     model_path(data).is_file()
 }
 
-/// Lingua del testo, col riconoscitore scelto in configurazione.
+/// Language of the text, using the detector chosen in the configuration.
 pub fn detect(text: &str) -> Option<Guess> {
     let cfg = crate::config::current();
     let model = if cfg.crawl.lang_model == "whatlang" { None } else { model_for(&model_path(&cfg.data), &cfg.crawl.lang_model) };
     detect_with(model.as_deref(), text, cfg.crawl.lang_min_prob as f32)
 }
 
-/// Lingua del testo con il modello dato, o con whatlang se non c'è.
+/// Language of the text using the given model, or whatlang if there is none.
 pub fn detect_with(model: Option<&FastText>, text: &str, min_prob: f32) -> Option<Guess> {
     if !text.chars().any(char::is_alphabetic) {
         return None;
@@ -65,11 +65,11 @@ pub fn detect_with(model: Option<&FastText>, text: &str, min_prob: f32) -> Optio
     }
 }
 
-/// Il modello caricato e il percorso da cui viene (None se mancava).
+/// The loaded model and the path it comes from (None if it was missing).
 static LOADED: RwLock<Option<(PathBuf, Option<Arc<FastText>>)>> = RwLock::new(None);
 
-/// Il modello in `path`, caricato al primo uso; se manca o non si legge,
-/// None (si usa whatlang) con un solo messaggio.
+/// The model at `path`, loaded on first use; if it is missing or unreadable,
+/// None (whatlang is used) with a single message.
 fn model_for(path: &Path, mode: &str) -> Option<Arc<FastText>> {
     if let Some((p, m)) = LOADED.read().unwrap().as_ref()
         && p == path
@@ -89,28 +89,28 @@ fn model_for(path: &Path, mode: &str) -> Option<Arc<FastText>> {
 
 fn load(path: &Path, mode: &str) -> Option<Arc<FastText>> {
     if !path.is_file() {
-        let msg = format!("riconoscimento della lingua: {} assente, uso whatlang (per scaricarlo: scandaglio modello lingua)", path.display());
+        let msg = format!("language detection: {} missing, using whatlang (to download it: scandaglio model language)", path.display());
         if mode == "fasttext" { warn!("{msg}") } else { info!("{msg}") }
         return None;
     }
     match FastText::load(path) {
         Ok(m) => {
-            info!("riconoscimento della lingua: fastText lid.176 ({})", path.display());
+            info!("language detection: fastText lid.176 ({})", path.display());
             Some(Arc::new(m))
         }
         Err(e) => {
-            warn!("riconoscimento della lingua: {} non leggibile ({e}), uso whatlang", path.display());
+            warn!("language detection: {} unreadable ({e}), using whatlang", path.display());
             None
         }
     }
 }
 
-/// Scarica il modello lid.176 in data/models/lid.176/ (con ripresa), se manca,
-/// e ne controlla dimensione e SHA-256.
+/// Downloads the lid.176 model into data/models/lid.176/ (resumable), if missing,
+/// and checks its size and SHA-256.
 pub async fn download(data: &Path) -> Result<()> {
     let dest = model_path(data);
     if dest.is_file() {
-        info!("{MODEL_FILE}: già presente");
+        info!("{MODEL_FILE}: already present");
         return Ok(());
     }
     std::fs::create_dir_all(dest.parent().unwrap())?;
@@ -118,14 +118,14 @@ pub async fn download(data: &Path) -> Result<()> {
     let hash = sha256_file(&dest)?;
     if n != MODEL_SIZE || hash != MODEL_SHA256 {
         let _ = std::fs::remove_file(&dest);
-        anyhow::bail!("{MODEL_FILE}: file diverso dall'atteso ({n} byte, SHA-256 {hash}), tolto");
+        anyhow::bail!("{MODEL_FILE}: file differs from the expected one ({n} bytes, SHA-256 {hash}), removed");
     }
-    // Che si carichi davvero, prima di dirlo pronto.
+    // Make sure it actually loads before declaring it ready.
     if let Err(e) = FastText::load(&dest) {
         let _ = std::fs::remove_file(&dest);
-        anyhow::bail!("{MODEL_FILE}: modello non leggibile ({e}), tolto");
+        anyhow::bail!("{MODEL_FILE}: model unreadable ({e}), removed");
     }
-    info!("modello della lingua pronto in {} (fastText lid.176, licenza CC BY-SA 3.0)", dest.display());
+    info!("language model ready in {} (fastText lid.176, CC BY-SA 3.0 license)", dest.display());
     Ok(())
 }
 
@@ -136,15 +136,15 @@ fn sha256_file(path: &Path) -> Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Con crawl.lang_model = "fasttext" scarica il modello se manca, prima dei
-/// lavori che leggono le pagine; se non riesce entro un minuto si va avanti con
-/// whatlang (lo scaricamento a metà riprende la volta dopo).
+/// With crawl.lang_model = "fasttext", downloads the model if missing, before the
+/// jobs that read pages; if it does not succeed within a minute, whatlang is used
+/// (a partial download resumes the next time).
 pub async fn ensure_model(data: &Path) {
     if crate::config::current().crawl.lang_model == "fasttext" && !is_present(data) {
         match tokio::time::timeout(std::time::Duration::from_secs(60), download(data)).await {
             Ok(Ok(())) => {}
-            Ok(Err(e)) => warn!("modello della lingua non scaricato: {e:#}; uso whatlang"),
-            Err(_) => warn!("modello della lingua non scaricato in un minuto; uso whatlang"),
+            Ok(Err(e)) => warn!("language model not downloaded: {e:#}; using whatlang"),
+            Err(_) => warn!("language model not downloaded within a minute; using whatlang"),
         }
     }
 }
@@ -153,17 +153,17 @@ pub async fn ensure_model(data: &Path) {
 mod tests {
     use super::*;
 
-    /// Il modello per le prove: SCANDAGLIO_LID176 o data/models/lid.176/ nella
-    /// cartella del progetto; senza, le prove con fastText si saltano.
+    /// The model for the tests: SCANDAGLIO_LID176 or data/models/lid.176/ in the
+    /// project folder; without it, the fastText tests are skipped.
     fn test_model() -> Option<FastText> {
         let path = std::env::var_os("SCANDAGLIO_LID176")
             .map(PathBuf::from)
             .unwrap_or_else(|| model_path(&Path::new(env!("CARGO_MANIFEST_DIR")).join("data")));
         if !path.is_file() {
-            eprintln!("modello lid.176 assente ({}): prova con fastText saltata", path.display());
+            eprintln!("lid.176 model missing ({}): fastText test skipped", path.display());
             return None;
         }
-        Some(FastText::load(&path).expect("lid.176 non leggibile"))
+        Some(FastText::load(&path).expect("lid.176 unreadable"))
     }
 
     const BREVI: [(&str, &str); 18] = [
@@ -188,26 +188,26 @@ mod tests {
     ];
 
     #[test]
-    fn frasi_brevi_con_fasttext() {
+    fn short_sentences_with_fasttext() {
         let Some(m) = test_model() else { return };
         for (lang, text) in BREVI {
             assert_eq!(detect_with(Some(&m), text, 0.5).map(|g| g.lang).as_deref(), Some(lang), "{text}");
         }
-        // Testo lungo: risposta sicura.
+        // Long text: reliable answer.
         let g = detect_with(Some(&m), "La Sardegna è un'isola del Mediterraneo occidentale, la seconda per estensione dopo la Sicilia, con coste lunghe e frastagliate.", 0.5).unwrap();
         assert_eq!(g, Guess { lang: "it".into(), reliable: true });
-        // Una sola parola ambigua: risposta non sicura.
+        // A single ambiguous word: unreliable answer.
         assert!(!detect_with(Some(&m), "Contatti", 0.99).unwrap().reliable);
     }
 
     #[test]
-    fn senza_modello_whatlang() {
+    fn without_model_whatlang() {
         let g = detect_with(None, "Il servizio di prestito interbibliotecario permette agli utenti di richiedere libri che non sono presenti nel catalogo locale.", 0.5).unwrap();
         assert_eq!(g.lang, "it");
         assert!(g.reliable);
         assert_eq!(detect_with(None, "Die Bibliothek bietet einen Fernleihdienst an, mit dem Nutzer Bücher bestellen können.", 0.5).unwrap().lang, "de");
         assert_eq!(detect_with(None, "12345 678", 0.5), None);
-        // Un modello assente non si carica: si resta su whatlang.
+        // A missing model is not loaded: whatlang stays in use.
         let dir = std::env::temp_dir().join(format!("scandaglio-lid-{}", std::process::id()));
         assert!(model_for(&model_path(&dir), "auto").is_none());
         assert!(model_for(&model_path(&dir), "fasttext").is_none());

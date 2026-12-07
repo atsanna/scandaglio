@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scrittura dei documenti nell'indice tantivy.
+//! Writing documents to the tantivy index.
 
 use super::docs::{path_depth, Doc};
 use super::graph::anchor_text;
@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use tantivy::schema::{Field, Schema};
 use tantivy::{IndexWriter, TantivyDocument};
 
-/// Campi dell'indice, risolti una volta sola.
+/// Index fields, resolved only once.
 struct Fields {
     id: Field,
     url: Field,
@@ -38,7 +38,7 @@ struct Fields {
     filetype: Field,
     adult: Field,
     quality: Field,
-    /// Assente negli indici costruiti prima del conteggio dei tracker (index --nuove su un indice vecchio).
+    /// Missing in indexes built before tracker counting (index --new on an old index).
     trackers: Option<Field>,
     stems: HashMap<&'static str, Field>,
 }
@@ -78,15 +78,15 @@ impl Fields {
     }
 }
 
-/// Dati calcolati a parte per ogni pagina.
+/// Data computed separately for each page.
 pub(crate) struct Extras {
-    /// id dell'archivio → (link in uscita, caratteri del loro testo).
+    /// Archive id → (outgoing links, characters of their text).
     pub links: HashMap<i64, (u32, u64)>,
-    /// Siti per adulti secondo la lista SafeSearch.
+    /// Adult sites according to the SafeSearch list.
     pub adult: HashSet<String>,
 }
 
-/// "…/guida.pdf" → "pdf"; le pagine web sono "html".
+/// "…/guide.pdf" → "pdf"; web pages are "html".
 fn filetype(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or(url).to_ascii_lowercase();
     let ext = path.rsplit('/').next().and_then(|last| last.rsplit_once('.')).map(|(_, e)| e.to_string());
@@ -96,7 +96,7 @@ fn filetype(url: &str) -> String {
     }
 }
 
-/// Scrive le pagine nell'indice, una alla volta.
+/// Writes pages to the index, one at a time.
 pub(crate) struct DocWriter {
     f: Fields,
 }
@@ -106,7 +106,7 @@ impl DocWriter {
         DocWriter { f: Fields::new(schema) }
     }
 
-    /// `pagerank` già scalato (1 = media); `anchors`: testi dei link in arrivo.
+    /// `pagerank` already scaled (1 = average); `anchors`: incoming link texts.
     pub(crate) fn write(&self, w: &IndexWriter, d: &Doc, anchors: Vec<(bool, String)>, pagerank: f64, extras: &Extras) -> Result<()> {
         let f = &self.f;
         let mut doc = TantivyDocument::default();
@@ -141,7 +141,7 @@ impl DocWriter {
                 doc.add_text(f.kind, k.to_lowercase());
             }
         }
-        // Le pagine dei pacchetti offline (Kiwix), per la modalità offline.
+        // Pages from offline packages (Kiwix), for offline mode.
         if d.offline {
             doc.add_text(f.kind, crate::search::OFFLINE_KIND);
         }

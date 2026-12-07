@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Modulo di un profilo di ordinamento: campi, menu per le scelte fisse
-//! (lingue, tipi di file e di pagina, età) e lettura dei valori inviati.
+//! Form of a ranking profile: fields, menus for the fixed choices
+//! (languages, file and page types, age) and parsing of the submitted values.
 
 use super::super::choices::{render, Choices};
 use super::super::layout::token_field;
@@ -13,7 +13,7 @@ use crate::profiles::{overrides, rules, Profile, SiteBoost};
 use crate::web::esc;
 use anyhow::{bail, Result};
 
-/// Età massime proposte, in giorni (0 = qualsiasi).
+/// Proposed maximum ages, in days (0 = any).
 const AGES: [u32; 9] = [0, 1, 7, 30, 90, 180, 365, 730, 1825];
 
 fn kinds(l: L) -> Vec<(String, String)> {
@@ -26,7 +26,7 @@ fn langs(l: L) -> Vec<(String, String)> {
     v
 }
 
-/// I pesi dei siti, una riga per peso: "1.5 a.it b.it".
+/// Site weights, one line per weight: "1.5 a.it b.it".
 pub fn boosts_text(b: &[SiteBoost]) -> String {
     b.iter().map(|b| format!("{} {}", b.weight, b.sites.join(" "))).collect::<Vec<_>>().join("\n")
 }
@@ -34,16 +34,16 @@ pub fn boosts_text(b: &[SiteBoost]) -> String {
 fn parse_boosts(text: &str) -> Result<Vec<SiteBoost>> {
     let mut out = Vec::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        // La virgola può essere quella decimale del peso (0,5): fra i siti si toglie.
+        // The comma may be the weight's decimal comma (0,5): between sites it is removed.
         let mut parts = line.split([' ', '\t', ';']).map(|s| s.trim_matches(',')).filter(|s| !s.is_empty());
         let w = parts.next().unwrap_or("");
-        let Ok(weight) = w.replace(',', ".").parse::<f32>() else { bail!("«{line}»: atteso il peso e poi i siti, per esempio 1.5 wikipedia.org") };
+        let Ok(weight) = w.replace(',', ".").parse::<f32>() else { bail!("\"{line}\": expected the weight and then the sites, for example 1.5 wikipedia.org") };
         out.push(SiteBoost { weight, sites: parts.map(String::from).collect() });
     }
     Ok(out)
 }
 
-/// Il profilo descritto dal modulo (coppie nome/valore; i menu a scelta multipla ripetono il nome).
+/// The profile described by the form (name/value pairs; multiple-choice menus repeat the name).
 pub fn from_form(pairs: &[(String, String)]) -> Result<Profile> {
     let one = |k: &str| pairs.iter().find(|(n, _)| n == k).map(|(_, v)| v.trim().to_string()).unwrap_or_default();
     let many = |k: &str| pairs.iter().filter(|(n, v)| n == k && !v.trim().is_empty()).map(|(_, v)| v.trim().to_string()).collect::<Vec<_>>();
@@ -85,7 +85,7 @@ fn multi(name: &str, label: &str, chosen: &[String], list: Vec<(String, String)>
     format!(r#"<label for="{name}">{label}</label>{}"#, render(name, &chosen.join("\n"), &Choices::Many(list)))
 }
 
-/// Il modulo, vuoto o con il profilo `p` da modificare.
+/// The form, empty or with profile `p` to edit.
 pub fn card(state: &AdminState, l: L, p: Option<&Profile>) -> String {
     let empty = Profile::default();
     let v = p.unwrap_or(&empty);
@@ -177,7 +177,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn modulo_letto() {
+    fn form_parsed() {
         let o = |k: &str, v: &str| (k.to_string(), v.to_string());
         let pairs = vec![
             o("key", "prova"),

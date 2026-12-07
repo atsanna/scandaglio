@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Conversioni di unità: "10 km in miglia", "100 °F in °C", "3 ore in minuti",
-//! "5 GB in MB". Nomi in italiano e in inglese, singolari e plurali.
+//! Unit conversions: "10 km in miglia", "100 °F in °C", "3 ore in minuti",
+//! "5 GB in MB". Names in Italian and English, singular and plural.
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {
@@ -15,7 +15,7 @@ enum Kind {
     Data,
 }
 
-/// (nomi, tipo, fattore verso l'unità base, simbolo da mostrare)
+/// (names, kind, factor to the base unit, symbol to display)
 const UNITS: &[(&[&str], Kind, f64, &str)] = &[
     (&["mm", "millimetro", "millimetri", "millimeter", "millimeters"], Kind::Length, 0.001, "mm"),
     (&["cm", "centimetro", "centimetri", "centimeter", "centimeters"], Kind::Length, 0.01, "cm"),
@@ -121,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn conversioni() {
+    fn conversions() {
         assert_eq!(c("10 km in miglia"), Some(6.214));
         assert_eq!(c("100 °F in °C"), Some(37.778));
         assert_eq!(c("0 celsius in kelvin"), Some(273.15));

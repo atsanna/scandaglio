@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! «Riscarica il sito»: toglie dall'archivio le pagine e la coda di un sito e
-//! lo rimette fra le segnalazioni approvate, così un crawl lo riscarica da capo
-//! (le pagine più recenti per prime) e l'indice si aggiorna da solo.
+//! "Re-download the site": removes a site's pages and queue from the archive and
+//! puts it back among the approved suggestions, so a crawl downloads it again from
+//! scratch (newest pages first) and the index updates itself.
 
 use super::layout::check_post;
 use super::ui::{msg, redirect};
@@ -16,10 +16,10 @@ use axum::response::Response;
 use serde::Deserialize;
 use std::sync::Arc;
 
-/// Pulsante della scheda del sito.
+/// Button on the site's page.
 pub fn button(state: &AdminState, l: L, host: &str) -> String {
     format!(
-        r#"<form method="post" action="/sito/riscarica" class="inline" onsubmit="return confirm(this.dataset.ask)" data-ask="{}">{}<input type="hidden" name="h" value="{}"><button class="btn" type="submit" title="{}">{}</button></form>"#,
+        r#"<form method="post" action="/site/refetch" class="inline" onsubmit="return confirm(this.dataset.ask)" data-ask="{}">{}<input type="hidden" name="h" value="{}"><button class="btn" type="submit" title="{}">{}</button></form>"#,
         esc(l.t("admin.sites.refetch_confirm")),
         super::layout::token_field(state),
         esc(host),
@@ -38,7 +38,7 @@ pub async fn refetch(State(state): State<Arc<AdminState>>, headers: HeaderMap, F
     if let Err(r) = check_post(&state, &headers, &f.t) {
         return r;
     }
-    let back = format!("/sito?h={}", url::form_urlencoded::byte_serialize(f.h.as_bytes()).collect::<String>());
+    let back = format!("/site?h={}", url::form_urlencoded::byte_serialize(f.h.as_bytes()).collect::<String>());
     if crate::lock::Lock::holder(&state.ctx.data, crate::lock::WRITER).is_some() {
         return redirect(&back, "err", "busy_writer");
     }

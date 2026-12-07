@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pesi dei siti: promuovere fra i primi risultati, retrocedere, escludere.
-//! Il server pubblico applica le modifiche entro pochi secondi, senza riavvio.
+//! Site weights: promote among the top results, demote, exclude.
+//! The public server applies the changes within a few seconds, without a restart.
 
 use super::format::{factor, time};
 use super::layout::{check_post, flash, shell, task_error, token_field};
@@ -30,7 +30,7 @@ fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
-/// Peso col punto decimale, per il campo numerico del modulo.
+/// Weight with a decimal point, for the form's number field.
 fn plain(w: f64) -> String {
     let s = format!("{w:.2}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
@@ -41,10 +41,10 @@ pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Quer
     let l = ui.l;
     let st = state.clone();
     let body = tokio::task::spawn_blocking(move || render(&st, l, &p)).await.unwrap_or_else(|e| task_error(l, e));
-    shell(&ui, l.t("admin.nav.boosts"), "/pesi", &body, None)
+    shell(&ui, l.t("admin.nav.boosts"), "/weights", &body, None)
 }
 
-/// Tabella dei pesi attivi.
+/// Table of active weights.
 fn active_table(state: &AdminState, l: L, boosts: &[crate::settings::Boost]) -> String {
     let t = |k: &str| l.t(&format!("admin.boosts.{k}"));
     if boosts.is_empty() {
@@ -60,7 +60,7 @@ fn active_table(state: &AdminState, l: L, boosts: &[crate::settings::Boost]) -> 
             format!(r#"<span class="st st-retrocesso">× {}</span>"#, factor(b.weight, l))
         };
         rows.push_str(&format!(
-            r#"<tr><td><a href="/sito?h={}">{}</a></td><td>{kind}</td><td>{}</td><td>{}</td><td class="act"><a class="btn small" href="/pesi?site={}">{}</a><form method="post" action="/pesi/elimina">{}<input type="hidden" name="site" value="{}"><button class="btn small danger" type="submit">{}</button></form></td></tr>"#,
+            r#"<tr><td><a href="/site?h={}">{}</a></td><td>{kind}</td><td>{}</td><td>{}</td><td class="act"><a class="btn small" href="/weights?site={}">{}</a><form method="post" action="/weights/delete">{}<input type="hidden" name="site" value="{}"><button class="btn small danger" type="submit">{}</button></form></td></tr>"#,
             enc(&b.site),
             esc(&b.site),
             esc(&b.note),
@@ -91,7 +91,7 @@ fn render(state: &AdminState, l: L, p: &PageParams) -> String {
         r#"<h1>{}</h1>{}
 <p class="lead">{}</p>
 <div class="cards"><section class="card"><h2>{}</h2>
-<form class="stack-form" method="post" action="/pesi">{}
+<form class="stack-form" method="post" action="/weights">{}
 <label for="site">{}</label><input id="site" name="site" type="text" value="{}" placeholder="{}" required>
 <label for="weight">{}</label><div class="weight"><input id="weight" name="weight" type="number" min="0" max="10" step="0.1" value="{w}" required>
 <span class="presets"><button type="button" data-w="0">{}</button><button type="button" data-w="0.5">× {}</button><button type="button" data-w="2">× 2</button><button type="button" data-w="5">× 5</button></span></div>
@@ -121,11 +121,11 @@ fn render(state: &AdminState, l: L, p: &PageParams) -> String {
     )
 }
 
-/// La stessa ricerca senza pesi e con i pesi, con lo spostamento di ogni risultato.
+/// The same search without and with weights, with how far each result moved.
 fn preview(state: &AdminState, l: L, q: &str) -> String {
     let t = |k: &str| l.t(&format!("admin.boosts.{k}"));
     let form = format!(
-        r#"<section class="card wide"><h2>{}</h2><form class="inline" method="get" action="/pesi"><input type="search" name="q" value="{}" placeholder="{}" aria-label="{}"><button class="btn" type="submit">{}</button></form>"#,
+        r#"<section class="card wide"><h2>{}</h2><form class="inline" method="get" action="/weights"><input type="search" name="q" value="{}" placeholder="{}" aria-label="{}"><button class="btn" type="submit">{}</button></form>"#,
         t("preview"),
         esc(q),
         t("try_placeholder"),
@@ -178,17 +178,17 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
         return r;
     }
     let Some(site) = normalize_site(&f.site) else {
-        return redirect("/pesi", "err", "boost_invalid_site");
+        return redirect("/weights", "err", "boost_invalid_site");
     };
     let weight: f64 = match f.weight.replace(',', ".").trim().parse() {
         Ok(w) if (0.0..=10.0).contains(&w) => w,
-        _ => return redirect("/pesi", "err", "boost_range"),
+        _ => return redirect("/weights", "err", "boost_range"),
     };
     let note = f.note.unwrap_or_default();
     let w = factor(weight, Ui::from(&headers).l);
     match Settings::open(&state.ctx.data).and_then(|s| s.set_boost(&site, weight, note.trim())) {
-        Ok(()) => redirect("/pesi", "ok", &msg("boost_saved", &[("site", &site), ("w", &w)])),
-        Err(e) => redirect("/pesi", "err", &e.to_string()),
+        Ok(()) => redirect("/weights", "ok", &msg("boost_saved", &[("site", &site), ("w", &w)])),
+        Err(e) => redirect("/weights", "err", &e.to_string()),
     }
 }
 
@@ -203,7 +203,7 @@ pub async fn delete(State(state): State<Arc<AdminState>>, headers: HeaderMap, Fo
         return r;
     }
     match Settings::open(&state.ctx.data).and_then(|s| s.delete_boost(&f.site)) {
-        Ok(()) => redirect("/pesi", "ok", &msg("boost_removed", &[("site", &f.site)])),
-        Err(e) => redirect("/pesi", "err", &e.to_string()),
+        Ok(()) => redirect("/weights", "ok", &msg("boost_removed", &[("site", &f.site)])),
+        Err(e) => redirect("/weights", "err", &e.to_string()),
     }
 }

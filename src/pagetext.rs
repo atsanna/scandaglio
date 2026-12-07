@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Testo delle pagine letto dall'archivio del crawler (crawl.db). L'indice
-//! cerca nel testo e nei titoli interni ma non li conserva: estratti, risposte
-//! in evidenza, reranker, copia cache, fonti della panoramica AI, get_page
-//! dell'MCP e vettori li leggono da qui, poche pagine per volta e con una query
-//! sola. Gli indici costruiti prima conservano ancora il testo: lì si legge
-//! dall'indice come una volta (vedi `text_stored`).
+//! Page text read from the crawler store (crawl.db). The index searches the
+//! text and the headings but does not store them: snippets, featured answers,
+//! reranker, cached copy, AI overview sources, the MCP get_page and vectors read
+//! them from here, a few pages at a time and with a single query. Indexes built
+//! earlier still store the text: there it is read from the index as before
+//! (see `text_stored`).
 
 use anyhow::Result;
 use rusqlite::{Connection, OpenFlags};
@@ -15,34 +15,34 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tantivy::schema::Schema;
 
-/// Connessioni libere tenute da parte fra una ricerca e l'altra.
+/// Idle connections kept aside between one search and the next.
 const MAX_IDLE: usize = 8;
 
-/// Testo di una pagina archiviata.
+/// Text of a stored page.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct PageText {
-    /// Titoli interni della pagina, separati da « · ».
+    /// Headings of the page, separated by " · ".
     pub headings: String,
     pub body: String,
-    /// Quando è stata scaricata (secondi Unix).
+    /// When it was downloaded (Unix seconds).
     pub fetched: i64,
 }
 
-/// Vero se l'indice conserva ancora il testo delle pagine (indici costruiti
-/// prima che il testo restasse solo nell'archivio).
+/// True if the index still stores the page text (indexes built before the
+/// text was kept only in the store).
 pub fn text_stored(schema: &Schema) -> bool {
     schema.get_field("body").map(|f| schema.get_field_entry(f).is_stored()).unwrap_or(false)
 }
 
-/// Archivio aperto in sola lettura, con le connessioni riusate fra le
-/// richieste: ognuna tiene le sue query già preparate.
+/// Store opened read-only, with connections reused across requests: each one
+/// keeps its prepared queries.
 pub struct Archive {
     path: PathBuf,
     pool: Mutex<Vec<Connection>>,
 }
 
 impl Archive {
-    /// Archivio della cartella dei dati; si apre alla prima lettura.
+    /// Store in the data folder; opened on first read.
     pub fn new(data: &Path) -> Self {
         Archive { path: data.join("crawl.db"), pool: Mutex::new(Vec::new()) }
     }
@@ -56,7 +56,7 @@ impl Archive {
         }
         let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
         let c = Connection::open_with_flags(&self.path, flags)?;
-        // Il crawler o l'aggiornamento dell'indice possono scrivere nello stesso momento.
+        // The crawler or the index update may be writing at the same time.
         c.busy_timeout(Duration::from_secs(5))?;
         Ok(Some(c))
     }
@@ -68,8 +68,8 @@ impl Archive {
         }
     }
 
-    /// Testi di più pagine (id dell'archivio) con una query sola. Le pagine che
-    /// l'archivio non ha più mancano dal risultato; senza archivio, nessuna.
+    /// Texts of several pages (store ids) with a single query. Pages the store
+    /// no longer has are missing from the result; without a store, none.
     pub fn texts(&self, ids: &[u64]) -> Result<HashMap<u64, PageText>> {
         let mut out = HashMap::with_capacity(ids.len());
         if ids.is_empty() {
@@ -89,14 +89,14 @@ impl Archive {
             }
             Ok(())
         })();
-        // Una connessione che ha dato errore si chiude: la prossima si riapre.
+        // A connection that returned an error is closed: the next one is reopened.
         if res.is_ok() {
             self.give_back(c);
         }
         res.map(|_| out)
     }
 
-    /// Testo di una pagina, se l'archivio ce l'ha.
+    /// Text of a page, if the store has it.
     pub fn text(&self, id: u64) -> Result<Option<PageText>> {
         Ok(self.texts(&[id])?.remove(&id))
     }
@@ -107,15 +107,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn testi_dall_archivio() {
+    fn texts_from_store() {
         let dir = std::env::temp_dir().join(format!("scandaglio-pagetext-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        // Senza archivio: nessun testo, nessun errore.
+        // Without a store: no text, no error.
         let a = Archive::new(&dir);
         assert!(a.texts(&[1, 2]).unwrap().is_empty());
         let c = crate::store::open(&dir.join("crawl.db")).unwrap();
-        // Una pagina col testo compresso, una di un archivio vecchio col testo in chiaro.
+        // One page with compressed text, one from an old store with plain text.
         c.execute(
             "INSERT INTO pages(url_id, final_url, title, description, headings, body, lang, simhash, http_status, fetched_at, body_z)
              VALUES (1, 'https://a.it/', 'A', '', 'Uno · Due', '', 'it', 0, 200, 11, ?1)",
@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert_eq!(t[&1], PageText { headings: "Uno · Due".into(), body: "testo compresso\nseconda riga".into(), fetched: 11 });
         assert_eq!(t[&2].body, "testo in chiaro");
-        // La connessione torna da parte e si riusa.
+        // The connection goes back to the pool and is reused.
         assert_eq!(a.text(2).unwrap().unwrap().fetched, 22);
         assert_eq!(a.pool.lock().unwrap().len(), 1);
         assert!(a.text(3).unwrap().is_none());

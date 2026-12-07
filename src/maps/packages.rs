@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pacchetti di mappe: uno per paese, con l'area (per le tile) e i file GeoNames
-//! (per i luoghi). Il mondo a zoom basso è sempre presente (tiles/world.db); ogni
-//! pacchetto scaricato è tiles/<CODICE>.db. Vista e ricerca dei luoghi si
-//! limitano ai pacchetti scaricati.
+//! Map packages: one per country, with the area (for the tiles) and the GeoNames
+//! files (for the places). The low-zoom world is always present (tiles/world.db);
+//! each downloaded package is tiles/<CODE>.db. The view and the place search are
+//! limited to the downloaded packages.
 
 use super::extract::Area;
 use std::path::{Path, PathBuf};
 
 pub struct Package {
     pub code: &'static str,
-    /// Ovest, sud, est, nord in gradi.
+    /// West, south, east, north in degrees.
     pub bbox: [f64; 4],
-    /// File GeoNames: il paese e gli staterelli che contiene.
+    /// GeoNames files: the country and the microstates it contains.
     pub geonames: &'static [&'static str],
-    /// Estratto OpenStreetMap di Geofabrik, per gli indirizzi (regione/paese).
+    /// Geofabrik OpenStreetMap extract, for the addresses (region/country).
     pub geofabrik: &'static str,
 }
 
@@ -72,22 +72,22 @@ pub fn tiles_dir(data: &Path) -> PathBuf {
 
 pub const WORLD: &str = "world";
 
-/// Archivio di un pacchetto (o del mondo).
+/// Archive of a package (or of the world).
 pub fn file(data: &Path, code: &str) -> PathBuf {
     tiles_dir(data).join(format!("{code}.db"))
 }
 
-/// I pacchetti scaricati, nell'ordine del catalogo.
+/// The downloaded packages, in catalog order.
 pub fn downloaded(data: &Path) -> Vec<&'static Package> {
     CATALOG.iter().filter(|p| file(data, p.code).exists()).collect()
 }
 
-/// Riquadro che contiene tutti i pacchetti scaricati.
+/// Bounding box containing all the downloaded packages.
 pub fn bounds(list: &[&Package]) -> Option<[f64; 4]> {
     list.iter().map(|p| p.bbox).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])
 }
 
-/// Paesi dei luoghi da mostrare: quelli dei pacchetti scaricati.
+/// Countries whose places are shown: those of the downloaded packages.
 pub fn countries(list: &[&Package]) -> Vec<&'static str> {
     list.iter().flat_map(|p| p.geonames.iter().copied()).collect()
 }
@@ -97,7 +97,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalogo_coerente() {
+    fn catalog_is_consistent() {
         for p in CATALOG {
             assert!(p.bbox[0] < p.bbox[2] && p.bbox[1] < p.bbox[3], "{}", p.code);
             assert_eq!(p.geonames[0], p.code);

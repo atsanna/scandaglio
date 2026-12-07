@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Qualità di una pagina (1 = normale): abbassa pagine troppo corte, fatte
-//! quasi solo di link, con parole ripetute in modo innaturale, o pagine di
-//! errore mascherate da pagine normali.
+//! Page quality (1 = normal): lowers pages that are too short, made almost
+//! only of links, with unnaturally repeated words, or error pages disguised
+//! as normal pages.
 
 use super::docs::Doc;
 use anyhow::Result;
 use rusqlite::Connection;
 use std::collections::HashMap;
 
-/// Per ogni pagina: (link in uscita, caratteri del testo dei link).
+/// For each page: (outgoing links, characters of the link text).
 pub(crate) fn link_stats(conn: &Connection) -> Result<HashMap<i64, (u32, u64)>> {
     let mut st = conn.prepare("SELECT src, count(*), sum(length(anchor)) FROM links GROUP BY src")?;
     let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, (r.get::<_, u32>(1)?, r.get::<_, i64>(2)?.max(0) as u64))))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Titoli e inizi di pagina che indicano un errore («soft 404»).
+/// Titles and page openings that indicate an error ("soft 404").
 const ERROR_MARKS: &[&str] = &[
     "404", "not found", "page not found", "pagina non trovata", "pagina non disponibile", "seite nicht gefunden",
     "page introuvable", "no encontrada", "error 404", "access denied", "accesso negato", "forbidden",
@@ -31,7 +31,7 @@ pub(crate) fn quality(d: &Doc, links: Option<&(u32, u64)>) -> f64 {
     } else if n < 150 {
         q *= 0.85;
     }
-    // Pagine fatte quasi solo di link (menu, indici, fattorie di link).
+    // Pages made almost only of links (menus, indexes, link farms).
     let chars = d.body.chars().count().max(1) as f64;
     if let Some((_, anchor_chars)) = links {
         let density = *anchor_chars as f64 / chars;
@@ -52,7 +52,7 @@ pub(crate) fn quality(d: &Doc, links: Option<&(u32, u64)>) -> f64 {
     if d.title.trim().is_empty() {
         q *= 0.8;
     }
-    // Parole ripetute: la più frequente oltre il 6% del testo.
+    // Repeated words: the most frequent one above 6% of the text.
     if n > 100 {
         let mut freq: HashMap<String, usize> = HashMap::new();
         for w in &words {
@@ -85,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn segnali() {
+    fn signals() {
         let good = "Il gatto domestico è un piccolo mammifero carnivoro. ".repeat(30);
         assert!(quality(&doc("Gatto", &good), None) > 0.5);
         assert!(quality(&doc("Pagina non trovata", "La pagina richiesta non esiste."), None) < 0.1);

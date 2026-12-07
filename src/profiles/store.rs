@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Il file dei profili (data/profili.toml): letto dal server pubblico (che lo
-//! ricarica quando cambia) e scritto dall'amministrazione. Se manca valgono i
-//! profili di esempio inclusi nell'eseguibile.
+//! The profiles file (data/profili.toml): read by the public server (which
+//! reloads it when it changes) and written by the administration. If it is
+//! missing, the example profiles embedded in the executable apply.
 
 use super::{rules, Profile};
 use crate::config::Config;
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub const FILE: &str = "profili.toml";
-/// I profili di esempio, inclusi nell'eseguibile.
+/// The example profiles, embedded in the executable.
 pub const SEED: &str = include_str!("../../profili.toml");
 
 #[derive(Deserialize, Serialize, Default)]
@@ -25,38 +25,38 @@ pub fn path(data: &Path) -> PathBuf {
     data.join(FILE)
 }
 
-/// I profili di un testo, controllati sulla configurazione `cfg`.
+/// The profiles in a text, checked against the configuration `cfg`.
 pub fn parse(text: &str, cfg: &Config) -> Result<Vec<Profile>> {
     let mut raw: RawFile = toml::from_str(text)?;
     rules::check_all(&mut raw.profile, cfg)?;
     Ok(raw.profile)
 }
 
-/// I profili della cartella dei dati, o quelli di esempio se il file manca.
+/// The profiles in the data folder, or the example ones if the file is missing.
 pub fn load(data: &Path) -> Result<Vec<Profile>> {
     let cfg = crate::config::current();
     let p = path(data);
     match std::fs::read_to_string(&p) {
-        Ok(text) => parse(&text, &cfg).with_context(|| format!("errore in {}", p.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => parse(SEED, &cfg).context("profili di esempio non validi"),
-        Err(e) => Err(e).with_context(|| format!("lettura di {}", p.display())),
+        Ok(text) => parse(&text, &cfg).with_context(|| format!("error in {}", p.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => parse(SEED, &cfg).context("invalid example profiles"),
+        Err(e) => Err(e).with_context(|| format!("reading {}", p.display())),
     }
 }
 
-const HEADER: &str = "# Profili di ordinamento di Scandaglio (pagina Profili dell'amministrazione).
-# Il formato è spiegato nel README (Profili di ordinamento) e nel file
-# profili.toml del progetto. Salvando dall'amministrazione il file si riscrive:
-# i commenti non restano.
+const HEADER: &str = "# Scandaglio ranking profiles (Profiles page of the administration).
+# The format is explained in the README (Ranking profiles) and in the
+# project's profili.toml file. Saving from the administration rewrites the
+# file: comments are not kept.
 
 ";
 
-/// Il testo del file per questi profili.
+/// The file text for these profiles.
 pub fn to_toml(list: &[Profile]) -> Result<String> {
     let raw = RawFile { profile: list.to_vec() };
     Ok(format!("{HEADER}{}", toml::to_string(&raw)?))
 }
 
-/// Scrive tutti i profili, controllati (file temporaneo e poi rinomina).
+/// Writes all the profiles, after checking them (temporary file, then rename).
 pub fn save(data: &Path, list: &[Profile]) -> Result<()> {
     let mut list = list.to_vec();
     rules::check_all(&mut list, &crate::config::current())?;
@@ -64,16 +64,16 @@ pub fn save(data: &Path, list: &[Profile]) -> Result<()> {
     std::fs::create_dir_all(data)?;
     let p = path(data);
     let tmp = p.with_extension("toml.tmp");
-    std::fs::write(&tmp, text).with_context(|| format!("scrittura di {}", tmp.display()))?;
-    std::fs::rename(&tmp, &p).with_context(|| format!("scrittura di {}", p.display()))
+    std::fs::write(&tmp, text).with_context(|| format!("writing {}", tmp.display()))?;
+    std::fs::rename(&tmp, &p).with_context(|| format!("writing {}", p.display()))
 }
 
-/// Aggiunge o sostituisce un profilo; `old_key` è la chiave di prima (se cambia).
+/// Adds or replaces a profile; `old_key` is the previous key (if it changes).
 pub fn upsert(data: &Path, mut p: Profile, old_key: Option<&str>) -> Result<()> {
     rules::check(&mut p, &crate::config::current())?;
     let mut list = load(data)?;
     let old = old_key.map(str::trim).filter(|k| !k.is_empty()).unwrap_or(&p.key).to_string();
-    anyhow::ensure!(old == p.key || !list.iter().any(|x| x.key == p.key), "c'è già un profilo con la chiave «{}»", p.key);
+    anyhow::ensure!(old == p.key || !list.iter().any(|x| x.key == p.key), "a profile with the key \"{}\" already exists", p.key);
     match list.iter_mut().find(|x| x.key == old) {
         Some(slot) => *slot = p,
         None => list.push(p),
@@ -81,16 +81,16 @@ pub fn upsert(data: &Path, mut p: Profile, old_key: Option<&str>) -> Result<()> 
     save(data, &list)
 }
 
-/// Il profilo con questa chiave.
+/// The profile with this key.
 pub fn find(data: &Path, key: &str) -> Result<Profile> {
-    load(data)?.into_iter().find(|p| p.key == key).with_context(|| format!("profilo «{key}» non trovato in {}", path(data).display()))
+    load(data)?.into_iter().find(|p| p.key == key).with_context(|| format!("profile \"{key}\" not found in {}", path(data).display()))
 }
 
 pub fn delete(data: &Path, key: &str) -> Result<()> {
     let mut list = load(data)?;
     let before = list.len();
     list.retain(|x| x.key != key);
-    anyhow::ensure!(list.len() < before, "profilo «{key}» non trovato");
+    anyhow::ensure!(list.len() < before, "profile \"{key}\" not found");
     save(data, &list)
 }
 
@@ -99,15 +99,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn profili_di_esempio() {
+    fn example_profiles() {
         let list = parse(SEED, &Config::default()).unwrap();
         let keys: Vec<&str> = list.iter().map(|p| p.key.as_str()).collect();
         assert_eq!(keys, vec!["notizie", "blog", "documentazione", "educativi", "senza-commercio"]);
         for p in &list {
-            // Nome e spiegazione in tutte le lingue delle interfacce.
+            // Name and description in all the interface languages.
             for (code, _) in crate::i18n::available() {
                 if code != crate::i18n::BASE {
-                    assert!(p.names.contains_key(code) && p.descriptions.contains_key(code), "{}: manca la lingua {code}", p.key);
+                    assert!(p.names.contains_key(code) && p.descriptions.contains_key(code), "{}: language {code} missing", p.key);
                 }
             }
             super::super::Active::new(std::sync::Arc::new(p.clone()), &Config::default()).unwrap();
@@ -115,24 +115,24 @@ mod tests {
     }
 
     #[test]
-    fn scrittura_e_rilettura() {
+    fn write_and_reread() {
         let dir = std::env::temp_dir().join(format!("scandaglio-profili-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        // Senza file: quelli di esempio.
+        // Without a file: the example ones.
         assert_eq!(load(&dir).unwrap().len(), 5);
         let p = Profile { key: "solo-pdf".into(), name: "Solo PDF".into(), filetypes: vec!["pdf".into()], ..Default::default() };
         upsert(&dir, p.clone(), None).unwrap();
         assert_eq!(load(&dir).unwrap().len(), 6);
-        assert!(upsert(&dir, Profile { key: "blog".into(), ..p.clone() }, Some("solo-pdf")).is_err(), "chiave già usata");
+        assert!(upsert(&dir, Profile { key: "blog".into(), ..p.clone() }, Some("solo-pdf")).is_err(), "key already in use");
         upsert(&dir, Profile { key: "pdf".into(), ..p.clone() }, Some("solo-pdf")).unwrap();
         let list = load(&dir).unwrap();
         assert!(list.iter().any(|x| x.key == "pdf") && !list.iter().any(|x| x.key == "solo-pdf"));
         delete(&dir, "pdf").unwrap();
         assert!(delete(&dir, "pdf").is_err());
-        // Il file riscritto si rilegge uguale.
+        // The rewritten file reads back identical.
         let again = load(&dir).unwrap();
         assert_eq!(again, parse(SEED, &Config::default()).unwrap());
-        // Tutti cancellati: resta un file vuoto, non tornano quelli di esempio.
+        // All deleted: an empty file remains, the example ones do not come back.
         for k in again.iter().map(|p| p.key.clone()) {
             delete(&dir, &k).unwrap();
         }

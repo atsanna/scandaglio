@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Immagini, immagine di anteprima, rinvio automatico e feed di una pagina.
+//! Images, preview image, automatic redirect and feeds of a page.
 
 use crate::urlnorm;
 use scraper::{Html, Selector};
@@ -8,12 +8,12 @@ use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use url::Url;
 
-/// Immagini tenute per pagina, le più descritte.
+/// Images kept per page, the best described ones.
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Image {
     pub url: String,
-    /// Testo alternativo o didascalia.
+    /// Alt text or caption.
     pub alt: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<u32>,
@@ -34,7 +34,7 @@ static SEL_CAP: LazyLock<Selector> = LazyLock::new(|| Selector::parse("figcaptio
 static SEL_META: LazyLock<Selector> = LazyLock::new(|| Selector::parse("meta").unwrap());
 static SEL_ALT: LazyLock<Selector> = LazyLock::new(|| Selector::parse("link[rel~=alternate][href]").unwrap());
 
-/// Indirizzo assoluto di un'immagine, senza le icone e i pixel di tracciamento.
+/// Absolute address of an image, excluding icons and tracking pixels.
 fn image_url(base: &Url, src: &str) -> Option<Url> {
     let src = src.trim();
     if src.starts_with("data:") || src.is_empty() {
@@ -51,7 +51,7 @@ fn dim(v: Option<&str>) -> Option<u32> {
     v.and_then(|s| s.trim().trim_end_matches("px").parse().ok())
 }
 
-/// "0; url=https://…" → l'indirizzo.
+/// "0; url=https://…" → the address.
 fn refresh_target(base: &Url, content: &str) -> Option<Url> {
     let lower = content.to_ascii_lowercase();
     let i = lower.find("url=")?;
@@ -63,7 +63,7 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
     let mut images: Vec<Image> = Vec::new();
     let mut captions: Vec<(String, String)> = Vec::new();
     for fig in doc.select(&SEL_FIG) {
-        // Testo visibile della didascalia: senza <style> e <script> (Wikipedia ci mette dei fogli di stile).
+        // Visible text of the caption: without <style> and <script> (Wikipedia puts stylesheets there).
         let cap = fig.select(&SEL_CAP).next().map(|c| super::extract::extract_text(*c, false).replace('\n', " ")).map(|t| super::extract::collapse(&t));
         if let (Some(cap), Some(img)) = (cap, fig.select(&SEL_IMG).next()) {
             if let Some(src) = img.attr("src").or(img.attr("data-src")) {
@@ -73,8 +73,8 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
     }
     let cfg = crate::config::current();
     let max = cfg.crawl.max_images_per_page;
-    // Con le immagini cercate per contenuto (images.enabled) servono anche quelle
-    // senza descrizione: occupano i posti lasciati liberi da quelle descritte.
+    // With images searched by content (images.enabled) the undescribed ones are
+    // needed too: they fill the slots left free by the described ones.
     let keep_undescribed = cfg.images.enabled;
     let mut undescribed: Vec<Image> = Vec::new();
     for img in doc.select(&SEL_IMG) {
@@ -129,7 +129,7 @@ pub fn extract(doc: &Html, base: &Url) -> Media {
     Media { images, og_image, refresh, feeds: feeds(doc, base) }
 }
 
-/// Feed RSS o Atom dichiarati (link rel="alternate"), al più 3.
+/// Declared RSS or Atom feeds (link rel="alternate"), at most 3.
 pub(super) fn feeds(doc: &Html, base: &Url) -> Vec<Url> {
     doc.select(&SEL_ALT)
         .filter(|l| l.attr("type").is_some_and(|t| t.contains("rss") || t.contains("atom")))
@@ -144,7 +144,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn immagini_rinvio_feed() {
+    fn images_redirect_feeds() {
         let html = r#"<html><head><meta property="og:image" content="/img/copertina.jpg">
             <meta http-equiv="refresh" content="0; url=/nuova-pagina">
             <link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body>
@@ -161,14 +161,14 @@ mod tests {
     }
 
     #[test]
-    fn immagini_senza_descrizione_per_la_ricerca_per_contenuto() {
+    fn undescribed_images_for_content_search() {
         let html = r#"<html><body><img src="/foto/mare.jpg"><img src="/foto/foro.webp" alt="Il Foro Romano">
             <img src="/foto/mare.jpg" alt=""><img src="/foto/icona.jpg" width="20"></body></html>"#;
         let base = Url::parse("https://esempio.it/").unwrap();
-        // Spente (predefinito): solo le immagini descritte, come sempre.
+        // Disabled (default): only described images, as always.
         let m = extract(&Html::parse_document(html), &base);
         assert_eq!(m.images.len(), 1);
-        // Accese: anche quelle senza descrizione, dopo quelle descritte e senza doppioni.
+        // Enabled: undescribed ones too, after the described ones and without duplicates.
         let mut cfg = crate::config::Config::default();
         cfg.images.enabled = true;
         let _scope = crate::config::scoped(std::sync::Arc::new(cfg));

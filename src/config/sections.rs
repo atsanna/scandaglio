@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Le sezioni di `scandaglio.toml`. I valori predefiniti non stanno qui ma
-//! nel file di esempio stesso (TEMPLATE): un'unica fonte, che è anche ciò che
-//! la pagina Configurazione dell'amministrazione mostra e modifica.
+//! The sections of `scandaglio.toml`. The default values do not live here but
+//! in the example file itself (TEMPLATE): a single source, which is also what
+//! the Configuration page of the administration shows and edits.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -10,7 +10,7 @@ use std::path::PathBuf;
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct CrawlSection {
-    /// Scarica anche indirizzi della rete interna (netguard): spento di serie.
+    /// Also fetch addresses on the internal network (netguard): off by default.
     pub allow_private_hosts: bool,
     pub seeds: PathBuf,
     pub max_pages: usize,
@@ -52,13 +52,13 @@ pub struct CrawlSection {
 }
 
 impl CrawlSection {
-    /// Nome del crawler per robots.txt: la prima parola dello User-Agent, senza versione.
+    /// Crawler name for robots.txt: the first word of the User-Agent, without version.
     pub fn robots_agent(&self) -> &str {
         self.user_agent.split(['/', ' ']).next().unwrap_or("ScandaglioBot")
     }
 }
 
-/// Aggiornamento e pulizia (scandaglio aggiorna).
+/// Refresh and cleanup (scandaglio refresh).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct RefreshSection {
@@ -70,7 +70,7 @@ pub struct RefreshSection {
     pub max_feeds: usize,
 }
 
-/// Costruzione dell'indice (scandaglio index).
+/// Index building (scandaglio index).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct IndexSection {
@@ -81,8 +81,8 @@ pub struct IndexSection {
     pub near_duplicates: bool,
 }
 
-/// Ordinamento e presentazione dei risultati. Serialize serve ai profili di
-/// ordinamento, che ne cambiano i valori per una sola ricerca.
+/// Ranking and presentation of results. Serialize is needed by ranking
+/// profiles, which change its values for a single search.
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct SearchSection {
@@ -109,7 +109,7 @@ pub struct SearchSection {
     pub quality_weight: f32,
 }
 
-/// Ricerca semantica (serve il modello: scandaglio modello).
+/// Semantic search (needs the model: scandaglio model).
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct SemanticSection {
@@ -124,13 +124,13 @@ pub struct SemanticSection {
     pub similar_min_pages: usize,
 }
 
-/// Immagini cercate per contenuto (serve il modello: scandaglio modello immagini;
-/// i vettori: scandaglio immagini).
+/// Images searched by content (needs the model: scandaglio model images;
+/// the vectors: scandaglio images).
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct ImagesSection {
     pub enabled: bool,
-    /// Nome del modello su Hugging Face (famiglia SigLIP).
+    /// Model name on Hugging Face (SigLIP family).
     pub model: String,
     pub max_per_run: usize,
     pub max_kb: usize,
@@ -144,55 +144,55 @@ pub struct ImagesSection {
     pub weight: f32,
 }
 
-/// Classificatore di qualità dei testi: punteggi dai vettori semantici.
+/// Text quality classifier: scores from the semantic vectors.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct QualitySection {
     pub enabled: bool,
-    /// File di una testa diversa da quella inclusa (relativo alla cartella dei dati); vuoto = inclusa.
+    /// File of a head other than the built-in one (relative to the data folder); empty = built-in.
     pub head: String,
-    /// Pagine col punteggio perché una lingua abbia la sua pagina tipica; 0 = una sola per tutte.
+    /// Scored pages needed for a language to get its own typical page; 0 = one for all.
     pub per_language_min: usize,
 }
 
-/// Reranker: un cross-encoder rilegge domanda e pagina per i primi risultati
-/// (serve il modello: scandaglio modello reranker).
+/// Reranker: a cross-encoder rereads query and page for the top results
+/// (needs the model: scandaglio model reranker).
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct RerankSection {
     pub enabled: bool,
-    /// Nome del modello su Hugging Face.
+    /// Model name on Hugging Face.
     pub model: String,
     pub top_n: usize,
     pub passage_tokens: usize,
     pub batch: usize,
-    /// Peso del giudizio del modello rispetto all'ordine di prima (da 0 a 1).
+    /// Weight of the model's judgement relative to the previous order (0 to 1).
     pub weight: f32,
     pub budget_ms: u64,
     pub max_parallel: usize,
 }
 
-/// Valutazione dell'ordinamento (scandaglio valuta).
+/// Ranking evaluation (scandaglio evaluate).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct EvalSection {
-    /// Configurazioni da confrontare: "nome: sezione.chiave=valore …".
+    /// Configurations to compare: "name: section.key=value …".
     pub variants: Vec<String>,
     pub keep_runs: usize,
 }
 
-/// Profili di ordinamento (data/profili.toml, pagina Profili dell'amministrazione).
+/// Ranking profiles (data/profili.toml, Profiles page of the administration).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct ProfilesSection {
     pub enabled: bool,
-    /// Profilo di chi non ne sceglie uno (chiave; vuoto = nessuno).
+    /// Profile for those who do not choose one (key; empty = none).
     pub default: String,
-    /// Opzioni "sezione.chiave" che un profilo non può cambiare.
+    /// "section.key" options that a profile cannot change.
     pub locked: Vec<String>,
 }
 
-/// Import da Common Crawl (scandaglio importa).
+/// Import from Common Crawl (scandaglio import).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct ImportSection {
@@ -203,7 +203,7 @@ pub struct ImportSection {
     pub keep_files: bool,
 }
 
-/// Backup e ripristino (scandaglio backup, scandaglio ripristina).
+/// Backup and restore (scandaglio backup, scandaglio restore).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct BackupSection {
@@ -212,7 +212,7 @@ pub struct BackupSection {
     pub full: bool,
 }
 
-/// Contenuti di Kiwix (scandaglio kiwix): Wikipedia e gli altri progetti Wikimedia in file ZIM.
+/// Kiwix content (scandaglio kiwix): Wikipedia and the other Wikimedia projects in ZIM files.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct KiwixSection {
@@ -220,7 +220,7 @@ pub struct KiwixSection {
     pub catalog: String,
     pub min_text_chars: usize,
     pub keep_files: bool,
-    /// Modalità offline: si cerca solo nelle pagine dei pacchetti e i link aprono la copia offline.
+    /// Offline mode: search only the pages of the packages, and links open the offline copy.
     pub offline_mode: bool,
 }
 
@@ -238,21 +238,21 @@ pub struct ServerSection {
     pub reports_per_hour: i64,
     pub image_max_kb: usize,
     pub thumbs_cache_mb: u64,
-    /// Dove si scarica il codice sorgente di questa installazione (AGPL, sezione 13).
+    /// Where the source code of this installation can be downloaded (AGPL, section 13).
     pub source_url: String,
 }
 
-/// Scheda grafica per i modelli (vettori semantici).
+/// Graphics card for the models (semantic vectors).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct GpuSection {
-    /// "auto", "gpu" o "cpu".
+    /// "auto", "gpu" or "cpu".
     pub mode: String,
     pub device: u32,
     pub min_free_mb: u64,
 }
 
-/// Mappe in locale (scandaglio mappe).
+/// Local maps (scandaglio maps).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct MapsSection {
@@ -273,7 +273,7 @@ pub struct MapsSection {
     pub planet: String,
 }
 
-/// Pianificazione dei lavori nell'amministrazione.
+/// Job scheduling in the administration.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct ScheduleSection {
@@ -296,7 +296,7 @@ pub struct ScheduleSection {
     pub backup_days: Vec<String>,
 }
 
-/// Server MCP (scandaglio mcp).
+/// MCP server (scandaglio mcp).
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct McpSection {
@@ -304,18 +304,18 @@ pub struct McpSection {
     pub page_chars: usize,
 }
 
-/// Lingua delle interfacce.
+/// Interface language.
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct UiSection {
     pub lang: String,
     pub follow_browser: bool,
-    /// Effetto della home per chi non ne ha scelto uno: chart, wave, particles, queries, none.
+    /// Home page effect for those who have not chosen one: chart, wave, particles, queries, none.
     pub home_effect: String,
-    /// Nota di chi gestisce l'installazione, in fondo alla home: una riga per
-    /// lingua («it: …», «en: …»), una riga senza prefisso per tutte le altre.
+    /// Note from whoever runs the installation, at the bottom of the home page: one
+    /// line per language ("it: …", "en: …"), one line without prefix for all the others.
     pub home_notice: Vec<String>,
-    /// Riga del copyright nel piè di pagina («© 2026 …»); vuota = nessuna.
+    /// Copyright line in the footer ("© 2026 …"); empty = none.
     pub copyright: String,
 }
 
@@ -323,17 +323,17 @@ pub struct UiSection {
 #[serde(deny_unknown_fields)]
 pub struct AdminSection {
     pub addr: String,
-    /// Permette un indirizzo non locale (sconsigliato: l'amministrazione non ha password).
+    /// Allows a non-local address (not recommended: set a password first with `scandaglio password`).
     pub allow_remote: bool,
     pub auto_crawl_suggestions: bool,
     pub base_path: String,
     pub public_url: String,
     pub disk_dirs: Vec<String>,
-    /// Ore di validità di una sessione dopo l'accesso con la password.
+    /// Hours a session stays valid after logging in with the password.
     pub session_hours: u64,
 }
 
-/// `Default` di ogni sezione: quella del file di esempio.
+/// `Default` of each section: the one from the example file.
 macro_rules! from_template {
     ($($t:ty => $f:ident),* $(,)?) => {$(
         impl Default for $t {

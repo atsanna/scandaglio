@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Configurazioni da confrontare in una valutazione: "nome: sezione.chiave=valore …".
-//! "base" (o un nome senza valori) è la configurazione in uso così com'è.
+//! Configurations to compare in an evaluation: "name: section.key=value …".
+//! "base" (or a name without values) is the configuration in use as it is.
 
 use crate::config::Config;
 use anyhow::{bail, Result};
@@ -9,13 +9,13 @@ use anyhow::{bail, Result};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Variant {
     pub name: String,
-    /// Valori cambiati: ("sezione.chiave", valore come in TOML).
+    /// Changed values: ("section.key", value as in TOML).
     pub overrides: Vec<(String, String)>,
 }
 
 impl Variant {
-    /// "reranker: rerank.enabled=true rerank.weight=0.5" (anche separati da virgole);
-    /// senza nome, il nome sono i valori stessi.
+    /// "reranker: rerank.enabled=true rerank.weight=0.5" (commas also separate);
+    /// without a name, the name is the values themselves.
     pub fn parse(spec: &str) -> Result<Variant> {
         let spec = spec.trim();
         let (name, rest) = match spec.split_once(':') {
@@ -26,31 +26,31 @@ impl Variant {
         for item in rest.split([' ', ',', '\t']).map(str::trim).filter(|s| !s.is_empty()) {
             let Some((k, v)) = item.split_once('=') else {
                 if overrides.is_empty() && name.is_empty() && rest.trim() == item {
-                    // Solo un nome, senza valori: la configurazione in uso.
+                    // Only a name, without values: the configuration in use.
                     return Ok(Variant { name: item.to_string(), overrides });
                 }
-                bail!("«{item}»: atteso sezione.chiave=valore");
+                bail!("'{item}': expected section.key=value");
             };
             let k = k.trim();
             if k.is_empty() || !k.contains('.') || v.trim().is_empty() {
-                bail!("«{item}»: atteso sezione.chiave=valore");
+                bail!("'{item}': expected section.key=value");
             }
             overrides.push((k.to_string(), v.trim().to_string()));
         }
         let name = if name.is_empty() { overrides.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" ") } else { name };
         if name.is_empty() {
-            bail!("configurazione vuota");
+            bail!("empty configuration");
         }
         Ok(Variant { name, overrides })
     }
 
-    /// I valori cambiati, come testo: "rerank.enabled=true rerank.weight=0.5".
+    /// The changed values, as text: "rerank.enabled=true rerank.weight=0.5".
     pub fn describe(&self) -> String {
         self.overrides.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" ")
     }
 
-    /// La configurazione di questa variante: il file `text` con i valori cambiati;
-    /// cartella dei dati e percorsi restano quelli di `current`.
+    /// The configuration of this variant: the file `text` with the changed values;
+    /// data folder and paths stay those of `current`.
     pub fn config(&self, text: &str, current: &Config) -> Result<Config> {
         if self.overrides.is_empty() {
             return Ok(current.clone());
@@ -62,13 +62,13 @@ impl Variant {
     }
 }
 
-/// Tutte le varianti, controllate; nomi doppi non ammessi.
+/// All variants, checked; duplicate names are not allowed.
 pub fn parse_all(specs: &[String]) -> Result<Vec<Variant>> {
     let mut out: Vec<Variant> = Vec::new();
     for s in specs.iter().filter(|s| !s.trim().is_empty()) {
         let v = Variant::parse(s)?;
         if out.iter().any(|o| o.name == v.name) {
-            bail!("due configurazioni si chiamano «{}»", v.name);
+            bail!("two configurations are named \"{}\"", v.name);
         }
         out.push(v);
     }
@@ -83,7 +83,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn forme_ammesse() {
+    fn accepted_forms() {
         assert_eq!(Variant::parse("base").unwrap(), Variant { name: "base".into(), overrides: vec![] });
         let v = Variant::parse("reranker 0.5: rerank.enabled=true, rerank.weight=0.5").unwrap();
         assert_eq!(v.name, "reranker 0.5");
@@ -98,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn elenco_e_configurazione() {
+    fn list_and_configuration() {
         assert_eq!(parse_all(&[]).unwrap()[0].name, "base");
         assert!(parse_all(&["a: rerank.enabled=true".into(), "a: rerank.enabled=false".into()]).is_err());
         let cur = Config::default();

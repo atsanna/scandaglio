@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! SafeSearch: siti per adulti secondo la lista UT1 (data/liste/adult.txt,
-//! scaricata con `scandaglio liste`). La lista ha milioni di righe: la si
-//! scorre una volta sola confrontandola con i siti dell'indice.
+//! SafeSearch: adult sites according to the UT1 list (data/liste/adult.txt,
+//! downloaded with `scandaglio lists`). The list has millions of lines: it is
+//! scanned only once, matching it against the sites in the index.
 
 use crate::urlnorm;
 use std::collections::HashSet;
@@ -11,7 +11,7 @@ use std::path::Path;
 
 pub const LIST: &str = "liste/adult.txt";
 
-/// I siti dell'elenco `hosts` (o un loro dominio superiore) presenti nella lista.
+/// The sites in `hosts` (or one of their parent domains) that are in the list.
 pub(crate) fn adult_hosts(data: &Path, hosts: &HashSet<String>) -> HashSet<String> {
     let Ok(f) = std::fs::File::open(data.join(LIST)) else { return HashSet::new() };
     let suffixes: HashSet<String> = hosts
@@ -37,7 +37,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn confronto_con_la_lista() {
+    fn match_against_the_list() {
         let dir = std::env::temp_dir().join(format!("scandaglio-safe-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("liste")).unwrap();
         std::fs::write(dir.join(LIST), "vietato.example\naltro.example\n").unwrap();

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Il file delle valutazioni (data/valutazione.toml): le ricerche di prova con
-//! i risultati attesi e il loro voto. Si scrive a mano o dall'amministrazione;
-//! se manca si usa quello incluso nell'eseguibile (valutazione.toml del
-//! progetto), che viene copiato nella cartella dei dati alla prima esecuzione.
+//! The judgments file (data/valutazione.toml): the test queries with their
+//! expected results and grades. It is written by hand or from the administration;
+//! if it is missing, the one embedded in the executable is used (the project's
+//! valutazione.toml), which is copied into the data folder on the first run.
 
 use super::pattern::{Expected, Kind};
 use anyhow::{bail, Context, Result};
@@ -11,10 +11,10 @@ use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
 pub const FILE: &str = "valutazione.toml";
-/// L'insieme di partenza, incluso nell'eseguibile.
+/// The starting set, embedded in the executable.
 pub const SEED: &str = include_str!("../../valutazione.toml");
 
-/// Tipo di ricerca: si cerca un sito preciso o un'informazione.
+/// Query type: looking for a specific site, or for information.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QueryKind {
     Nav,
@@ -39,16 +39,16 @@ impl QueryKind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Query {
     pub text: String,
-    /// Lingua di chi cerca (codice a due lettere): è la lingua dell'interfaccia nella ricerca di prova.
+    /// Searcher's language (two-letter code): it is the interface language in the test query.
     pub lang: String,
     pub kind: QueryKind,
     pub notes: String,
-    /// Vuoto: nell'indice non c'è una buona risposta (si guarda che il motore non ne inventi).
+    /// Empty: the index has no good answer (we check that the engine does not make one up).
     pub expected: Vec<Expected>,
 }
 
 impl Query {
-    /// Identità della ricerca fra un'esecuzione e l'altra: lingua e testo.
+    /// Identity of the query across runs: language and text.
     pub fn id(&self) -> String {
         id_of(&self.lang, &self.text)
     }
@@ -87,18 +87,18 @@ struct RawExpected {
     grade: u8,
 }
 
-/// Controlla una ricerca (testo, lingua, voti) prima di accettarla.
+/// Checks a query (text, language, grades) before accepting it.
 pub fn check(q: &Query) -> Result<()> {
     let where_ = q.text.trim();
-    anyhow::ensure!(!where_.is_empty(), "una ricerca senza testo");
+    anyhow::ensure!(!where_.is_empty(), "a query without text");
     anyhow::ensure!(
         (2..=3).contains(&q.lang.len()) && q.lang.chars().all(|c| c.is_ascii_lowercase()),
-        "«{where_}»: lingua «{}» non valida (codice di due lettere, per esempio it)",
+        "'{where_}': invalid language '{}' (two-letter code, for example it)",
         q.lang
     );
     for e in &q.expected {
-        anyhow::ensure!((1..=3).contains(&e.grade), "«{where_}»: il voto va da 1 a 3, non {}", e.grade);
-        anyhow::ensure!(!e.value.trim().is_empty(), "«{where_}»: risultato atteso vuoto");
+        anyhow::ensure!((1..=3).contains(&e.grade), "'{where_}': the grade ranges from 1 to 3, not {}", e.grade);
+        anyhow::ensure!(!e.value.trim().is_empty(), "'{where_}': empty expected result");
     }
     Ok(())
 }
@@ -109,7 +109,7 @@ pub fn parse(text: &str) -> Result<Vec<Query>> {
     for r in raw.query {
         let kind = match r.kind.as_deref() {
             None => QueryKind::Info,
-            Some(k) => QueryKind::from_key(k).with_context(|| format!("«{}»: tipo «{k}» sconosciuto (nav o info)", r.text))?,
+            Some(k) => QueryKind::from_key(k).with_context(|| format!("'{}': unknown kind '{k}' (nav or info)", r.text))?,
         };
         let mut expected = Vec::new();
         for e in r.expected {
@@ -117,39 +117,39 @@ pub fn parse(text: &str) -> Result<Vec<Query>> {
                 (Some(v), None, None) => (Kind::Url, v),
                 (None, Some(v), None) => (Kind::Prefix, v),
                 (None, None, Some(v)) => (Kind::Host, v),
-                _ => bail!("«{}»: ogni risultato atteso ha uno solo fra url, prefix e host", r.text),
+                _ => bail!("'{}': each expected result has exactly one of url, prefix and host", r.text),
             };
             expected.push(Expected { kind, value: value.trim().to_string(), grade: e.grade });
         }
         let q = Query { text: r.text.trim().to_string(), lang: r.lang.trim().to_lowercase(), kind, notes: r.notes.trim().to_string(), expected };
         check(&q)?;
-        anyhow::ensure!(!out.iter().any(|o| o.id() == q.id()), "«{}» ({}) compare due volte", q.text, q.lang);
+        anyhow::ensure!(!out.iter().any(|o| o.id() == q.id()), "'{}' ({}) appears twice", q.text, q.lang);
         out.push(q);
     }
     Ok(out)
 }
 
-/// Una stringa TOML con le virgolette e gli escape giusti.
+/// A TOML string with the right quotes and escapes.
 fn quoted(s: &str) -> String {
     toml::Value::String(s.to_string()).to_string()
 }
 
-const HEADER: &str = "# Insieme di prova per l'ordinamento di Scandaglio (scandaglio valuta).
+const HEADER: &str = "# Scandaglio ranking test set (scandaglio evaluate).
 #
-# Ogni [[query]] è una ricerca: text, lang (lingua di chi cerca), kind (nav =
-# si cerca un sito preciso, info = un'informazione), notes, e i risultati
-# attesi con il loro voto (1 utile, 2 molto utile, 3 la risposta giusta):
-#   { url = \"https://…\", grade = 3 }       una pagina precisa
-#   { prefix = \"https://…/\", grade = 2 }   le pagine il cui indirizzo comincia così
-#   { host = \"esempio.it\", grade = 1 }     tutte le pagine del sito (e dei sottodomini)
-# http/https, «www.» e la barra finale non contano. Una ricerca senza risultati
-# attesi dice che nell'indice non c'è una buona risposta: si guarda che il
-# motore non ne inventi, ma non entra nelle medie.
-# Salvando dall'amministrazione il file si riscrive: i commenti fuori dal
-# campo notes non restano.
+# Each [[query]] is a search: text, lang (searcher's language), kind (nav =
+# looking for a specific site, info = looking for information), notes, and the
+# expected results with their grade (1 useful, 2 very useful, 3 the right answer):
+#   { url = \"https://…\", grade = 3 }       one specific page
+#   { prefix = \"https://…/\", grade = 2 }   pages whose address starts like this
+#   { host = \"example.com\", grade = 1 }    every page of the site (and subdomains)
+# http/https, «www.» and the trailing slash don't count. A search without
+# expected results says the index has no good answer: we check that the engine
+# doesn't make one up, but it doesn't count in the averages.
+# Saving from the administration rewrites the file: comments outside the notes
+# field are not kept.
 ";
 
-/// Il testo del file, nella forma che si legge e si modifica bene a mano.
+/// The file text, in a form that is easy to read and edit by hand.
 pub fn to_toml(queries: &[Query]) -> String {
     let mut s = String::from(HEADER);
     for q in queries {
@@ -174,17 +174,17 @@ pub fn path(data: &Path) -> PathBuf {
     data.join(FILE)
 }
 
-/// Le ricerche del file nella cartella dei dati, o quelle di partenza se manca.
+/// The queries in the data folder's file, or the starting ones if it is missing.
 pub fn load(data: &Path) -> Result<Vec<Query>> {
     let p = path(data);
     match std::fs::read_to_string(&p) {
-        Ok(text) => parse(&text).with_context(|| format!("errore in {}", p.display())),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => parse(SEED).context("insieme di partenza non valido"),
-        Err(e) => Err(e).with_context(|| format!("lettura di {}", p.display())),
+        Ok(text) => parse(&text).with_context(|| format!("error in {}", p.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => parse(SEED).context("invalid starting set"),
+        Err(e) => Err(e).with_context(|| format!("reading {}", p.display())),
     }
 }
 
-/// Copia l'insieme di partenza nella cartella dei dati, se il file manca.
+/// Copies the starting set into the data folder, if the file is missing.
 pub fn ensure(data: &Path) -> Result<()> {
     let p = path(data);
     if !p.exists() {
@@ -194,21 +194,21 @@ pub fn ensure(data: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Scrive le ricerche (file temporaneo e poi rinomina: chi legge vede il file
-/// vecchio o quello nuovo, mai uno a metà).
+/// Writes the queries (temporary file, then rename: readers see the old file
+/// or the new one, never a half-written one).
 pub fn save(data: &Path, queries: &[Query]) -> Result<()> {
     for q in queries {
         check(q)?;
     }
     let text = to_toml(queries);
-    parse(&text).context("file delle valutazioni non valido")?;
+    parse(&text).context("invalid judgments file")?;
     write_atomic(&path(data), &text)
 }
 
 fn write_atomic(p: &Path, text: &str) -> Result<()> {
     let tmp = p.with_extension("toml.tmp");
-    std::fs::write(&tmp, text).with_context(|| format!("scrittura di {}", tmp.display()))?;
-    std::fs::rename(&tmp, p).with_context(|| format!("scrittura di {}", p.display()))?;
+    std::fs::write(&tmp, text).with_context(|| format!("writing {}", tmp.display()))?;
+    std::fs::rename(&tmp, p).with_context(|| format!("writing {}", p.display()))?;
     Ok(())
 }
 
@@ -217,17 +217,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn insieme_di_partenza_valido() {
+    fn starting_set_is_valid() {
         let qs = parse(SEED).unwrap();
-        assert!(qs.len() >= 90, "{} ricerche", qs.len());
-        assert!(qs.iter().any(|q| q.expected.is_empty()), "manca una ricerca senza risposta");
+        assert!(qs.len() >= 90, "{} queries", qs.len());
+        assert!(qs.iter().any(|q| q.expected.is_empty()), "no query without an answer");
         assert!(qs.iter().any(|q| q.lang != "it"));
-        // Scritto e riletto resta uguale.
+        // Written and read back, it stays the same.
         assert_eq!(parse(&to_toml(&qs)).unwrap(), qs);
     }
 
     #[test]
-    fn formato_ed_errori() {
+    fn format_and_errors() {
         let t = r#"
 [[query]]
 text = "  comune di  cagliari "
@@ -257,7 +257,7 @@ lang = "en"
     }
 
     #[test]
-    fn salvataggio_atomico() {
+    fn atomic_save() {
         let dir = std::env::temp_dir().join(format!("scandaglio-valutazione-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(load(&dir).unwrap(), parse(SEED).unwrap());

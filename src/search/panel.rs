@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scheda informativa: se la ricerca è il titolo di una voce di Wikipedia
-//! presente nell'indice, ne mostra il riassunto a lato dei risultati.
+//! Knowledge panel: if the query is the title of a Wikipedia article in the
+//! index, its summary is shown beside the results.
 
 use super::query::{ParsedQuery, Scope};
 use super::Engine;
@@ -17,11 +17,11 @@ pub struct Panel {
     pub summary: String,
     pub url: String,
     pub lang: String,
-    /// La stessa voce in altre lingue: (lingua, indirizzo).
+    /// The same article in other languages: (language, address).
     pub others: Vec<(String, String)>,
 }
 
-/// Righe iniziali delle voci che non sono il riassunto.
+/// Opening lines of articles that are not the summary.
 const BOILERPLATE: &[&str] = &[
     "da wikipedia", "from wikipedia", "aus wikipedia", "de wikipédia", "de wikipedia", "disambigua",
     "coordinate", "coordinates", "questa voce", "this article", "for other uses", "per altri significati",
@@ -32,14 +32,14 @@ fn clean_title(t: &str) -> &str {
     [" - ", " — ", " – ", " | "].iter().fold(t, |acc, sep| acc.split(sep).next().unwrap_or(acc)).trim()
 }
 
-/// Primo paragrafo vero della voce, al più ~420 caratteri e chiuso a fine frase.
+/// First real paragraph of the article, at most ~420 characters and cut at a sentence end.
 fn summary(body: &str) -> Option<String> {
     let para = body.lines().map(str::trim).find(|l| {
         let low = l.to_lowercase();
         l.chars().count() >= 120 && !BOILERPLATE.iter().any(|b| low.starts_with(b))
     })?;
     let mut s: String = para.chars().take(420).collect();
-    // via i rimandi alle note: [1], [nota 2]
+    // strip note references: [1], [nota 2]
     while let (Some(a), Some(b)) = (s.find('['), s.find(']')) {
         if b > a && b - a < 12 { s.replace_range(a..=b, ""); } else { break; }
     }
@@ -71,7 +71,7 @@ impl Engine {
         let query = BooleanQuery::new(vec![(Occur::Must, title_q), (Occur::Must, Box::new(wiki))]);
         let searcher = self.reader.searcher();
         let top = searcher.search(&query, &TopDocs::with_limit(40).order_by_score()).ok()?;
-        let mut found: Vec<(String, String, String, String)> = Vec::new(); // lingua, url, titolo, testo
+        let mut found: Vec<(String, String, String, String)> = Vec::new(); // language, url, title, text
         let mut docs: Vec<TantivyDocument> = Vec::new();
         for (_, addr) in top {
             let doc: TantivyDocument = searcher.doc(addr).ok()?;
@@ -83,7 +83,7 @@ impl Engine {
                 docs.push(doc);
             }
         }
-        // Il testo delle voci trovate, dall'archivio in una volta sola.
+        // The text of the articles found, from the store in a single pass.
         for (f, t) in found.iter_mut().zip(self.texts_of(&docs.iter().collect::<Vec<_>>())) {
             f.3 = t.body;
         }
@@ -101,7 +101,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn titoli_e_riassunti() {
+    fn titles_and_summaries() {
         assert_eq!(clean_title("Roma - Wikipedia"), "Roma");
         assert_eq!(clean_title("Europa — Wikipédia"), "Europa");
         let body = "Da Wikipedia, l'enciclopedia libera.\nRoma[1] è la capitale d'Italia e il comune più popoloso del paese, con circa 2,7 milioni di abitanti: è anche il capoluogo della regione Lazio.";

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Codici e nomi delle lingue.
+//! Language codes and names.
 
-/// Converte i codici ISO 639-3 di whatlang nei codici a due lettere, dove esistono.
+/// Converts whatlang's ISO 639-3 codes to two-letter codes, where they exist.
 pub fn iso3_to_2(c: &str) -> &str {
     match c {
         "eng" => "en", "ita" => "it", "fra" => "fr", "deu" => "de", "spa" => "es",
@@ -26,7 +26,7 @@ pub fn iso3_to_2(c: &str) -> &str {
     }
 }
 
-/// Nome leggibile (in italiano) delle lingue più comuni, per l'interfaccia.
+/// Human-readable name (in Italian) of the most common languages, for the interface.
 pub fn lang_name(code: &str) -> &str {
     match code {
         "it" => "italiano", "en" => "inglese", "fr" => "francese", "de" => "tedesco",
@@ -56,7 +56,7 @@ pub fn lang_name(code: &str) -> &str {
     }
 }
 
-/// Codice lingua impacchettato in un intero, per confronti veloci nel ranking.
+/// Language code packed into an integer, for fast comparisons during ranking.
 pub fn lang_code(s: &str) -> u64 {
     s.bytes().take(8).fold(0u64, |acc, b| (acc << 8) | b as u64)
 }

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! File del sito per i browser e per gli altri motori di ricerca: l'icona,
-//! robots.txt e sitemap.xml. Si indicizzano solo le pagine fisse (home, guida,
-//! ricerca avanzata, statistiche, mappe…): i risultati, le API, le miniature e le
-//! copie offline dei pacchetti restano fuori (sono infinite o duplicati).
+//! Site files for browsers and for other search engines: the icon,
+//! robots.txt and sitemap.xml. Only the fixed pages are indexed (home, help,
+//! advanced search, statistics, maps…): results, APIs, thumbnails and the
+//! offline copies of packages stay out (they are endless or duplicates).
 
 use super::layout::FAVICON_SVG;
 use axum::http::{header, HeaderMap};
 use axum::response::{IntoResponse, Redirect, Response};
 
-/// Indirizzo del sito come lo vede chi chiede: schema dal proxy (X-Forwarded-Proto)
-/// e host della richiesta, solo se ha la forma di un nome o di un indirizzo.
+/// Site address as the requester sees it: scheme from the proxy (X-Forwarded-Proto)
+/// and host of the request, only if it has the shape of a name or an address.
 fn base(h: &HeaderMap) -> String {
     let host = h
         .get("x-forwarded-host")
@@ -28,23 +28,23 @@ fn base(h: &HeaderMap) -> String {
     format!("{proto}://{host}")
 }
 
-/// Pagine fisse del sito, quelle che vale la pena far trovare.
+/// Fixed pages of the site, the ones worth making findable.
 fn pages() -> Vec<&'static str> {
     let cfg = crate::config::current();
-    let mut v = vec!["/", "/aiuto", "/avanzata", "/stats", "/impostazioni", "/licenza"];
+    let mut v = vec!["/", "/help", "/advanced", "/stats", "/settings", "/license"];
     if cfg.maps.enabled {
-        v.push("/mappe");
+        v.push("/maps");
     }
     if cfg.ai.enabled {
-        v.push("/modalita-ai");
+        v.push("/ai-mode");
     }
     v
 }
 
-/// Percorsi da non scandire: risultati, API, miniature, lavori della mappa e copie offline.
+/// Paths not to crawl: results, APIs, thumbnails, map jobs and offline copies.
 const DISALLOW: [&str; 18] = [
-    "/search", "/fortunato", "/suggest", "/cache", "/api/", "/img", "/ai", "/modalita-ai?", "/siti-simili", "/segnala",
-    "/meteo", "/offline/",  "/mappe/cerca", "/mappe/vicino", "/mappe/tile/", "/mappe/sat/", "/mappe/orto/", "/mappe/dem/",
+    "/search", "/lucky", "/suggest", "/cache", "/api/", "/img", "/ai", "/ai-mode?", "/similar-sites", "/report",
+    "/weather", "/offline/",  "/maps/search", "/maps/near", "/maps/tile/", "/maps/sat/", "/maps/ortho/", "/maps/dem/",
 ];
 
 pub(crate) async fn robots(h: HeaderMap) -> Response {
@@ -52,7 +52,7 @@ pub(crate) async fn robots(h: HeaderMap) -> Response {
     for p in DISALLOW {
         s.push_str(&format!("Disallow: {p}\n"));
     }
-    s.push_str("Disallow: /impostazioni/salva\nDisallow: /impostazioni/aspetto\nDisallow: /avanzata/cerca\nDisallow: /offline-cerca/\n");
+    s.push_str("Disallow: /settings/save\nDisallow: /settings/look\nDisallow: /advanced/search\nDisallow: /offline-search/\n");
     s.push_str(&format!("\nSitemap: {}/sitemap.xml\n", base(&h)));
     ([(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::CACHE_CONTROL, "public, max-age=86400")], s).into_response()
 }
@@ -70,12 +70,12 @@ pub(crate) async fn sitemap(h: HeaderMap) -> Response {
     ([(header::CONTENT_TYPE, "application/xml; charset=utf-8"), (header::CACHE_CONTROL, "public, max-age=86400")], s).into_response()
 }
 
-/// Icona della scheda (il logo), da tenere in cache una settimana.
+/// Tab icon (the logo), to be cached for a week.
 pub(crate) async fn favicon() -> Response {
     ([(header::CONTENT_TYPE, "image/svg+xml"), (header::CACHE_CONTROL, "public, max-age=604800")], FAVICON_SVG).into_response()
 }
 
-/// Chi chiede ancora /favicon.ico (browser vecchi, lettori di feed) trova l'SVG.
+/// Whoever still asks for /favicon.ico (old browsers, feed readers) gets the SVG.
 pub(crate) async fn favicon_ico() -> Redirect {
     Redirect::permanent("/favicon.svg")
 }
@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn indirizzo_del_sito() {
+    fn site_address() {
         let mut h = HeaderMap::new();
         h.insert(header::HOST, "scandaglio.esempio.it".parse().unwrap());
         assert_eq!(base(&h), "http://scandaglio.esempio.it");

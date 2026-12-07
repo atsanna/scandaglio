@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Cataloghi inclusi nell'eseguibile: (lingua, testo TOML).
+//! Catalogs embedded in the executable: (language, TOML text).
 
 pub const FILES: &[(&str, &str)] = &[
     ("it", include_str!("it/common.toml")),

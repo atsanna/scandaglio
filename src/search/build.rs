@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Costruzione della query tantivy: campi pesati, forme flesse, frasi, filtri.
+//! Building the tantivy query: weighted fields, inflected forms, phrases, filters.
 
 use super::query::{ParsedQuery, Scope, Word};
 use super::{Engine, SearchOptions, Vertical};
@@ -40,7 +40,7 @@ impl Engine {
         }
     }
 
-    /// Una parola della query: deve comparire in almeno uno dei campi ammessi.
+    /// A query word: it must appear in at least one of the allowed fields.
     pub(crate) fn word_clause(&self, w: &Word, verbatim: bool) -> Option<Box<dyn Query>> {
         let text = if w.scope == Scope::Url {
             w.text.chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect()
@@ -57,7 +57,7 @@ impl Engine {
             for (field, boost) in fields {
                 should.push((Occur::Should, Self::term_q(field, &toks[0], boost)));
             }
-            // Forme flesse: "gatti" trova "gatto" nelle pagine in italiano, e così via.
+            // Inflected forms: "gatti" finds "gatto" in Italian pages, and so on.
             if w.scope == Scope::Any && !verbatim {
                 for (code, field) in &self.stems {
                     let st = self.analyze(&text::stem_field_name(code), &w.text);
@@ -65,7 +65,7 @@ impl Engine {
                         should.push((Occur::Should, Self::term_q(*field, &st[0], 0.6)));
                     }
                 }
-                // Sinonimi: "auto" trova anche "automobile", con peso più basso.
+                // Synonyms: "auto" also finds "automobile", with a lower weight.
                 for syn in super::synonyms::synonyms(&toks[0]) {
                     let st = self.analyze(WORDS, syn);
                     for (field, boost) in [(self.f.title, 1.5), (self.f.anchor, 1.0), (self.f.body, 0.5)] {
@@ -75,7 +75,7 @@ impl Engine {
                 }
             }
         } else {
-            // Più token da una sola parola (ideogrammi, parole con trattino): frase.
+            // Several tokens from a single word (ideograms, hyphenated words): phrase.
             for (field, boost) in fields {
                 should.push((Occur::Should, Self::phrase_q(field, &toks, boost)));
             }
@@ -84,7 +84,7 @@ impl Engine {
     }
 
     pub(crate) fn phrase_clause(&self, phrase: &str, scope: Scope, verbatim: bool) -> Option<Box<dyn Query>> {
-        // Token con la loro posizione; ogni * lascia un posto libero ("il * di Roma").
+        // Tokens with their position; each * leaves a free slot ("il * di Roma").
         let mut toks: Vec<(usize, String)> = Vec::new();
         let mut pos = 0;
         for piece in phrase.split_whitespace() {
@@ -142,9 +142,9 @@ impl Engine {
         };
         match o.vertical {
             Vertical::All => {}
-            // Immagini: le pagine con tutte le parole; quelle che le hanno anche nelle
-            // didascalie salgono (le immagini si scelgono poi in image_hits: didascalia
-            // con tutte le parole, o pagina che parla proprio di quello).
+            // Images: the pages with all the words; those that also have them in the
+            // captions rank higher (the images are then chosen in image_hits: caption
+            // with all the words, or a page about exactly that).
             Vertical::Images => {
                 let toks: Vec<String> = pq.words().iter().flat_map(|w| self.analyze(WORDS, w)).collect();
                 for t in &toks {
@@ -169,17 +169,17 @@ impl Engine {
         Some(Box::new(BooleanQuery::new(clauses)))
     }
 
-    /// I filtri della ricerca, senza le parole: sito, tipo di file, lingua, date,
-    /// profilo, SafeSearch, siti esclusi e parole escluse. Valgono anche per le
-    /// immagini trovate per contenuto. Il secondo valore dice se c'è un filtro
-    /// che da solo basta a cercare (sito, tipo di file, lingua o date).
+    /// The search filters, without the words: site, file type, language, dates,
+    /// profile, SafeSearch, excluded sites and excluded words. They also apply to
+    /// images found by content. The second value tells whether there is a filter
+    /// that is enough on its own to search (site, file type, language or dates).
     pub(crate) fn filter_clauses(&self, pq: &ParsedQuery, o: &SearchOptions) -> (Vec<(Occur, Box<dyn Query>)>, bool) {
         let mut clauses: Vec<(Occur, Box<dyn Query>)> = Vec::new();
         let mut filtered = false;
         let basic = |field: Field, v: &str| -> Box<dyn Query> {
             Box::new(TermQuery::new(Term::from_field_text(field, v), IndexRecordOption::Basic))
         };
-        // Modalità offline: solo le pagine dei pacchetti scaricati.
+        // Offline mode: only the pages of the downloaded packages.
         if crate::config::current().kiwix.offline_mode {
             clauses.push((Occur::Must, basic(self.f.kind, super::OFFLINE_KIND)));
             filtered = true;
@@ -216,7 +216,7 @@ impl Engine {
             clauses.push((Occur::Must, Box::new(RangeQuery::new(lb, ub))));
             filtered = true;
         }
-        // Siti esclusi dall'amministrazione (peso 0).
+        // Sites excluded by the admin (weight 0).
         if o.use_boosts {
             for site in self.boosts().excluded() {
                 clauses.push((Occur::MustNot, basic(self.f.host_suffix, site)));

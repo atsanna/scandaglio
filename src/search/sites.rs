@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Statistiche per sito sull'indice, per l'amministrazione.
+//! Per-site index statistics, for the admin.
 
 use super::Engine;
 use anyhow::Result;
 use std::collections::HashMap;
 
-/// Pagine nell'indice e PageRank medio di un sito.
+/// Pages in the index and average PageRank of a site.
 #[derive(Default, Clone, Copy)]
 pub struct SiteIndexStats {
     pub docs: u64,
@@ -14,9 +14,8 @@ pub struct SiteIndexStats {
 }
 
 impl Engine {
-    /// Per ogni sito: quante pagine sono nell'indice e con che PageRank medio.
-    /// Pagine e PageRank medio di ogni sito dell'indice. Si calcola una volta per
-    /// indice, scorrendo il dizionario dei siti in sequenza.
+    /// For each site: how many pages are in the index and their average PageRank.
+    /// Computed once per index, walking the site dictionary sequentially.
     pub fn site_stats(&self) -> Result<HashMap<String, SiteIndexStats>> {
         if let Some(s) = self.site_stats.get() {
             return Ok(s.clone());
@@ -53,7 +52,7 @@ impl Engine {
         Ok(out)
     }
 
-    /// Dimensione dell'indice in segmenti, per la panoramica.
+    /// Size of the index in segments, for the overview.
     pub fn segments(&self) -> usize {
         self.reader.searcher().segment_readers().len()
     }

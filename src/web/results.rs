@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina dei risultati e pagine simili.
+//! Results page and similar pages.
 
 use super::state::AppState;
 use super::layout::{error_page, header, page, simple_header, footer, SEARCH_ICON};
@@ -41,14 +41,14 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
         let site_q = if q.trim().is_empty() { format!("site:{}", h.host) } else { with_operator(&q, "site", &h.host) };
         let cache = if q.trim().is_empty() { format!("/cache?id={}", h.id) } else { format!("/cache?id={}&q={}", h.id, enc(&q)) };
         let host = h.host.trim_start_matches("www.");
-        // Nota sui tracker di terze parti, se la pagina è stata contata.
+        // Note about third-party trackers, if the page's trackers were counted.
         let trackers = match h.trackers {
             Some(0) => format!("<p>{}</p>", l.t("results.trackers_none")),
             Some(n) => format!("<p>{}</p>", l.n("results.trackers", n as u64)),
             None => String::new(),
         };
         let menu = format!(
-            r#"<details class="dd more"><summary aria-label="{}">⋮</summary><div class="menu"><a href="{}">{}</a><a href="/search?simili={}">{}</a><a href="/siti-simili?h={}">{}</a><a href="{}">{}</a>{trackers}</div></details>"#,
+            r#"<details class="dd more"><summary aria-label="{}">⋮</summary><div class="menu"><a href="{}">{}</a><a href="/search?simili={}">{}</a><a href="/similar-sites?h={}">{}</a><a href="{}">{}</a>{trackers}</div></details>"#,
             esc(l.t("results.more_options")),
             esc(&cache),
             l.t("results.cached"),
@@ -60,7 +60,7 @@ pub(crate) fn result_list(p: &Params, prefs: &Prefs, res: &Results) -> String {
             l.f("results.more_from", &[("host", &esc(host))])
         );
         let date = h.published.map(|t| format!(r#"<span class="date">{}</span> — "#, fmt_date(t, l))).unwrap_or_default();
-        // Voce di un pacchetto Kiwix col file tenuto: si legge anche dal file, senza internet.
+        // Entry from a Kiwix package whose file is kept: it can also be read from the file, without internet.
         let offline = super::offline::pill(&h.url).map(|u| format!(r#"<p class="offline"><a href="{}" title="{}">{}</a></p>"#, esc(&u), esc(l.t("results.offline_title")), l.t("results.offline"))).unwrap_or_default();
         r.push_str(&format!(
             r#"<article class="hit"><div class="crumb">{}<span class="path"><span class="host">{}</span>{path}</span>{lang}{menu}</div><h3><a href="{}"{target}>{}</a></h3>{}<p class="snip">{date}{}</p>{offline}{}{}</article>"#,
@@ -116,7 +116,7 @@ pub(crate) fn meta_line(res: &Results, l: L) -> String {
     format!(r#"<p class="meta">{line}{pg}</p>"#)
 }
 
-/// Note sopra i risultati: correzione, ricerca semantica, risultati parziali.
+/// Notes above the results: spelling correction, semantic search, partial results.
 fn notes(p: &Params, res: &Results, l: L) -> String {
     let mut r = String::new();
     if let Some(s) = &res.suggestion {
@@ -131,7 +131,7 @@ fn notes(p: &Params, res: &Results, l: L) -> String {
     r
 }
 
-/// Nessun risultato: consigli e, se ci sono filtri, il link per toglierli.
+/// No results: tips and, if there are filters, the link to remove them.
 fn empty_block(p: &Params, q: &str, l: L) -> String {
     let mut tips = String::new();
     for k in ["results.tip_spelling", "results.tip_words", "results.tip_fewer"] {
@@ -187,7 +187,7 @@ pub(crate) async fn search(State(app): State<Arc<AppState>>, headers: HeaderMap,
         r.push_str(&ai_box(&q, current.as_deref(), l));
     }
     r.push_str(&featured_card(&res, l));
-    // Nella scheda Immagini contano le immagini: anche quelle trovate per contenuto, senza pagine con le parole.
+    // In the Images tab the images count: also those found by content, without pages containing the words.
     let nothing = if p.vertical() == Vertical::Images { res.images.is_empty() } else { res.hits.is_empty() };
     if nothing && res.answer.is_none() {
         r.push_str(&empty_block(&p, &q, l));

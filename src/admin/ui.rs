@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Lingua dell'amministrazione: scelta per richiesta (cookie, poi browser),
-//! selettore nella barra laterale, messaggi di esito come chiavi di catalogo.
+//! Administration language: chosen per request (cookie, then browser),
+//! selector in the sidebar, outcome messages as catalog keys.
 
 use crate::i18n::{self, L};
 use crate::web::esc;
@@ -10,10 +10,10 @@ use axum::http::{header, HeaderMap};
 use axum::response::{IntoResponse, Redirect, Response};
 use serde::Deserialize;
 
-/// Cookie con la lingua scelta; assente = quella del browser.
+/// Cookie with the chosen language; absent = the browser's.
 const COOKIE: &str = "scandaglio_admin_ui";
 
-/// Lingua di una richiesta e preferenza salvata (per il selettore).
+/// Language of a request and saved preference (for the selector).
 #[derive(Clone, Copy)]
 pub struct Ui {
     pub l: L,
@@ -34,18 +34,18 @@ impl Ui {
     }
 }
 
-/// Il codice se è una lingua disponibile.
+/// The code, if it is an available language.
 fn known(code: &str) -> Option<&'static str> {
     i18n::available().into_iter().map(|(c, _)| c).find(|c| *c == code)
 }
 
-/// Selettore della lingua per la barra laterale.
+/// Language selector for the sidebar.
 pub fn selector(ui: &Ui) -> String {
     let l = ui.l;
     let opt = |value: &str, label: &str, on: bool| {
         format!(r#"<option value="{value}"{}>{}</option>"#, if on { " selected" } else { "" }, esc(label))
     };
-    // In automatico si vede anche la lingua che ne risulta.
+    // In automatic mode the resulting language is shown too.
     let auto = match ui.pref {
         None => format!("{} · {}", l.t("admin.shell.lang_auto"), l.name()),
         Some(_) => l.t("admin.shell.lang_auto").to_string(),
@@ -55,7 +55,7 @@ pub fn selector(ui: &Ui) -> String {
         opts.push_str(&opt(code, name, ui.pref == Some(code)));
     }
     format!(
-        r#"<form class="langsel" method="get" action="/lingua"><label for="ui-lang">{}</label><select id="ui-lang" name="l" onchange="this.form.submit()">{opts}</select><noscript><button class="btn small" type="submit">{}</button></noscript></form>"#,
+        r#"<form class="langsel" method="get" action="/lang"><label for="ui-lang">{}</label><select id="ui-lang" name="l" onchange="this.form.submit()">{opts}</select><noscript><button class="btn small" type="submit">{}</button></noscript></form>"#,
         l.t("admin.shell.lang_label"),
         l.t("admin.shell.lang_apply")
     )
@@ -66,7 +66,7 @@ pub struct LangParams {
     l: Option<String>,
 }
 
-/// GET /lingua?l=en: salva la scelta nel cookie e torna alla pagina di prima.
+/// GET /lang?l=en: saves the choice in the cookie and goes back to the previous page.
 pub async fn set_lang(headers: HeaderMap, Query(p): Query<LangParams>) -> Response {
     let cookie = match p.l.as_deref().and_then(known) {
         Some(code) => format!("{COOKIE}={code}; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly"),
@@ -79,7 +79,7 @@ pub async fn set_lang(headers: HeaderMap, Query(p): Query<LangParams>) -> Respon
     r
 }
 
-/// Percorso della pagina di provenienza, se è di questo servizio; altrimenti "/".
+/// Path of the referring page, if it belongs to this service; otherwise "/".
 fn back(headers: &HeaderMap) -> String {
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
     let referer = headers.get(header::REFERER).and_then(|v| v.to_str().ok()).unwrap_or("");
@@ -90,7 +90,7 @@ fn back(headers: &HeaderMap) -> String {
     }
 }
 
-/// Messaggio di esito da passare in ?ok= o ?err=: chiave di `admin.msg` e valori.
+/// Outcome message to pass in ?ok= or ?err=: key in `admin.msg` and values.
 pub fn msg(key: &str, args: &[(&str, &str)]) -> String {
     if args.is_empty() {
         return key.to_string();
@@ -102,13 +102,13 @@ pub fn msg(key: &str, args: &[(&str, &str)]) -> String {
     format!("{key};{}", s.finish())
 }
 
-/// Ritorno a `path` con l'esito: `kind` è "ok" o "err".
+/// Redirect to `path` with the outcome: `kind` is "ok" or "err".
 pub fn redirect(path: &str, kind: &str, message: &str) -> Response {
     let enc: String = url::form_urlencoded::byte_serialize(message.as_bytes()).collect();
     Redirect::to(&format!("{path}?{kind}={enc}")).into_response()
 }
 
-/// Il testo di un messaggio: tradotto se è una chiave nota, altrimenti così com'è.
+/// The text of a message: translated if it is a known key, otherwise as is.
 pub fn message_text(l: L, m: &str) -> String {
     let (key, args) = m.split_once(';').unwrap_or((m, ""));
     let Some(text) = l.try_t(&format!("admin.msg.{key}")) else { return m.to_string() };
@@ -119,7 +119,7 @@ pub fn message_text(l: L, m: &str) -> String {
     out
 }
 
-/// Nome di una lingua dei documenti (codice ISO) nella lingua dell'interfaccia.
+/// Name of a document language (ISO code) in the interface language.
 pub fn lang_name(l: L, code: &str) -> String {
     match l.try_t(&format!("admin.langname.{code}")) {
         Some(n) => n.to_string(),
@@ -127,13 +127,13 @@ pub fn lang_name(l: L, code: &str) -> String {
     }
 }
 
-/// Un valore salvato in italiano negli archivi (stato, fonte), tradotto se noto.
+/// A value stored in Italian in the archives (status, source), translated if known.
 pub fn stored(l: L, area: &str, value: &str) -> String {
     let key = value.trim().replace([' ', '-'], "_");
     l.try_t(&format!("admin.stored.{area}.{key}")).map(str::to_string).unwrap_or_else(|| value.to_string())
 }
 
-/// Motivo di una rimozione (scritto dal crawler in italiano), tradotto se noto.
+/// Reason for a removal (written by the crawler in Italian), translated if known.
 pub fn removal_reason(l: L, r: &str) -> String {
     let num = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
     let with = |key: &str, name: &str, v: String| l.f(&format!("admin.reason.{key}"), &[(name, &v)]);
@@ -156,7 +156,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn messaggi_e_valori() {
+    fn messages_and_values() {
         let en = L::get("en");
         let it = L::get("it");
         let m = msg("boost_saved", &[("site", "a;b=c.it"), ("w", "2")]);
@@ -170,11 +170,11 @@ mod tests {
     }
 
     #[test]
-    fn ritorno_solo_interno() {
+    fn back_only_internal() {
         let mut h = HeaderMap::new();
         h.insert(header::HOST, "127.0.0.1:8078".parse().unwrap());
-        h.insert(header::REFERER, "http://127.0.0.1:8078/sito?h=a.it".parse().unwrap());
-        assert_eq!(back(&h), "/sito?h=a.it");
+        h.insert(header::REFERER, "http://127.0.0.1:8078/site?h=a.it".parse().unwrap());
+        assert_eq!(back(&h), "/site?h=a.it");
         h.insert(header::REFERER, "http://altro.it/x".parse().unwrap());
         assert_eq!(back(&h), "/");
         h.insert(header::REFERER, "http://127.0.0.1:8078//altro.it".parse().unwrap());

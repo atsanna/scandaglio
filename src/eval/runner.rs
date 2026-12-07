@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Esecuzione della valutazione: ogni ricerca di prova passa dal motore come
-//! dal server pubblico (pesi dei siti, SafeSearch, semantica e reranker secondo
-//! la configurazione), una volta per ogni configurazione da confrontare.
-//! L'indice si apre solo in lettura.
+//! Running the evaluation: each test query goes through the engine just as it
+//! does in the public server (site weights, SafeSearch, semantic search and
+//! reranker according to the configuration), once for each configuration to
+//! compare. The index is opened read-only.
 
 use super::judgments::Query;
 use super::metrics::{self, Scores, DEPTH};
@@ -18,10 +18,10 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 
-/// Pagine di un sito lette al massimo per cercare un indirizzo atteso.
+/// Maximum pages of a site read when looking for an expected URL.
 const SITE_SCAN: usize = 50_000;
 
-/// Il motore sull'indice della cartella dei dati, con vettori e pesi dei siti.
+/// The engine on the index in the data folder, with vectors and site weights.
 pub fn open_engine(data: &Path) -> Result<Engine> {
     let mut engine = Engine::open(&data.join("index"))?;
     engine.set_semantic(Semantic::load(data));
@@ -29,9 +29,9 @@ pub fn open_engine(data: &Path) -> Result<Engine> {
     Ok(engine)
 }
 
-/// I risultati attesi che non sono nell'indice: (ricerca, risultato atteso).
+/// The expected results that are not in the index: (query, expected result).
 pub fn missing(engine: &Engine, queries: &[Query]) -> Result<Vec<(String, String)>> {
-    // Per sito: quante pagine (per i siti interi) e quali indirizzi (per gli altri).
+    // Per site: how many pages (for whole sites) and which URLs (for the others).
     let mut counts: HashMap<String, usize> = HashMap::new();
     let mut urls: HashMap<String, Vec<String>> = HashMap::new();
     let mut out = Vec::new();
@@ -57,15 +57,15 @@ pub fn missing(engine: &Engine, queries: &[Query]) -> Result<Vec<(String, String
     Ok(out)
 }
 
-/// Una configurazione su tutte le ricerche. `cfg` deve essere già quella in uso;
-/// `profile`, se c'è, è il profilo di ordinamento già preparato su `cfg`.
+/// One configuration over all the queries. `cfg` must already be the one in use;
+/// `profile`, if present, is the ranking profile already prepared on `cfg`.
 fn run_variant(engine: &Engine, v: &Variant, cfg: &crate::config::Config, profile: Option<Arc<Active>>, queries: &[Query], progress: &dyn Fn(&str)) -> Result<VariantRun> {
     engine.warm_up();
     let mut out = Vec::with_capacity(queries.len());
     for (i, q) in queries.iter().enumerate() {
         let opts = SearchOptions { per_page: DEPTH, ui_lang: Some(q.lang.clone()), semantic: cfg.semantic.enabled, profile: profile.clone(), ..Default::default() };
         let started = Instant::now();
-        let r = engine.search(&q.text, &opts).with_context(|| format!("ricerca «{}»", q.text))?;
+        let r = engine.search(&q.text, &opts).with_context(|| format!("query \"{}\"", q.text))?;
         let ms = started.elapsed().as_secs_f64() * 1000.0;
         let urls: Vec<String> = r.hits.iter().take(DEPTH).map(|h| h.url.clone()).collect();
         let got = metrics::grades(&urls, &q.expected);
@@ -81,13 +81,13 @@ fn run_variant(engine: &Engine, v: &Variant, cfg: &crate::config::Config, profil
             hits: urls.into_iter().zip(got).collect(),
         });
         if (i + 1) % 20 == 0 {
-            progress(&format!("{}: {} ricerche di {}", v.name, i + 1, queries.len()));
+            progress(&format!("{}: {} queries of {}", v.name, i + 1, queries.len()));
         }
     }
     let judged: Vec<&Scores> = out.iter().filter_map(|q| q.scores.as_ref()).collect();
-    // Con un profilo: nel nome e nei valori, per distinguerla nella cronologia.
+    // With a profile: in the name and in the values, to tell it apart in the history.
     let (name, overrides) = match &profile {
-        Some(p) => (format!("{} · profilo {}", v.name, p.key()), format!("profilo={} {}", p.key(), v.describe()).trim().to_string()),
+        Some(p) => (format!("{} · profile {}", v.name, p.key()), format!("profile={} {}", p.key(), v.describe()).trim().to_string()),
         None => (v.name.clone(), v.describe()),
     };
     Ok(VariantRun {
@@ -104,8 +104,8 @@ fn run_variant(engine: &Engine, v: &Variant, cfg: &crate::config::Config, profil
     })
 }
 
-/// Tutte le configurazioni su tutte le ricerche. `config_text` è il file di
-/// configurazione in uso, a cui ogni variante cambia solo i suoi valori.
+/// All configurations over all the queries. `config_text` is the configuration
+/// file in use, of which each variant changes only its own values.
 pub fn run(engine: &Engine, queries: &[Query], variants: &[Variant], config_text: &str, profile: Option<&Profile>, progress: &dyn Fn(&str)) -> Result<Run> {
     let started = chrono::Utc::now().timestamp();
     let clock = Instant::now();
@@ -113,9 +113,9 @@ pub fn run(engine: &Engine, queries: &[Query], variants: &[Variant], config_text
     let missing = missing(engine, queries)?;
     let mut out = Vec::with_capacity(variants.len());
     for v in variants {
-        let cfg = v.config(config_text, &original).with_context(|| format!("configurazione «{}»", v.name))?;
+        let cfg = v.config(config_text, &original).with_context(|| format!("configuration \"{}\"", v.name))?;
         let active = match profile {
-            Some(p) => Some(Arc::new(Active::new(Arc::new(p.clone()), &cfg).with_context(|| format!("profilo «{}» con «{}»", p.key, v.name))?)),
+            Some(p) => Some(Arc::new(Active::new(Arc::new(p.clone()), &cfg).with_context(|| format!("profile \"{}\" with \"{}\"", p.key, v.name))?)),
             None => None,
         };
         crate::config::set_current(cfg.clone());

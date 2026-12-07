@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Preferenze di chi cerca, salvate solo in un cookie del browser.
+//! Searcher preferences, stored only in a browser cookie.
 
 use axum::http::{header, HeaderMap};
 
-// ---------------------------------------------------------------- preferenze
+// ---------------------------------------------------------------- preferences
 
 pub(crate) const COOKIE: &str = "scandaglio";
 
@@ -14,17 +14,17 @@ pub(crate) struct Prefs {
     pub(crate) new_tab: bool,
     pub(crate) lang: Option<String>,
     pub(crate) autocomplete: bool,
-    /// SafeSearch: nasconde i siti per adulti.
+    /// SafeSearch: hides adult sites.
     pub(crate) safe: bool,
-    /// Lingua dell'interfaccia scelta nelle impostazioni (None = automatica).
+    /// Interface language chosen in the settings (None = automatic).
     pub(crate) ui: Option<String>,
-    /// Profilo di ordinamento scelto nelle impostazioni (None = quello del sito, "-" = nessuno).
+    /// Ranking profile chosen in the settings (None = the site's one, "-" = none).
     pub(crate) profile: Option<String>,
-    /// Effetto della home scelto nelle impostazioni (None = quello del sito, ui.home_effect).
+    /// Home page effect chosen in the settings (None = the site's one, ui.home_effect).
     pub(crate) fx: Option<String>,
-    /// Tema: "light" o "dark"; None = quello del sistema.
+    /// Theme: "light" or "dark"; None = the system's one.
     pub(crate) theme: Option<String>,
-    /// Lingua dell'interfaccia in uso: la scelta, o quella del browser, o la predefinita.
+    /// Interface language in use: the chosen one, or the browser's, or the default.
     pub(crate) l: crate::i18n::L,
 }
 
@@ -84,27 +84,27 @@ impl Prefs {
     }
 }
 
-/// Effetti della home: carta nautica, onda, particelle, ricerche, nessuno.
+/// Home page effects: nautical chart, wave, particles, queries, none.
 pub(crate) const EFFECTS: [&str; 5] = ["chart", "wave", "particles", "queries", "none"];
 
-/// Il tema delle impostazioni: chiaro o scuro; altro = quello del sistema.
+/// The theme from the settings: light or dark; anything else = the system's one.
 pub(crate) fn theme_pref(v: &str) -> Option<String> {
     matches!(v.trim(), "light" | "dark").then(|| v.trim().to_string())
 }
 
-/// L'effetto delle impostazioni, se è uno di quelli conosciuti; vuoto = quello del sito.
+/// The effect from the settings, if it is one of the known ones; empty = the site's one.
 pub(crate) fn fx_pref(v: &str) -> Option<String> {
     EFFECTS.contains(&v.trim()).then(|| v.trim().to_string())
 }
 
 impl Prefs {
-    /// L'effetto della home da usare: quello scelto, altrimenti quello del sito.
+    /// The home page effect to use: the chosen one, otherwise the site's one.
     pub(crate) fn effect(&self) -> String {
         self.fx.clone().or_else(|| fx_pref(&crate::config::current().ui.home_effect)).unwrap_or_else(|| "chart".into())
     }
 }
 
-/// Il profilo delle impostazioni, se è una chiave valida o "-" (nessuno); vuoto = quello del sito.
+/// The profile from the settings, if it is a valid key or "-" (none); empty = the site's one.
 pub(crate) fn profile_pref(v: &str) -> Option<String> {
     let v = v.trim();
     (v == crate::profiles::NONE || crate::profiles::rules::valid_key(v)).then(|| v.to_string())
@@ -115,7 +115,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preferenze() {
+    fn preferences() {
         let p = Prefs { per_page: 30, new_tab: true, lang: Some("it".into()), autocomplete: false, safe: false, ui: Some("fr".into()), profile: Some("notizie".into()), ..Default::default() };
         let cookie = p.to_cookie();
         let value = cookie.split(';').next().unwrap();
@@ -133,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn profilo_nel_cookie() {
+    fn profile_in_cookie() {
         let read = |v: &str| {
             let mut h = HeaderMap::new();
             h.insert(header::COOKIE, format!("{COOKIE}=n=10&pr={v}").parse().unwrap());
@@ -143,7 +143,7 @@ mod tests {
         assert_eq!(read("-"), Some("-".into()));
         assert_eq!(read(""), None);
         assert_eq!(read("%3Cb%3E"), None);
-        // Cookie vecchi, senza profilo: quello del sito.
+        // Old cookies, without a profile: the site's one.
         let mut h = HeaderMap::new();
         h.insert(header::COOKIE, format!("{COOKIE}=n=20").parse().unwrap());
         assert_eq!(Prefs::from_headers(&h).profile, None);

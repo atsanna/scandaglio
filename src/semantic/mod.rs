@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Ricerca semantica: il modello multilingual-e5-small (in locale, con candle)
-//! trasforma pagine e query in vettori che ne rappresentano il significato.
-//! I vettori si calcolano a parte (scandaglio vettori), dopo l'indice, a bassa
-//! priorità e salvando i progressi: con un milione di pagine la prima volta
-//! servono ore, poi solo le pagine nuove o cambiate.
+//! Semantic search: the multilingual-e5-small model (local, with candle)
+//! turns pages and queries into vectors that represent their meaning.
+//! Vectors are computed separately (scandaglio vectors), after the index, at
+//! low priority and saving progress: with a million pages the first run takes
+//! hours, then only new or changed pages are computed.
 
 pub mod download;
 pub mod embed;
@@ -21,10 +21,10 @@ use tantivy::{DocAddress, TantivyDocument};
 use tracing::info;
 use vectors::Vector;
 
-/// Ogni quanto si salvano i vettori calcolati finora (il server li ricarica).
+/// How often the vectors computed so far are saved (the server reloads them).
 const CHECKPOINT: Duration = Duration::from_secs(20 * 60);
 
-/// Testo da cui si calcola il vettore di una pagina.
+/// Text from which a page vector is computed.
 pub fn passage(title: &str, body: &str) -> String {
     format!("passage: {title}. {}", body.chars().take(1200).collect::<String>())
 }
@@ -33,16 +33,16 @@ unsafe extern "C" {
     fn nice(inc: std::ffi::c_int) -> std::ffi::c_int;
 }
 
-/// Abbassa la priorità del processo, per non rallentare il resto del computer.
+/// Lowers the process priority, so as not to slow down the rest of the computer.
 pub fn lower_priority() {
-    // SAFETY: nice() cambia solo la priorità di questo processo.
+    // SAFETY: nice() only changes the priority of this process.
     unsafe {
         nice(19);
     }
 }
 
-/// Dove si legge il testo delle pagine: dall'archivio, o dall'indice se è di
-/// quelli costruiti prima, che lo conservano ancora.
+/// Where the page text is read from: the archive, or the index if it is one
+/// built earlier that still stores it.
 struct Texts {
     id: Field,
     title: Field,
@@ -52,7 +52,7 @@ struct Texts {
 }
 
 impl Texts {
-    /// (id, titolo, corpo) di più documenti dell'indice, con una sola lettura dall'archivio.
+    /// (id, title, body) of several index documents, with a single archive read.
     fn of(&self, searcher: &tantivy::Searcher, addrs: &[DocAddress]) -> Result<Vec<(u64, String, String)>> {
         let mut out = Vec::with_capacity(addrs.len());
         for a in addrs {
@@ -72,62 +72,62 @@ impl Texts {
     }
 }
 
-/// Carica il modello dei vettori sulla scheda grafica se la configurazione e
-/// la variante CUDA lo permettono (con il lotto adatto alla sua memoria),
-/// altrimenti sul processore con `cpu_batch` testi per lotto. `what` serve ai messaggi.
+/// Loads the vector model on the GPU if the configuration and the CUDA build
+/// allow it (with a batch size suited to its memory), otherwise on the CPU
+/// with `cpu_batch` texts per batch. `what` is used in log messages.
 pub fn load_embedder(data: &Path, tokens: usize, cpu_batch: usize, what: &str) -> Result<(embed::Embedder, usize)> {
     let plan = crate::gpu::plan(&crate::gpu::detect(), cfg!(feature = "cuda"));
     Ok(match &plan {
         crate::gpu::Plan::Gpu { index, name, batch } => match embed::Embedder::load_on(data, tokens, Some(*index)) {
             Ok(m) => {
-                info!("{what} sulla scheda grafica {index}: {name}, lotti da {batch}");
+                info!("{what} on GPU {index}: {name}, batches of {batch}");
                 (m, *batch)
             }
             Err(e) => {
-                tracing::warn!("scheda grafica non usabile ({e}): uso il processore");
+                tracing::warn!("GPU not usable ({e}): using the CPU");
                 (embed::Embedder::load(data, tokens)?, cpu_batch.max(1))
             }
         },
         crate::gpu::Plan::Cpu { why } => {
-            info!("{what} sul processore ({why})");
+            info!("{what} on the CPU ({why})");
             (embed::Embedder::load(data, tokens)?, cpu_batch.max(1))
         }
     })
 }
 
-/// Dopo i vettori: vettori medi dei siti (siti simili) e punteggi di qualità.
+/// After the vectors: mean site vectors (similar sites) and quality scores.
 fn after_vectors(data: &Path) {
     match sites::build(data, crate::config::current().semantic.similar_min_pages) {
-        Ok(n) => info!("siti simili: vettori medi di {n} siti"),
-        Err(e) => tracing::warn!("siti simili non calcolati: {e:#}"),
+        Ok(n) => info!("similar sites: mean vectors of {n} sites"),
+        Err(e) => tracing::warn!("similar sites not computed: {e:#}"),
     }
     refresh_quality(data);
 }
 
-/// Punteggi di qualità dai vettori salvati (pochi secondi), se accesi.
+/// Quality scores from the saved vectors (a few seconds), if enabled.
 fn refresh_quality(data: &Path) {
     if crate::config::current().quality.enabled {
         match crate::quality::build(data) {
-            Ok(s) => info!("qualità dei testi: {}", s.describe()),
-            Err(e) => tracing::warn!("punteggi di qualità non calcolati: {e:#}"),
+            Ok(s) => info!("text quality: {}", s.describe()),
+            Err(e) => tracing::warn!("quality scores not computed: {e:#}"),
         }
     }
 }
 
-/// Calcola i vettori mancanti o cambiati delle pagine dell'indice e toglie
-/// quelli delle pagine non più indicizzate. Restituisce quanti ne ha calcolati.
+/// Computes the missing or changed vectors of the index pages and removes
+/// those of pages no longer indexed. Returns how many it computed.
 pub fn compute(data: &Path) -> Result<usize> {
     let cfg = crate::config::current();
     let sc = &cfg.semantic;
-    anyhow::ensure!(download::is_present(data), "modello semantico assente: lancia prima `scandaglio modello`");
-    let _lock = crate::lock::Lock::take(data, crate::lock::VECTORS, "calcolo dei vettori")?;
+    anyhow::ensure!(download::is_present(data), "semantic model missing: run `scandaglio model` first");
+    let _lock = crate::lock::Lock::take(data, crate::lock::VECTORS, "vector computation")?;
     if sc.low_priority {
         lower_priority();
     }
     if sc.threads > 0 {
         let _ = rayon::ThreadPoolBuilder::new().num_threads(sc.threads).build_global();
     }
-    let index = tantivy::Index::open_in_dir(data.join("index")).context("indice non trovato: lancia prima `scandaglio index`")?;
+    let index = tantivy::Index::open_in_dir(data.join("index")).context("index not found: run `scandaglio index` first")?;
     let schema = index.schema();
     let texts = Texts {
         id: schema.get_field("id")?,
@@ -156,14 +156,14 @@ pub fn compute(data: &Path) -> Result<usize> {
         }
     }
     drop(old);
-    info!("vettori: {} riusati, {} da calcolare", out.len(), todo.len());
+    info!("vectors: {} reused, {} to compute", out.len(), todo.len());
     if todo.is_empty() {
         vectors::save(data, &out)?;
         drop(out);
         after_vectors(data);
         return Ok(0);
     }
-    let (model, batch) = load_embedder(data, sc.passage_tokens, sc.batch, "vettori")?;
+    let (model, batch) = load_embedder(data, sc.passage_tokens, sc.batch, "vectors")?;
     let (started, mut saved) = (Instant::now(), Instant::now());
     let mut done = 0usize;
     for chunk in todo.chunks(batch) {
@@ -186,7 +186,7 @@ pub fn compute(data: &Path) -> Result<usize> {
         if done % (batch * 50) < chunk.len() || done == todo.len() {
             let rate = done as f64 / started.elapsed().as_secs_f64().max(0.1);
             let left = (todo.len() - done) as f64 / rate.max(0.001);
-            info!("vettori: {done}/{} ({rate:.0} al secondo, fine fra circa {:.0} minuti)", todo.len(), left / 60.0);
+            info!("vectors: {done}/{} ({rate:.0} per second, done in about {:.0} minutes)", todo.len(), left / 60.0);
         }
     }
     vectors::save(data, &out)?;

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
 (() => {
-  // Panoramica AI: legge gli eventi in streaming (sources, html, done, error)
-  // e li mostra; l'HTML arriva già controllato dal server.
+  // AI overview: reads the streamed events (sources, html, done, error)
+  // and shows them; the HTML arrives already sanitised by the server.
   const b = document.getElementById('aibox');
   if (!b) return;
   const T = JSON.parse(b.dataset.t);
-  // La colonna laterale viene dopo nella pagina: si cerca al momento dell'uso.
+  // The side column comes later in the page: look it up when it is used.
   const sideBox = () => document.getElementById('aisrc');
   const first = b.querySelector('.aio-text');
   const more = b.querySelector('.aio-more');
@@ -69,14 +69,14 @@
     }).catch(() => { if (isFirst) drop(); });
   }
 
-  // «Mostra di più» apre la risposta, «Mostra di meno» la richiude e torna in cima al riquadro.
+  // «Show more» expands the answer, «Show less» collapses it and goes back to the top of the box.
   more.onclick = () => {
     const open = first.classList.toggle('clip') === false;
     more.textContent = open ? T.less : T.more;
     more.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (!open) b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  // Stesso profilo di ordinamento dei risultati della pagina.
+  // Same ranking profile as the results on the page.
   const pr = b.dataset.pr || '-';
   turn(first, b.querySelector('.aio-src-inline'), b.dataset.q, '/ai?q=' + encodeURIComponent(b.dataset.q) + '&pr=' + encodeURIComponent(pr), {}, true);
 
@@ -98,10 +98,10 @@
     turn(t.querySelector('.aio-text'), t.querySelector('.aio-src-inline'), q, '/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body }, false);
   };
 
-  // Passando alla modalità AI la conversazione continua da qui: le risposte già
-  // scritte vanno con lei (si vedono e restano nel contesto) e non si rigenerano.
+  // When switching to AI mode the conversation continues from here: the answers
+  // already written go along (they are shown and stay in the context) and are not regenerated.
   document.addEventListener('click', e => {
-    const a = e.target.closest('a[href^="/modalita-ai"]');
+    const a = e.target.closest('a[href^="/ai-mode"]');
     if (!a || !hist.length) return;
     try { sessionStorage.setItem('scandaglio-ai-mode', JSON.stringify(hist.slice(-12))); } catch (_) {}
   });
@@ -117,6 +117,6 @@
     b.querySelectorAll('[data-a=up],[data-a=down]').forEach(x => x.classList.remove('on'));
     a.classList.add('on');
     b.querySelector('.aio-thanks').hidden = false;
-    fetch('/ai/voto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: b.dataset.q, up: a.dataset.a === 'up', model: (first_done && first_done.model) || '', sources: (first_done && first_done.sources) || [] }) });
+    fetch('/ai/vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: b.dataset.q, up: a.dataset.a === 'up', model: (first_done && first_done.model) || '', sources: (first_done && first_done.sources) || [] }) });
   };
 })();

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina Configurazione: tutte le opzioni di scandaglio.toml, con la loro
-//! spiegazione, modificabili. Il file si riscrive conservando commenti e
-//! formattazione; il server pubblico applica i valori nuovi entro pochi
-//! secondi, i lavori dal loro prossimo avvio.
+//! Configuration page: all the options of scandaglio.toml, with their
+//! explanation, editable. The file is rewritten keeping comments and
+//! formatting; the public server applies the new values within a few
+//! seconds, jobs from their next start.
 
 use super::layout::{check_post, flash, shell, token_field};
 use super::ui::{msg, redirect, Ui};
@@ -24,12 +24,12 @@ pub struct PageParams {
     err: Option<String>,
 }
 
-/// Nome della sezione nel catalogo: "general" per le opzioni in cima al file.
+/// Section name in the catalog: "general" for the options at the top of the file.
 fn section_key(name: &str) -> &str {
     if name.is_empty() { "general" } else { name }
 }
 
-/// Titolo di ogni sezione e quando i suoi valori hanno effetto.
+/// Title of each section and when its values take effect.
 fn section_info(l: L, name: &str) -> (&'static str, &'static str) {
     let key = section_key(name);
     match (l.try_t(&format!("admin.cfgsec.{key}.title")), l.try_t(&format!("admin.cfgsec.{key}.when"))) {
@@ -38,7 +38,7 @@ fn section_info(l: L, name: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// Spiegazione di un'opzione: dal catalogo se c'è, altrimenti il commento del file di esempio.
+/// Explanation of an option: from the catalog if present, otherwise the comment in the example file.
 fn help(l: L, section: &str, f: &form::Field) -> String {
     match l.try_t(&format!("admin.cfg.{}.{}", section_key(section), f.key)) {
         Some(h) => h.to_string(),
@@ -120,18 +120,18 @@ fn render(state: &AdminState, l: L, p: &PageParams) -> String {
         l.t("admin.config.save"),
         l.t("admin.config.save_note")
     ));
-    // Con #sezione nell'indirizzo (link da altre pagine) la sezione si apre già.
+    // With #section in the URL (links from other pages) the section opens already expanded.
     h.push_str(r#"<script>{const d=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(d&&d.tagName==="DETAILS"){d.open=true;d.scrollIntoView({block:"start"})}}</script>"#);
     h
 }
 
 pub async fn page(State(state): State<Arc<AdminState>>, headers: HeaderMap, Query(p): Query<PageParams>) -> Html<String> {
     let ui = Ui::from(&headers);
-    shell(&ui, ui.l.t("admin.nav.config"), "/configurazione", &render(&state, ui.l, &p), None)
+    shell(&ui, ui.l.t("admin.nav.config"), "/config", &render(&state, ui.l, &p), None)
 }
 
 pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form(pairs): Form<Vec<(String, String)>>) -> Response {
-    // Le scelte multiple arrivano come più campi con lo stesso nome: una riga ciascuna.
+    // Multiple choices arrive as several fields with the same name: one line each.
     let mut f: HashMap<String, String> = HashMap::new();
     for (k, v) in pairs {
         f.entry(k).and_modify(|e| {
@@ -155,8 +155,8 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
         Ok(())
     })();
     match result {
-        Ok(()) => redirect("/configurazione", "ok", "cfg_saved"),
-        Err(e) => redirect("/configurazione", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))])),
+        Ok(()) => redirect("/config", "ok", "cfg_saved"),
+        Err(e) => redirect("/config", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))])),
     }
 }
 
@@ -164,18 +164,18 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
 mod tests {
     use super::*;
 
-    /// Gli aiuti inglesi del catalogo devono restare uguali ai commenti del file di
-    /// esempio (scandaglio.toml è commentato in inglese); le altre lingue ne sono la traduzione.
+    /// The catalog's English help texts must stay identical to the comments of the example
+    /// file (scandaglio.toml is commented in English); the other languages are their translation.
     #[test]
-    fn aiuti_allineati_al_file_di_esempio() {
+    fn help_matches_example_file() {
         let it = L::get("en");
         for s in form::describe("").unwrap() {
-            assert!(it.try_t(&format!("admin.cfgsec.{}.title", section_key(&s.name))).is_some(), "sezione {} senza titolo", s.name);
+            assert!(it.try_t(&format!("admin.cfgsec.{}.title", section_key(&s.name))).is_some(), "section {} has no title", s.name);
             for f in &s.fields {
                 let key = format!("admin.cfg.{}.{}", section_key(&s.name), f.key);
                 match it.try_t(&key) {
-                    Some(h) => assert_eq!(h, f.help, "{key} diverso dal commento di scandaglio.toml"),
-                    None => assert!(f.help.is_empty(), "{key} manca nel catalogo"),
+                    Some(h) => assert_eq!(h, f.help, "{key} differs from the comment in scandaglio.toml"),
+                    None => assert!(f.help.is_empty(), "{key} missing from the catalog"),
                 }
             }
         }

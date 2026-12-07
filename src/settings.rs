@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Impostazioni condivise fra server pubblico, amministrazione e crawler, in
-//! `data/settings.db`: pesi dei siti e segnalazioni. Ogni scrittura aumenta un
-//! numero di versione, così gli altri processi sanno quando rileggere.
+//! Settings shared by the public server, the administration and the crawler, in
+//! `data/settings.db`: site weights and suggestions. Every write increments a
+//! version number, so the other processes know when to reread.
 
 use anyhow::Result;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -10,13 +10,13 @@ use std::path::Path;
 
 pub const FILE: &str = "settings.db";
 
-/// Stati di una segnalazione.
+/// States of a suggestion.
 pub const PENDING: &str = "in_attesa";
 pub const APPROVED: &str = "approvata";
 pub const REJECTED: &str = "rifiutata";
 pub const INDEXED: &str = "indicizzata";
 
-/// Peso di un sito nel ranking: 1 neutro, più alto promuove, 0 esclude.
+/// Weight of a site in ranking: 1 neutral, higher promotes, 0 excludes.
 #[derive(Clone, Debug)]
 pub struct Boost {
     pub site: String,
@@ -42,7 +42,7 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-/// "https://www.Esempio.it/x" → "esempio.it". Vale anche per i sottodomini.
+/// "https://www.Esempio.it/x" → "esempio.it". Also applies to subdomains.
 pub fn normalize_site(input: &str) -> Option<String> {
     let s = input.trim().to_lowercase();
     let s = s.split("://").last().unwrap_or(&s);
@@ -71,7 +71,7 @@ impl Settings {
         Ok(Settings { conn })
     }
 
-    /// Apre solo se il file esiste già (per chi legge e basta).
+    /// Opens only if the file already exists (for read-only users).
     pub fn open_existing(data: &Path) -> Result<Option<Self>> {
         if data.join(FILE).exists() { Self::open(data).map(Some) } else { Ok(None) }
     }
@@ -94,7 +94,7 @@ impl Settings {
     }
 
     pub fn set_boost(&self, site: &str, weight: f64, note: &str) -> Result<()> {
-        anyhow::ensure!((0.0..=10.0).contains(&weight), "il peso va da 0 a 10");
+        anyhow::ensure!((0.0..=10.0).contains(&weight), "the weight ranges from 0 to 10");
         self.conn.execute(
             "INSERT INTO boosts(site, weight, note, updated) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(site) DO UPDATE SET weight = ?2, note = ?3, updated = ?4",
@@ -119,7 +119,7 @@ impl Settings {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Aggiunge una segnalazione; `false` se l'indirizzo era già segnalato.
+    /// Adds a suggestion; `false` if the URL was already suggested.
     pub fn add_suggestion(&self, url: &str, note: &str, source: &str, status: &str) -> Result<bool> {
         let n = self.conn.execute(
             "INSERT OR IGNORE INTO suggestions(url, note, source, status, added) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -147,7 +147,7 @@ impl Settings {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Segnalazioni pubbliche arrivate nelle ultime `secs` secondi (contro gli abusi).
+    /// Public suggestions received in the last `secs` seconds (against abuse).
     pub fn recent_public(&self, secs: i64) -> Result<i64> {
         let n: Option<i64> = self
             .conn
@@ -166,14 +166,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn siti() {
+    fn sites() {
         assert_eq!(normalize_site("https://www.Esempio.it/pagina?x=1").as_deref(), Some("esempio.it"));
         assert_eq!(normalize_site("it.wikipedia.org").as_deref(), Some("it.wikipedia.org"));
         assert_eq!(normalize_site("non valido"), None);
     }
 
     #[test]
-    fn pesi_e_segnalazioni() {
+    fn weights_and_suggestions() {
         let dir = std::env::temp_dir().join(format!("scandaglio-test-{}", std::process::id()));
         let s = Settings::open(&dir).unwrap();
         let v0 = s.version().unwrap();

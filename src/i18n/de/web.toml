@@ -287,12 +287,12 @@ r17.d = "Vor diesem Datum veröffentlicht."
 r18.q = "!w rom"
 r18.d = "Kürzel: öffnet die Suche direkt auf einer anderen Website (!w Wikipedia, !gh GitHub, !osm OpenStreetMap…)."
 tools = "Tools"
-tools_p1 = '''Unter dem Suchfeld auf der Ergebnisseite: <b>Datum</b> (letzte Stunde, 24 Stunden, Woche, Monat, Jahr), <b>Sprache</b> und <b>wortgetreu</b>, das die Wörter genau so sucht, wie Sie sie schreiben, ohne Wortformen oder Korrekturen. Der Datumsfilter berücksichtigt nur Seiten, die ihr Veröffentlichungsdatum angeben. Um alles in einem Formular zu kombinieren, gibt es die <a href="/avanzata">Erweiterte Suche</a>.'''
+tools_p1 = '''Unter dem Suchfeld auf der Ergebnisseite: <b>Datum</b> (letzte Stunde, 24 Stunden, Woche, Monat, Jahr), <b>Sprache</b> und <b>wortgetreu</b>, das die Wörter genau so sucht, wie Sie sie schreiben, ohne Wortformen oder Korrekturen. Der Datumsfilter berücksichtigt nur Seiten, die ihr Veröffentlichungsdatum angeben. Um alles in einem Formular zu kombinieren, gibt es die <a href="/advanced">Erweiterte Suche</a>.'''
 tools_p2 = '''Das Menü <b>⋮</b> neben jedem Ergebnis bietet die <b>Cache-Version</b> (den gespeicherten Text, mit hervorgehobenen Suchwörtern), <b>ähnliche Seiten</b> und weitere Ergebnisse derselben Website. <b>Auf gut Glück!</b> auf der Startseite öffnet direkt das erste Ergebnis.'''
 tabs = "Tabs, Bedeutung, Antworten"
 tabs_p = '''Unter dem Suchfeld wählen Sie zwischen allen Ergebnissen, <b>Bildern</b>, <b>News</b> (Seiten der letzten 90 Tage, neueste zuerst) und <b>Videos</b>. Die <b>semantische Suche</b> sortiert die Ergebnisse auch nach Bedeutung und schlägt, wenn keine Seite die gesuchten Wörter enthält, Seiten mit ähnlicher Bedeutung vor. Oben können Berechnungen und Umrechnungen erscheinen, der Satz, der eine Frage beantwortet, der Wikipedia-Kasten und, wenn der Betreiber der Suchmaschine sie aktiviert hat, eine KI-generierte Antwort mit Quellen.'''
 ranking = "Wie die Ergebnisse sortiert werden"
-ranking_p = '''Jede Seite erhält eine Relevanzbewertung (BM25), getrennt für Titel, Überschriften, Adresse, Beschreibung, Text und die Wörter der Links, die auf sie verweisen: Titel und Links zählen mehr. Die Bewertung wird dann durch die Bedeutung der Seite im Linkgraphen (PageRank), die Tiefe der Adresse und, falls Sie sie in den <a href="/impostazioni">Einstellungen</a> gewählt haben, die bevorzugte Sprache angepasst. Jede Website erscheint oben höchstens zweimal, damit die Ergebnisse vielfältig bleiben.'''
+ranking_p = '''Jede Seite erhält eine Relevanzbewertung (BM25), getrennt für Titel, Überschriften, Adresse, Beschreibung, Text und die Wörter der Links, die auf sie verweisen: Titel und Links zählen mehr. Die Bewertung wird dann durch die Bedeutung der Seite im Linkgraphen (PageRank), die Tiefe der Adresse und, falls Sie sie in den <a href="/settings">Einstellungen</a> gewählt haben, die bevorzugte Sprache angepasst. Jede Website erscheint oben höchstens zweimal, damit die Ergebnisse vielfältig bleiben.'''
 languages = "Sprachen"
 languages_p = '''Groß- und Kleinschreibung sowie Akzente spielen keine Rolle. In 18 Sprachen findet die Suche auch Wortformen: „Katzen“ findet „Katze“. Chinesisch und Japanisch werden nach Zeichenfolgen durchsucht. Enthält keine Seite alle Wörter, erscheinen Seiten, die einige davon enthalten; scheint ein Wort falsch geschrieben, erscheint „Meinten Sie“.'''
 
@@ -527,7 +527,7 @@ none = "Keine Orte gefunden."
 population = "Einwohner"
 search_web = "Im Web suchen"
 disabled = "Karten sind auf dieser Suchmaschine nicht aktiviert."
-missing = "Die Kartendaten wurden noch nicht heruntergeladen: Die Verwaltung der Suchmaschine kann das im Admin-Bereich oder mit «scandaglio mappe» tun."
+missing = "Die Kartendaten wurden noch nicht heruntergeladen: Die Verwaltung der Suchmaschine kann das im Admin-Bereich oder mit «scandaglio maps» tun."
 
 [maps.kind]
 X = "Adresse"
@@ -594,7 +594,7 @@ index = "Paketübersicht"
 search_in = "In {name} suchen"
 
 [license]
-# Pagina /licenza e link «Codice sorgente» (AGPL, sezione 13).
+# Pagina /license e link «Codice sorgente» (AGPL, sezione 13).
 footer = "Quellcode"
 title = "Lizenz und Quellcode"
 intro = "Scandaglio ist freie Software: Sie dürfen sie nutzen, untersuchen, ändern und weitergeben gemäß der GNU Affero General Public License, Version 3 oder (nach Ihrer Wahl) jeder späteren Version."

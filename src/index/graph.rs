@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Grafo dei link fra le pagine archiviate: PageRank e testo dei link in arrivo.
+//! Link graph between archived pages: PageRank and incoming link text.
 
 use super::docs::Catalog;
 use anyhow::Result;
 use rusqlite::Connection;
 use std::collections::HashSet;
 
-/// Testi dei link che non dicono nulla della pagina di destinazione.
+/// Link texts that say nothing about the target page.
 const GENERIC_ANCHORS: &[&str] = &[
     "qui", "clicca qui", "here", "click here", "leggi", "leggi tutto", "leggi di più",
     "read more", "more", "continua", "link", "this", "questo", "home", "next", "previous",
     "avanti", "indietro", "»", "«", "...", "…",
 ];
 
-/// Archi fra pagine distinte (sorgente, destinazione), in ordine fisso e senza
-/// ripetizioni: le somme del PageRank non cambiano da una volta all'altra.
+/// Edges between distinct pages (source, target), in a fixed order and without
+/// repetitions: the PageRank sums do not change from one run to the next.
 pub(crate) fn edges(conn: &Connection, cat: &Catalog) -> Result<Vec<(u32, u32)>> {
     let mut edges: Vec<(u32, u32)> = Vec::new();
     let mut st = conn.prepare("SELECT src, dst FROM links")?;
@@ -33,7 +33,7 @@ pub(crate) fn edges(conn: &Connection, cat: &Catalog) -> Result<Vec<(u32, u32)>>
     Ok(edges)
 }
 
-/// Testi dei link che citano la pagina `idx` (e se vengono da un altro sito).
+/// Texts of the links pointing to page `idx` (and whether they come from another site).
 pub(crate) fn anchors_for(conn: &Connection, cat: &Catalog, idx: u32) -> Result<Vec<(bool, String)>> {
     let mut st = conn.prepare_cached("SELECT src, anchor FROM links WHERE dst = ?1")?;
     let mut out = Vec::new();
@@ -53,7 +53,7 @@ pub(crate) fn anchors_for(conn: &Connection, cat: &Catalog, idx: u32) -> Result<
     Ok(out)
 }
 
-/// Testo dei link in arrivo: prima quelli da altri siti, senza ripetizioni.
+/// Incoming link text: those from other sites first, without repetitions.
 pub(crate) fn anchor_text(mut anchors: Vec<(bool, String)>) -> String {
     anchors.sort_by_key(|(external, _)| !*external);
     let mut seen = HashSet::new();
@@ -100,8 +100,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pagerank_stella() {
-        // Tre pagine puntano alla 0: la 0 deve avere il PageRank più alto.
+    fn pagerank_star() {
+        // Three pages point to page 0: page 0 must have the highest PageRank.
         let pr = pagerank(4, &[(1, 0), (2, 0), (3, 0), (0, 1)], 50);
         assert!(pr[0] > pr[1] && pr[1] > pr[2]);
         assert!((pr.iter().sum::<f64>() - 1.0).abs() < 1e-6);

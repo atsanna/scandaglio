@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Preparazione di un crawl: stato salvato, semi e siti segnalati.
+//! Preparing a crawl: saved state, seeds and suggested sites.
 
 use super::{CrawlConfig, Crawler, Job};
 use crate::store::{DbMsg, UrlRow, ST_QUEUED, ST_STORED};
@@ -10,25 +10,25 @@ use std::sync::mpsc::Sender;
 use tracing::{info, warn};
 use url::Url;
 
-/// La lista dei tracker, se il conteggio è acceso (crawl.count_trackers) e la
-/// lista è stata scaricata; altrimenti le pagine restano col conteggio sconosciuto.
+/// The tracker list, if counting is enabled (crawl.count_trackers) and the list
+/// has been downloaded; otherwise pages keep an unknown count.
 fn load_trackers(data: &std::path::Path) -> Option<std::sync::Arc<crate::trackers::List>> {
     if !crate::config::current().crawl.count_trackers {
         return None;
     }
     match crate::trackers::List::load(data) {
         Some(l) => {
-            info!("tracker: {} regole dalla lista {}", l.len(), crate::trackers::LIST);
+            info!("trackers: {} rules from list {}", l.len(), crate::trackers::LIST);
             Some(std::sync::Arc::new(l))
         }
         None => {
-            warn!("lista dei tracker assente ({}): conteggio spento, si scarica con `scandaglio liste`", crate::trackers::LIST);
+            warn!("tracker list missing ({}): counting disabled, download it with `scandaglio lists`", crate::trackers::LIST);
             None
         }
     }
 }
 
-/// Costruisce il crawler dallo stato salvato e mette in coda semi e siti segnalati.
+/// Builds the crawler from the saved state and queues seeds and suggested sites.
 pub(crate) fn prepare(
     cfg: CrawlConfig,
     db: Sender<DbMsg>,
@@ -79,7 +79,7 @@ pub(crate) fn prepare(
     for r in rows {
         row_status.insert(r.id, r.status);
         c.seen.insert(r.url.clone(), r.id);
-        // Pagina di un pacchetto Kiwix: nota (un link non la riscarica), fuori dai conti del sito.
+        // Page of a Kiwix package: known (a link does not refetch it), outside the site's counts.
         if r.external {
             c.fetched_final.insert(r.url);
             continue;
@@ -92,7 +92,7 @@ pub(crate) fn prepare(
         }
         if r.status == ST_QUEUED {
             c.frontier += 1;
-            // In aggiornamento la frontiera resta ferma: solo ricontrolli e feed.
+            // During refresh the frontier stays put: only rechecks and feeds.
             if c.cfg.refresh.is_some() {
                 continue;
             }
@@ -109,15 +109,15 @@ pub(crate) fn prepare(
             Some(u) => {
                 c.add_url(u, 0, true, None);
             }
-            None => warn!("seme non valido: {s}"),
+            None => warn!("invalid seed: {s}"),
         }
     }
-    // Siti segnalati: il sito passa in testa, la pagina segnalata si riscarica.
+    // Suggested sites: the site goes to the head, the suggested page is refetched.
     let suggest = std::mem::take(&mut c.cfg.suggest);
     let mut suggested_ok = 0;
     for s in &suggest {
         let Some(u) = urlnorm::parse_abs(s) else {
-            warn!("sito segnalato non valido: {s}");
+            warn!("invalid suggested site: {s}");
             continue;
         };
         suggested_ok += 1;
@@ -125,27 +125,27 @@ pub(crate) fn prepare(
         c.push_suggested(u, status);
     }
     if resumed {
-        info!("ripresa: {} pagine già archiviate, {} URL in coda", c.stored, c.queued);
+        info!("resuming: {} pages already stored, {} URLs queued", c.stored, c.queued);
     }
     if suggested_ok > 0 {
-        info!("siti segnalati: {suggested_ok}, visitati per primi");
+        info!("suggested sites: {suggested_ok}, visited first");
     }
     info!(
-        "avvio: obiettivo {} pagine, massimo {} per host, {} richieste in parallelo",
+        "starting: target {} pages, at most {} per host, {} parallel requests",
         c.cfg.max_pages, c.cfg.max_per_host, c.cfg.concurrency
     );
     if c.cfg.max_lang_share < 1.0 {
-        info!("quota per lingua: al massimo il {:.0}% delle pagine", c.cfg.max_lang_share * 100.0);
+        info!("per-language quota: at most {:.0}% of the pages", c.cfg.max_lang_share * 100.0);
     }
     if !c.cfg.favor_langs.is_empty() {
-        info!("lingue favorite: {}", c.cfg.favor_langs.join(", "));
+        info!("favored languages: {}", c.cfg.favor_langs.join(", "));
     }
     c
 }
 
 impl Crawler {
-    /// Indirizzi in coda di siti che si sono riempiti durante la ripresa: passano
-    /// dal rinnovo (restano solo quelli abbastanza recenti da sostituire una pagina).
+    /// Queued addresses of sites that filled up while resuming: they go through
+    /// renewal (only those recent enough to replace a page remain).
     fn renew_stuck(&mut self) {
         let full: Vec<String> =
             self.hosts.iter().filter(|(_, h)| h.taken >= self.cfg.max_per_host && !h.queue.is_empty()).map(|(k, _)| k.clone()).collect();
@@ -154,8 +154,8 @@ impl Crawler {
         }
     }
 
-    /// Una pagina segnalata: il sito passa in testa e la pagina si scarica (o si
-    /// riscarica se è già in archivio). `status`: stato nell'archivio, se c'è.
+    /// A suggested page: the site goes to the head and the page is fetched (or
+    /// refetched if already in the store). `status`: status in the store, if any.
     pub(crate) fn push_suggested(&mut self, u: Url, status: Option<i64>) {
         let host = urlnorm::host_key(&u);
         self.host_mut(&host).suggested = true;
@@ -165,8 +165,8 @@ impl Crawler {
         };
         let status = status.unwrap_or(ST_QUEUED);
         if status == ST_QUEUED && !self.fetched_final.contains(u.as_str()) {
-            // Già in coda nell'archivio: se manca dalla coda in memoria (scartata
-            // perché piena, o mai caricata), la pagina segnalata va in testa.
+            // Already queued in the store: if missing from the in-memory queue (dropped
+            // because full, or never loaded), the suggested page goes to the head.
             let h = self.host_mut(&host);
             h.dead = false;
             if !h.queue.iter().any(|j| j.id == id) {
@@ -182,7 +182,7 @@ impl Crawler {
         self.fetched_final.remove(u.as_str());
         let max_per_host = self.cfg.max_per_host;
         let h = self.host_mut(&host);
-        // Un posto libero c'è sempre per la pagina segnalata, anche a sito pieno.
+        // There is always a free slot for the suggested page, even when the site is full.
         h.taken = h.taken.min(max_per_host.saturating_sub(1));
         h.dead = false;
         h.queue.push_front(Job::new(id, u, 0));
@@ -191,7 +191,7 @@ impl Crawler {
     }
 }
 
-/// Un crawler sopra l'archivio `path`, per le prove.
+/// A crawler on top of the store at `path`, for tests.
 #[cfg(test)]
 pub(crate) fn test_crawler(path: &std::path::Path, max_per_host: usize) -> (Crawler, std::sync::mpsc::Receiver<DbMsg>) {
     let conn = crate::store::open(path).unwrap();
@@ -218,7 +218,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn voci_dei_feed_subito_dopo_la_pagina_segnalata() {
+    fn feed_entries_right_after_the_suggested_page() {
         let dir = std::env::temp_dir().join(format!("scandaglio-feed-coda-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("crawl.db");
@@ -233,7 +233,7 @@ mod tests {
             (u("https://altro.it/fuori"), None),
             (u("https://a.it/2026/01/01/dalla-sitemap"), None),
         ];
-        assert_eq!(c.add_first("a.it", items, 1), 2, "solo le voci nuove dello stesso sito");
+        assert_eq!(c.add_first("a.it", items, 1), 2, "only new entries from the same site");
         let order: Vec<&str> = c.hosts["a.it"].queue.iter().map(|j| j.url.path()).collect();
         assert_eq!(order, vec!["/", "/notizia-nuova", "/notizia-di-ieri", "/2026/01/01/dalla-sitemap"]);
         assert_eq!(c.queued, 4);

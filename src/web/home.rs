@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagina iniziale con la carta nautica.
+//! Home page with the nautical chart.
 
 use super::layout::{page, BRAND_SVG, GEAR_SVG};
 use super::prefs::Prefs;
@@ -11,12 +11,12 @@ use axum::http::HeaderMap;
 use axum::response::Html;
 use std::sync::Arc;
 
-/// Disegno della carta nautica (web/home.js): isobate, fondali, scandagli, sagola.
-/// Effetti della home al posto della carta (web/home_fx.js), secondo data-fx.
+/// Drawing of the nautical chart (web/home.js): isobaths, sea beds, soundings, sounding line.
+/// Home page effects in place of the chart (web/home_fx.js), according to data-fx.
 const HOME_SCRIPT: &str = concat!("<script>{", include_str!("home.js"), "}{", include_str!("home_fx.js"), "}{", include_str!("home_look.js"), "}</script>");
 
-/// La nota di ui.home_notice nella lingua `lang`: la riga «lang: …», altrimenti
-/// quella senza codice, altrimenti l'inglese, altrimenti la prima.
+/// The ui.home_notice note in language `lang`: the «lang: …» line, otherwise
+/// the one without a code, otherwise English, otherwise the first one.
 fn notice_for(lines: &[String], lang: &str) -> Option<String> {
     let mut plain = None;
     let mut by_lang: Vec<(String, String)> = Vec::new();
@@ -34,7 +34,7 @@ fn notice_for(lines: &[String], lang: &str) -> Option<String> {
     pick(lang).or(plain).or_else(|| pick("en")).or_else(|| by_lang.first().map(|(_, t)| t.clone())).filter(|t| !t.is_empty())
 }
 
-/// Pannellino «Aspetto» della home: effetto e tema, cambiati al volo.
+/// Small «Appearance» panel of the home page: effect and theme, changed on the fly.
 fn look_panel(prefs: &Prefs) -> String {
     let l = prefs.l;
     let current = prefs.effect();
@@ -50,7 +50,7 @@ fn look_panel(prefs: &Prefs) -> String {
         })
         .collect();
     let th = prefs.theme.as_deref().unwrap_or("");
-    // Lingua dell'interfaccia: automatica (dal browser) o una dei cataloghi, ciascuna col suo nome.
+    // Interface language: automatic (from the browser) or one of the catalogs, each with its own name.
     let cur = prefs.ui.as_deref().unwrap_or("");
     let mut langs = format!(r#"<option value=""{}>{}</option>"#, if cur.is_empty() { " selected" } else { "" }, esc(l.t("settings.ui_auto")));
     for (code, name) in crate::i18n::available() {
@@ -62,7 +62,7 @@ fn look_panel(prefs: &Prefs) -> String {
         .collect();
     format!(
         r#"<div class="look" id="look" role="dialog" aria-label="{}" hidden><div class="lk-top"><h3>{}</h3><button class="lk-x" type="button" aria-label="×">×</button></div>
-<p class="lk-h">{}</p><div class="lk-fx">{fx}</div><div class="lk-row"><div><p class="lk-h">{}</p><div class="lk-th">{theme}</div></div><div><p class="lk-h"><label for="lui">{}</label></p><select id="lui" name="lui">{langs}</select></div></div><p class="lk-more"><a href="/impostazioni">{}</a></p></div>"#,
+<p class="lk-h">{}</p><div class="lk-fx">{fx}</div><div class="lk-row"><div><p class="lk-h">{}</p><div class="lk-th">{theme}</div></div><div><p class="lk-h"><label for="lui">{}</label></p><select id="lui" name="lui">{langs}</select></div></div><p class="lk-more"><a href="/settings">{}</a></p></div>"#,
         esc(l.t("home.look_title")),
         esc(l.t("home.look_title")),
         esc(l.t("home.look_fx")),
@@ -72,7 +72,7 @@ fn look_panel(prefs: &Prefs) -> String {
     )
 }
 
-/// Esempi di operatori: chiavi del catalogo home.opN.q (la ricerca) e home.opN.d (la spiegazione).
+/// Operator examples: catalog keys home.opN.q (the query) and home.opN.d (the explanation).
 const OPS: [&str; 6] = ["op1", "op2", "op3", "op4", "op5", "op6"];
 
 pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Html<String> {
@@ -80,51 +80,51 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
     let prefs = Prefs::from_headers(&headers);
     let l = prefs.l;
     let s = e.stats();
-    // In modalità offline le cifre sono quelle delle sole pagine dei pacchetti.
+    // In offline mode the figures cover only the package pages.
     let offline_mode = super::offline::mode();
     let (docs, hosts, langs) = if offline_mode { (s.offline.docs, s.offline.hosts, &s.offline.langs) } else { (s.docs, s.hosts, &s.langs) };
     let label = l.f("home.depth", &[("n", &fmt_int_l(docs, l))]);
     let example_lang = prefs.lang.clone().or_else(|| langs.first().map(|(c, _)| c.clone())).unwrap_or_else(|| "it".into());
-    // Le pagine dei pacchetti offline (Kiwix) sono nel totale: si dice quante sono.
+    // The pages of the offline packages (Kiwix) are in the total: say how many they are.
     let n_off = super::offline::pages(&app.data);
     let offline = if offline_mode {
-        format!(r#"<p class="figline">{} <a href="/aiuto#offline">{}</a></p>"#, esc(l.t("home.offline_mode")), esc(l.t("home.offline_link")))
+        format!(r#"<p class="figline">{} <a href="/help#offline">{}</a></p>"#, esc(l.t("home.offline_mode")), esc(l.t("home.offline_link")))
     } else if n_off > 0 {
         format!(
             r#"<p class="figline">{}</p>"#,
-            l.f("home.offline_note", &[("n", &fmt_int_l(n_off.min(s.docs), l)), ("link", &format!(r#"<a href="/aiuto#offline">{}</a>"#, esc(l.t("home.offline_link"))))])
+            l.f("home.offline_note", &[("n", &fmt_int_l(n_off.min(s.docs), l)), ("link", &format!(r#"<a href="/help#offline">{}</a>"#, esc(l.t("home.offline_link"))))])
         )
     } else {
         String::new()
     };
-    // Effetto della home: quello delle impostazioni o quello del sito; per
-    // «Ricerche» gli esempi di operatori nella lingua della pagina e righe
-    // generiche del crawler (nessuna ricerca vera di qualcuno).
+    // Home page effect: the one from the settings or the site's one; for
+    // «Queries» the operator examples in the page language and generic
+    // crawler lines (no one's real searches).
     let fx = prefs.effect();
     let mut words: Vec<String> = OPS.iter().map(|op| l.t(&format!("home.{op}.q")).to_string()).collect();
     words.push(format!("lang:{example_lang}"));
     words.extend(["robots.txt · crawl-delay 1s", "sitemap.xml", "GET / 200 OK", "!w", "filetype:pdf", "intitle:"].map(String::from));
     let words = serde_json::to_string(&words).unwrap_or_else(|_| "[]".into());
     let cfg = crate::config::current();
-    // In alto: guida e ricerca avanzata a sinistra; mappe, modalità AI e impostazioni a destra.
+    // At the top: help and advanced search on the left; maps, AI mode and settings on the right.
     let mut right = String::new();
     if cfg.maps.enabled {
-        right.push_str(&format!(r#"<a href="/mappe">{}</a>"#, esc(l.t("tabs.maps"))));
+        right.push_str(&format!(r#"<a href="/maps">{}</a>"#, esc(l.t("tabs.maps"))));
     }
     if cfg.ai.enabled {
-        right.push_str(&format!(r#"<a href="/modalita-ai">{}</a>"#, esc(l.t("tabs.ai_mode"))));
+        right.push_str(&format!(r#"<a href="/ai-mode">{}</a>"#, esc(l.t("tabs.ai_mode"))));
     }
     let ai_chip = if cfg.ai.enabled {
         format!(
-            r#"<a class="chip" href="/modalita-ai" title="{t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>{t}</span></a>"#,
+            r#"<a class="chip" href="/ai-mode" title="{t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>{t}</span></a>"#,
             t = esc(l.t("tabs.ai_mode"))
         )
     } else {
         String::new()
     };
     let ph = esc(l.t("layout.search_web"));
-    // Nota di chi gestisce l'installazione (ui.home_notice), in fondo alla home,
-    // nella lingua della pagina.
+    // Note from whoever runs the installation (ui.home_notice), at the bottom of the home page,
+    // in the page language.
     let notice = match notice_for(&cfg.ui.home_notice, l.code()) {
         Some(n) => format!(r#"<p class="notice">{}</p>"#, esc(&n)),
         None => String::new(),
@@ -132,11 +132,11 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
     let nlangs = langs.iter().filter(|(c, _)| !c.is_empty()).count();
     let body = format!(
         r#"<div class="lite"><section class="sea" id="sea" data-fx="{}" data-words="{}"><svg id="chart" data-label="{}" aria-hidden="true"></svg>
-<nav class="topnav" aria-label="{}"><a class="hide-s" href="/aiuto">{}</a><a class="hide-s" href="/avanzata">{}</a><span class="sp"></span>{right}<a class="gear" href="/impostazioni" title="{}" aria-label="{}">{GEAR_SVG}</a></nav>
+<nav class="topnav" aria-label="{}"><a class="hide-s" href="/help">{}</a><a class="hide-s" href="/advanced">{}</a><span class="sp"></span>{right}<a class="gear" href="/settings" title="{}" aria-label="{}">{GEAR_SVG}</a></nav>
 <div class="hero"><span class="brand" role="heading" aria-level="1">{BRAND_SVG}Scandaglio</span>
 <p class="tagline">{}</p>
 <form action="/search" method="get" role="search"><div class="search"><svg class="mag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" name="q" type="search" aria-label="{ph}" placeholder="{ph}" autocomplete="off" spellcheck="false" enterkeyhint="search" autofocus>{ai_chip}</div>
-<div class="btns"><button class="btn" type="submit">{}</button><button class="btn" type="submit" formaction="/fortunato">{}</button></div></form>
+<div class="btns"><button class="btn" type="submit">{}</button><button class="btn" type="submit" formaction="/lucky">{}</button></div></form>
 <p class="figline">{} {} · {} {} · {} {} · <a href="/stats">{}</a></p>{offline}</div>{notice}</section>
 {}</div>{}"#,
         esc(&fx),
@@ -166,7 +166,7 @@ pub(crate) async fn home(State(app): State<Arc<AppState>>, headers: HeaderMap) -
 #[cfg(test)]
 mod tests {
     #[test]
-    fn nota_nella_lingua_della_pagina() {
+    fn notice_in_page_language() {
         let l = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let n = l(&["it: Progetto personale.", "en: Personal project.", "Projet personnel (tous)."]);
         assert_eq!(super::notice_for(&n, "it").as_deref(), Some("Progetto personale."));

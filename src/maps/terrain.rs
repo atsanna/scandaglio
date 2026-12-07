@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Modello del terreno per la vista 3D: le tile di elevazione «Terrain Tiles»
-//! (Mapzen/Tilezen, AWS Open Data, formato Terrarium) del riquadro di ogni
-//! pacchetto, fino a maps.terrain_max_zoom, in tiles/dem-<PAESE>.mbtiles.
-//! Fonti: EU-DEM (Copernicus), SRTM e GMTED2010 (USGS), ETOPO1 (NOAA).
+//! Terrain model for the 3D view: the "Terrain Tiles" elevation tiles
+//! (Mapzen/Tilezen, AWS Open Data, Terrarium format) for each package's bounding
+//! box, up to maps.terrain_max_zoom, in tiles/dem-<COUNTRY>.mbtiles.
+//! Sources: EU-DEM (Copernicus), SRTM and GMTED2010 (USGS), ETOPO1 (NOAA).
 
 use super::packages::Package;
 use anyhow::Result;
@@ -12,17 +12,17 @@ use std::path::{Path, PathBuf};
 use tracing::info;
 
 const TILES: &str = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
-pub const ATTRIBUTION: &str = "Terreno: Produced using Copernicus data and information funded by the European Union - EU-DEM layers; SRTM e GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. National Oceanic and Atmospheric Administration";
+pub const ATTRIBUTION: &str = "Terrain: Produced using Copernicus data and information funded by the European Union - EU-DEM layers; SRTM and GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. National Oceanic and Atmospheric Administration";
 
 pub fn file(data: &Path, code: &str) -> PathBuf {
     super::packages::tiles_dir(data).join(format!("dem-{code}.mbtiles"))
 }
 
-/// Scarica le tile di elevazione del pacchetto (8 alla volta) in un MBTiles.
+/// Downloads the package's elevation tiles (8 at a time) into an MBTiles file.
 pub async fn build(data: &Path, p: &Package, max_zoom: u8) -> Result<usize> {
     let client = super::fetch::client()?;
     let ids = super::extract::target_ids(Some(p.area()), None, max_zoom);
-    info!("terreno {}: {} tile fino allo zoom {max_zoom}", p.code, ids.len());
+    info!("terrain {}: {} tiles up to zoom {max_zoom}", p.code, ids.len());
     let dest = file(data, p.code);
     let tmp = dest.with_extension("mbtiles.part");
     let _ = std::fs::remove_file(&tmp);
@@ -60,7 +60,7 @@ pub async fn build(data: &Path, p: &Package, max_zoom: u8) -> Result<usize> {
                 ins.execute(rusqlite::params![z, x, (1u32 << z) - 1 - y, d])?;
                 n += 1;
                 if n % 2000 == 0 {
-                    info!("terreno {}: {n} tile", p.code);
+                    info!("terrain {}: {n} tiles", p.code);
                 }
             }
         }
@@ -74,6 +74,6 @@ pub async fn build(data: &Path, p: &Package, max_zoom: u8) -> Result<usize> {
     db.execute_batch("CREATE UNIQUE INDEX tile_index ON tiles (zoom_level, tile_column, tile_row);")?;
     drop(db);
     std::fs::rename(&tmp, &dest)?;
-    info!("terreno {}: {n} tile, {} MB", p.code, std::fs::metadata(&dest).map(|m| m.len() >> 20).unwrap_or(0));
+    info!("terrain {}: {n} tiles, {} MB", p.code, std::fs::metadata(&dest).map(|m| m.len() >> 20).unwrap_or(0));
     Ok(n)
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Pagine dell'archivio da indicizzare, una sola per URL finale. Con milioni
-//! di pagine non si tengono tutte in memoria: un primo passaggio leggero
-//! (catalogo: id, sito, simhash) serve a PageRank e quasi-duplicati; il testo
-//! si legge poi a lotti, al momento della scrittura.
+//! Archive pages to index, one per final URL. With millions of pages they
+//! cannot all be kept in memory: a first light pass (catalog: id, site,
+//! simhash) feeds PageRank and near-duplicates; the text is then read in
+//! batches, at write time.
 
 use crate::urlnorm;
 use anyhow::Result;
@@ -23,35 +23,35 @@ pub(crate) struct Doc {
     pub(crate) body: String,
     pub(crate) lang: String,
     pub(crate) published: i64,
-    /// Quando è stata scaricata: data mostrata nella copia cache.
+    /// When it was fetched: date shown in the cached copy.
     pub(crate) fetched_at: i64,
     pub(crate) rich: String,
     pub(crate) images: String,
     pub(crate) og_image: String,
     pub(crate) filetype: String,
-    /// Tracker di terze parti distinti (trackers::UNKNOWN se non si sa).
+    /// Distinct third-party trackers (trackers::UNKNOWN if unknown).
     pub(crate) trackers: i64,
-    /// Viene da un pacchetto offline (urls.origin, Kiwix): per la modalità offline.
+    /// Comes from an offline package (urls.origin, Kiwix): for offline mode.
     pub(crate) offline: bool,
 }
 
-/// Dati minimi di una pagina distinta.
+/// Minimal data of a distinct page.
 pub(crate) struct Meta {
-    /// id dell'archivio della pagina che rappresenta l'URL finale.
+    /// Archive id of the page that represents the final URL.
     pub(crate) id: i64,
-    /// Posizione del sito in `Catalog::hosts`.
+    /// Position of the site in `Catalog::hosts`.
     pub(crate) host: u32,
     pub(crate) simhash: u64,
-    /// Testo abbastanza lungo da confrontarlo con gli altri per i duplicati.
+    /// Text long enough to compare with the others for duplicates.
     pub(crate) long: bool,
 }
 
 pub(crate) struct Catalog {
     pub(crate) metas: Vec<Meta>,
     pub(crate) hosts: Vec<String>,
-    /// Ogni id dell'archivio → pagina distinta (più id possono finire allo stesso URL).
+    /// Each archive id → distinct page (several ids can end at the same URL).
     pub(crate) id_to_idx: HashMap<i64, u32>,
-    /// Altri id che finiscono alla stessa pagina, solo per le pagine che ne hanno.
+    /// Other ids ending at the same page, only for the pages that have any.
     pub(crate) aliases: HashMap<u32, Vec<i64>>,
 }
 
@@ -67,12 +67,12 @@ fn url_key(url: &str) -> u64 {
     h.finish()
 }
 
-/// Primo passaggio: senza testo, poche decine di byte per pagina.
+/// First pass: no text, a few tens of bytes per page.
 pub(crate) fn load_catalog(conn: &Connection) -> Result<Catalog> {
     let mut cat = Catalog { metas: Vec::new(), hosts: Vec::new(), id_to_idx: HashMap::new(), aliases: HashMap::new() };
     let mut host_ids: HashMap<String, u32> = HashMap::new();
     let mut by_final: HashMap<u64, u32> = HashMap::new();
-    // Il testo compresso si decomprime solo per misurarlo, e non si conserva.
+    // Compressed text is decompressed only to measure it, and is not kept.
     let mut st = conn.prepare("SELECT url_id, final_url, simhash, body, body_z FROM pages ORDER BY url_id")?;
     let mut rows = st.query([])?;
     while let Some(r) = rows.next()? {
@@ -100,14 +100,14 @@ pub(crate) fn load_catalog(conn: &Connection) -> Result<Catalog> {
     Ok(cat)
 }
 
-/// Pagine complete con id maggiore di `after`, al massimo `limit`, in ordine di id.
+/// Full pages with id greater than `after`, at most `limit`, in id order.
 pub(crate) fn load_batch(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Doc>> {
     let mut st = conn.prepare_cached(&format!("{SELECT_DOC} WHERE url_id > ?1 ORDER BY url_id LIMIT ?2"))?;
     let rows = st.query_map(rusqlite::params![after, limit as i64], doc_row)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Pagine complete con questi id.
+/// Full pages with these ids.
 pub(crate) fn load_ids(conn: &Connection, ids: &[i64]) -> Result<Vec<Doc>> {
     let mut st = conn.prepare_cached(&format!("{SELECT_DOC} WHERE url_id = ?1"))?;
     let mut out = Vec::with_capacity(ids.len());
@@ -147,7 +147,7 @@ fn doc_row(r: &rusqlite::Row) -> rusqlite::Result<Doc> {
     }
 }
 
-/// Numero di pezzi del percorso: /a/b/c → 3.
+/// Number of path segments: /a/b/c → 3.
 pub(crate) fn path_depth(url: &str) -> u64 {
     Url::parse(url)
         .ok()

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Esecuzione: ranking, ricerca, pagine simili, copia cache.
+//! Execution: ranking, search, similar pages, cached copy.
 
 use super::query::ParsedQuery;
 use super::{Boosts, Cached, Engine, Results, SearchOptions};
@@ -12,9 +12,9 @@ use tantivy::query::{BooleanQuery, MoreLikeThisQuery, Occur, Query, TermQuery};
 use tantivy::schema::{Field, IndexRecordOption, OwnedValue, Value};
 use tantivy::{DocAddress, DocId, Document, Score, Searcher, SegmentReader, TantivyDocument, Term};
 
-/// Pesi dei siti applicati ai candidati già trovati: si guarda il sito solo
-/// delle pagine candidate (al massimo search.max_candidates), poi si riordina.
-/// I siti esclusi sono già tolti dalla query (build.rs).
+/// Site weights applied to the candidates already found: only the site of the
+/// candidate pages is looked at (at most search.max_candidates), then they are
+/// reordered. Excluded sites are already removed by the query (build.rs).
 fn apply_site_weights(searcher: &Searcher, boosts: &Boosts, top: &mut Vec<(f32, DocAddress)>) {
     let mut name = String::new();
     for (score, a) in top.iter_mut() {
@@ -41,20 +41,20 @@ impl Engine {
         let now = chrono::Utc::now().timestamp();
         let cfg = crate::config::current();
         let s = cfg.search.clone();
-        // Spinta delle pagine recenti: nella scheda Notizie, o ovunque se
-        // search.freshness_all_tabs (per esempio dal profilo «Notizie recenti»).
+        // Boost for recent pages: in the News tab, or everywhere if
+        // search.freshness_all_tabs (for example from the "Recent news" profile).
         let news = o.vertical == super::Vertical::News || s.freshness_all_tabs;
-        // Qualità dei testi (search.quality_weight): un byte di rapporto per documento, fattore da tabella.
+        // Text quality (search.quality_weight): one ratio byte per document, factor from a table.
         let qual_map = (s.quality_weight > 0.0).then(|| self.quality_segments(searcher)).flatten().map(|m| (m, crate::quality::factor_table(s.quality_weight)));
         let collector = TopDocs::with_limit(s.max_candidates.max(10)).tweak_score(move |seg: &SegmentReader| {
             let pr = seg.fast_fields().f64("pagerank").unwrap().first_or_default_col(1.0);
             let depth = seg.fast_fields().u64("depth").unwrap().first_or_default_col(0);
             let lang = seg.fast_fields().u64("lang_code").unwrap().first_or_default_col(0);
             let quality = seg.fast_fields().f64("quality").ok().map(|c| c.first_or_default_col(1.0));
-            // Tracker di terze parti (search.tracker_weight); negli indici senza il campo, nessun effetto.
+            // Third-party trackers (search.tracker_weight); no effect in indexes without the field.
             let trackers = (s.tracker_weight > 0.0).then(|| seg.fast_fields().i64("trackers").ok().map(|c| c.first_or_default_col(-1))).flatten();
             let qual = qual_map.as_ref().and_then(|(m, t)| Some((m.get(&seg.segment_id())?.clone(), *t)));
-            // Notizie: più è recente, più conta (search.news_freshness_*).
+            // News: the more recent, the more it counts (search.news_freshness_*).
             let dates = news.then(|| seg.fast_fields().i64("date").ok().map(|c| c.first_or_default_col(0))).flatten();
             let s = s.clone();
             move |doc: DocId, score: Score| {
@@ -75,15 +75,15 @@ impl Engine {
         if let Some(b) = &boosts {
             apply_site_weights(searcher, b, &mut top);
         }
-        // Pesi dei siti del profilo di ordinamento, dopo quelli dell'amministrazione.
+        // Site weights of the ranking profile, after those of the admin.
         if let Some(p) = o.profile.as_ref().filter(|p| !p.boosts.is_empty()) {
             apply_site_weights(searcher, &p.boosts, &mut top);
         }
         Ok((top, count))
     }
 
-    /// Ricerca. Con un profilo di ordinamento, per tutta la ricerca (e solo su
-    /// questo thread) vale la configurazione con i valori cambiati dal profilo.
+    /// Search. With a ranking profile, for the whole search (and only on this
+    /// thread) the configuration with the values changed by the profile applies.
     pub fn search(&self, q: &str, o: &SearchOptions) -> Result<Results> {
         let _scope = o.profile.as_ref().and_then(|p| p.config.clone()).map(crate::config::scoped);
         self.search_now(q, o)
@@ -92,8 +92,8 @@ impl Engine {
     fn search_now(&self, q: &str, o: &SearchOptions) -> Result<Results> {
         let start = Instant::now();
         let pq = ParsedQuery::parse(q);
-        // Scheda Immagini con la ricerca per contenuto: il vettore della ricerca si
-        // calcola su un altro thread mentre si cerca per testo.
+        // Images tab with content search: the query vector is computed on another
+        // thread while the text search runs.
         let visual = self.visual_wanted(o).then(|| pq.words().join(" ")).filter(|t| !t.trim().is_empty());
         match visual {
             Some(text) => std::thread::scope(|s| {
@@ -114,9 +114,9 @@ impl Engine {
             return Ok(res);
         };
         let (mut top, mut total) = self.run(&searcher, &*query, o)?;
-        // Senza risultati con tutte le parole, quelli con alcune; non per le immagini,
-        // dove una parola comune («inferiore» di «Nocera Inferiore») porterebbe
-        // didascalie di tutt'altro.
+        // With no results containing all the words, those with some of them; not for
+        // images, where a common word ("inferiore" in "Nocera Inferiore") would bring
+        // captions about something else entirely.
         if total == 0 && pq.groups.len() >= 2 && !o.verbatim && o.vertical != super::Vertical::Images {
             if let Some(q2) = self.build_query(&pq, o, false) {
                 let (t2, n2) = self.run(&searcher, &*q2, o)?;
@@ -131,12 +131,12 @@ impl Engine {
         if total < 5 && !o.verbatim && res.answer.is_none() {
             res.suggestion = self.suggest(q, &pq);
         }
-        // Ricerca semantica: riordino per significato; sulle ricerche semplici,
-        // anche pagine affini che non contengono le parole.
+        // Semantic search: reordering by meaning; on plain searches, also related
+        // pages that don't contain the words.
         if o.semantic && !o.verbatim && crate::config::current().semantic.enabled {
             let plain = pq.is_plain() && o.vertical == super::Vertical::All && o.lang.is_none() && o.since.is_none();
             let mut added = self.semantic_rerank(&searcher, q, &mut top, plain, o.safe);
-            // Le pagine affini senza le parole non sono passate dai filtri del profilo: si controllano ora.
+            // Related pages without the words didn't go through the profile filters: they are checked now.
             if let Some(p) = o.profile.as_ref().filter(|p| added > 0 && p.profile.has_filters()) {
                 added = added.saturating_sub(self.drop_unmatched(&searcher, &mut top, &p.profile));
             }
@@ -147,8 +147,8 @@ impl Engine {
             }
             total += added;
         }
-        // Reranker: il cross-encoder rilegge i primi candidati. Le pagine dei
-        // risultati che li mostrano lo usano tutte, così l'ordine è lo stesso.
+        // Reranker: the cross-encoder rereads the top candidates. All the result
+        // pages that show them use it, so the order is the same.
         if o.vertical == super::Vertical::All && (res.page - 1) * o.per_page.clamp(5, 50) < crate::config::current().rerank.top_n {
             res.reranked = self.cross_rerank(&searcher, &super::rerank::model_query(q, &pq), &mut top);
         }
@@ -174,7 +174,7 @@ impl Engine {
         }
     }
 
-    /// Pagine simili a una pagina dell'indice (per contenuto).
+    /// Pages similar to a page in the index (by content).
     pub fn similar(&self, id: u64, o: &SearchOptions) -> Result<Option<(String, Results)>> {
         let _scope = o.profile.as_ref().and_then(|p| p.config.clone()).map(crate::config::scoped);
         let start = Instant::now();
@@ -182,8 +182,8 @@ impl Engine {
         let Some((_, doc)) = self.find(&searcher, id)? else { return Ok(None) };
         let title = doc.get_first(self.f.title).and_then(|v| v.as_str()).unwrap_or("").to_string();
         let ndocs = searcher.num_docs();
-        // I campi conservati del documento, più titoli interni e testo che
-        // l'indice non conserva più: si leggono dall'archivio.
+        // The document's stored fields, plus inner headings and text that the
+        // index no longer stores: they are read from the store.
         let mut fields: Vec<(Field, Vec<OwnedValue>)> =
             doc.get_sorted_field_values().into_iter().map(|(f, vs)| (f, vs.into_iter().map(OwnedValue::from).collect())).collect();
         if !self.text_stored
@@ -211,9 +211,9 @@ impl Engine {
         Ok(Some((title, res)))
     }
 
-    /// Copia del testo archiviato di una pagina dell'indice: titolo e date
-    /// dall'indice, testo dall'archivio (dall'indice se è di quelli che lo
-    /// conservano). Se l'archivio non ha più la pagina, resta la descrizione.
+    /// Copy of the stored text of a page in the index: title and dates from the
+    /// index, text from the store (from the index if it is one that stores it).
+    /// If the store no longer has the page, the description remains.
     pub fn cached(&self, id: u64) -> Result<Option<Cached>> {
         let searcher = self.reader.searcher();
         let Some((_, doc)) = self.find(&searcher, id)? else { return Ok(None) };
@@ -221,7 +221,7 @@ impl Engine {
         let published = doc.get_first(self.f.published).and_then(|v| v.as_i64()).unwrap_or(0);
         let fetched = doc.get_first(self.f.fetched).and_then(|v| v.as_i64()).unwrap_or(0);
         let (body, fetched) = match self.text_of(&doc) {
-            // Una pagina riscaricata dopo l'indice: testo e data sono quelli nuovi.
+            // A page refetched after indexing: text and date are the new ones.
             Some(t) => (t.body, if t.fetched > 0 { t.fetched } else { fetched }),
             None => (s(self.f.description), fetched),
         };

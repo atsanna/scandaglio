@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Stato di ogni sito: coda, robots.txt, pause, lingua; code dei siti pronti.
+//! State of each site: queue, robots.txt, delays, language; queues of ready sites.
 
 use super::Job;
 use std::cmp::Reverse;
@@ -21,21 +21,21 @@ pub(crate) struct HostState {
     pub(crate) next_at: Instant,
     pub(crate) delay: Duration,
     pub(crate) taken: usize,
-    /// Indirizzi registrati per questo sito (in coda o già visti).
+    /// Addresses registered for this site (queued or already seen).
     pub(crate) known: usize,
     pub(crate) busy: bool,
     pub(crate) scheduled: bool,
     pub(crate) dead: bool,
-    /// Lingua stimata dall'indirizzo o dalla pagina che ha portato qui.
+    /// Language guessed from the address or from the page that led here.
     pub(crate) lang_guess: Option<String>,
-    /// Lingue delle pagine già archiviate di questo sito.
+    /// Languages of the pages of this site already stored.
     pub(crate) lang_counts: HashMap<String, u32>,
-    /// Sito segnalato nella configurazione.
+    /// Site suggested in the configuration.
     pub(crate) suggested: bool,
 }
 
 impl HostState {
-    /// Lingua del sito: quella più frequente fra le pagine viste, altrimenti la stima.
+    /// Language of the site: the most frequent among the pages seen, otherwise the guess.
     pub(crate) fn lang(&self) -> Option<&str> {
         self.lang_counts
             .iter()
@@ -45,7 +45,7 @@ impl HostState {
     }
 }
 
-/// Code dei siti pronti: segnalati, lingue favorite, normali, lingue oltre la quota.
+/// Queues of ready sites: suggested, favored languages, normal, languages over their quota.
 #[derive(Clone, Copy)]
 pub(crate) enum Lane {
     Suggested,

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Archivio dei punteggi di qualità (data/quality.bin), accanto a vectors.bin:
-//! per ogni pagina id e punteggio in un byte (punteggio × 50, da 0 a 250).
-//! In testa la mediana dei punteggi (la pagina «tipica», che nell'ordinamento
-//! vale 1) e l'impronta della testa che li ha calcolati.
+//! Quality score store (data/quality.bin), next to vectors.bin: for each page
+//! its id and the score in one byte (score × 50, from 0 to 250). The header
+//! holds the median score (the "typical" page, worth 1 in ranking) and the
+//! fingerprint of the head that computed them.
 
 use anyhow::{Context, Result};
 use std::io::{BufReader, BufWriter, Read, Write};
@@ -11,33 +11,33 @@ use std::path::Path;
 
 pub const FILE: &str = "quality.bin";
 const MAGIC: &[u8; 4] = b"SCQ1";
-/// Un byte per punteggio: 0-250 = punteggio × 50; NONE = non calcolato.
+/// One byte per score: 0-250 = score × 50; NONE = not computed.
 const STEP: f32 = 50.0;
 pub const NONE: u8 = 255;
 
-/// Punteggio in un byte.
+/// Score in one byte.
 pub fn encode(score: f32) -> u8 {
     (score.clamp(0.0, 5.0) * STEP).round() as u8
 }
 
-/// Il punteggio di un byte (None se non calcolato).
+/// The score of a byte (None if not computed).
 pub fn decode(b: u8) -> Option<f32> {
     (b != NONE).then(|| b as f32 / STEP)
 }
 
-/// Punteggi di tutte le pagine, in ordine di id (ricerca binaria).
+/// Scores of all pages, in id order (binary search).
 #[derive(Default)]
 pub struct Scores {
     ids: Vec<u64>,
     vals: Vec<u8>,
-    /// Mediana dei punteggi: il valore neutro dell'ordinamento.
+    /// Median score: the neutral value for ranking.
     pub median: f32,
-    /// Impronta della testa che li ha calcolati.
+    /// Fingerprint of the head that computed them.
     pub head: u64,
 }
 
 impl Scores {
-    /// Da coppie (id, punteggio) in qualsiasi ordine.
+    /// From (id, score) pairs in any order.
     pub fn from_pairs(mut pairs: Vec<(u64, u8)>, head: u64) -> Self {
         pairs.sort_unstable_by_key(|p| p.0);
         pairs.dedup_by_key(|p| p.0);
@@ -59,7 +59,7 @@ impl Scores {
         self.ids.is_empty()
     }
 
-    /// Il byte del punteggio di una pagina (NONE se non c'è).
+    /// The score byte of a page (NONE if absent).
     pub fn byte(&self, id: u64) -> u8 {
         self.ids.binary_search(&id).map_or(NONE, |i| self.vals[i])
     }
@@ -68,7 +68,7 @@ impl Scores {
         decode(self.byte(id))
     }
 
-    /// Pagine per fascia di punteggio: [0, 1), [1, 2), … [4, 5].
+    /// Pages per score band: [0, 1), [1, 2), … [4, 5].
     pub fn histogram(&self) -> [u64; 5] {
         let mut h = [0u64; 5];
         for v in &self.vals {
@@ -94,19 +94,19 @@ impl Scores {
         Ok(())
     }
 
-    /// Legge quality.bin; None se manca.
+    /// Reads quality.bin; None if missing.
     pub fn load(data: &Path) -> Result<Option<Self>> {
         let Ok(f) = std::fs::File::open(data.join(FILE)) else { return Ok(None) };
         let mut r = BufReader::new(f);
         let mut head = [0u8; 4 + 8 + 4 + 8];
-        r.read_exact(&mut head).context("quality.bin troppo corto")?;
-        anyhow::ensure!(&head[..4] == MAGIC, "quality.bin non riconosciuto");
+        r.read_exact(&mut head).context("quality.bin too short")?;
+        anyhow::ensure!(&head[..4] == MAGIC, "quality.bin not recognized");
         let n = u64::from_le_bytes(head[4..12].try_into()?) as usize;
         let median = f32::from_le_bytes(head[12..16].try_into()?);
         let fingerprint = u64::from_le_bytes(head[16..24].try_into()?);
         let mut body = Vec::with_capacity(n * 9);
         r.read_to_end(&mut body)?;
-        anyhow::ensure!(body.len() == n * 9, "quality.bin incompleto");
+        anyhow::ensure!(body.len() == n * 9, "quality.bin incomplete");
         let mut ids = Vec::with_capacity(n);
         let mut vals = Vec::with_capacity(n);
         for rec in body.chunks_exact(9) {
@@ -122,7 +122,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn salvataggio_e_lettura() {
+    fn save_and_load() {
         assert_eq!(encode(7.0), 250);
         assert_eq!(encode(-1.0), 0);
         assert_eq!(decode(encode(2.5)), Some(2.5));

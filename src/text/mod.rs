@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Analisi del testo multilingue: tokenizzatore Unicode (UAX #29) e
-//! analizzatori con stemming per 18 lingue.
+//! Multilingual text analysis: Unicode tokenizer (UAX #29) and
+//! stemming analyzers for 18 languages.
 
 mod lang;
 pub mod langid;
@@ -17,10 +17,10 @@ use tantivy::tokenizer::{
 use tantivy::Index;
 use unicode_segmentation::UnicodeSegmentation;
 
-/// Analizzatore principale: parole Unicode, minuscole, accenti rimossi.
+/// Main analyzer: Unicode words, lowercased, accents removed.
 pub const WORDS: &str = "words";
 
-/// Lingue con stemmer disponibile (codice ISO 639-1 → algoritmo).
+/// Languages with an available stemmer (ISO 639-1 code → algorithm).
 pub const STEM_LANGS: &[(&str, Language)] = &[
     ("ar", Language::Arabic),
     ("da", Language::Danish),
@@ -46,10 +46,10 @@ pub fn stem_field_name(code: &str) -> String {
     format!("stem_{code}")
 }
 
-/// Tokenizzatore basato sui confini di parola Unicode (UAX #29).
-/// Le lingue senza spazi (cinese, giapponese) producono un token per ideogramma:
-/// le query su più ideogrammi diventano ricerche di frase.
-/// Gli apostrofi spezzano la parola ("l'acqua" → "l", "acqua").
+/// Tokenizer based on Unicode word boundaries (UAX #29).
+/// Languages without spaces (Chinese, Japanese) produce one token per ideogram:
+/// queries spanning several ideograms become phrase searches.
+/// Apostrophes split the word ("l'acqua" → "l", "acqua").
 #[derive(Clone, Default)]
 pub struct WordTokenizer {
     token: Token,
@@ -118,7 +118,7 @@ impl TokenStream for WordTokenStream<'_> {
     }
 }
 
-/// Registra gli analizzatori sull'indice: vanno registrati sia in scrittura sia in lettura.
+/// Registers the analyzers on the index: they must be registered both for writing and for reading.
 pub fn register_tokenizers(index: &Index) {
     let words = TextAnalyzer::builder(WordTokenizer::default())
         .filter(RemoveLongFilter::limit(48))
@@ -137,7 +137,7 @@ pub fn register_tokenizers(index: &Index) {
     }
 }
 
-/// Applica un analizzatore registrato e restituisce i token prodotti.
+/// Applies a registered analyzer and returns the tokens it produces.
 pub fn analyze(index: &Index, analyzer: &str, text: &str) -> Vec<String> {
     let Some(mut a) = index.tokenizers().get(analyzer) else {
         return Vec::new();
@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn apostrofi_e_cjk() {
+    fn apostrophes_and_cjk() {
         assert_eq!(toks("l'acqua è buona"), vec!["l", "acqua", "è", "buona"]);
         assert_eq!(toks("東京タワー"), vec!["東", "京", "タワー"]);
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Normalizzazione degli URL: una sola forma per pagina, così il crawler non
-//! scarica due volte la stessa cosa.
+//! URL normalization: a single form per page, so the crawler does not download
+//! the same thing twice.
 
 use url::Url;
 
@@ -23,7 +23,7 @@ fn is_tracking(k: &str) -> bool {
         )
 }
 
-/// Risolve `href` rispetto a `base` e lo normalizza. `None` se va scartato.
+/// Resolves `href` against `base` and normalizes it. `None` if it must be discarded.
 pub fn normalize(base: &Url, href: &str) -> Option<Url> {
     let href = href.trim();
     let lower = href.get(..11).unwrap_or(href).to_ascii_lowercase();
@@ -41,7 +41,7 @@ pub fn normalize(base: &Url, href: &str) -> Option<Url> {
     Some(u)
 }
 
-/// Normalizza un URL già assoluto (per esempio un seme).
+/// Normalizes an already absolute URL (for example a seed).
 pub fn parse_abs(s: &str) -> Option<Url> {
     let mut u = Url::parse(s.trim()).ok()?;
     clean(&mut u)?;
@@ -56,7 +56,7 @@ fn clean(u: &mut Url) -> Option<()> {
         return None;
     }
     u.host_str()?;
-    // Niente indirizzi della rete interna (127.0.0.1, 192.168.x, localhost…): vedi netguard.
+    // No internal network addresses (127.0.0.1, 192.168.x, localhost…): see netguard.
     if !crate::netguard::url_allowed(u) {
         return None;
     }
@@ -81,14 +81,14 @@ fn clean(u: &mut Url) -> Option<()> {
     if u.as_str().len() > 400 {
         return None;
     }
-    // Trappole tipiche: percorsi lunghissimi generati in automatico.
+    // Typical traps: very long automatically generated paths.
     if u.path_segments().map(|s| s.count()).unwrap_or(0) > 12 {
         return None;
     }
     Some(())
 }
 
-/// Chiave dell'host usata per le pause e i limiti per sito.
+/// Host key used for the per-site delays and limits.
 pub fn host_key(u: &Url) -> String {
     let h = u.host_str().unwrap_or("").to_ascii_lowercase();
     match u.port() {
@@ -97,7 +97,7 @@ pub fn host_key(u: &Url) -> String {
     }
 }
 
-/// "www.esempio.it" → ["www.esempio.it", "esempio.it"] (senza il solo dominio di primo livello).
+/// "www.esempio.it" → ["www.esempio.it", "esempio.it"] (without the bare top-level domain).
 pub fn host_suffixes(host: &str) -> Vec<String> {
     let labels: Vec<&str> = host.split('.').collect();
     if labels.len() < 2 {
@@ -106,8 +106,8 @@ pub fn host_suffixes(host: &str) -> Vec<String> {
     (0..labels.len() - 1).map(|i| labels[i..].join(".")).collect()
 }
 
-/// Codici di lingua che compaiono come sottodominio o primo pezzo del percorso.
-/// Esclusi quelli che sono anche parole comuni (my, am, me, is, so, be…).
+/// Language codes that appear as a subdomain or as the first path segment.
+/// Those that are also common words (my, am, me, is, so, be…) are excluded.
 pub(crate) const LANG_CODES: &[&str] = &[
     "en", "it", "de", "fr", "es", "pt", "ru", "ja", "zh", "ar", "nl", "pl", "sv", "uk", "ko", "tr",
     "el", "he", "hi", "fa", "cs", "ro", "hu", "fi", "da", "nb", "id", "vi", "th", "ca", "bg", "hr",
@@ -115,7 +115,7 @@ pub(crate) const LANG_CODES: &[&str] = &[
     "hy", "ka", "az", "kk", "uz", "mk", "ga", "cy", "eo", "la",
 ];
 
-/// Stima la lingua di un sito dal suo indirizzo, prima di visitarlo.
+/// Guesses the language of a site from its URL, before visiting it.
 pub fn guess_lang(u: &Url) -> Option<String> {
     let host = u.host_str()?.to_ascii_lowercase();
     let labels: Vec<&str> = host.split('.').collect();
@@ -177,7 +177,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normalizza() {
+    fn normalizes() {
         let base = Url::parse("https://Esempio.IT/a/b.html").unwrap();
         assert_eq!(
             normalize(&base, "../c?utm_source=x#sez").unwrap().as_str(),
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn lingua_dall_indirizzo() {
+    fn language_from_url() {
         let g = |s: &str| guess_lang(&Url::parse(s).unwrap());
         assert_eq!(g("https://it.wikipedia.org/wiki/Roma").as_deref(), Some("it"));
         assert_eq!(g("https://www.esempio.com/de-de/seite").as_deref(), Some("de"));
@@ -203,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn suffissi() {
+    fn suffixes() {
         assert_eq!(host_suffixes("it.wikipedia.org"), vec!["it.wikipedia.org", "wikipedia.org"]);
     }
 }

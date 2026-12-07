@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Schede sopra e accanto ai risultati: risposta immediata, snippet in
-//! evidenza, scheda informativa.
+//! Cards above and beside the results: instant answer, featured snippet,
+//! knowledge panel.
 
 use super::params::Params;
 use super::tools::facets_panel;
@@ -9,8 +9,8 @@ use super::util::{esc, lang_label};
 use crate::i18n::L;
 use crate::search::Results;
 
-/// Risposta immediata: calcolo, conversione, ora in una città. Il motore la
-/// calcola in italiano; qui si riscrive nella lingua dell'interfaccia.
+/// Instant answer: calculation, conversion, time in a city. The engine computes
+/// it in Italian; here it is rewritten in the interface language.
 pub(crate) fn answer_card(res: &Results, l: L) -> String {
     let Some(a) = res.answer.as_ref().map(|a| crate::answers::answer_in(&res.query, l).unwrap_or_else(|| a.clone())) else {
         return String::new();
@@ -24,7 +24,7 @@ pub(crate) fn answer_card(res: &Results, l: L) -> String {
     )
 }
 
-/// La frase dei primi risultati che risponde alla domanda.
+/// The sentence from the top results that answers the question.
 pub(crate) fn featured_card(res: &Results, l: L) -> String {
     let Some(f) = &res.featured else { return String::new() };
     format!(
@@ -37,7 +37,7 @@ pub(crate) fn featured_card(res: &Results, l: L) -> String {
     )
 }
 
-/// Scheda informativa da Wikipedia.
+/// Knowledge panel from Wikipedia.
 fn knowledge_panel(res: &Results, l: L) -> String {
     let Some(p) = &res.panel else { return String::new() };
     let mut others = String::new();
@@ -55,8 +55,8 @@ fn knowledge_panel(res: &Results, l: L) -> String {
     )
 }
 
-/// Colonna a destra: scheda informativa e pannello Affina.
-/// Colonna laterale con un riquadro in testa (le fonti della panoramica AI).
+/// Right column: knowledge panel and Refine panel.
+/// Side column with a box at the top (the sources of the AI overview).
 pub(crate) fn aside_with(top: &str, p: &Params, res: &Results, l: L) -> String {
     let inner = top.to_string() + &knowledge_panel(res, l) + &facets_panel(p, res, l);
     if inner.is_empty() { String::new() } else { format!("<aside>{inner}</aside>") }

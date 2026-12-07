@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Scheda «Pacchetti di mappe» nella pagina Crawl e indice: scelta dei paesi
-//! (maps.packages) con lo stato di ognuno; salvando parte lo scaricamento, che
-//! aggiunge i pacchetti nuovi e toglie quelli non più scelti.
+//! "Map packages" card on the Crawl and index page: choice of countries
+//! (maps.packages) with the state of each; saving starts the download, which
+//! adds the new packages and removes those no longer chosen.
 
 use crate::admin::format::bytes;
 use crate::admin::jobs::Lane;
@@ -52,7 +52,7 @@ pub fn card(state: &AdminState, l: L, busy: bool) -> String {
     };
     format!(
         r#"<section class="card wide"><h2>{}</h2><p class="sub">{}</p>
-<form class="stack-form" method="post" action="/lavori/mappe">{}
+<form class="stack-form" method="post" action="/jobs/maps">{}
 <label for="maps-packages">{}</label><input type="hidden" name="p" value=""><select id="maps-packages" name="p" multiple size="10">{opts}</select>
 <p class="muted small">{}</p>
 <label class="check"><input type="checkbox" name="sat" value="1"{}> {}</label>
@@ -87,19 +87,19 @@ pub async fn save(State(state): State<Arc<AdminState>>, headers: HeaderMap, Form
         Ok(())
     })();
     if let Err(e) = saved {
-        return redirect("/lavori", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))]));
+        return redirect("/jobs", "err", &msg("cfg_not_saved", &[("e", &format!("{e:#}"))]));
     }
-    let mut args = vec!["mappe".to_string()];
+    let mut args = vec!["maps".to_string()];
     if !get("rifai").is_empty() {
-        args.push("--rifai".into());
+        args.push("--redownload".into());
     }
     let mut jobs = state.jobs.lock().unwrap();
     jobs.poll(&state.ctx);
     if jobs.busy(Lane::Background) {
-        return redirect("/lavori", "err", "job_busy");
+        return redirect("/jobs", "err", "job_busy");
     }
     match jobs.spawn(&state.ctx, Lane::Background, "maps", &args, crate::admin::jobs::Then::Nothing) {
-        Ok(()) => Redirect::to("/lavori").into_response(),
-        Err(e) => redirect("/lavori", "err", &e.to_string()),
+        Ok(()) => Redirect::to("/jobs").into_response(),
+        Err(e) => redirect("/jobs", "err", &e.to_string()),
     }
 }

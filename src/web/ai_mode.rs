@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Modalità AI: una conversazione a pagina intera. Ogni domanda cerca nell'indice
-//! (con la prima domanda come contesto) e il modello risponde citando le fonti;
-//! le domande successive portano con sé gli ultimi turni. Stessi flussi della
-//! panoramica AI (/ai), stessa protezione dai costi (ai.max_per_minute).
+//! AI mode: a full-page conversation. Each question searches the index
+//! (with the first question as context) and the model answers citing the sources;
+//! follow-up questions carry the latest turns with them. Same streams as the
+//! AI overview (/ai), same cost protection (ai.max_per_minute).
 
 use super::ai_box::{ICON_SEND, SPARK};
 use super::layout::{brand, page, title};

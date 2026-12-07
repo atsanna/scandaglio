@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Modelli con API compatibile OpenAI (chat/completions), in streaming:
-//! Ollama, llama.cpp, LM Studio, vLLM in locale, o servizi remoti con lo stesso formato.
+//! Models with an OpenAI-compatible API (chat/completions), streamed:
+//! Ollama, llama.cpp, LM Studio, vLLM locally, or remote services with the same format.
 
 use super::{prompt, sse::SseLines, AiConfig};
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use tokio::sync::mpsc::UnboundedSender;
 
-/// Manda i pezzi di testo su `tx` man mano che arrivano; restituisce il testo intero.
+/// Sends the pieces of text on `tx` as they arrive; returns the whole text.
 pub async fn stream(client: &reqwest::Client, cfg: &AiConfig, key: &str, messages: &[prompt::Message], tx: &UnboundedSender<String>) -> Result<String> {
     let mut msgs = vec![json!({ "role": "system", "content": prompt::SYSTEM })];
     msgs.extend(messages.iter().map(|m| json!({ "role": m.role, "content": m.content })));
@@ -22,8 +22,8 @@ pub async fn stream(client: &reqwest::Client, cfg: &AiConfig, key: &str, message
     let status = resp.status();
     if !status.is_success() {
         let v: Value = resp.json().await.unwrap_or_default();
-        let msg = v.pointer("/error/message").and_then(|m| m.as_str()).unwrap_or("errore sconosciuto");
-        bail!("modello {status}: {msg}");
+        let msg = v.pointer("/error/message").and_then(|m| m.as_str()).unwrap_or("unknown error");
+        bail!("model {status}: {msg}");
     }
     let (mut lines, mut text, mut think) = (SseLines::default(), String::new(), Think::default());
     while let Some(chunk) = resp.chunk().await? {
@@ -44,7 +44,7 @@ pub async fn stream(client: &reqwest::Client, cfg: &AiConfig, key: &str, message
     Ok(text.trim().to_string())
 }
 
-/// Toglie il ragionamento <think>…</think> che alcuni modelli locali scrivono prima della risposta.
+/// Strips the <think>…</think> reasoning that some local models write before the answer.
 #[derive(Default)]
 struct Think {
     buf: String,
@@ -77,7 +77,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn senza_ragionamento() {
+    fn without_reasoning() {
         let mut t = Think::default();
         let out: String = ["<thi", "nk>pensa", " ancora</th", "ink>\nRisposta", " [1]."].iter().map(|p| t.filter(p)).collect();
         assert_eq!(out, "Risposta [1].");

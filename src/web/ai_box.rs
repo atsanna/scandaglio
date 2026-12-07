@@ -1,32 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Riquadro della panoramica AI nella pagina dei risultati: testo che compare
-//! man mano, fonti (a destra su schermi larghi, sotto il testo su quelli
-//! stretti), "Mostra di più", copia, voto e la casella per le domande successive.
+//! AI overview box on the results page: text that appears progressively,
+//! sources (on the right on wide screens, below the text on narrow ones),
+//! "Show more", copy, vote and the box for follow-up questions.
 
 use super::util::{esc, monogram};
 use crate::i18n::L;
 
-/// Una fonte mostrata accanto alla risposta.
+/// A source shown next to the answer.
 #[derive(Clone)]
 pub(crate) struct Card {
     pub title: String,
     pub url: String,
     pub site: String,
     pub snippet: String,
-    /// Miniatura servita dal nostro server (/img?…), se la pagina ha un'immagine.
+    /// Thumbnail served by our server (/img?…), if the page has an image.
     pub thumb: Option<String>,
 }
 
-/// Fonti visibili prima di "Mostra tutto".
+/// Sources visible before "Show all".
 const VISIBLE: usize = 3;
 
-/// Schede delle fonti, numerate come le citazioni della risposta.
+/// Source cards, numbered like the citations in the answer.
 pub(crate) fn source_cards(cards: &[Card], l: L) -> String {
     let mut h = String::from(r#"<div class="srcs">"#);
     for (i, c) in cards.iter().enumerate() {
         let thumb = c.thumb.as_ref().map(|t| format!(r#"<img src="{}" alt="" loading="lazy" onerror="this.remove()">"#, esc(t))).unwrap_or_default();
-        // Fonte di un pacchetto Kiwix col file tenuto: «Leggi offline» sotto la scheda.
+        // Source from a Kiwix package whose file is kept: «Read offline» below the card.
         let offline = super::offline::pill(&c.url).map(|u| format!(r#"<a class="src-off" href="{}" title="{}">{}</a>"#, esc(&u), esc(l.t("results.offline_title")), l.t("results.offline"))).unwrap_or_default();
         h.push_str(&format!(
             r#"<div class="srcw{}"><a class="src" href="{}" rel="noopener"><span class="src-t"><span class="src-site">{}{}</span><b>{}</b><span class="src-s">{}</span></span>{thumb}</a>{offline}</div>"#,
@@ -45,7 +45,7 @@ pub(crate) fn source_cards(cards: &[Card], l: L) -> String {
     h
 }
 
-/// Riquadro delle fonti in testa alla colonna laterale, riempito dallo script.
+/// Sources box at the top of the side column, filled by the script.
 pub(crate) fn sources_slot(l: L) -> String {
     if !crate::config::current().ai.enabled {
         return String::new();
@@ -60,8 +60,8 @@ const ICON_DOWN: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 pub(crate) const ICON_SEND: &str = r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>"#;
 const SCRIPT: &str = include_str!("ai_box.js");
 
-/// Il riquadro; vuoto se l'AI è spenta. `profile` è il profilo di ordinamento
-/// dei risultati: le fonti della risposta si cercano con lo stesso.
+/// The box; empty if AI is off. `profile` is the ranking profile of the
+/// results: the answer's sources are searched with the same one.
 pub(crate) fn ai_box(q: &str, profile: Option<&str>, l: L) -> String {
     let conf = crate::config::current();
     let ai = &conf.ai;

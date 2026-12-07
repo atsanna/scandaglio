@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Impostazioni di chi cerca.
+//! Searcher settings.
 
 use super::layout::{footer, page, simple_header, title};
 use super::prefs::Prefs;
@@ -13,14 +13,14 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use serde::Deserialize;
 use std::sync::Arc;
 
-// ---------------------------------------------------------------- impostazioni
+// ---------------------------------------------------------------- settings
 
 #[derive(Deserialize)]
 pub(crate) struct SettingsQuery {
     pub(crate) salvate: Option<String>,
 }
 
-/// Scelta della lingua dell'interfaccia: automatica (dal browser) o una dei cataloghi.
+/// Choice of the interface language: automatic (from the browser) or one of the catalogs.
 fn ui_options(selected: Option<&str>, l: L) -> String {
     let mut o = format!(r#"<option value="">{}</option>"#, esc(l.t("settings.ui_auto")));
     for (code, name) in crate::i18n::available() {
@@ -30,7 +30,7 @@ fn ui_options(selected: Option<&str>, l: L) -> String {
     o
 }
 
-/// Scelta dell'effetto della home: quello del sito o uno degli effetti.
+/// Choice of the home page effect: the site's one or one of the effects.
 fn effect_field(selected: Option<&str>, l: L) -> String {
     let site = super::prefs::fx_pref(&crate::config::current().ui.home_effect).unwrap_or_else(|| "chart".into());
     let opt = |v: &str, label: &str| {
@@ -44,7 +44,7 @@ fn effect_field(selected: Option<&str>, l: L) -> String {
     format!(r#"<label for="fx">{}</label><select id="fx" name="fx">{o}</select><span class="hint">{}</span>"#, l.t("settings.fx_label"), l.t("settings.fx_hint"))
 }
 
-/// Scelta del tema: quello del sistema, chiaro o scuro.
+/// Choice of the theme: the system's one, light or dark.
 fn theme_field(selected: Option<&str>, l: L) -> String {
     let opt = |v: &str, key: &str| {
         let sel = if selected.unwrap_or("") == v { " selected" } else { "" };
@@ -60,8 +60,8 @@ fn theme_field(selected: Option<&str>, l: L) -> String {
     )
 }
 
-/// Scelta del profilo di ordinamento: quello del sito, nessuno, o uno dei profili.
-/// Vuoto se non ci sono profili.
+/// Choice of the ranking profile: the site's one, none, or one of the profiles.
+/// Empty if there are no profiles.
 fn profile_field(app: &AppState, selected: Option<&str>, l: L) -> String {
     let list = app.profiles();
     if list.is_empty() {
@@ -100,7 +100,7 @@ pub(crate) async fn settings(State(app): State<Arc<AppState>>, headers: HeaderMa
     let t = |k: &str| l.t(k);
     let body = format!(
         r#"{}<div class="wrap doc"><h1>{}</h1>{saved}
-<form class="form" action="/impostazioni/salva" method="get">
+<form class="form" action="/settings/save" method="get">
 <h2>{}</h2>
 <label for="ui">{}</label><select id="ui" name="ui">{}</select><span class="hint">{}</span>
 {}
@@ -153,13 +153,13 @@ pub(crate) struct SaveSettings {
     pub(crate) lang: Option<String>,
     pub(crate) ac: Option<String>,
     pub(crate) safe: Option<String>,
-    /// Lingua dell'interfaccia (vuota = automatica).
+    /// Interface language (empty = automatic).
     pub(crate) ui: Option<String>,
-    /// Profilo di ordinamento (vuoto = quello del sito, "-" = nessuno).
+    /// Ranking profile (empty = the site's one, "-" = none).
     pub(crate) pr: Option<String>,
-    /// Effetto della home (vuoto = quello del sito).
+    /// Home page effect (empty = the site's one).
     pub(crate) fx: Option<String>,
-    /// Tema (vuoto = quello del sistema).
+    /// Theme (empty = the system's one).
     pub(crate) th: Option<String>,
 }
 
@@ -179,19 +179,19 @@ pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
         theme: s.th.as_deref().and_then(super::prefs::theme_pref),
         ..Default::default()
     };
-    ([(header::SET_COOKIE, prefs.to_cookie())], Redirect::to("/impostazioni?salvate=1")).into_response()
+    ([(header::SET_COOKIE, prefs.to_cookie())], Redirect::to("/settings?salvate=1")).into_response()
 }
 
 #[derive(Deserialize)]
 pub(crate) struct Look {
     fx: Option<String>,
     th: Option<String>,
-    /// Lingua dell'interfaccia (vuota = automatica, dal browser).
+    /// Interface language (empty = automatic, from the browser).
     ui: Option<String>,
 }
 
-/// Dal pannellino della home: cambia solo effetto e tema, il resto delle
-/// impostazioni resta com'è. Valori vuoti = quelli del sito e del sistema.
+/// From the small panel of the home page: changes only effect, theme and language; the
+/// rest of the settings stays as it is. Empty values = the site's and the system's ones.
 pub(crate) async fn look(headers: HeaderMap, Query(q): Query<Look>) -> Response {
     let mut prefs = Prefs::from_headers(&headers);
     if let Some(fx) = q.fx {
@@ -201,7 +201,7 @@ pub(crate) async fn look(headers: HeaderMap, Query(q): Query<Look>) -> Response 
         prefs.theme = super::prefs::theme_pref(&th);
     }
     if let Some(ui) = q.ui {
-        // Solo una lingua di cui c'è il catalogo; vuota = quella del browser.
+        // Only a language that has a catalog; empty = the browser's one.
         prefs.ui = crate::i18n::available().into_iter().map(|(c, _)| c).find(|c| *c == ui.trim()).map(str::to_string);
     }
     ([(header::SET_COOKIE, prefs.to_cookie())], axum::http::StatusCode::NO_CONTENT).into_response()

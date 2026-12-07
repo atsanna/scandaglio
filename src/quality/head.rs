@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! La «testa» del classificatore: una regressione lineare sul vettore
-//! semantico della pagina (384 numeri di multilingual-e5-small), che dà un
-//! punteggio da 0 a 5. Quella inclusa nell'eseguibile (testa.json) è stata
-//! calcolata con `scandaglio qualita --addestra` sui giudizi umani di
-//! FineWeb-C (vedi tools/esempi_qualita.py); quality.head ne indica un'altra.
+//! The classifier "head": a linear regression on the page's semantic vector
+//! (384 numbers from multilingual-e5-small), giving a score from 0 to 5. The
+//! one built into the executable (testa.json) was computed with
+//! `scandaglio quality --train` on the human ratings of FineWeb-C (see
+//! tools/esempi_qualita.py); quality.head points to a different one.
 
 use crate::semantic::embed::DIM;
 use crate::semantic::vectors::Vector;
@@ -16,48 +16,48 @@ const BUILTIN: &str = include_str!("testa.json");
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Head {
-    /// Da dove viene: dati, licenza, misure (solo per chi legge il file).
+    /// Where it comes from: data, licence, metrics (only for people reading the file).
     pub about: String,
     pub bias: f32,
     pub weights: Vec<f32>,
 }
 
 impl Head {
-    /// La testa inclusa nell'eseguibile.
+    /// The head built into the executable.
     pub fn builtin() -> Self {
-        serde_json::from_str(BUILTIN).expect("testa.json non valida")
+        serde_json::from_str(BUILTIN).expect("testa.json is not valid")
     }
 
-    /// Quella di `quality.head` (percorso relativo alla cartella dei dati), o l'inclusa se vuoto.
+    /// The one in `quality.head` (path relative to the data folder), or the built-in one if empty.
     pub fn configured(data: &Path) -> Result<Self> {
         let path = crate::config::current().quality.head.trim().to_string();
         if path.is_empty() {
             return Ok(Self::builtin());
         }
         let p = data.join(&path);
-        let h: Head = serde_json::from_str(&std::fs::read_to_string(&p).with_context(|| format!("lettura di {}", p.display()))?)
-            .with_context(|| format!("{} non è una testa valida", p.display()))?;
+        let h: Head = serde_json::from_str(&std::fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))?)
+            .with_context(|| format!("{} is not a valid head", p.display()))?;
         h.check()?;
         Ok(h)
     }
 
     fn check(&self) -> Result<()> {
-        anyhow::ensure!(self.weights.len() == DIM, "la testa ha {} pesi invece di {DIM}", self.weights.len());
-        anyhow::ensure!(self.bias.is_finite() && self.weights.iter().all(|w| w.is_finite()), "la testa contiene valori non validi");
+        anyhow::ensure!(self.weights.len() == DIM, "the head has {} weights instead of {DIM}", self.weights.len());
+        anyhow::ensure!(self.bias.is_finite() && self.weights.iter().all(|w| w.is_finite()), "the head contains invalid values");
         Ok(())
     }
 
-    /// Punteggio di un vettore salvato (da 0 a 5).
+    /// Score of a stored vector (from 0 to 5).
     pub fn score(&self, v: &Vector) -> f32 {
         (v.dot(&self.weights) + self.bias).clamp(0.0, 5.0)
     }
 
-    /// Punteggio di un vettore in numeri reali, senza limiti (per misurare l'addestramento).
+    /// Score of a float vector, unclamped (to measure training).
     pub fn raw(&self, v: &[f32]) -> f32 {
         v.iter().zip(&self.weights).map(|(a, b)| a * b).sum::<f32>() + self.bias
     }
 
-    /// Impronta dei pesi: cambia quando cambia la testa.
+    /// Fingerprint of the weights: changes when the head changes.
     pub fn fingerprint(&self) -> u64 {
         let mut h: u64 = 0xcbf29ce484222325;
         for x in std::iter::once(self.bias).chain(self.weights.iter().copied()) {
@@ -74,11 +74,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn testa_inclusa() {
+    fn builtin_head() {
         let h = Head::builtin();
         h.check().unwrap();
         assert!(!h.about.is_empty());
-        // Un vettore nullo vale il solo termine noto; i punteggi restano fra 0 e 5.
+        // A zero vector scores just the bias; scores stay between 0 and 5.
         let zero = Vector::from_f32(0, &[0.0; DIM]);
         assert!((h.score(&zero) - h.bias.clamp(0.0, 5.0)).abs() < 1e-6);
         let mut big = vec![0f32; DIM];

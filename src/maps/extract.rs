@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Antonio Sanna
-//! Estrazione di un'area da un archivio PMTiles remoto (il planet di Protomaps,
-//! circa 140 GB) senza scaricarlo: si leggono intestazione e directory e poi,
-//! con richieste a intervalli, solo i byte delle tile che servono. Le tile
-//! finiscono in data/mappe/tiles.db (SQLite), che il server pubblico serve.
+//! Extraction of an area from a remote PMTiles archive (the Protomaps planet,
+//! about 140 GB) without downloading it: the header and directories are read and
+//! then, with range requests, only the bytes of the needed tiles. The tiles end
+//! up in data/mappe/tiles.db (SQLite), which the public server serves.
 
 use super::pmtiles::{self, Entry, Header};
 use anyhow::{bail, Result};
@@ -12,7 +12,7 @@ use rusqlite::{params, Connection};
 use std::path::Path;
 use tracing::info;
 
-/// Area geografica in gradi: ovest, sud, est, nord.
+/// Geographic area in degrees: west, south, east, north.
 #[derive(Clone, Copy, Debug)]
 pub struct Area {
     pub west: f64,
@@ -33,8 +33,8 @@ fn lat_y(lat: f64, z: u8) -> u32 {
     ((1.0 - (r.tan() + 1.0 / r.cos()).ln() / std::f64::consts::PI) / 2.0 * n).floor().clamp(0.0, n - 1.0) as u32
 }
 
-/// Tile da cercare: tutto il mondo fino a `world_max` (se c'è), poi l'area (se c'è)
-/// fino a `max_zoom`.
+/// Tiles to look up: the whole world up to `world_max` (if given), then the area
+/// (if given) up to `max_zoom`.
 pub fn target_ids(area: Option<Area>, world_max: Option<u8>, max_zoom: u8) -> Vec<u64> {
     let mut ids = Vec::new();
     for z in 0..=max_zoom {
@@ -61,10 +61,10 @@ async fn range(client: &reqwest::Client, url: &str, offset: u64, len: u64) -> Re
         match res {
             Ok(r) if r.status() == reqwest::StatusCode::PARTIAL_CONTENT => {
                 let b = r.bytes().await?;
-                anyhow::ensure!(b.len() as u64 == len, "risposta incompleta ({} di {len} byte)", b.len());
+                anyhow::ensure!(b.len() as u64 == len, "incomplete response ({} of {len} bytes)", b.len());
                 return Ok(b.to_vec());
             }
-            Ok(r) if tries >= 3 => bail!("richiesta a intervallo rifiutata: {}", r.status()),
+            Ok(r) if tries >= 3 => bail!("range request refused: {}", r.status()),
             Err(e) if tries >= 3 => return Err(e.into()),
             _ => {}
         }
@@ -73,7 +73,7 @@ async fn range(client: &reqwest::Client, url: &str, offset: u64, len: u64) -> Re
     }
 }
 
-/// Raccoglie le voci delle tile volute, scendendo nelle directory foglia che le contengono.
+/// Collects the entries of the wanted tiles, descending into the leaf directories that contain them.
 async fn resolve(client: &reqwest::Client, url: &str, h: &Header, dir: Vec<Entry>, end: u64, targets: &[u64], out: &mut Vec<(u64, u64, u32)>) -> Result<()> {
     let mut stack = vec![(dir, end)];
     let mut leaves = 0usize;
@@ -82,13 +82,13 @@ async fn resolve(client: &reqwest::Client, url: &str, h: &Header, dir: Vec<Entry
             let next = dir.get(i + 1).map_or(end, |n| n.tile_id);
             let lo = targets.partition_point(|&t| t < e.tile_id);
             if e.run_length == 0 {
-                // Directory foglia: serve solo se contiene qualche tile voluta.
+                // Leaf directory: needed only if it contains some wanted tile.
                 if lo < targets.len() && targets[lo] < next {
                     let raw = range(client, url, h.leaf_offset + e.offset, e.length as u64).await?;
                     stack.push((pmtiles::parse_directory(&pmtiles::decompress(&raw, h.internal_compression)?)?, next));
                     leaves += 1;
                     if leaves % 50 == 0 {
-                        info!("mappe: lette {leaves} directory, {} tile trovate finora", out.len());
+                        info!("maps: read {leaves} directories, {} tiles found so far", out.len());
                     }
                 }
             } else {
@@ -102,7 +102,7 @@ async fn resolve(client: &reqwest::Client, url: &str, h: &Header, dir: Vec<Entry
     Ok(())
 }
 
-/// Estrae l'area in `dest` (SQLite). Restituisce (tile, byte scaricati).
+/// Extracts the area into `dest` (SQLite). Returns (tiles, bytes downloaded).
 pub async fn extract(url: &str, dest: &Path, area: Option<Area>, world_max: Option<u8>, max_zoom: u8) -> Result<(usize, u64)> {
     let client = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).timeout(std::time::Duration::from_secs(300)).build()?;
     let head = range(&client, url, 0, 16_384).await?;
@@ -112,16 +112,16 @@ pub async fn extract(url: &str, dest: &Path, area: Option<Area>, world_max: Opti
     let root = pmtiles::parse_directory(&pmtiles::decompress(root_raw, h.internal_compression)?)?;
     let meta = pmtiles::decompress(&range(&client, url, h.metadata_offset, h.metadata_length).await?, h.internal_compression)?;
     let targets = target_ids(area, world_max, max_zoom);
-    info!("mappe: {} tile da cercare fino a z{max_zoom}", targets.len());
+    info!("maps: {} tiles to look up up to z{max_zoom}", targets.len());
     let mut found = Vec::new();
     resolve(&client, url, &h, root, u64::MAX, &targets, &mut found).await?;
-    info!("mappe: {} tile presenti nell'archivio", found.len());
+    info!("maps: {} tiles present in the archive", found.len());
 
-    // Contenuti distinti (più tile possono condividere gli stessi byte, come il mare aperto).
+    // Distinct contents (several tiles can share the same bytes, like the open sea).
     let mut contents: Vec<(u64, u32)> = found.iter().map(|(_, o, l)| (*o, *l)).collect();
     contents.sort_unstable();
     contents.dedup();
-    // Blocchi da scaricare: contenuti vicini uniti, fino a 8 MB per richiesta.
+    // Chunks to download: nearby contents merged, up to 8 MB per request.
     let mut chunks: Vec<(u64, u64, Vec<(u64, u32)>)> = Vec::new();
     for (o, l) in contents {
         match chunks.last_mut() {
@@ -171,7 +171,7 @@ pub async fn extract(url: &str, dest: &Path, area: Option<Area>, world_max: Opti
         tx.commit()?;
         done += 1;
         if done % 20 == 0 || done == total_chunks {
-            info!("mappe: scaricati {done}/{total_chunks} blocchi, {} MB", bytes_total >> 20);
+            info!("maps: downloaded {done}/{total_chunks} chunks, {} MB", bytes_total >> 20);
         }
     }
     let tx = db.transaction()?;
@@ -190,9 +190,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tile_dell_area() {
+    fn tiles_of_the_area() {
         let a = Area { west: 8.0, south: 40.5, east: 9.9, north: 41.3 };
-        // Il mondo fino a z2 (1+4+16 tile) più l'area alle zoom 3..=4.
+        // The world up to z2 (1+4+16 tiles) plus the area at zooms 3..=4.
         let ids = target_ids(Some(a), Some(2), 4);
         assert!(ids.len() > 21 && ids.windows(2).all(|w| w[0] < w[1]));
         assert_eq!(lon_x(0.0, 1), 1);
