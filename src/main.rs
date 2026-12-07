@@ -93,8 +93,12 @@ enum Cmd {
     },
     /// Ricontrolla le pagine vecchie, legge i feed, toglie le pagine e i siti spariti
     Aggiorna,
-    /// Crea scandaglio.toml e seeds.txt accanto all'eseguibile, se mancano
-    Init,
+    /// Crea scandaglio.toml e seeds.txt accanto all'eseguibile (o nella cartella indicata), se mancano
+    Init {
+        /// Cartella in cui crearli (per esempio quella dei dati di un container)
+        #[arg(long)]
+        cartella: Option<PathBuf>,
+    },
     /// Scarica o aggiorna le liste: siti per adulti per SafeSearch (UT1) e tracker di terze parti (EasyPrivacy)
     Liste {
         /// Solo una lista: safesearch o tracker (predefinito: tutte)
@@ -222,8 +226,8 @@ async fn main() -> Result<()> {
         .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
         .init();
     let cli = Cli::parse();
-    if let Cmd::Init = cli.cmd {
-        return init();
+    if let Cmd::Init { cartella } = &cli.cmd {
+        return init(cartella.clone());
     }
     // Configurazione: quella indicata, altrimenti accanto all'eseguibile, poi qui.
     let config_path = cli.config.clone().or_else(config::find);
@@ -264,7 +268,7 @@ async fn main() -> Result<()> {
         text::langid::ensure_model(&data).await;
     }
     match cli.cmd {
-        Cmd::Init => unreachable!(),
+        Cmd::Init { .. } => unreachable!(),
         Cmd::Crawl { seeds, max_pages, max_per_host, concurrency, delay_ms, max_depth, max_lang_share, favor_langs, suggest } => {
             let c = &mut cfg.crawl;
             if let Some(v) = seeds { c.seeds = v; }
@@ -324,7 +328,8 @@ async fn main() -> Result<()> {
         Cmd::Liste { quale } => lists::update(&data, quale.as_deref()).await,
         Cmd::Index { nuove } => {
             let semantic = cfg.semantic.enabled && semantic::download::is_present(&data);
-            if nuove {
+            // Senza un indice già costruito (installazione nuova) si fa la ricostruzione completa.
+            if nuove && data.join("index").join(index::BUILD_INFO).exists() {
                 tokio::task::spawn_blocking(move || index::add_new(&data)).await??;
             } else {
                 tokio::task::spawn_blocking(move || index::build(&data)).await??;
@@ -421,8 +426,14 @@ async fn main() -> Result<()> {
 }
 
 /// Crea configurazione e semi accanto all'eseguibile, senza toccare quelli esistenti.
-fn init() -> Result<()> {
-    let dir = config::exe_dir().context("cartella dell'eseguibile non trovata")?;
+fn init(cartella: Option<PathBuf>) -> Result<()> {
+    let dir = match cartella {
+        Some(d) => {
+            std::fs::create_dir_all(&d)?;
+            d
+        }
+        None => config::exe_dir().context("cartella dell'eseguibile non trovata")?,
+    };
     for (name, text) in [(config::FILE_NAME, config::TEMPLATE), ("seeds.txt", config::SEEDS_TEMPLATE)] {
         let path = dir.join(name);
         if path.exists() {

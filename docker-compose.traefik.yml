@@ -1,0 +1,44 @@
+# Dietro un Traefik già installato (rete esterna «web», certificati del file
+# provider): ricerca su https://$SCANDAGLIO_HOST, amministrazione su /admin solo
+# dalle reti in SCANDAGLIO_ADMIN_ALLOW. Le porte non si pubblicano più.
+services:
+  search:
+    networks: [default, web]
+    ports: !reset []
+    environment:
+      SCANDAGLIO_TRUST_PROXY: "1"
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.middlewares.scandaglio-https.redirectscheme.scheme=https
+      - traefik.http.routers.scandaglio-http.entrypoints=web
+      - traefik.http.routers.scandaglio-http.rule=Host(`${SCANDAGLIO_HOST:-scandaglio.localhost}`)
+      - traefik.http.routers.scandaglio-http.middlewares=scandaglio-https
+      - traefik.http.routers.scandaglio.entrypoints=websecure
+      - traefik.http.routers.scandaglio.rule=Host(`${SCANDAGLIO_HOST:-scandaglio.localhost}`)
+      - traefik.http.routers.scandaglio.tls=true
+      - traefik.http.routers.scandaglio.service=scandaglio
+      - traefik.http.services.scandaglio.loadbalancer.server.port=8077
+
+  admin:
+    networks: [default, web]
+    ports: !reset []
+    environment:
+      SCANDAGLIO_TRUST_PROXY: "1"
+      SCANDAGLIO_ADMIN_BASE: /admin
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      # Solo dalla macchina, da Docker e dalle reti locali (SCANDAGLIO_ADMIN_ALLOW).
+      - traefik.http.middlewares.scandaglio-lan.ipallowlist.sourcerange=${SCANDAGLIO_ADMIN_ALLOW:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      - traefik.http.routers.scandaglio-admin.entrypoints=websecure
+      - traefik.http.routers.scandaglio-admin.rule=Host(`${SCANDAGLIO_HOST:-scandaglio.localhost}`) && (Path(`/admin`) || PathPrefix(`/admin/`))
+      - traefik.http.routers.scandaglio-admin.priority=100
+      - traefik.http.routers.scandaglio-admin.tls=true
+      - traefik.http.routers.scandaglio-admin.middlewares=scandaglio-lan
+      - traefik.http.routers.scandaglio-admin.service=scandaglio-admin
+      - traefik.http.services.scandaglio-admin.loadbalancer.server.port=8078
+
+networks:
+  web:
+    external: true

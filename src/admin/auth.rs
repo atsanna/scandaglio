@@ -163,11 +163,14 @@ impl Sessions {
     }
 }
 
-/// Chi fa la richiesta, per contare i tentativi: il primo indirizzo di
-/// X-Forwarded-For (dietro Traefik), altrimenti quello della connessione.
+/// Chi fa la richiesta, per contare i tentativi: dietro un proxy fidato
+/// (server.trust_proxy) il primo indirizzo di X-Forwarded-For, altrimenti quello
+/// della connessione (un X-Forwarded-For scritto da chiunque non conta).
 fn who(headers: &HeaderMap, peer: Option<SocketAddr>) -> String {
+    let forwarded = crate::config::current().server.trust_proxy;
     headers
         .get("x-forwarded-for")
+        .filter(|_| forwarded)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.split(',').next())
         .map(|v| v.trim().to_string())
@@ -221,7 +224,7 @@ fn locked_page(l: L) -> String {
     page(
         l,
         &format!(
-            r#"<h1>{}</h1><p>{}</p><pre>scandaglio password</pre><p>{}</p><pre>docker compose exec admin ./scandaglio password</pre>"#,
+            r#"<h1>{}</h1><p>{}</p><pre>scandaglio password</pre><p>{}</p><pre>docker compose exec admin /opt/scandaglio/entrypoint.sh password</pre>"#,
             esc(l.t("admin.auth.locked_title")),
             esc(l.t("admin.auth.locked_p")),
             esc(l.t("admin.auth.locked_docker")),

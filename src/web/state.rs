@@ -121,6 +121,7 @@ impl AppState {
 }
 
 fn open_engine(data: &Path) -> Result<Engine> {
+    crate::index::ensure_empty(data)?;
     let mut e = Engine::open(&data.join("index"))?;
     let semantic = crate::config::current().semantic.enabled;
     e.set_semantic(semantic.then(|| Semantic::load(data)).flatten());

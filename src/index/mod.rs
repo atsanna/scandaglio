@@ -46,6 +46,23 @@ pub const BUILD_INFO: &str = "build.json";
 /// l'aggiornamento incrementale non le rimette nell'indice.
 pub const DUPLICATES: &str = "duplicati.txt";
 
+/// Un indice vuoto, se non c'è ancora (installazione nuova, prima del primo
+/// crawl): così il server di ricerca parte lo stesso e mostra zero risultati
+/// finché la prima indicizzazione non lo sostituisce.
+pub fn ensure_empty(data: &Path) -> Result<()> {
+    let dir = data.join("index");
+    if dir.join("meta.json").exists() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(&dir)?;
+    let index = Index::builder().schema(schema()).create_in_dir(&dir)?;
+    text::register_tokenizers(&index);
+    let mut w: IndexWriter = index.writer(15_000_000)?;
+    w.commit()?;
+    info!("indice vuoto creato in {} (si riempie col primo crawl e la prima indicizzazione)", dir.display());
+    Ok(())
+}
+
 pub fn build(data: &Path) -> Result<()> {
     let started = Instant::now();
     let cfg = crate::config::current();

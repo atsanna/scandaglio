@@ -7,18 +7,23 @@ Non tocca un file già esistente (le modifiche fatte dall'amministrazione restan
 --forza lo rifà da capo."""
 import os, re, shutil, sys
 
-DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dist")
+DIST = os.environ.get("SCANDAGLIO_DIST") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dist")
 SRC, DST = os.path.join(DIST, "scandaglio.toml"), os.path.join(DIST, "scandaglio.docker.toml")
-URL = os.environ.get("SCANDAGLIO_URL", "https://" + os.environ.get("SCANDAGLIO_HOST", "scandaglio.localhost"))
+URL = os.environ.get("SCANDAGLIO_URL", "http://localhost:8077")
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:4b-instruct")
 
+# Amministrazione sotto /admin dietro Traefik (SCANDAGLIO_ADMIN_BASE), altrimenti
+# sulla sua porta; panoramica AI sul modello locale solo con Ollama (SCANDAGLIO_AI).
+BASE = os.environ.get("SCANDAGLIO_ADMIN_BASE", "")
 SET = {
-    "server": {"addr": '"0.0.0.0:8077"', "trust_proxy": "true"},
-    "admin": {"addr": '"0.0.0.0:8078"', "allow_remote": "true", "base_path": '"/admin"', "public_url": f'"{URL}"'},
+    # Dietro Traefik l'IP di chi cerca arriva in X-Forwarded-For; senza proxy non ci si fida.
+    "server": {"addr": '"0.0.0.0:8077"', "trust_proxy": "true" if os.environ.get("SCANDAGLIO_TRUST_PROXY") == "1" else "false"},
+    "admin": {"addr": '"0.0.0.0:8078"', "allow_remote": "true", "base_path": f'"{BASE}"', "public_url": f'"{URL}"'},
+}
+if os.environ.get("SCANDAGLIO_AI") == "ollama":
     # La chiave Anthropic non va al modello locale: si rimette dall'amministrazione
     # se si torna a provider = "anthropic".
-    "ai": {"enabled": "true", "provider": '"openai"', "base_url": '"http://ollama:11434/v1"', "model": f'"{MODEL}"', "api_key": '""', "api_key_env": '""'},
-}
+    SET["ai"] = {"enabled": "true", "provider": '"openai"', "base_url": '"http://ollama:11434/v1"', "model": f'"{MODEL}"', "api_key": '""', "api_key_env": '""'}
 
 def put(text, section, key, value):
     head = re.search(rf"^\[{section}\]\s*$", text, re.M)

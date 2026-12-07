@@ -1,0 +1,14 @@
+# Scheda grafica NVIDIA per i vettori semantici (serve NVIDIA Container Toolkit).
+# I vettori sulla scheda richiedono l'eseguibile scandaglio-cuda: compilarlo sul
+# computer con ./dist.sh (CUDA Toolkit) e usare l'immagine docker/Dockerfile.cuda
+# con gli eseguibili di dist/ (nel .env: SCANDAGLIO_DOCKERFILE=docker/Dockerfile.cuda
+# e SCANDAGLIO_BIN=./scandaglio). Con l'immagine di serie si usa il processore.
+services:
+  admin:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility, compute]

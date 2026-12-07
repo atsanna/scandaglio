@@ -1,0 +1,10 @@
+# Scheda grafica NVIDIA anche per Ollama (insieme a docker-compose.ollama.yml).
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

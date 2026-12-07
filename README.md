@@ -150,7 +150,7 @@ la chiede due volte senza mostrarla (o la legge da una riga di stdin, per gli
 script; almeno 10 caratteri) e salva solo la sua impronta Argon2id nel file
 `admin-password` della cartella dei dati, leggibile dal solo proprietario;
 `scandaglio password --rimuovi` la toglie. Con Docker:
-`docker compose exec admin ./scandaglio password`. Con la password, ogni pagina
+`docker compose exec admin /opt/scandaglio/entrypoint.sh password`. Con la password, ogni pagina
 chiede l'accesso: la sessione vale `admin.session_hours` ore (12 di serie) in un
 cookie `HttpOnly` e `SameSite=Strict` (`Secure` in HTTPS), «Esci» la chiude,
 cambiare la password chiude tutte le sessioni; dal terzo tentativo sbagliato ci
@@ -185,7 +185,7 @@ riaccende nello stesso giorno. L'ultimo giorno di avvio di ogni lavoro sta in
 `data/pianificazione.json`. Nessun cron di sistema da configurare.
 
 Dietro un proxy che la serve sotto il sito pubblico (per esempio Traefik su
-`/admin`, vedi «Docker e Traefik») si imposta `admin.base_path = "/admin"`:
+`/admin`, vedi «Avvio con Docker») si imposta `admin.base_path = "/admin"`:
 l'amministrazione aggiunge il prefisso ai suoi link e ai rinvii.
 `admin.public_url` è l'indirizzo del sito pubblico per i link alle copie cache.
 
@@ -463,39 +463,44 @@ simili vicini, citata come «Mappe · OpenStreetMap» con il link alla mappa):
 così a «bar vittoria nocera inferiore» la risposta dice dov'è il bar anche se
 nessuna pagina web dell'indice ne parla.
 
-## Docker e Traefik
+## Avvio con Docker
 
-`docker-compose.yml` avvia Scandaglio dietro un Traefik già installato (rete
-esterna `web`, certificati del file provider). Nome del sito e reti ammesse
-all'amministrazione si scelgono in un file `.env` accanto al compose (escluso da
-git): copiare `.env.example` e cambiare `SCANDAGLIO_HOST`,
-`SCANDAGLIO_ADMIN_ALLOW`, `SCANDAGLIO_URL` e `OLLAMA_MODEL`.
-
-| Servizio | Cosa fa |
-|---|---|
-| `search` | ricerca pubblica su `https://$SCANDAGLIO_HOST` (http rinvia a https) |
-| `admin` | amministrazione su `https://$SCANDAGLIO_HOST/admin`, raggiungibile solo dalla macchina, da Docker e dalle reti in `SCANDAGLIO_ADMIN_ALLOW` (ipAllowList di Traefik; di serie 127.0.0.1, 10/8, 172.16/12, 192.168/16); riceve la scheda grafica per i vettori |
-| `ollama` | modello locale per la panoramica AI, con la scheda grafica, solo sulla rete interna |
-| `ollama-pull` | alla prima partenza scarica il modello (`OLLAMA_MODEL`, predefinito `qwen3:4b-instruct`, che risponde senza ragionare prima ed entra in una scheda da 6 GB con la cache compatta (`OLLAMA_KV_CACHE_TYPE=q8_0`)) ed esce |
-
-Eseguibile, configurazione e dati non sono nell'immagine: `./dist` è montata in
-`/app` (i modelli di Ollama in `dist/ollama`). L'immagine (`docker/Dockerfile`) è
-Ubuntu 24.04 con il runtime CUDA, così `scandaglio-cuda` calcola i vettori sulla
-scheda grafica anche nel container. I container girano con l'utente 1000, come i
-file di `dist/`.
-
-I container usano `dist/scandaglio.docker.toml`, creato da `docker/prepara.py`
-come copia di `scandaglio.toml` con: server e amministrazione su 0.0.0.0,
-`server.trust_proxy = true` (il limite per IP legge X-Forwarded-For di Traefik),
-`admin.base_path = "/admin"`, `admin.public_url`, e la panoramica AI sul modello
-locale (`ai.provider = "openai"`, `ai.base_url = "http://ollama:11434/v1"`; la
-chiave Anthropic non viene copiata). Le modifiche fatte dall'amministrazione nel
-container vanno in quel file; `prepara.py --forza` lo rifà da capo.
+Serve solo Docker (con Compose v2): l'immagine compila Scandaglio da sé.
 
 ```bash
-./dist.sh
-python3 docker/prepara.py
-docker compose up -d
+cp .env.example .env          # facoltativo: porte, indirizzo, parti aggiuntive
+docker compose up -d          # la prima volta compila l'immagine (qualche minuto)
+docker compose exec admin /opt/scandaglio/entrypoint.sh password   # password dell'amministrazione
+```
+
+- **Ricerca** su <http://localhost:8077>, **amministrazione** su
+  <http://127.0.0.1:8078> (solo da questa macchina; finché la password non c'è
+  mostra come impostarla).
+- **Configurazione e dati** stanno in `./dist`: al primo avvio si creano
+  `scandaglio.toml`, `seeds.txt` e `scandaglio.docker.toml` (la configurazione dei
+  container, fatta da `docker/prepara.py`); le modifiche fatte
+  dall'amministrazione vanno in quest'ultimo.
+- **Primi passi**, dall'amministrazione (Crawl e indice) o da riga di comando:
+  `docker compose exec admin /opt/scandaglio/entrypoint.sh modello` (modelli
+  semantici), poi «Avvia crawl» con «Poi ricostruisci l'indice». Finché non c'è un
+  indice la ricerca risponde con zero pagine.
+- I container girano con l'utente 1000 (`UID`/`GID` nel `.env` per cambiarlo),
+  come i file di `dist/`.
+
+**Parti facoltative**, da aggiungere con `-f` o una volta per tutte con
+`COMPOSE_FILE` nel `.env` (file separati da `:`):
+
+| File | Cosa aggiunge |
+|---|---|
+| `docker-compose.ollama.yml` | Ollama col modello locale per la panoramica AI (`OLLAMA_MODEL`, predefinito `qwen3:4b-instruct`, scaricato al primo avvio), sul processore |
+| `docker-compose.gpu.yml` | scheda grafica NVIDIA per i vettori (serve NVIDIA Container Toolkit). I vettori sulla scheda usano `scandaglio-cuda`: compilarlo sul computer con `./dist.sh` (CUDA Toolkit) e usare `SCANDAGLIO_DOCKERFILE=docker/Dockerfile.cuda` con `SCANDAGLIO_BIN=./scandaglio` (gli eseguibili di `dist/`); con l'immagine di serie si usa il processore |
+| `docker-compose.ollama-gpu.yml` | scheda grafica anche per Ollama, insieme a `docker-compose.ollama.yml` |
+| `docker-compose.traefik.yml` | dietro un Traefik già installato (rete esterna `web`, certificati del file provider): ricerca su `https://$SCANDAGLIO_HOST`, amministrazione su `/admin` solo dalle reti in `SCANDAGLIO_ADMIN_ALLOW`; le porte non si pubblicano più e l'IP di chi cerca arriva da X-Forwarded-For |
+
+Per esempio, tutto insieme:
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.ollama.yml:docker-compose.gpu.yml:docker-compose.ollama-gpu.yml:docker-compose.traefik.yml
 ```
 
 Non far girare insieme l'amministrazione del container e quella avviata a mano

@@ -1,0 +1,8 @@
+# Docker riceve solo ciò che serve a compilare: niente dati, compilazioni o file locali.
+target
+dist
+mockups
+.git
+.claude
+.env
+*.log

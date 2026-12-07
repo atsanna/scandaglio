@@ -1,0 +1,44 @@
+# Modello locale per la panoramica AI (Ollama), sul processore. Con la scheda
+# grafica aggiungere anche docker-compose.ollama-gpu.yml. Il modello si sceglie
+# con OLLAMA_MODEL (predefinito qwen3:4b-instruct) e si scarica al primo avvio.
+services:
+  search:
+    environment:
+      SCANDAGLIO_AI: ollama
+  admin:
+    environment:
+      SCANDAGLIO_AI: ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /ollama
+      OLLAMA_MODELS: /ollama/models
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      # Cache compatta: modello e contesto stanno in una scheda da 6 GB.
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: q8_0
+      OLLAMA_KEEP_ALIVE: 10m
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 20
+    volumes:
+      - ./dist/ollama:/ollama
+    restart: unless-stopped
+
+  # Scarica il modello alla prima partenza (poi non fa niente ed esce).
+  ollama-pull:
+    image: ollama/ollama:latest
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /ollama
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen3:4b-instruct}"]
+    volumes:
+      - ./dist/ollama:/ollama
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
