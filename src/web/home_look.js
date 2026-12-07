@@ -25,5 +25,11 @@ if (lookBtn && look) {
     document.dispatchEvent(new Event('scandaglio-theme'));
     save('th=' + encodeURIComponent(v));
   });
+  // Lingua: si salva e la pagina si ricarica nella lingua scelta (il pannello resta aperto).
+  const lui = look.querySelector('#lui');
+  if (lui) lui.onchange = () => save('ui=' + encodeURIComponent(lui.value)).then(() => {
+    sessionStorage.setItem('scandaglio-look', '1');
+    location.reload();
+  });
   if (sessionStorage.getItem('scandaglio-look')) { sessionStorage.removeItem('scandaglio-look'); open(true); }
 }

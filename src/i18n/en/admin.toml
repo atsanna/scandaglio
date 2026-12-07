@@ -434,6 +434,7 @@ max_lang_share = "Maximum share of a single language among archived pages (0 to 
 favor_langs = 'Languages to visit first, as two-letter codes: ["it"], ["it", "fr"]. Still subject to the quota above.'
 suggest = 'Sites or pages suggested for indexing, like an indexing request. At every crawl start: the suggested page is fetched, or fetched again if already archived; the site jumps ahead of all others and its internal links are followed (up to max_per_host pages); the language quota does not apply, and the crawl continues on suggested sites even when max_pages is reached. Example: suggest = ["https://www.example.com/", "https://www.other-site.org/new-page"]'
 user_agent = "How the crawler introduces itself to sites (User-Agent header). The first word is the name looked up in robots.txt rules."
+allow_private_hosts = "Also fetch addresses on the internal network (localhost, 10.x, 192.168.x, .local names…). Off: links and suggestions pointing to the internal network are dropped, so nobody can get pages of the administration, the router or other internal services into the index. Turn on only to index your own network on purpose."
 timeout_secs = "Maximum time to fetch a page, in seconds."
 max_crawl_delay_secs = "Maximum pause granted to the robots.txt Crawl-delay, in seconds."
 max_page_kb = "Maximum size of an HTML page and of a document (PDF, DOCX, ODT), in KB."

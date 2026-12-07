@@ -279,8 +279,10 @@ async fn serve(app: Arc<AppState>, headers: &HeaderMap, name: String, path: Stri
                     (header::CONTENT_TYPE, mime),
                     // La barra dipende da lingua e tema: le pagine HTML solo nella cache del browser.
                     (header::CACHE_CONTROL, if html { "private, max-age=3600".into() } else { "public, max-age=86400".into() }),
-                    // Solo ciò che sta nel file: nessuna richiesta verso altri siti.
-                    (header::CONTENT_SECURITY_POLICY, "default-src 'self' 'unsafe-inline' data:; connect-src 'self'; frame-ancestors 'self'".into()),
+                    // Solo ciò che sta nel file, e in una sandbox: niente script (un file ZIM
+                    // potrebbe contenerne) e un'origine a parte, così una voce non può leggere
+                    // i cookie né aprire pagine dell'amministrazione sullo stesso sito.
+                    (header::CONTENT_SECURITY_POLICY, "default-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; sandbox allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation".into()),
                 ],
                 bytes,
             )

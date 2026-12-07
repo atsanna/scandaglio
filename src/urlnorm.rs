@@ -56,6 +56,10 @@ fn clean(u: &mut Url) -> Option<()> {
         return None;
     }
     u.host_str()?;
+    // Niente indirizzi della rete interna (127.0.0.1, 192.168.x, localhost…): vedi netguard.
+    if !crate::netguard::url_allowed(u) {
+        return None;
+    }
     u.set_fragment(None);
     if u.query().is_some() {
         let pairs: Vec<(String, String)> = u

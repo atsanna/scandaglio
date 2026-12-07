@@ -50,17 +50,24 @@ fn look_panel(prefs: &Prefs) -> String {
         })
         .collect();
     let th = prefs.theme.as_deref().unwrap_or("");
+    // Lingua dell'interfaccia: automatica (dal browser) o una dei cataloghi, ciascuna col suo nome.
+    let cur = prefs.ui.as_deref().unwrap_or("");
+    let mut langs = format!(r#"<option value=""{}>{}</option>"#, if cur.is_empty() { " selected" } else { "" }, esc(l.t("settings.ui_auto")));
+    for (code, name) in crate::i18n::available() {
+        langs.push_str(&format!(r#"<option value="{c}" lang="{c}"{}>{}</option>"#, if code == cur { " selected" } else { "" }, esc(name), c = esc(code)));
+    }
     let theme: String = [("", "settings.theme_system"), ("light", "settings.theme_light"), ("dark", "settings.theme_dark")]
         .iter()
         .map(|(v, k)| format!(r#"<label><input type="radio" name="lth" value="{v}"{}> {}</label>"#, if *v == th { " checked" } else { "" }, esc(l.t(k))))
         .collect();
     format!(
         r#"<div class="look" id="look" role="dialog" aria-label="{}" hidden><div class="lk-top"><h3>{}</h3><button class="lk-x" type="button" aria-label="×">×</button></div>
-<p class="lk-h">{}</p><div class="lk-fx">{fx}</div><p class="lk-h">{}</p><div class="lk-th">{theme}</div><p class="lk-more"><a href="/impostazioni">{}</a></p></div>"#,
+<p class="lk-h">{}</p><div class="lk-fx">{fx}</div><div class="lk-row"><div><p class="lk-h">{}</p><div class="lk-th">{theme}</div></div><div><p class="lk-h"><label for="lui">{}</label></p><select id="lui" name="lui">{langs}</select></div></div><p class="lk-more"><a href="/impostazioni">{}</a></p></div>"#,
         esc(l.t("home.look_title")),
         esc(l.t("home.look_title")),
         esc(l.t("home.look_fx")),
         esc(l.t("home.look_theme")),
+        esc(l.t("settings.ui_lang")),
         esc(l.t("home.look_more")),
     )
 }

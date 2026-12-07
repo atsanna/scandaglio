@@ -483,6 +483,8 @@ aside .panel.aio-side{position:static}
 .lk-fx b{display:flex;gap:5px;align-items:center;font-size:13px}
 .lk-fx span{color:var(--muted);font-size:11.5px;line-height:1.3}
 .lk-th{display:flex;gap:16px;font-size:13.5px}
+.lk-row{display:flex;flex-wrap:wrap;gap:6px 36px;align-items:flex-start}
+.lk-row select{font:inherit;font-size:13.5px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .lk-th label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 .lk-more{margin:12px 0 0;font-size:13px}
 @media (max-width:640px){.lk-fx{grid-template-columns:repeat(2,1fr)}}

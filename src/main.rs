@@ -9,6 +9,7 @@
 //!   scandaglio valuta   misura l'ordinamento sull'insieme di prova
 
 mod admin;
+mod netguard;
 mod backup;
 mod ai;
 mod answers;

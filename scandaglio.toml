@@ -60,6 +60,12 @@ suggest = []
 # parola è il nome cercato nelle regole di robots.txt.
 user_agent = "ScandaglioBot/0.1 (motore di ricerca sperimentale)"
 
+# Scarica anche indirizzi della rete interna (localhost, 10.x, 192.168.x, nomi
+# .local…). Spento: link e segnalazioni verso la rete interna si scartano, così
+# nessuno può far finire nell'indice pagine dell'amministrazione, del router o di
+# altri servizi interni. Da accendere solo per indicizzare apposta la propria rete.
+allow_private_hosts = false
+
 # Tempo massimo per scaricare una pagina, in secondi.
 timeout_secs = 20
 

@@ -10,6 +10,8 @@ use std::path::PathBuf;
 #[derive(Deserialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct CrawlSection {
+    /// Scarica anche indirizzi della rete interna (netguard): spento di serie.
+    pub allow_private_hosts: bool,
     pub seeds: PathBuf,
     pub max_pages: usize,
     pub max_per_host: usize,

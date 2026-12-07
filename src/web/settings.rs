@@ -186,6 +186,8 @@ pub(crate) async fn settings_save(Query(s): Query<SaveSettings>) -> Response {
 pub(crate) struct Look {
     fx: Option<String>,
     th: Option<String>,
+    /// Lingua dell'interfaccia (vuota = automatica, dal browser).
+    ui: Option<String>,
 }
 
 /// Dal pannellino della home: cambia solo effetto e tema, il resto delle
@@ -197,6 +199,10 @@ pub(crate) async fn look(headers: HeaderMap, Query(q): Query<Look>) -> Response 
     }
     if let Some(th) = q.th {
         prefs.theme = super::prefs::theme_pref(&th);
+    }
+    if let Some(ui) = q.ui {
+        // Solo una lingua di cui c'è il catalogo; vuota = quella del browser.
+        prefs.ui = crate::i18n::available().into_iter().map(|(c, _)| c).find(|c| *c == ui.trim()).map(str::to_string);
     }
     ([(header::SET_COOKIE, prefs.to_cookie())], axum::http::StatusCode::NO_CONTENT).into_response()
 }

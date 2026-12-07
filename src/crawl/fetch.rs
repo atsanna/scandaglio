@@ -22,7 +22,7 @@ pub(crate) fn build_client() -> Result<reqwest::Client> {
         HeaderValue::from_static("text/html,application/xhtml+xml;q=0.9,*/*;q=0.1"),
     );
     let cfg = crate::config::current();
-    Ok(reqwest::Client::builder()
+    Ok(crate::netguard::guard(reqwest::Client::builder())
         .user_agent(cfg.crawl.user_agent.as_str())
         .default_headers(headers)
         .timeout(Duration::from_secs(cfg.crawl.timeout_secs.max(1)))
@@ -30,6 +30,8 @@ pub(crate) fn build_client() -> Result<reqwest::Client> {
         .redirect(reqwest::redirect::Policy::custom(|a| {
             if a.previous().len() >= 5 {
                 a.error("troppi reindirizzamenti")
+            } else if !crate::netguard::url_allowed(a.url()) {
+                a.error("reindirizzamento verso la rete interna")
             } else if is_downgrade(a.previous().last(), a.url()) {
                 // Da https a http sullo stesso sito: ci si ferma e si prova https (vedi fetch_page).
                 a.stop()

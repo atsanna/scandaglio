@@ -55,7 +55,11 @@ fn modified(p: &Path) -> Option<SystemTime> {
 impl AppState {
     pub fn open(data: &Path, config_path: Option<PathBuf>) -> Result<Arc<Self>> {
         let engine = open_engine(data)?;
-        let http = reqwest::Client::builder().user_agent(crate::crawl::user_agent()).build()?;
+        // Le miniature scaricano immagini indicate dalle pagine: niente rete interna (netguard).
+        let http = crate::netguard::guard(reqwest::Client::builder())
+            .user_agent(crate::crawl::user_agent())
+            .redirect(reqwest::redirect::Policy::custom(|a| if a.previous().len() >= 5 || !crate::netguard::url_allowed(a.url()) { a.stop() } else { a.follow() }))
+            .build()?;
         Ok(Arc::new(AppState { engine: RwLock::new(Arc::new(engine)), data: data.to_path_buf(), config_path, http, ai_state: Default::default(), cache: Default::default(), limits: Default::default(), bangs: RwLock::new(Arc::new(crate::bangs::map(data))), profiles: RwLock::new(Arc::new(load_profiles(data))) }))
     }
 

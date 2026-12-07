@@ -443,6 +443,7 @@ max_lang_share = "Quota massima di una sola lingua sulle pagine archiviate (da 0
 favor_langs = 'Lingue da visitare per prime, con il codice a due lettere: ["it"], ["it", "fr"]. Restano soggette alla quota qui sopra.'
 suggest = """Siti o pagine segnalati per l'indicizzazione, come in una richiesta di indicizzazione. A ogni avvio del crawl: - la pagina segnalata viene scaricata, o riscaricata se è già in archivio; - il sito passa davanti a tutti e se ne seguono i link interni (fino a max_per_host pagine); - non vale la quota per lingua, e il crawl continua sui siti segnalati anche quando max_pages è raggiunto. Esempio: suggest = [ "https://www.esempio.it/", "https://www.altro-sito.org/pagina-nuova", ]"""
 user_agent = "Come si presenta il crawler ai siti (intestazione User-Agent). La prima parola è il nome cercato nelle regole di robots.txt."
+allow_private_hosts = "Scarica anche indirizzi della rete interna (localhost, 10.x, 192.168.x, nomi .local…). Spento: link e segnalazioni verso la rete interna si scartano, così nessuno può far finire nell'indice pagine dell'amministrazione, del router o di altri servizi interni. Da accendere solo per indicizzare apposta la propria rete."
 timeout_secs = "Tempo massimo per scaricare una pagina, in secondi."
 max_crawl_delay_secs = "Pausa massima concessa al Crawl-delay di robots.txt, in secondi."
 max_page_kb = "Dimensione massima di una pagina HTML e di un documento (PDF, DOCX, ODT), in KB."

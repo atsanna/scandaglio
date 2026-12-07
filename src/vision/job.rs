@@ -89,6 +89,10 @@ fn image_type_ok(ct: &str) -> bool {
 
 /// Scarica un'immagine entro il limite di byte; None se non si può.
 async fn fetch_one(client: &reqwest::Client, url: &str, max: usize) -> Option<Vec<u8>> {
+    // Niente indirizzi della rete interna scritti come numero (i nomi li controlla la risoluzione).
+    if !url::Url::parse(url).is_ok_and(|u| crate::netguard::url_allowed(&u)) {
+        return None;
+    }
     let mut resp = client.get(url).send().await.ok()?;
     if !resp.status().is_success() || resp.content_length().is_some_and(|n| n as usize > max) {
         return None;
@@ -329,11 +333,11 @@ pub async fn run(data: &Path) -> Result<Summary> {
         let (batch, min_side) = (ic.batch, ic.min_side);
         std::thread::spawn(move || encode_loop(&data, &model, batch, min_side, store, rx, occ_refs, total, stop))
     };
-    let client = reqwest::Client::builder()
+    let client = crate::netguard::guard(reqwest::Client::builder())
         .user_agent(crate::crawl::user_agent())
         .timeout(Duration::from_secs(cfg.crawl.timeout_secs.clamp(5, 60)))
         .connect_timeout(Duration::from_secs(10))
-        .redirect(reqwest::redirect::Policy::limited(5))
+        .redirect(reqwest::redirect::Policy::custom(|a| if a.previous().len() >= 5 || !crate::netguard::url_allowed(a.url()) { a.stop() } else { a.follow() }))
         .default_headers(std::iter::once((reqwest::header::ACCEPT, reqwest::header::HeaderValue::from_static("image/webp,image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.1"))).collect())
         .build()?;
     let mut by_host: HashMap<String, Vec<(u64, String)>> = HashMap::new();

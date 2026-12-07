@@ -73,6 +73,10 @@ fn reply(bytes: Vec<u8>, ct: &str) -> Response {
 }
 
 async fn fetch(client: &reqwest::Client, url: &str) -> Option<(Vec<u8>, &'static str)> {
+    // Niente indirizzi della rete interna scritti come numero (i nomi li controlla la risoluzione).
+    if !url::Url::parse(url).is_ok_and(|u| crate::netguard::url_allowed(&u)) {
+        return None;
+    }
     let mut resp = client.get(url).timeout(Duration::from_secs(10)).send().await.ok()?;
     if !resp.status().is_success() {
         return None;

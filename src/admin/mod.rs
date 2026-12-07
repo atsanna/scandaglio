@@ -198,6 +198,10 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
         .route("/esci", post(auth::logout))
         // Password (se impostata) prima di ogni pagina; blocco se raggiungibile da fuori senza.
         .layer(axum::middleware::from_fn_with_state(state.clone(), auth::guard))
+        // Come il sito pubblico: niente cornici altrui, niente risorse esterne, niente Referer;
+        // e le pagine dell'amministrazione non restano nella cache del browser.
+        .layer(axum::middleware::from_fn(crate::web::security_headers))
+        .layer(axum::middleware::from_fn(no_store))
         .with_state(state.clone());
     let base = base_path();
     let app = if base.is_empty() {
@@ -249,6 +253,13 @@ pub async fn serve(ctx: Context, addr: &str, allow_remote: bool) -> Result<()> {
     // L'indirizzo di chi si collega serve a limitare i tentativi di accesso sbagliati.
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
     Ok(())
+}
+
+/// Pagine dell'amministrazione mai in cache (contengono configurazione e gettoni).
+async fn no_store(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+    let mut r = next.run(req).await;
+    r.headers_mut().entry(axum::http::header::CACHE_CONTROL).or_insert(axum::http::HeaderValue::from_static("no-store"));
+    r
 }
 
 /// Prefisso dei percorsi (admin.base_path), normalizzato: "" oppure "/admin".

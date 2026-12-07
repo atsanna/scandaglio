@@ -40,6 +40,7 @@ mod weather;
 pub use state::{spawn_watcher, AppState};
 pub use util::esc;
 pub(crate) use util::enc;
+pub(crate) use guard::security_headers;
 pub(crate) use util::{fmt_int_l, fmt_signed};
 
 use anyhow::{Context, Result};
