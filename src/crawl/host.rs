@@ -32,6 +32,8 @@ pub(crate) struct HostState {
     pub(crate) lang_counts: HashMap<String, u32>,
     /// Site suggested in the configuration.
     pub(crate) suggested: bool,
+    /// Failed attempts to read robots.txt in this crawl (network or server error).
+    pub(crate) robot_tries: u32,
 }
 
 impl HostState {

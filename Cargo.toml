@@ -1,6 +1,6 @@
 [package]
 name = "scandaglio"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 description = "General-purpose, multilingual web search engine to self-host: polite crawler, index, semantic search, maps and offline content"
 authors = ["Antonio Sanna"]

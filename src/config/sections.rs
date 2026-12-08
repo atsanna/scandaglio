@@ -34,6 +34,10 @@ pub struct CrawlSection {
     pub lang_quota_warmup: usize,
     pub sitemap_max_urls: usize,
     pub sitemap_max_files: usize,
+    pub robots_cache_hours: u64,
+    pub sitemap_every_days: u64,
+    pub unreachable_retries: u32,
+    pub max_pages_per_run: usize,
     pub queue_per_host: usize,
     pub max_frontier: usize,
     pub prefer_recent: bool,
@@ -331,6 +335,7 @@ pub struct AdminSection {
     pub disk_dirs: Vec<String>,
     /// Hours a session stays valid after logging in with the password.
     pub session_hours: u64,
+    pub one_job_at_a_time: bool,
 }
 
 /// `Default` of each section: the one from the example file.

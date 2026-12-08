@@ -90,6 +90,28 @@ lang_quota_warmup = 300
 sitemap_max_urls = 500
 sitemap_max_files = 3
 
+# How long a site's robots.txt read by the crawler stays valid, in hours: a
+# crawl that starts again within this time does not reread it, and starts
+# fetching pages at once instead of first rereading the robots.txt of every
+# known site. 0 = always reread.
+robots_cache_hours = 24
+
+# Days before a site's sitemaps are read again: in between, a restarted crawl
+# does not fetch them again (the addresses found are already in the queue). 0 =
+# at every crawl.
+sitemap_every_days = 7
+
+# Retries for a site that does not answer (network error, timeout, server error)
+# when its robots.txt is read: it is tried again after 10 minutes, then after
+# 20…, before setting its pages aside until the next crawl.
+unreachable_retries = 2
+
+# New pages per crawl: once reached, the crawl ends (after the suggested sites)
+# and the index and vectors are updated, as at the end of every crawl started by
+# the administration or by the schedule. With the daily scheduled crawl the
+# index grows every night instead of waiting for max_pages. 0 = no limit.
+max_pages_per_run = 0
+
 # Addresses kept in reserve per site beyond max_per_host: when a site knows
 # max_per_host + queue_per_host of them, its new links are dropped. Keeps memory
 # and archive bounded with millions of pages.
@@ -762,3 +784,9 @@ disk_dirs = ["ollama"]
 # in the admin-password file of the data folder); without a password the
 # administration is open only on a local address.
 session_hours = 12
+
+# One job at a time: the background jobs (vectors, images, quality, maps,
+# backup) wait for the crawl, index or refresh to end, and vice versa. On
+# machines with little memory it avoids running, for example, a crawl and the
+# vector computation together.
+one_job_at_a_time = false

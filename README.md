@@ -12,7 +12,7 @@ Free software under the [GNU AGPL-3.0-or-later](LICENSE) license: see
 [License](#license) below.
 
 [![CI](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml/badge.svg)](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml)
-Version 1.0.0 · [releases](https://github.com/atsanna/scandaglio/releases)
+Version 1.0.1 · [releases](https://github.com/atsanna/scandaglio/releases)
 
 **Try it:** <https://scandaglio.org>. The demo runs on a modest machine with
 few resources, so answers (the AI overview above all) can be slow.
@@ -126,6 +126,24 @@ Measurements on this computer (i9-9880H, 61 GB of RAM):
 | text quality | 938,000 scores in 1–3 s and 40 MB of memory, from the vectors already computed |
 | reranker on the CPU | 30 results in about 0.8–1 s with 64-token passages, 1.6–2 s with 128 (measured with the CPU already busy) |
 | image vectors | on the CPU 0.25–0.5 s per image, on the graphics card (Quadro RTX 3000) about 20 ms; 1.5 KB per image on disk and in memory (see "Images searched by content") |
+| crawl memory | about 2.6 GB with 1 million stored pages, 2 million queued addresses and 320,000 known sites (measured on a k3s cluster); it grows with known addresses and sites, not with stored pages |
+| search memory | about 2.2 GB at rest per `serve` process at one million pages (index, semantic model and vectors: 368 MB of vectors per million pages) |
+
+**Many pages, little memory.** On a machine with little memory (or in a
+container with a memory limit) set `admin.one_job_at_a_time = true`: the crawl
+(about 2.6 GB at the sizes above) and the vector computation (semantic model and
+index, 1.5–2 GB) then never run together. With `crawl.max_pages_per_run` (for
+example 200000) each crawl stops after that many new pages and the index and
+vectors are updated, so with the daily scheduled crawl the index grows every
+night instead of only when `crawl.max_pages` is reached.
+
+**Restarting a crawl with many known sites.** The crawler keeps the robots.txt
+of each site in the archive for `crawl.robots_cache_hours` (24) and reads the
+sitemaps again only every `crawl.sitemap_every_days` (7): a crawl that starts
+again begins fetching pages at once. Sites still to get to know use at most half
+of `crawl.concurrency`, and a site that does not answer is retried after 10,
+then 20 minutes (`crawl.unreachable_retries`) before its pages are set aside
+until the next crawl.
 
 ## Configuration
 

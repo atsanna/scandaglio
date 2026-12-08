@@ -452,6 +452,10 @@ max_text_chars = "Caratteri di testo conservati al massimo per pagina, e minimo 
 max_links_per_page = "Link e immagini letti al massimo da ogni pagina."
 lang_quota_warmup = "La quota per lingua scatta dopo questo numero di pagine archiviate."
 sitemap_max_urls = "Indirizzi letti al massimo dalle sitemap di un sito, e file sitemap per sito."
+robots_cache_hours = "Per quante ore resta valido il robots.txt di un sito letto dal crawler: un crawl che riparte entro questo tempo non lo rilegge, e comincia subito a scaricare pagine invece di rileggere prima il robots.txt di tutti i siti noti. 0 = rileggerlo sempre."
+sitemap_every_days = "Giorni prima di rileggere le sitemap di un sito: nel frattempo un crawl che riparte non le riscarica (gli indirizzi trovati sono già in coda). 0 = a ogni crawl."
+unreachable_retries = "Nuovi tentativi per un sito che non risponde (errore di rete, timeout, errore del server) alla lettura del robots.txt: si riprova dopo 10 minuti, poi dopo 20…, prima di mettere da parte le sue pagine fino al crawl successivo."
+max_pages_per_run = "Pagine nuove per ogni crawl: raggiunto il numero, il crawl finisce (dopo i siti segnalati) e si aggiornano indice e vettori, come alla fine di ogni crawl avviato dall'amministrazione o dalla pianificazione. Con il crawl pianificato ogni giorno l'indice cresce ogni notte invece di aspettare max_pages. 0 = nessun limite."
 queue_per_host = "Indirizzi da tenere in serbo per sito oltre a max_per_host: quando un sito ne conosce max_per_host + queue_per_host, i suoi link nuovi si scartano. Tiene limitati memoria e archivio quando le pagine sono milioni."
 max_frontier = "Indirizzi in coda al massimo in tutto (tutti i siti): oltre, i link nuovi si scartano, salvo quelli dei siti segnalati. Senza questo limite, con centinaia di migliaia di siti la coda arriva a decine di milioni di indirizzi."
 prefer_recent = "Pagine più recenti per prime: sitemap ordinate per data (lastmod, prima quelle delle notizie), e in coda le pagine con una data (nell'indirizzo, /2024/05/31/, o dalla sitemap e dai feed) davanti alle più vecchie."
@@ -583,6 +587,7 @@ copyright = "Riga del copyright nel piè di pagina di tutte le pagine, per esemp
 [admin.cfg.admin]
 disk_dirs = "Cartelle in più di cui la Panoramica mostra la dimensione accanto ai dati, relative alla cartella della configurazione (per esempio ollama, con i modelli del docker-compose) o assolute."
 session_hours = "Ore di validità della sessione dopo l'accesso con la password. La password si imposta da riga di comando con scandaglio password (resta solo la sua impronta, nel file admin-password della cartella dei dati); senza password l'amministrazione è aperta solo su un indirizzo locale."
+one_job_at_a_time = "Un lavoro alla volta: i lavori in background (vettori, immagini, qualità, mappe, backup) aspettano che finiscano crawl, indice o aggiornamento, e viceversa. Sulle macchine con poca memoria evita di far girare insieme, per esempio, un crawl e il calcolo dei vettori."
 addr = "Servizio di amministrazione (scandaglio admin): dati dell'indice, statistiche, pesi dei siti, segnalazioni, avvio di crawl e indicizzazione. È un servizio a parte, senza password: va tenuto su un indirizzo locale. Per usarlo da un altro computer meglio un tunnel SSH o una VPN che esporlo."
 allow_remote = "Permette un indirizzo non locale. Lascialo a false se non sai di averne bisogno."
 auto_crawl_suggestions = "Approvare una segnalazione avvia da sé un crawl (o la passa a quello in corso) e poi aggiorna l'indice con le sole pagine nuove, senza ricostruirlo."

@@ -63,6 +63,9 @@ pub enum DbMsg {
     /// Renewal of a full site: page `id` (date `date`) was stored; if the site
     /// exceeds `cap` pages, its oldest dated page is removed.
     Renew { id: i64, host: String, date: i64, cap: usize },
+    /// robots.txt of a site read now, as (kind, text) (see the robots table), and/or
+    /// its sitemaps read now (`sitemaps`).
+    Robots { host: String, robots: Option<(i64, Option<Vec<u8>>)>, sitemaps: bool },
 }
 
 /// Text compressed with zstd, for the store.
@@ -195,6 +198,11 @@ pub fn open(path: &Path) -> Result<Connection> {
          CREATE INDEX IF NOT EXISTS pages_fetched ON pages(fetched_at);
          CREATE INDEX IF NOT EXISTS pages_lang ON pages(url_id, lang, fetched_at);
          CREATE TABLE IF NOT EXISTS skips(url_id INTEGER PRIMARY KEY, reason TEXT NOT NULL, at INTEGER NOT NULL);
+         -- robots.txt read by the crawler (kind 0: text in body, 1: none, everything allowed;
+         -- 2: server error, site closed) and when its sitemaps were last read: a crawl that
+         -- starts again does not reread them (crawl.robots_cache_hours, sitemap_every_days).
+         CREATE TABLE IF NOT EXISTS robots(host TEXT PRIMARY KEY, fetched_at INTEGER NOT NULL, kind INTEGER NOT NULL,
+             body BLOB, sitemaps_at INTEGER NOT NULL DEFAULT 0);
          CREATE INDEX IF NOT EXISTS pages_failing ON pages(fail_count) WHERE fail_count > 0;
          CREATE INDEX IF NOT EXISTS pages_trackers ON pages(trackers, tracker_hosts) WHERE trackers >= 0;
          CREATE INDEX IF NOT EXISTS urls_origin ON urls(origin) WHERE origin IS NOT NULL;",
@@ -291,6 +299,25 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
         DbMsg::HostOk { host } => {
             tx.prepare_cached("DELETE FROM host_health WHERE host = ?1 AND status = 'osservato'")?.execute(params![host])?;
         }
+        DbMsg::Robots { host, robots, sitemaps } => {
+            let now = chrono::Utc::now().timestamp();
+            let sitemaps_at = if sitemaps { now } else { 0 };
+            match robots {
+                // The sitemap date is kept when only robots.txt was reread.
+                Some((kind, body)) => {
+                    tx.prepare_cached(
+                        "INSERT INTO robots(host, fetched_at, kind, body, sitemaps_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                         ON CONFLICT(host) DO UPDATE SET fetched_at = ?2, kind = ?3, body = ?4,
+                         sitemaps_at = CASE WHEN ?5 > 0 THEN ?5 ELSE robots.sitemaps_at END",
+                    )?
+                    .execute(params![host, now, kind, body, sitemaps_at])?;
+                }
+                None if sitemaps => {
+                    tx.prepare_cached("UPDATE robots SET sitemaps_at = ?1 WHERE host = ?2")?.execute(params![now, host])?;
+                }
+                None => {}
+            }
+        }
         DbMsg::Feed { url, host } => {
             tx.prepare_cached("INSERT OR IGNORE INTO feeds(url, host, found) VALUES (?1, ?2, ?3)")?
                 .execute(params![url, host, chrono::Utc::now().timestamp()])?;
@@ -359,6 +386,30 @@ fn apply(tx: &rusqlite::Transaction, m: DbMsg) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn robots_kept_with_their_sitemap_date() {
+        let dir = std::env::temp_dir().join(format!("scandaglio-robots-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("crawl.db");
+        let _ = std::fs::remove_file(&path);
+        let mut conn = open(&path).unwrap();
+        let get = |c: &rusqlite::Connection| -> (i64, Option<Vec<u8>>, i64) {
+            c.query_row("SELECT kind, body, sitemaps_at FROM robots WHERE host = 'a.it'", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+        };
+        let mut send = |m: DbMsg| {
+            let tx = conn.transaction().unwrap();
+            apply(&tx, m).unwrap();
+            tx.commit().unwrap();
+        };
+        send(DbMsg::Robots { host: "a.it".into(), robots: Some((0, Some(b"User-agent: *".to_vec()))), sitemaps: true });
+        send(DbMsg::Robots { host: "a.it".into(), robots: Some((1, None)), sitemaps: false });
+        let conn = open(&path).unwrap();
+        let (kind, body, sitemaps_at) = get(&conn);
+        assert_eq!((kind, body), (1, None));
+        assert!(sitemaps_at > 0, "rereading robots.txt keeps the sitemap date");
+    }
+
     use super::*;
 
     /// A store from a previous version (without the tracker columns) is upgraded

@@ -28,6 +28,7 @@ impl Crawler {
             lang_counts: HashMap::new(),
             known: 0,
             suggested: false,
+            robot_tries: 0,
         })
     }
 

@@ -56,6 +56,7 @@ pub(crate) fn prepare(
         frontier: 0,
         errors: 0,
         renewals: HashMap::new(),
+        robots_wait: std::collections::VecDeque::new(),
         archive,
         trackers: None,
         cfg,

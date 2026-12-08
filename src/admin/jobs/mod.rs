@@ -56,6 +56,14 @@ pub struct Finished {
     log: PathBuf,
 }
 
+/// A chained job waiting for its lane (and, with admin.one_job_at_a_time, for the other one).
+struct Pending {
+    lane: Lane,
+    label: &'static str,
+    args: Vec<String>,
+    then: Then,
+}
+
 #[derive(Default)]
 pub struct Jobs {
     main: Option<Running>,
@@ -63,6 +71,13 @@ pub struct Jobs {
     history: Vec<Finished>,
     /// Suggestion approved while another job was running: crawl as soon as possible.
     pending_suggest: bool,
+    /// Chained jobs (index after a crawl, vectors after the index) not started yet.
+    pending: Vec<Pending>,
+}
+
+/// admin.one_job_at_a_time: background jobs and crawl/index/refresh never run together.
+fn one_at_a_time() -> bool {
+    crate::config::current().admin.one_job_at_a_time
 }
 
 /// What happened after a suggestion was approved (key in admin.msg).
@@ -132,7 +147,7 @@ impl Jobs {
 
     /// Is a job running on the lane?
     pub(crate) fn busy(&mut self, lane: Lane) -> bool {
-        self.slot(lane).is_some()
+        self.slot(lane).is_some() || (one_at_a_time() && (self.main.is_some() || self.background.is_some()))
     }
 
     fn slot(&mut self, lane: Lane) -> &mut Option<Running> {
@@ -144,6 +159,7 @@ impl Jobs {
 
     pub(crate) fn spawn(&mut self, ctx: &Context, lane: Lane, label: &'static str, args: &[String], then: Then) -> Result<()> {
         anyhow::ensure!(self.slot(lane).is_none(), "a job is already running in this lane");
+        anyhow::ensure!(!(one_at_a_time() && (self.main.is_some() || self.background.is_some())), "a job is already running (admin.one_job_at_a_time)");
         let logs = ctx.data.join("logs");
         std::fs::create_dir_all(&logs)?;
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
@@ -187,18 +203,36 @@ impl Jobs {
                 continue;
             }
             let next = match r.then {
-                Then::Index => self.spawn(ctx, Lane::Main, "index", &["index".into()], Then::Vectors),
-                Then::IndexAdd => self.spawn(ctx, Lane::Main, "index_add", &["index".into(), "--new".into()], Then::Vectors),
-                Then::Vectors if vectors_wanted(ctx) && self.background.is_none() => {
-                    self.spawn(ctx, Lane::Background, "vectors", &["vectors".into()], Then::Nothing)
-                }
-                _ => Ok(()),
+                Then::Index => Some(Pending { lane: Lane::Main, label: "index", args: vec!["index".into()], then: Then::Vectors }),
+                Then::IndexAdd => Some(Pending { lane: Lane::Main, label: "index_add", args: vec!["index".into(), "--new".into()], then: Then::Vectors }),
+                Then::Vectors if vectors_wanted(ctx) => Some(Pending { lane: Lane::Background, label: "vectors", args: vec!["vectors".into()], then: Then::Nothing }),
+                _ => None,
             };
-            if let Err(e) = next {
+            // Chained jobs start at once, or as soon as the lanes allow it.
+            if let Some(p) = next {
+                if !self.pending.iter().any(|q| q.label == p.label) {
+                    self.pending.push(p);
+                }
+            }
+        }
+        let mut i = 0;
+        while i < self.pending.len() {
+            let lane = self.pending[i].lane;
+            // Vectors already running in the background: a second computation is not needed.
+            if self.pending[i].label == "vectors" && self.label(Lane::Background) == Some("vectors") {
+                self.pending.remove(i);
+                continue;
+            }
+            if self.busy(lane) {
+                i += 1;
+                continue;
+            }
+            let p = self.pending.remove(i);
+            if let Err(e) = self.spawn(ctx, p.lane, p.label, &p.args, p.then) {
                 tracing::warn!("chained job not started: {e}");
             }
         }
-        if self.pending_suggest && self.main.is_none() {
+        if self.pending_suggest && self.pending.is_empty() && !self.busy(Lane::Main) {
             self.pending_suggest = false;
             if let Err(e) = self.start_suggest_crawl(ctx) {
                 tracing::warn!("suggestions crawl not started: {e}");

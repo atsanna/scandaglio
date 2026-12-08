@@ -96,23 +96,53 @@ pub(crate) async fn read_capped(mut resp: reqwest::Response, cap: usize) -> Resu
 }
 
 pub(crate) async fn fetch_robots(client: reqwest::Client, origin: String) -> (Option<Robot>, bool) {
+    let r = fetch_robots_raw(&client, &origin).await;
+    (r.robot(), r.reachable())
+}
+
+/// Kinds of robots.txt answer, as stored in the robots table.
+pub(crate) const ROBOTS_TEXT: i64 = 0;
+pub(crate) const ROBOTS_NONE: i64 = 1;
+pub(crate) const ROBOTS_CLOSED: i64 = 2;
+
+/// A robots.txt answer: `kind` None when the site did not answer at all
+/// (network error or timeout), which is worth retrying later.
+pub(crate) struct RobotsFetch {
+    pub(crate) kind: Option<i64>,
+    pub(crate) body: Option<Vec<u8>>,
+}
+
+impl RobotsFetch {
+    pub(crate) fn reachable(&self) -> bool {
+        matches!(self.kind, Some(ROBOTS_TEXT | ROBOTS_NONE))
+    }
+    /// The rules for our crawler (None: everything allowed, or site not reachable).
+    pub(crate) fn robot(&self) -> Option<Robot> {
+        match (self.kind, &self.body) {
+            (Some(ROBOTS_TEXT), Some(b)) => Robot::new(crate::config::current().crawl.robots_agent(), b).ok(),
+            _ => None,
+        }
+    }
+}
+
+pub(crate) async fn fetch_robots_raw(client: &reqwest::Client, origin: &str) -> RobotsFetch {
     let url = format!("{origin}/robots.txt");
     let resp = match send_retry(client.get(&url).timeout(Duration::from_secs(15))).await {
         Ok(r) => r,
-        Err(_) => return (None, false),
+        Err(_) => return RobotsFetch { kind: None, body: None },
     };
     let status = resp.status();
     if status.is_success() {
         match read_capped(resp, 512 * 1024).await {
-            Ok(b) => (Robot::new(crate::config::current().crawl.robots_agent(), &b).ok(), true),
-            Err(_) => (None, true),
+            Ok(b) => RobotsFetch { kind: Some(ROBOTS_TEXT), body: Some(b) },
+            Err(_) => RobotsFetch { kind: Some(ROBOTS_NONE), body: None },
         }
     } else if status.is_server_error() {
         // Server error: to be safe, the site is treated as closed.
-        (None, false)
+        RobotsFetch { kind: Some(ROBOTS_CLOSED), body: None }
     } else {
         // 4xx: no robots.txt, everything allowed.
-        (None, true)
+        RobotsFetch { kind: Some(ROBOTS_NONE), body: None }
     }
 }
 

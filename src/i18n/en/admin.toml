@@ -443,6 +443,10 @@ max_text_chars = "Maximum text characters kept per page, and minimum to index it
 max_links_per_page = "Maximum links and images read from each page."
 lang_quota_warmup = "The language quota starts after this number of archived pages."
 sitemap_max_urls = "Maximum addresses read from a site's sitemaps, and sitemap files per site."
+robots_cache_hours = "How long a site's robots.txt read by the crawler stays valid, in hours: a crawl that starts again within this time does not reread it, and starts fetching pages at once instead of first rereading the robots.txt of every known site. 0 = always reread."
+sitemap_every_days = "Days before a site's sitemaps are read again: in between, a restarted crawl does not fetch them again (the addresses found are already in the queue). 0 = at every crawl."
+unreachable_retries = "Retries for a site that does not answer (network error, timeout, server error) when its robots.txt is read: it is tried again after 10 minutes, then after 20…, before setting its pages aside until the next crawl."
+max_pages_per_run = "New pages per crawl: once reached, the crawl ends (after the suggested sites) and the index and vectors are updated, as at the end of every crawl started by the administration or by the schedule. With the daily scheduled crawl the index grows every night instead of waiting for max_pages. 0 = no limit."
 queue_per_host = "Addresses kept in reserve per site beyond max_per_host: when a site knows max_per_host + queue_per_host of them, its new links are dropped. Keeps memory and archive bounded with millions of pages."
 max_frontier = "Maximum queued addresses overall (all sites): beyond it new links are dropped, except those of suggested sites. Without this limit, with hundreds of thousands of sites the queue grows to tens of millions of addresses."
 prefer_recent = "Newest pages first: sitemaps sorted by date (lastmod, news sitemaps first), and in the queue pages with a date (in the address, /2024/05/31/, or from the sitemap and feeds) ahead of older ones."
@@ -574,6 +578,7 @@ copyright = "Copyright line in the footer of every page, for example \"© 2026 M
 [admin.cfg.admin]
 disk_dirs = "Extra folders whose size the Overview shows next to the data, relative to the configuration folder (for example ollama, with the docker-compose models) or absolute."
 session_hours = "Hours a session stays valid after signing in with the password. The password is set from the command line with scandaglio password (only its hash is kept, in the admin-password file of the data folder); without a password the administration is open only on a local address."
+one_job_at_a_time = "One job at a time: the background jobs (vectors, images, quality, maps, backup) wait for the crawl, index or refresh to end, and vice versa. On machines with little memory it avoids running, for example, a crawl and the vector computation together."
 addr = "Admin service (scandaglio admin): index data, statistics, site weights, suggestions, starting crawls and indexing. It is a separate service with no password: keep it on a local address. To use it from another computer, an SSH tunnel or a VPN is better than exposing it."
 allow_remote = "Allows a non-local address. Leave it false unless you know you need it."
 auto_crawl_suggestions = "Approving a suggestion starts a crawl by itself (or hands it to the running one) and then updates the index with only the new pages, without rebuilding it."

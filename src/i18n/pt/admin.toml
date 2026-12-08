@@ -443,6 +443,10 @@ max_text_chars = "Caracteres de texto guardados no máximo por página, e mínim
 max_links_per_page = "Links e imagens lidos no máximo de cada página."
 lang_quota_warmup = "A quota por idioma aplica-se após este número de páginas arquivadas."
 sitemap_max_urls = "Endereços lidos no máximo dos sitemaps de um site, e ficheiros sitemap por site."
+robots_cache_hours = "Durante quantas horas o robots.txt de um site lido pelo rastreador continua válido: um rastreio que recomeça dentro desse tempo não o volta a ler, e começa logo a descarregar páginas em vez de reler primeiro o robots.txt de todos os sites conhecidos. 0 = relê-lo sempre."
+sitemap_every_days = "Dias antes de voltar a ler os sitemaps de um site: entretanto, um rastreio que recomeça não os volta a descarregar (os endereços encontrados já estão na fila). 0 = em cada rastreio."
+unreachable_retries = "Novas tentativas para um site que não responde (erro de rede, tempo esgotado, erro do servidor) à leitura do robots.txt: tenta-se de novo após 10 minutos, depois após 20…, antes de pôr as suas páginas de lado até ao rastreio seguinte."
+max_pages_per_run = "Páginas novas por rastreio: atingido o número, o rastreio termina (depois dos sites sugeridos) e o índice e os vetores são atualizados, como no fim de cada rastreio iniciado pela administração ou pela planificação. Com o rastreio planificado todos os dias o índice cresce todas as noites em vez de esperar por max_pages. 0 = sem limite."
 queue_per_host = "Endereços guardados em reserva por site além de max_per_host: quando um site conhece max_per_host + queue_per_host, os seus links novos são descartados. Limita a memória e o arquivo quando as páginas são milhões."
 max_frontier = "Máximo de endereços na fila no total (todos os sites): acima disso, os novos links são descartados, exceto os de sites sugeridos. Sem esse limite, com centenas de milhares de sites a fila chega a dezenas de milhões de endereços."
 prefer_recent = "Páginas mais recentes primeiro: sitemaps ordenados por data (lastmod, primeiro os de notícias), e na fila as páginas com data (no endereço, /2024/05/31/, ou do sitemap e dos feeds) à frente das mais antigas."
@@ -574,6 +578,7 @@ copyright = "Linha de copyright no rodapé de todas as páginas, por exemplo \"�
 [admin.cfg.admin]
 disk_dirs = "Pastas adicionais cujo tamanho o Resumo mostra ao lado dos dados, relativas à pasta da configuração (por exemplo ollama, com os modelos do docker-compose) ou absolutas."
 session_hours = "Horas de validade da sessão depois de entrar com a palavra-passe. A palavra-passe define-se na linha de comandos com scandaglio password (fica só a sua impressão, no ficheiro admin-password da pasta de dados); sem palavra-passe a administração só está aberta num endereço local."
+one_job_at_a_time = "Uma tarefa de cada vez: as tarefas em segundo plano (vetores, imagens, qualidade, mapas, cópia de segurança) esperam que terminem o rastreio, o índice ou a atualização, e vice-versa. Em máquinas com pouca memória evita correr em conjunto, por exemplo, um rastreio e o cálculo dos vetores."
 addr = "Serviço de administração (scandaglio admin): dados do índice, estatísticas, pesos dos sites, sugestões, arranque de rastreamentos e indexação. É um serviço à parte, sem palavra-passe: deve ficar num endereço local. Para o usar a partir de outro computador, é melhor um túnel SSH ou uma VPN do que expô-lo."
 allow_remote = "Permite um endereço não local. Deixe em false se não souber que precisa."
 auto_crawl_suggestions = "Aprovar uma sugestão inicia sozinho um crawl (ou a passa ao que está em andamento) e depois atualiza o índice só com as páginas novas, sem reconstruí-lo."

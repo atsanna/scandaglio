@@ -14,7 +14,22 @@ use tracing::debug;
 impl Crawler {
     pub(crate) fn handle(&mut self, o: Outcome) {
         match o {
-            Outcome::Robots { host, robot, reachable, sitemap, feeds } => {
+            Outcome::Robots { host, robot, reachable, retry, sitemap, feeds } => {
+                // A site that did not answer is tried again later (crawl.unreachable_retries),
+                // after 10, 20… minutes, before setting its pages aside for this crawl.
+                if !reachable && retry {
+                    let retries = crate::config::current().crawl.unreachable_retries;
+                    let h = self.host_mut(&host);
+                    if h.robot_tries < retries {
+                        h.robot_tries += 1;
+                        h.robots = RobotsState::Unknown;
+                        h.busy = false;
+                        h.next_at = tokio::time::Instant::now() + Duration::from_secs(600 * u64::from(h.robot_tries));
+                        debug!("{host}: no answer, retry {} of {retries}", h.robot_tries);
+                        self.schedule(&host);
+                        return;
+                    }
+                }
                 let min_delay = self.cfg.delay;
                 let mut dropped = 0;
                 let mut dropped_ids = Vec::new();

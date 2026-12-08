@@ -83,7 +83,8 @@ pub(crate) struct Fetched {
 pub(crate) enum Outcome {
     /// robots.txt read; with the sitemap pages and, for suggested sites, the
     /// feeds found with their entries (address, date).
-    Robots { host: String, robot: Option<Robot>, reachable: bool, sitemap: Vec<(Url, Option<i64>)>, feeds: Vec<(Url, Vec<(Url, Option<i64>)>)> },
+    /// `retry`: the site did not answer (network or server error), worth trying again later.
+    Robots { host: String, robot: Option<Robot>, reachable: bool, retry: bool, sitemap: Vec<(Url, Option<i64>)>, feeds: Vec<(Url, Vec<(Url, Option<i64>)>)> },
     Page { host: String, job: Job, result: Result<Fetched, String> },
 }
 
@@ -111,6 +112,9 @@ pub(crate) struct Crawler {
     pub(crate) renewals: HashMap<String, renew::Renewal>,
     /// Store reader for renewing full sites (None in tests without a store).
     pub(crate) archive: Option<rusqlite::Connection>,
+    /// Sites waiting to read robots.txt while the slots for it are taken
+    /// (at most half of crawl.concurrency: pages keep coming meanwhile).
+    pub(crate) robots_wait: std::collections::VecDeque<String>,
     /// Tracker list to count them on each page (None: disabled or not downloaded).
     pub(crate) trackers: Option<std::sync::Arc<crate::trackers::List>>,
 }

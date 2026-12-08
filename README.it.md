@@ -13,7 +13,7 @@ Software libero sotto licenza [GNU AGPL-3.0-or-later](LICENSE): vedi
 [Licenza](#licenza) più sotto.
 
 [![CI](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml/badge.svg)](https://github.com/atsanna/scandaglio/actions/workflows/ci.yml)
-Versione 1.0.0 · [rilasci](https://github.com/atsanna/scandaglio/releases)
+Versione 1.0.1 · [rilasci](https://github.com/atsanna/scandaglio/releases)
 
 **Provalo:** <https://scandaglio.org>. La versione di prova gira su una
 macchina con poche risorse, quindi le risposte (la panoramica AI soprattutto)
@@ -130,6 +130,25 @@ siti segnalati. Misure su questo computer (i9-9880H, 61 GB di RAM):
 | qualità dei testi | 938.000 punteggi in 1–3 s e 40 MB di memoria, dai vettori già calcolati |
 | reranker sul processore | 30 risultati in circa 0,8–1 s con brani da 64 token, 1,6–2 s con 128 (misurato col processore già carico) |
 | vettori delle immagini | sul processore 0,25–0,5 s per immagine, sulla scheda grafica (Quadro RTX 3000) circa 20 ms; 1,5 KB per immagine su disco e in memoria (vedi «Immagini cercate per contenuto») |
+| memoria del crawl | circa 2,6 GB con 1 milione di pagine salvate, 2 milioni di indirizzi in coda e 320.000 siti noti (misurato su un cluster k3s); cresce con gli indirizzi e i siti noti, non con le pagine salvate |
+| memoria della ricerca | circa 2,2 GB a riposo per ogni processo `serve` a un milione di pagine (indice, modello semantico e vettori: 368 MB di vettori per milione di pagine) |
+
+**Tante pagine, poca memoria.** Su una macchina con poca memoria (o in un
+container con un limite di memoria) imposta `admin.one_job_at_a_time = true`: il
+crawl (circa 2,6 GB alle dimensioni qui sopra) e il calcolo dei vettori (modello
+semantico e indice, 1,5–2 GB) non girano mai insieme. Con
+`crawl.max_pages_per_run` (per esempio 200000) ogni crawl si ferma dopo quel
+numero di pagine nuove e si aggiornano indice e vettori: con il crawl
+pianificato ogni giorno l'indice cresce ogni notte, invece che solo al
+raggiungimento di `crawl.max_pages`.
+
+**Ripartire con tanti siti noti.** Il crawler conserva nell'archivio il
+robots.txt di ogni sito per `crawl.robots_cache_hours` (24) e rilegge le sitemap
+solo ogni `crawl.sitemap_every_days` (7): un crawl che riparte comincia subito a
+scaricare pagine. I siti ancora da conoscere usano al massimo metà di
+`crawl.concurrency`, e un sito che non risponde viene riprovato dopo 10, poi 20
+minuti (`crawl.unreachable_retries`) prima di mettere da parte le sue pagine
+fino al crawl successivo.
 
 ## Configurazione
 
