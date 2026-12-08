@@ -263,10 +263,34 @@ impl Jobs {
         let r = self.slot(lane).as_mut().context("no job running")?;
         r.then = Then::Nothing;
         // To the job's whole group (process_group(0)): also to the programs it
-        // started, such as GDAL for satellite imagery.
-        let ok = Command::new("kill").arg("-INT").arg("--").arg(format!("-{}", r.child.id())).status()?.success();
-        anyhow::ensure!(ok, "stop signal not sent");
-        Ok(())
+        // started, such as GDAL for satellite imagery. Sent directly, without the
+        // external `kill` program, which minimal container images do not have.
+        interrupt_group(r.child.id())
+    }
+}
+
+/// Sends SIGINT (like Ctrl-C) to the process group led by `pid`.
+fn interrupt_group(pid: u32) -> Result<()> {
+    let pid = rustix::process::Pid::from_raw(pid as i32).context("invalid process id")?;
+    rustix::process::kill_process_group(pid, rustix::process::Signal::Int).context("stop signal not sent")?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+
+    #[test]
+    fn interrupt_stops_the_whole_group() {
+        // A shell running a child in the foreground: both must end, without the external `kill`.
+        let mut child = std::process::Command::new("sh").args(["-c", "sleep 30; true"]).process_group(0).spawn().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        super::interrupt_group(child.id()).unwrap();
+        let status = child.wait().unwrap();
+        assert!(status.signal() == Some(2) || !status.success(), "{status:?}");
+        // The child (sleep) ended too: the group is empty and a second signal fails.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(super::interrupt_group(child.id()).is_err());
     }
 }
 
